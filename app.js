@@ -1063,13 +1063,32 @@
     var c = document.createElement('link'); c.rel = 'stylesheet'; c.href = BASE + 'vendor/leaflet/leaflet.css'; document.head.appendChild(c);
     var sc = document.createElement('script'); sc.src = BASE + 'vendor/leaflet/leaflet.js'; sc.onload = cb; sc.onerror = function () { toast('No se pudo abrir el mapa. Revisa tu internet.'); }; document.head.appendChild(sc);
   }
-  // opts: { title, sub, start, zone: {lat,lng,radius}, onPick(pos) }
+  // Dirección -> punto en el mapa (OpenStreetMap Nominatim). Las direcciones colombianas («Calle 10 # 8-24») casi nunca
+  // salen exactas: probamos la dirección, luego solo la calle y al final el pueblo. Devuelve { lat, lng, level }.
+  function geocode(addr, town) {
+    addr = String(addr || '').replace(/\s+/g, ' ').trim(); town = String(town || '').trim();
+    var street = addr.replace(/\s*(#|No\.?|N°|nro\.?)\s*.*$/i, '').trim();
+    var tries = [[addr, 'exact'], [addr.replace(/#/g, ' ').replace(/-/g, ' '), 'exact'], [street, 'street'], ['', 'town']].filter(function (t, i, a) { return i === a.length - 1 || (t[0].length >= 4 && a.findIndex(function (x) { return x[0] === t[0]; }) === i); });
+    var i = 0;
+    function next() {
+      if (i >= tries.length) return Promise.resolve(null);
+      var t = tries[i++], dep = TOWN_DEP[town], q = (t[0] ? t[0] + ', ' : '') + (town ? town + ', ' : '') + (dep ? dep + ', ' : '') + 'Colombia';
+      return fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=co&accept-language=es&q=' + encodeURIComponent(q))
+        .then(function (r) { return r.ok ? r.json() : []; }, function () { return []; })
+        .then(function (j) { return j && j[0] ? { lat: +(+j[0].lat).toFixed(5), lng: +(+j[0].lon).toFixed(5), level: t[1] } : next(); });
+    }
+    return next();
+  }
+  // opts: { title, sub, start, zone: {lat,lng,radius}, addr: {value, town}, confirm, okTxt, onPick(pos, address) }
   function openMap(opts) {
     sheet('<div class="t-h2">' + opts.title + '</div><div class="small muted mt4">' + (opts.sub || 'Mueve el mapa hasta que el pin quede encima.') + '</div>' +
       '<div class="map-wrap mt12"><div id="pmap"></div><div class="map-pin">' + ic('pin', 40, { fill: true, sw: 1.5 }) + '</div></div>' +
       '<div id="mapMsg" class="small mt8 center muted"></div>' +
+      (opts.addr ? '<div class="field mt12" style="margin-bottom:0"><label class="label" for="mapAddr">Dirección</label><div class="row" style="gap:8px"><input class="input grow" id="mapAddr" data-enter="mapFind" value="' + esc(opts.addr.value || '') + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">' +
+        '<button class="btn btn-green btn-sm" style="height:48px" data-a="mapFind">' + ic('search', 16) + 'Buscar</button></div><div class="xs muted mt4">Escribe la dirección y te llevamos al sitio. Después mueve el mapa si el pin no quedó justo encima.</div></div>' : '') +
       '<button class="btn btn-outline btn-block mt8" data-a="mapGps">' + ic('map', 18) + ' Usar mi ubicación (GPS)</button>' +
-      '<button class="btn btn-primary btn-block mt8" data-a="mapOk">Confirmar aquí</button>');
+      (opts.confirm ? '<div class="map-confirm mt12">' + ic('pin', 16) + '<span>' + opts.confirm + '</span></div>' : '') +
+      '<button class="btn btn-primary btn-block mt8" data-a="mapOk">' + (opts.okTxt || 'Confirmar aquí') + '</button>');
     ui.mapPick = opts;
     loadLeaflet(function () {
       var el = document.getElementById('pmap'); if (!el || !window.L) return;
@@ -1085,6 +1104,8 @@
       m.on('moveend', upd); upd();
       ui.map = m;
       setTimeout(function () { m.invalidateSize(); }, 200);
+      // Sin ubicación todavía pero con dirección escrita: buscarla de una vez.
+      if (opts.addr && !opts.start && String(opts.addr.value || '').trim().length >= 5) setTimeout(function () { A.mapFind(); }, 300);
     });
   }
 
@@ -2102,7 +2123,6 @@
       '<div class="stats mt16"><div class="stat"><div class="xs muted">Hoy</div><div class="v">' + (base[0] + today.length) + '</div><div class="xs muted">pedidos</div></div>' +
       '<div class="stat"><div class="xs muted">Ventas</div><div class="v">$' + Math.round((base[1] + today.reduce(function (a, o) { return a + o.total; }, 0)) / 1000) + 'k</div><div class="xs muted">COP</div></div>' +
       '<div class="stat"><div class="xs muted">Promedio</div><div class="v">' + avgMin + '</div><div class="xs muted">min</div></div></div>' +
-      '<a class="card mt12 row mes-link" href="#/rest/mes">' + '<span class="mes-ic">' + ic('chart', 20) + '</span><div class="grow"><div class="b">Tu mes con Pido y Ido</div><div class="xs muted">Clientes nuevos, ventas y comisión de ' + ymTxt(ymOf(now())) + '</div></div>' + ic('right', 18) + '</a>' +
       hiddenCard(r) + (ONLINE ? setupCard(r) : '') + recoveryCard() + notifCard() +
       (S.open[r.id] && r.horario && !enHorario(r, now()) ? '<div class="note grey mt12"><b style="color:var(--text)">Fuera de tu horario.</b> Los clientes ven: «' + estadoTxt(r) + '». Pueden programar pedidos para cuando abras. <a href="#/rest/menu" class="b orange">Cambiar horario</a></div>' : '') +
       (S.open[r.id] || (ONLINE && !setupDone(r)) ? '' : '<div class="note amber mt12"><b>Estás cerrado.</b> ' + (ONLINE ? 'Cuando quieras recibir pedidos, toca <b>Abierto</b> arriba.' : 'Los clientes ven tu menú, pero no pueden pedir.') + '</div>') +
@@ -2553,6 +2573,8 @@
   var PHOTOS = [['Asado', IMG.asado], ['Carne', IMG.carne], ['Parrilla', IMG.parrilla], ['Pollo', IMG.pollo], ['Empanadas', IMG.emp], ['Arepas', IMG.arepa], ['Almuerzo', IMG.almuerzo], ['Pescado', IMG.pescado], ['Hamburguesa', IMG.burger], ['Pizza', IMG.pizza], ['Pizza 2', IMG.pizza2], ['Pincho', IMG.pincho], ['Jugo', IMG.jugo]];
   // Gallery of stock photos + "upload your own" tile. kind = 'rest' (cover) | 'dish'
   function ownCats(f) { var fixed = CATS.map(function (c) { return c[0]; }); return (f.cats || []).filter(function (c) { return fixed.indexOf(c) < 0; }); }
+  // Foto del plato: solo la propia (sin fotos de ejemplo) y se puede quitar.
+  function dishPick() { return photoPick(ui.dish.img, 'dishImg', 'dish', true) + (ui.dish.img ? '<button class="btn btn-ghost btn-sm mt8" data-a="dishImg" data-v="">' + ic('x', 14) + 'Quitar foto</button>' : ''); }
   function photoPick(cur, action, kind, noStock) {
     var own = cur && !PHOTOS.some(function (p) { return p[1] === cur; });
     var tile = 'padding:0;border-radius:14px;overflow:hidden;width:64px;height:64px;flex:none;';
@@ -2603,7 +2625,7 @@
     });
   }
   function refreshPick(kind) {
-    if (kind === 'dish') { var w = document.getElementById('dishPh'); if (w) w.innerHTML = photoPick(ui.dish.img, 'dishImg', 'dish'); }
+    if (kind === 'dish') { var w = document.getElementById('dishPh'); if (w) w.innerHTML = dishPick(); }
     else render();
   }
   var RM_KEYS = ['name', 'sub', 'address', 'phone', 'nequi', 'fee', 'min', 'eta', 'img', 'logo', 'cats', 'lat', 'lng', 'radius', 'kind', 'abre', 'cierra', 'hor'];
@@ -2683,7 +2705,7 @@
         (d ? '<div class="hor-sel">' + hourSelect('rmH' + i + 'a', 'ui.rm.hor.' + i + '.0', d[0], 5 * 60, 20 * 60) + '<span class="muted">a</span>' + hourSelect('rmH' + i + 'c', 'ui.rm.hor.' + i + '.1', d[1], 8 * 60, 23 * 60 + 30) + '</div>'
           : '<div class="hor-closed muted">Cerrado todo el día</div>') + '</div>';
     }).join('');
-    return '<h2 class="t-h2 mt24">Horario</h2><div class="card mt12 hor-card">' + rows +
+    return '<h2 class="t-h2 mt24">Horarios</h2><div class="card mt12 hor-card">' + rows +
       '<button class="chip sm mt12" data-a="horCopy">' + ic('refresh', 14) + 'Copiar el lunes a los demás días</button>' +
       '<div class="xs muted mt12">Los clientes ven <b>«Abierto hasta …»</b> o <b>«Cerrado · abre …»</b>. Fuera de este horario no te llegan pedidos para ya, solo <b>pedidos programados</b> para cuando abras. ¿Un día no abres o estás muy ocupado? Toca <b>Abierto</b> arriba para pausar.</div></div>';
   }
@@ -2693,7 +2715,7 @@
   function saveBtn(dirty) {
     if (dirty && ui.autoMsg) return '<button class="btn btn-block save-warn" data-a="rmSave">' + ic('info', 18) + '<span class="sv-t"><b>Sin guardar</b><span>' + esc(ui.autoMsg) + '</span></span></button>';
     return dirty ? '<button class="btn btn-green btn-block" data-a="rmSave"' + (ui.busy ? ' disabled' : '') + '>' + ic('check', 18) + (ui.busy ? 'Guardando…' : 'Guardar cambios') + '<span class="sv-auto">· se guarda solo</span></button>'
-      : '<button class="btn btn-block save-done" data-a="rmSave">' + ic('check', 18) + 'Todo guardado</button>';
+      : '<button class="btn btn-block save-done" data-a="rmSave">' + ic('check', 18) + 'Datos guardados</button>';
   }
   // Campo con número escrito a mano + sugerencias rápidas debajo.
   function numField(id, key, label, val, unit, pre, picks, fmtPick, hint) {
@@ -2720,7 +2742,7 @@
       // cover photo, as customers see it
       '<div class="cover mt16">' + cover(f, '', 'position:absolute;inset:0;width:100%;height:100%', 900) + '<div class="cover-fade"></div>' +
       '<div class="cover-txt"><div class="xs" style="opacity:.85">Así te ven los clientes</div><div class="t-h2" style="color:#fff">' + esc(f.name || r.name) + '</div></div></div>' +
-      '<div class="label mt12">Foto de portada' + (shop ? ' <span class="muted" style="font-weight:500">(opcional: tu local o tus productos)</span>' : '') + '</div>' + photoPick(f.img, 'rmImg', 'rest', true) + (f.img && PHOTOS.some(function (p) { return p[1] === f.img; }) ? '<button class="btn btn-ghost btn-sm mt8" data-a="rmImg" data-v="">' + ic('x', 14) + 'Quitar la foto de ejemplo</button>' : '') + '<div class="xs muted mt4">La foto grande arriba de tu página. Sube una foto real de tu comida o de tu local. Sin foto mostramos tu logo o un dibujo de tu tipo de negocio.</div>' +
+      '<div class="label mt12">Foto de portada' + (shop ? ' <span class="muted" style="font-weight:500">(opcional: tu local o tus productos)</span>' : '') + '</div>' + photoPick(f.img, 'rmImg', 'rest', true) + (f.img ? '<button class="btn btn-ghost btn-sm mt8" data-a="rmImg" data-v="">' + ic('x', 14) + (PHOTOS.some(function (p) { return p[1] === f.img; }) ? 'Quitar la foto de ejemplo' : 'Quitar portada') + '</button>' : '') + '<div class="xs muted mt4">La foto grande arriba de tu página. Sube una foto real de tu comida o de tu local. Sin foto mostramos tu logo o un dibujo de tu tipo de negocio.</div>' +
       '<div class="logo-up mt16"><label class="logo-circle">' + (f.logo ? photo(f.logo, '', 'width:100%;height:100%', 200) : ic(ui.upBusy === 'logo' ? 'refresh' : 'camera', 22)) + '<input type="file" accept="image/*" data-file="logoImg"></label>' +
         '<div class="grow"><div class="b">Logo</div><div class="xs muted">Sale redondo al lado de tu nombre. Cuadrado, con fondo claro.</div>' +
         '<div class="row mt8" style="gap:8px"><label class="btn btn-soft btn-sm" style="position:relative;overflow:hidden">' + ic('camera', 15) + (f.logo ? ' Cambiar logo' : ' Subir logo') + '<input type="file" accept="image/*" data-file="logoImg" style="position:absolute;inset:0;opacity:0"></label>' +
@@ -2731,7 +2753,7 @@
       '<div class="field"><label class="label" for="rm1">Nombre</label><input class="input" id="rm1" data-m="ui.rm.name" data-dirty="1" value="' + esc(f.name) + '"></div>' +
       '<div class="field"><label class="label" for="rm2">Qué vendes (corto)</label><input class="input" id="rm2" data-m="ui.rm.sub" data-dirty="1" value="' + esc(f.sub) + '" placeholder="' + esc(k.sub) + '"></div>' +
       fieldIc('rm3', 'Dirección ' + (shop ? 'de la tienda' : 'del restaurante'), 'pin', '<input class="input" id="rm3" data-m="ui.rm.address" data-dirty="1" value="' + esc(f.address) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">', 'Con barrio. Los clientes la ven en tu página.') +
-      '<button class="dashed-btn' + (hasLoc(f) ? ' done' : ' need') + '" style="margin-bottom:14px" data-a="rmLoc">' + ic(hasLoc(f) ? 'check' : 'map', 18) + (hasLoc(f) ? 'Marcado en el mapa · cambiar' : 'Marcar mi ' + word + ' en el mapa') + '</button>' +
+      '<button class="dashed-btn' + (hasLoc(f) ? ' done' : ' need') + '" style="margin-bottom:14px" data-a="rmLoc">' + ic(hasLoc(f) ? 'check' : 'map', 18) + (hasLoc(f) ? 'Ubicación confirmada · cambiar' : 'Marca y confirma tu ' + word + ' en el mapa') + '</button>' +
       '<div class="row" style="gap:10px"><div class="grow field"><label class="label" for="rm4">WhatsApp</label><input class="input" id="rm4" data-m="ui.rm.phone" data-dirty="1" inputmode="tel" value="' + esc(f.phone) + '"></div>' +
       '<div class="grow field"><label class="label" for="rm5">Nequi / Daviplata</label><input class="input" id="rm5" data-m="ui.rm.nequi" data-dirty="1" inputmode="tel" value="' + esc(f.nequi) + '"></div></div>' +
       '<div class="xs muted" style="margin:-6px 0 8px">' + ic('lock', 12) + ' Los clientes no ven tu WhatsApp. El Nequi solo lo ve quien tiene un pedido aceptado contigo.</div>' +
@@ -2760,7 +2782,7 @@
       '<div class="input-ic num-in grow"><span class="pre">a</span><input class="input" id="rmEb" data-m="ui.rm.etaB" data-dirty="1" inputmode="numeric" value="' + esc(f.etaB) + '" aria-label="Máximo de minutos"><span class="unit">min</span></div></div>' +
       '<div class="chips mt8">' + [[20, 30], [30, 40], [40, 60]].map(function (v) { return '<button class="chip sm' + (+f.etaA === v[0] && +f.etaB === v[1] ? ' on' : '') + '" data-a="rmEta" data-v="' + v[0] + '-' + v[1] + '">' + v[0] + '–' + v[1] + ' min</button>'; }).join('') + '</div></div></div>' +
       // opening hours: per weekday (012) or one range for every day (009)
-      (horOn() ? horEditor(f) : progOn() ? '<h2 class="t-h2 mt24">Horario</h2><div class="card mt12"><div class="row" style="gap:10px">' +
+      (horOn() ? horEditor(f) : progOn() ? '<h2 class="t-h2 mt24">Horarios</h2><div class="card mt12"><div class="row" style="gap:10px">' +
       '<div class="grow"><label class="label" for="rmAb">Abre</label>' + hourSelect('rmAb', 'ui.rm.abre', f.abre, 5 * 60, 14 * 60) + '</div>' +
       '<div class="grow"><label class="label" for="rmCi">Cierra</label>' + hourSelect('rmCi', 'ui.rm.cierra', f.cierra, 12 * 60, 23 * 60 + 30) + '</div></div>' +
       '<div class="xs muted mt8">Los clientes pueden <b>programar pedidos</b> para hoy o mañana dentro de este horario, también cuando estás cerrado. Tú los aceptas igual que los demás.</div></div>' : '') +
@@ -3564,15 +3586,36 @@
       navigator.geolocation.getCurrentPosition(function (p) { if (ui.map) ui.map.setView([p.coords.latitude, p.coords.longitude], 18); },
         function () { toast('No pudimos ver tu ubicación. Mueve el mapa con el dedo.'); }, { enableHighAccuracy: true, timeout: 10000 });
     },
+    mapFind: function () {
+      var ad = document.getElementById('mapAddr'), msg = document.getElementById('mapMsg'), o = ui.mapPick;
+      if (!ad || !o || !ui.map) return;
+      var v = ad.value.replace(/\s+/g, ' ').trim();
+      if (v.length < 5) { toast('Escribe la dirección completa'); ad.focus(); return; }
+      if (msg) msg.innerHTML = 'Buscando la dirección…';
+      geocode(v, o.addr.town).then(function (g) {
+        if (!ui.map || ui.mapPick !== o) return;
+        var msg2 = document.getElementById('mapMsg');
+        if (!g) { if (msg2) msg2.innerHTML = '<b style="color:#B02E1D">No encontramos la dirección.</b> Mueve el mapa hasta tu local.'; return; }
+        ui.map.setView([g.lat, g.lng], g.level === 'exact' ? 18 : g.level === 'street' ? 17 : 15);
+        if (msg2) msg2.innerHTML = g.level === 'exact' ? '<b style="color:var(--green)">Encontramos la dirección.</b> Revisa que el pin quede justo encima de tu local.'
+          : g.level === 'street' ? '<b>Encontramos la calle.</b> Mueve el mapa hasta que el pin quede encima de tu local.'
+            : '<b>Te llevamos al pueblo.</b> Mueve el mapa hasta tu local: la dirección exacta no está en el mapa.';
+      });
+    },
     mapOk: function () {
       if (!ui.map || !ui.mapPick) return;
       var c = ui.map.getCenter(), g = { lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5) }, cb = ui.mapPick.onPick;
+      var ad = document.getElementById('mapAddr'), addr = ad ? ad.value.replace(/\s+/g, ' ').trim() : null;
+      if (ui.mapPick.addr && (!addr || addr.length < 5)) { toast('Escribe la dirección de tu negocio'); if (ad) ad.focus(); return; }
+      ui.map.remove(); ui.map = null; ui.mapPick = null; sheet(null); cb(g, addr); return;
       ui.map.remove(); ui.map = null; ui.mapPick = null; sheet(null); cb(g);
     },
     rmLoc: function () {
       var f = ui.rm;
-      openMap({ title: '¿Dónde está tu restaurante?', sub: 'Mueve el mapa hasta que el pin quede encima de tu local.', start: hasLoc(f) ? f : null,
-        onPick: function (g) { f.lat = g.lat; f.lng = g.lng; render(); toast('Ubicación marcada. Toca Guardar datos.'); } });
+      var r = R(S.restId);
+      openMap({ title: '¿Dónde está tu negocio?', sub: 'Escribe tu dirección o mueve el mapa hasta que el pin quede encima de tu local.', start: hasLoc(f) ? f : null,
+        addr: { value: f.address, town: townOf(r) }, confirm: 'Revisa bien: los domiciliarios y los clientes llegan a este punto.', okTxt: 'Sí, mi negocio está aquí',
+        onPick: function (g, addr) { f.lat = g.lat; f.lng = g.lng; if (addr) f.address = addr; render(); toast('Ubicación confirmada.'); if (typeof autoSave === 'function') autoSave(); } });
     },
     // online: restaurant account, menu, rider delivery link
     restLoginDo: function () {
@@ -3636,13 +3679,13 @@
       if (rmDirty(r, f)) rmSaveDo(open); else open();
     },
     dishForm: function () {
-      ui.dish = { img: IMG.asado, sec: 'Platos' };
+      ui.dish = { img: '', sec: 'Platos' };
       sheet('<div class="t-h2">Agregar un plato</div>' +
         '<div class="label mt12">1. Categoría</div><div class="chips" id="dSec">' + secChips('Platos', 'dishSecPick') + '</div><div class="xs muted mt4" id="dSecHint">' + SEC_HINT.Platos + '</div>' +
         '<label class="label mt12" for="dn">2. Nombre</label><input class="input" id="dn" placeholder="Carne a la llanera" autocomplete="off">' +
         '<label class="label mt12" for="dd">3. Descripción (opcional)</label><input class="input" id="dd" placeholder="300 g, yuca, papa y ají" autocomplete="off">' +
         '<label class="label mt12" for="dp">4. Precio</label><input class="input" id="dp" inputmode="numeric" placeholder="25000">' +
-        '<div class="label mt12">5. Foto del plato</div><div id="dishPh">' + photoPick(ui.dish.img, 'dishImg', 'dish') + '</div><div class="xs muted mt4">Una foto propia vende más. Tómala con buena luz, de cerca.</div>' +
+        '<div class="label mt12">5. Foto del plato</div><div id="dishPh">' + dishPick() + '</div><div class="xs muted mt4">Una foto propia vende más. Tómala con buena luz, de cerca.</div>' +
         '<div id="dErr" class="err-msg"></div><button class="btn btn-primary btn-block mt16" data-a="dishAdd">Agregar al menú</button>');
     },
     dishImg: function (el) { ui.dish.img = el.dataset.v; refreshPick('dish'); },
@@ -4103,6 +4146,14 @@
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { sync(); keepAwake(parse().parts[0] === 'rest' && !!S.restId); } });
     window.addEventListener('online', function () { sync(); });
   }
+  // En computador (ratón) las filas que se deslizan de lado se mueven también con la rueda.
+  document.addEventListener('wheel', function (e) {
+    var row = e.target.closest && e.target.closest('.pick-row,.chips.scroll,.cats,.again-row,.chips');
+    if (!row || row.scrollWidth <= row.clientWidth + 2 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    var max = row.scrollWidth - row.clientWidth, x = row.scrollLeft;
+    if ((e.deltaY < 0 && x <= 0) || (e.deltaY > 0 && x >= max - 1)) return;
+    row.scrollLeft = x + e.deltaY; e.preventDefault();
+  }, { passive: false });
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ui.installEvt = e; try { localStorage.removeItem('pyi-installed'); } catch (x) {} if (document.getElementById('pyi-install')) safeRender(); });
   window.addEventListener('appinstalled', function () { ui.installEvt = null; try { localStorage.setItem('pyi-installed', '1'); } catch (x) {} if (document.getElementById('pyi-install')) safeRender(); });
   closeStaleLocal();
