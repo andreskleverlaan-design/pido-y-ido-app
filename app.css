@@ -689,3 +689,12 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .sv-t{display:flex;flex-direction:column;font-size:13px;line-height:1.25}
 .sv-t b{font-size:14px}
 .sv-auto{font-weight:500;opacity:.8;font-size:13px;margin-left:4px}
+/* Portada de marca (inicio): logo grande + nombre, sin foto */
+.brand-hero{height:auto;min-height:calc(270px + var(--safe-t));padding:calc(36px + var(--safe-t)) 20px 30px;background:linear-gradient(160deg,#1F4D3A 0%,#173D2E 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:0 0 28px 28px}
+.brand-hero .bh-dot{position:absolute;border-radius:50%;background:#FF6B2C;opacity:.14}
+.brand-hero .d1{width:220px;height:220px;right:-70px;top:-60px}
+.brand-hero .d2{width:140px;height:140px;left:-50px;bottom:-40px;opacity:.1}
+.bh-mark{width:112px;height:112px;border-radius:30px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;position:relative}
+.bh-name{position:relative;margin-top:16px;font-family:var(--head);font-weight:700;font-size:44px;line-height:1;letter-spacing:-1.4px;color:#fff}
+.bh-name span{color:#FF6B2C}
+.bh-tag{position:relative;margin-top:10px;font-size:17px;font-weight:500;color:#F3D9C6;letter-spacing:.1px}

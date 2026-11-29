@@ -18,6 +18,7 @@
     emp: PX(12263158),          // Pexels 12263158 "Close up of empanadas on plate"
     arepa: PX(29496090),
     almuerzo: PX(29450678),     // Pexels 29450678 "Delicious Latin American cuisine"
+    fresh: PX(1640777, 900),    // Pexels 1640777 "Flat-lay photography of vegetable salad on plate" (Ella Olsson)
     pescado: PX(16931505),      // Pexels 16931505 "Fried fish with salad on plate"
     burger: PX(3356409),        // Pexels 3356409 "Hamburger and fries" (Engin Akyurt)
     pizza: US('1574071318508-1cdbab80d002'), pizza2: US('1513104890138-7c749659a591', 900),
@@ -1245,16 +1246,17 @@
     { id: 'cliente', icon: 'bag', title: 'Quiero pedir', sub: 'Comida y tiendas de tu pueblo, a domicilio', cta: 'Empezar a pedir', home: '/inicio' },
     { id: 'rest', icon: 'store', title: 'Tengo un negocio', sub: 'Vende a domicilio: restaurante, droguería, tienda…', cta: 'Registrar mi negocio', home: '/rest', first: '/rest/registro' },
     { id: 'rider', icon: 'bike', title: 'Soy domiciliario', sub: 'Encuentra restaurantes que te contraten', cta: 'Crear mi perfil', home: '/dom', first: '/dom/perfil' },
-    { id: 'promo', icon: 'gift', title: 'Quiero recomendar y ganar', sub: 'Comparte tu enlace y gana', cta: 'Obtener mi enlace', home: '/promo' }
+    { id: 'promo', icon: 'gift', title: 'Recomendar y ganar', sub: 'Comparte tu enlace y gana', cta: 'Obtener mi enlace', home: '/promo' }
   ];
   function roleById(id) { for (var i = 0; i < ROLES.length; i++) if (ROLES[i].id === id) return ROLES[i]; return ROLES[0]; }
   function scrStart() {
     // Primera vez: nada marcado, así queda claro que hay que elegir.
     var sel = ui.rolePick || S.role || '';
     var cur = sel ? roleById(sel) : null;
-    return '<div class="welcome"><div class="welcome-hero">' + photo(IMG.asado, '', 'position:absolute;inset:0;height:100%;width:100%') +
-      '<div class="welcome-fade"></div><div class="welcome-brand">' + logo(36, 'icon') + '<span>Pido y Ido</span></div>' +
-      '<div class="welcome-title"><h1>Si lo quieres, lo tienes</h1><div class="welcome-sub">Bienvenido a Pido y Ido. ¿Qué quieres hacer aquí?</div></div></div>' +
+    // Portada de marca: logo grande y el nombre, sin foto.
+    return '<div class="welcome"><div class="welcome-hero brand-hero"><span class="bh-dot d1"></span><span class="bh-dot d2"></span>' +
+      '<div class="bh-mark">' + logo(76, 'white') + '</div>' +
+      '<div class="bh-name">Pido <span>y</span> Ido</div><div class="bh-tag">Si lo quieres, lo tienes</div></div>' +
       '<div class="welcome-pick">Elige una opción para empezar</div>' +
       '<div class="welcome-roles">' + ROLES.map(function (r) {
         var on = r.id === sel;
@@ -1280,11 +1282,11 @@
   }
 
   // ---------- Restaurant account (online): branded header, steps, inputs with icons ----------
-  function authHero(kicker, title, back, tag) {
-    return '<div class="auth-hero">' + photo(IMG.asado, '', 'position:absolute;inset:0;height:100%;width:100%') + '<div class="auth-fade"></div>' +
+  function authHero(kicker, title, back, tag, img) {
+    return '<div class="auth-hero">' + photo(img || IMG.asado, '', 'position:absolute;inset:0;height:100%;width:100%') + '<div class="auth-fade"></div>' +
       '<div class="auth-top">' + (back ? '<a class="icon-btn glass" href="#' + back + '" aria-label="Volver">' + ic('back', 22) + '</a>' : '') +
       '<span class="auth-brand">' + logo(30, 'icon') + 'Pido y Ido <span class="auth-tag">' + (tag || 'Restaurantes') + '</span></span></div>' +
-      '<div class="auth-title"><div class="auth-kicker">' + kicker + '</div><h1>' + title + '</h1></div></div>';
+      '<div class="auth-title">' + (kicker ? '<div class="auth-kicker">' + kicker + '</div>' : '') + '<h1>' + title + '</h1></div></div>';
   }
   function steps(list, at) {
     return '<div class="steps">' + list.map(function (t, i) {
@@ -1297,19 +1299,19 @@
   var SETUP_STEPS = ['Cuenta', 'Menú', 'Ubicación', 'Abrir'], SHOP_STEPS = ['Cuenta', 'Tu tienda', 'Ubicación', 'Abrir'];
   function scrRestRegistroLive() {
     var f = ui.reg || (ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: '' });
-    if (!f.town) f.town = hasTown() ? myTown() : LIVE_TOWN;
     var logged = !!CLOUD.restUid(), err = ui.regErr || {}, k = kindOf(f), shop = isShop(f);
-    var perks = [['bell', 'Los pedidos te llegan al celular, con sonido'], ['bike', 'Despachas con tus propios domiciliarios'], shop ? ['list', 'Sin menú: el cliente escribe su lista y tú pones el precio'] : ['clock', 'Listo en 10 minutos, sin papeleo']];
-    return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('Gratis para empezar', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + esc(f.town), '/', 'Negocios') +
+    var perks = [['bell', 'Cada pedido nuevo te llega como notificación al celular'], ['bike', 'Despachas con tus propios domiciliarios'], shop ? ['list', 'Sin menú: el cliente escribe su lista y tú pones el precio'] : ['clock', 'Listo en 10 minutos, sin papeleo']];
+    return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu pueblo'), '/', 'Negocios', IMG.fresh) +
       '<div class="auth-body">' + steps(shop ? SHOP_STEPS : SETUP_STEPS, 0) +
-      '<div class="reg-hint mt12">' + ic('down', 14) + (shop ? '2 partes: tipo de negocio y tus datos.' : '3 partes: tipo de negocio, tipo de comida y tus datos.') + ' Desliza hacia abajo.</div>' +
+      '<div class="reg-hint mt12">' + ic('down', 14) + (shop ? 'Dos pasos para registrar tu negocio con Pido y Ido.' : 'Tres pasos para registrar tu negocio con Pido y Ido.') + ' Desliza hacia abajo.</div>' +
       '<div class="label mt16">1. ¿Qué tipo de negocio tienes?</div><div class="kinds">' + pickKinds(k.id).map(function (x) {
         return '<button class="kind' + (x.id === k.id ? ' on' : '') + '" data-a="regKind" data-v="' + x.id + '" aria-pressed="' + (x.id === k.id) + '"><span class="ki kt-' + x.id + '">' + ic(x.icon, 20, { sw: 1.8 }) + '</span><span>' + x.t + '</span></button>';
       }).join('') + '</div>' +
       // Restaurantes y pollerías: qué tipo de comida (los clientes filtran por esto).
       (shop ? '' : '<div id="rgCats" class="mt16' + (err.cats ? ' cats-err' : '') + '"><div class="label">2. ¿Qué tipo de comida vendes? <span class="muted" style="font-weight:500">(elige todos los que apliquen)</span></div><div class="chips mt8">' +
         CATS.slice(0, -1).map(function (c) { var on = (f.cats || []).indexOf(c[0]) >= 0; return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="regCat" data-v="' + esc(c[0]) + '">' + (on ? ic('check', 12, { sw: 3 }) : '') + esc(c[0]) + '</button>'; }).join('') + '</div>' +
-        '<div class="xs muted mt4">¿No está el tuyo? Después lo escribes en tu panel.</div></div>') +
+        ownCats(f).map(function (c) { return '<button class="chip sm on" data-a="regCat" data-v="' + esc(c) + '" aria-label="Quitar ' + esc(c) + '">' + esc(c) + ' ' + ic('x', 12) + '</button>'; }).join('') + '</div>' +
+        '<div class="label mt12" style="font-size:13px">¿No está el tuyo? Escríbelo</div><div class="row mt4" style="gap:8px"><input class="input grow" id="rgCatNew" data-m="ui.reg.catNew" data-enter="regCatAdd" maxlength="20" value="' + esc(f.catNew || '') + '" placeholder="Ej.: Mariscos, Sushi"><button class="btn btn-ghost btn-sm" data-a="regCatAdd">Agregar</button></div></div>') +
       (logged ? '' : '<div class="perks mt16">' + perks.map(function (p) { return '<div class="perk"><span class="pi">' + ic(p[0], 18) + '</span>' + p[1] + '</div>'; }).join('') + '</div>') +
       '<div class="label mt16">' + (shop ? '2' : '3') + '. Tus datos</div><div class="card mt8">' +
       fieldIc('rg1', 'Nombre del negocio', k.icon, '<input class="input' + (err.name ? ' err' : '') + '" id="rg1" enterkeyhint="next" data-m="ui.reg.name" value="' + esc(f.name) + '" placeholder="' + esc(k.ex) + '" autocomplete="organization">') +
@@ -1317,7 +1319,8 @@
       fieldIc('rgT', 'Pueblo', 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>') +
       fieldIc('rg3', 'Dirección', 'pin', '<input class="input' + (err.addr ? ' err' : '') + '" id="rg3" enterkeyhint="next" data-m="ui.reg.addr" value="' + esc(f.addr) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">') +
       (logged ? '' : fieldIc('rg4', 'Crea una clave', 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="rg4" data-m="ui.reg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
-      (ui.regMsg ? '<div class="err-msg">' + esc(ui.regMsg) + '</div>' : '') + '</div>' +
+      (ui.regMsg ? '<div class="err-msg">' + esc(ui.regMsg) + '</div>' : '') +
+      (ui.regExists ? '<div class="row mt8" style="gap:8px;flex-wrap:wrap"><a class="btn btn-green btn-sm" href="#/rest/login">Iniciar sesión</a><a class="btn btn-outline btn-sm" href="#/rest/clave">Recuperar mi clave</a></div>' : '') + '</div>' +
       '<div id="rgLegal">' + legalCheck(!!f.legal, 'regLegal', 'Acepto los <a class="link" href="#/legal/terminos">términos para negocios</a> y la <a class="link" href="#/legal/privacidad">política de datos</a>.', err.legal) + '</div>' +
       (logged ? '' : '<div class="small muted center mt16">¿Ya tienes cuenta? <a class="link" href="#/rest/login">Inicia sesión</a></div>') + '</div></div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="regDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : logged ? 'Crear mi negocio' : 'Crear mi cuenta') + (ui.busy ? '' : ic('right', 20)) + '</button></div>';
@@ -3597,6 +3600,16 @@
       else f.cats.push(t);
       f.catNew = ''; render();
     },
+    regCatAdd: function () {
+      var f = ui.reg || {}, c = f.cats || (f.cats = []), t = String(f.catNew || '').replace(/\s+/g, ' ').trim().slice(0, 20);
+      if (t.length < 3) { toast('Escribe el tipo de comida (mínimo 3 letras)'); return; }
+      t = t.charAt(0).toUpperCase() + t.slice(1);
+      var same = CATS.map(function (x) { return x[0]; }).concat(c).filter(function (x) { return x.toLowerCase() === t.toLowerCase(); })[0];
+      if (same) { if (c.indexOf(same) < 0) c.push(same); }
+      else if (ownCats(f).length >= 3) { toast('Máximo 3 tipos propios'); return; }
+      else c.push(t);
+      f.catNew = ''; render();
+    },
     rmCat: function (el) { var c = ui.rm.cats, i = c.indexOf(el.dataset.v); if (i >= 0) c.splice(i, 1); else c.push(el.dataset.v); render(); },
     rmImg: function (el) { ui.rm.img = el.dataset.v; render(); },
     rmLogoDel: function () { ui.rm.logo = ''; render(); },
@@ -3804,6 +3817,7 @@
     if (/order_closed/.test(m)) return 'Este pedido ya está cerrado y no se puede cambiar.';
     if (/no_geo/.test(m)) return 'Marca tu casa en el mapa.';
     if (/dish_gone/.test(m)) return 'Un plato ya no está en el menú. Revisa tu carrito.';
+    if (/exists_wrong_pass/.test(m)) return 'Ese número ya tiene cuenta y la clave no coincide. Inicia sesión o recupera tu clave.';
     if (/already registered|already_exists|duplicate key.*users/i.test(m)) return 'Ese número ya tiene cuenta. Inicia sesión.';
     if (/confirm_email_on/.test(m)) return 'Falta un ajuste: en Supabase apaga "Confirm email".';
     if (/anonymous/i.test(m)) return 'Falta un ajuste: en Supabase activa "Anonymous sign-ins".';
@@ -3857,11 +3871,14 @@
       return create(d);
     };
     ui.busy = true; render();
-    create(data).catch(withOld).then(function () { return sync(true); }).then(function () {
-      ui.busy = false; ui.reg = null; ui.regErr = null; S.role = 'rest'; S.seen = S.seen || {}; S.seen.rest = true; save();
+    var res;
+    create(data).catch(withOld).then(function (r) { res = r; return sync(true); }).then(function () {
+      ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; S.role = 'rest'; S.seen = S.seen || {}; S.seen.rest = true; save();
+      // Ya tenía cuenta y negocio con ese número: entra directo a su panel.
+      if (res && res.existing) { go('/rest'); toast('Ya tenías cuenta con este número. Entraste a tu negocio.'); return; }
       go('/rest/menu'); toast(shop ? '¡Bienvenido! Ahora marca tu tienda en el mapa.' : '¡Bienvenido! Ahora agrega tus primeros ' + MIN_DISHES + ' platos.');
       if (!logged) setTimeout(function () { A.recoveryNew(); }, 600);
-    }, function (e) { ui.busy = false; ui.regMsg = /kind/.test(String(e && e.message)) ? 'Las tiendas se activan muy pronto. Escríbele a Pido y Ido.' : errTxt(e); render(); });
+    }, function (e) { ui.busy = false; ui.regExists = /exists_wrong_pass/.test(String(e && e.message)); ui.regMsg = /kind/.test(String(e && e.message)) ? 'Las tiendas se activan muy pronto. Escríbele a Pido y Ido.' : errTxt(e); render(); });
   }
   var syncing = null, lastSig = '', seenNew = null;
   // Demo: la misma regla que close_stale() en 015-cierre.sql.
