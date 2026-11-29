@@ -184,6 +184,15 @@
   }
   async function restSignup(phone, pass, data) {
     var r = await rest.auth.signUp({ email: phoneEmail(phone), password: pass });
+    // El número ya tiene cuenta (por ejemplo un registro que quedó a medias): entra con esa clave y sigue.
+    if (r.error && /already|exists|registered/i.test(r.error.message || '')) {
+      var li = await rest.auth.signInWithPassword({ email: phoneEmail(phone), password: pass });
+      if (li.error) throw new Error('exists_wrong_pass');
+      restUid = li.data.user.id;
+      var own = check(await rest.from('restaurants').select('id').eq('owner', restUid).limit(1));
+      if (own && own.length) { myRest = own[0].id; return { existing: own[0].id }; }
+      return createRest(data);
+    }
     check(r);
     if (!r.data.session) throw new Error('confirm_email_on');
     restUid = r.data.user.id;
