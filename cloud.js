@@ -65,7 +65,7 @@
       // 017-lanzamiento.sql: negocio nuevo = en revisión hasta que Pido y Ido lo aprueba. Sin esa columna todo cuenta como aprobado.
       aprobado: r.aprobado !== false,
       rating: r.rating_count ? Number(r.rating_sum) / r.rating_count : 0, count: r.rating_count,
-      lat: r.lat == null ? null : Number(r.lat), lng: r.lng == null ? null : Number(r.lng), radius: r.radius_km == null ? 3 : Number(r.radius_km),
+      town: r.town || 'Villanueva', lat: r.lat == null ? null : Number(r.lat), lng: r.lng == null ? null : Number(r.lng), radius: r.radius_km == null ? 3 : Number(r.radius_km),
       abre: r.abre || null, cierra: r.cierra || null, progOk: Object.prototype.hasOwnProperty.call(r, 'abre'),
       horario: Array.isArray(r.horario) && r.horario.length === 7 ? r.horario : null, horOk: Object.prototype.hasOwnProperty.call(r, 'horario')
     };
@@ -184,6 +184,15 @@
   }
   async function restSignup(phone, pass, data) {
     var r = await rest.auth.signUp({ email: phoneEmail(phone), password: pass });
+    // El número ya tiene cuenta (por ejemplo un registro que quedó a medias): entra con esa clave y sigue.
+    if (r.error && /already|exists|registered/i.test(r.error.message || '')) {
+      var li = await rest.auth.signInWithPassword({ email: phoneEmail(phone), password: pass });
+      if (li.error) throw new Error('exists_wrong_pass');
+      restUid = li.data.user.id;
+      var own = check(await rest.from('restaurants').select('id').eq('owner', restUid).limit(1));
+      if (own && own.length) { myRest = own[0].id; return { existing: own[0].id }; }
+      return createRest(data);
+    }
     check(r);
     if (!r.data.session) throw new Error('confirm_email_on');
     restUid = r.data.user.id;
