@@ -125,6 +125,10 @@
     // Premio "cada 5º pedido" (null si todavía no se pegó supabase/006-clientes-fieles.sql).
     try { var rw = await cust.rpc('my_reward'); if (!rw.error && rw.data) out.reward = rw.data; } catch (e) {}
 
+    // Negocios que guardaron mi perfil de domiciliario (null si todavía no se pegó supabase/022-domiciliario-negocios.sql).
+    out.riderRests = null;
+    if (out.myProfile) try { var rn = await cust.rpc('rider_negocios'); if (!rn.error) out.riderRests = (rn.data || []).map(function (x) { return { restId: x.rest_id, name: x.name, town: x.town || '', since: x.since ? Date.parse(x.since) : null }; }); } catch (e) {}
+
     var pins = {};
     if (mineRows.length) {
       check(await cust.from('order_pins').select('order_id,pin').in('order_id', mineRows.map(function (o) { return o.id; }))).forEach(function (p) { pins[p.order_id] = p.pin; });

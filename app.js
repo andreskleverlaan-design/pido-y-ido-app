@@ -2499,7 +2499,7 @@
         var c = avColor(rd.id), saved = my.indexOf(rd.id) >= 0;
         return '<div class="card" style="margin-bottom:12px"><div class="row"><div class="avatar" style="background:' + c[0] + ';color:' + c[1] + '">' + initials(rd.name) + '</div><div class="grow"><div class="t-h3">' + esc(rd.name) + (rd.id === S.myProfile ? ' <span class="badge orange">Tú</span>' : '') + '</div><div class="small muted">' + esc(rd.vehicle) + ' · ' + esc(rd.barrio) + '</div></div></div>' +
           '<div class="chips mt12" style="gap:6px">' + (rd.hours || []).map(function (hh) { return '<span class="badge grey">' + hh + '</span>'; }).join('') + (rd.docs || []).map(function (d) { return '<span class="badge green">' + ic('check', 12, { sw: 3 }) + ' ' + d + ' subida</span>'; }).join('') + '</div>' +
-          '<div class="row mt12" style="gap:8px"><a class="btn btn-green btn-sm grow" target="_blank" rel="noopener" href="' + waLink(rd.phone, 'Hola ' + first(rd.name) + ', te vi en la bolsa de domiciliarios de Pido y Ido.' + (canSave ? ' Te escribo de ' + r.name + ', ¿tienes tiempo para hacer domicilios?' : '')) + '">' + ic('msg', 18) + ' Escribir por WhatsApp</a>' +
+          '<div class="row mt12" style="gap:8px"><a class="btn btn-green btn-sm grow" target="_blank" rel="noopener" href="' + waLink(rd.phone, canSave ? bolsaTxt(rd, r) : 'Hola ' + first(rd.name) + ', te vi en la bolsa de domiciliarios de Pido y Ido.') + '">' + ic('msg', 18) + ' Escribir por WhatsApp</a>' +
           (canSave ? '<button class="btn btn-sm ' + (saved ? 'btn-soft' : 'btn-outline') + '" data-a="saveRider" data-v="' + rd.id + '" aria-label="Guardar">' + ic(saved ? 'check' : 'bookmark', 18) + (saved ? ' Guardado' : ' Guardar') + '</button>' : '') + '</div></div>';
       }).join('') : '<div class="empty">Nadie con esos filtros todavía.</div>') +
       '</div><div class="note amber">Pido y Ido no revisa documentos ni recomienda a nadie. Revisa tú la licencia y el SOAT antes de trabajar con alguien.</div>';
@@ -2526,8 +2526,38 @@
     } else if (!ONLINE) {
       h += '<div class="empty mt16"><div class="ic">' + ic('msg', 26) + '</div>Todavía no hay pedidos enviados a domiciliarios.<br>Desde el panel del restaurante, marca un pedido como listo y envíaselo a alguien.</div><a class="btn btn-outline btn-block" href="#/rest">Abrir panel del restaurante</a>';
     }
+    h += riderRestsCard(prof);
     h += '<div class="card mt16 row" style="background:var(--green);color:#fff"><div class="grow"><div class="t-h3">' + (prof ? 'Tu perfil está publicado' : '¿Tienes moto o bici?') + '</div><div class="small" style="opacity:.85">' + (prof ? 'Los restaurantes te pueden escribir.' : 'Publica tu perfil gratis en la bolsa.') + '</div></div><a class="btn btn-sm" style="background:#fff;color:var(--green)" href="#/dom/perfil">' + (prof ? 'Ver' : 'Empezar') + '</a></div>';
     return h + '</div>' + tabs('dom', 'msgs');
+  }
+  // Negocios que guardaron mi perfil en «Mis domiciliarios». La app no asigna pedidos: solo te dice quién te tiene en su lista.
+  function riderRestsList() {
+    if (!S.myProfile) return null;
+    if (ONLINE) return S.riderRests;
+    return Object.keys(S.myRiders).filter(function (k) { return (S.myRiders[k] || []).indexOf(S.myProfile) >= 0; }).map(function (k) { var r = R(k); return { restId: k, name: r ? r.name : k, town: r ? r.town : '', since: null }; });
+  }
+  function riderRestsCard(prof) {
+    var l = riderRestsList();
+    if (!prof || !l) return '';
+    return '<div class="card mt16"><div class="row" style="gap:10px;align-items:flex-start"><span class="pi">' + ic('bookmark', 18) + '</span><div class="grow"><div class="t-h3">Negocios que te guardaron' + (l.length ? ' <span class="badge green">' + l.length + '</span>' : '') + '</div><div class="small muted">' + (l.length ? 'Te tienen en su lista de domiciliarios. Cuando tengan un pedido para ti, te escriben por WhatsApp.' : 'Todavía ningún negocio te ha guardado. Cuando uno lo haga, aparece aquí.') + '</div></div></div>' +
+      (l.length ? '<div class="mt8">' + l.map(function (x) {
+        var r = R(x.restId), c = avColor(x.restId);
+        var av = r && r.logo ? '<span class="avatar sm" style="overflow:hidden;padding:0">' + photo(r.logo, '', 'width:100%;height:100%', 80) + '</span>' : '<span class="avatar sm" style="background:' + c[0] + ';color:' + c[1] + '">' + initials(x.name) + '</span>';
+        return '<div class="list-row">' + av + '<div class="grow"><div class="b ellipsis">' + esc(x.name) + '</div><div class="small muted ellipsis">' + (x.since ? 'Te guardó el ' + diaTxt(x.since) : 'Te guardó') + (x.town ? ' · ' + esc(x.town) : '') + '</div></div></div>';
+      }).join('') + '</div>' : '') + '</div>';
+  }
+  // Después de guardar a alguien: el negocio le avisa por WhatsApp (la app no le manda nada sola).
+  // Primer mensaje a alguien de la bolsa (texto elegido por Pido y Ido, 29 nov).
+  function bolsaTxt(rd, r) { return 'Hola ' + first(rd.name) + ', te escribo de ' + (r ? r.name : 'mi negocio') + ', vimos tu solicitud en la bolsa de Pido y Ido para ser parte de nuestro grupo de domiciliarios, ¿estás interesado?'; }
+  function riderSavedSheet(rd) {
+    var r = R(S.restId), name = r ? r.name : 'mi negocio';
+    var txt = rd.board ? bolsaTxt(rd, r) : 'Hola ' + first(rd.name) + ', te guardé como domiciliario de ' + name + ' en Pido y Ido. Cuando tenga un pedido para ti te escribo por aquí, con un enlace para marcar Recogido y Entregado.' +
+      ' Si quieres que más negocios te encuentren, publica tu perfil gratis en la bolsa: ' + location.href.split('#')[0] + '#/dom/perfil';
+    sheet('<div class="center"><span class="pi" style="margin:0 auto;width:52px;height:52px;border-radius:16px">' + ic('check', 26, { sw: 3 }) + '</span>' +
+      '<div class="t-h2 mt12">' + esc(first(rd.name)) + ' está en tu lista</div><div class="small muted mt4">Avísale por WhatsApp para que sepa que ya trabaja contigo.' + (rd.board ? ' También lo ve en la app, en «Negocios que te guardaron».' : '') + '</div></div>' +
+      '<div class="wa-preview mt16">' + esc(txt) + '</div>' +
+      '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" data-a="waGo" href="' + waLink(rd.phone, txt) + '">' + ic('msg', 18) + ' Avisarle por WhatsApp</a>' +
+      '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Ahora no</button>');
   }
   function scrDomPerfil() {
     var prof = S.myProfile && S.riders[S.myProfile];
@@ -3052,6 +3082,7 @@
   }
   var A = {
     closeSheet: function () { sheet(null); },
+    waGo: function (el) { window.open(el.href, '_blank', 'noopener'); sheet(null); },
     cat: function (el) { ui.cat = el.dataset.v || null; if (ui.cat === ui._lastCat) ui.cat = null; ui._lastCat = ui.cat; render(); },
     qset: function (el) { ui.q = el.dataset.v; render(); },
     add: function (el) { addToCart(el.dataset.r, el.dataset.d); },
@@ -3552,12 +3583,22 @@
       if (p.length === 12 && p.indexOf('57') === 0) p = p.slice(2);
       if (!n) { document.getElementById('rErr').textContent = 'Escribe el nombre.'; return; }
       if (p.length !== 10) { document.getElementById('rErr').textContent = 'El WhatsApp debe tener 10 números (ej.: 312 000 0000).'; return; }
+      var tel = function (x) { var d = String(x || '').replace(/\D/g, ''); return d.length === 12 && d.indexOf('57') === 0 ? d.slice(2) : d; };
+      var mine = S.myRiders[S.restId] || [];
+      if (mine.some(function (id) { return S.riders[id] && tel(S.riders[id].phone) === p; })) { document.getElementById('rErr').textContent = 'Ese número ya está en tu lista.'; return; }
       var keep = function (rd) {
         S.riders[rd.id] = rd;
         (S.myRiders[S.restId] = S.myRiders[S.restId] || []).push(rd.id);
-        var rt = parse(); if (rt.parts[1] === 'enviar') ui.choose['r' + rt.parts[2]] = rd.id;
-        save(); sheet(null); render(); toast(n + ' guardado en tu lista');
+        var rt = parse(), enviar = rt.parts[1] === 'enviar'; if (enviar) ui.choose['r' + rt.parts[2]] = rd.id;
+        save(); sheet(null); render(); toast(first(rd.name) + ' guardado en tu lista');
+        if (!enviar) riderSavedSheet(rd);
       };
+      // ¿Ya tiene perfil en la bolsa con ese número? Lo guardo a él (así lo ve en su app) en vez de hacer una copia.
+      var enBolsa = Object.keys(S.riders).map(function (k) { return S.riders[k]; }).filter(function (rd) { return rd.board && tel(rd.phone) === p; })[0];
+      if (enBolsa) {
+        if (!ONLINE) return keep(enBolsa);
+        return CLOUD.linkRider(enBolsa.id).then(function () { keep(enBolsa); }, function (e) { var x = document.getElementById('rErr'); if (x) x.textContent = errTxt(e); });
+      }
       if (!ONLINE) return keep({ id: 'r' + now().toString(36), name: n, phone: p, vehicle: ui.rv || 'Moto', barrio: '' });
       CLOUD.addMyRider({ name: n, phone: p, vehicle: ui.rv || 'Moto' }).then(keep, function (e) { var x = document.getElementById('rErr'); if (x) x.textContent = errTxt(e); });
     },
@@ -3571,6 +3612,7 @@
       if (i >= 0) { l.splice(i, 1); toast('Quitado de tu lista'); } else { l.push(id); toast('Guardado en Mis domiciliarios'); }
       if (ONLINE) push(i >= 0 ? CLOUD.unlinkRider(id, false) : CLOUD.linkRider(id));
       save(); render();
+      if (i < 0 && S.riders[id]) riderSavedSheet(S.riders[id]);
     },
     bf: function (el) { ui.bf[el.dataset.v] = !ui.bf[el.dataset.v]; render(); },
     // rider
@@ -4013,6 +4055,7 @@
     S.riders = d.riders;
     S.myRiders = {}; if (d.myRest) S.myRiders[d.myRest] = d.myRiders;
     S.myProfile = d.myProfile;
+    S.riderRests = d.riderRests || null;
     S.reward = d.reward || null;
     S.custPhone = d.custPhone || '';
     S.hasRecovery = d.hasRecovery;
