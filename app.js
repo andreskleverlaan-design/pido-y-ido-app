@@ -1203,15 +1203,33 @@
   function itemsTxt(o) { if (o.wish) return o.wish === '(Ver la foto)' ? 'Lista en foto' : String(o.wish).replace(/\s*\n+\s*/g, ', ') + (o.wishImg ? ' + foto' : ''); return o.items.map(function (i) { return i.qty + '× ' + i.name; }).join(', '); }
 
   // ---------- Screens: start ----------
+  // "Instálala como app": every phone/browser gets the steps that work there.
+  function installEnv() {
+    var ua = navigator.userAgent || '';
+    var ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var inapp = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|musical_ly|Bytedance|TikTok|Snapchat|Twitter|; wv\)/i.test(ua);
+    return { ios: ios, android: /android/i.test(ua), inapp: inapp, iosSafari: ios && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua),
+      samsung: /SamsungBrowser/i.test(ua), firefox: /Firefox|FxiOS/i.test(ua) };
+  }
   function installCard() {
     var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     if (standalone) return '';
-    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    return '<div class="card mt12"><div class="row top"><div class="icon-btn green">' + ic('install', 20) + '</div><div class="grow"><div class="b">Instálala como app</div>' +
-      (ui.installEvt ? '<div class="small muted mt4">Queda en tu pantalla de inicio, como cualquier app.</div><button class="btn btn-green btn-sm mt8" data-a="install">Instalar Pido y Ido</button>'
-        : ios ? '<div class="small muted mt4">En Safari toca <b>Compartir</b> (el cuadro con la flecha) y luego <b>Agregar a inicio</b>.</div>'
-          : '<div class="small muted mt4">En Chrome abre el menú <b>⋮</b> y toca <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</div>') +
-      '</div></div></div>';
+    var env = installEnv(), body;
+    var installed = false; try { installed = localStorage.getItem('pyi-installed') === '1'; } catch (e) {}
+    if (ui.installEvt) body = '<div class="small muted mt4">Queda en tu pantalla de inicio, como cualquier app.</div><button class="btn btn-green btn-sm mt8" data-a="install">Instalar Pido y Ido</button>';
+    else if (installed && !env.ios) body = '<div class="small muted mt4">Ya la instalaste: búscala en tu pantalla de inicio como <b>Pido y Ido</b>.</div>';
+    else if (env.inapp) body = '<div class="small muted mt4">Estás dentro de WhatsApp, Facebook o Instagram, y ahí no se puede instalar. Ábrela en ' + (env.ios ? '<b>Safari</b>' : '<b>Chrome</b>') + ':</div>' +
+      '<div class="row mt8" style="gap:8px;flex-wrap:wrap">' + (env.android ? '<button class="btn btn-green btn-sm" data-a="installOpen">Abrir en Chrome</button>' : '') +
+      '<button class="btn btn-outline btn-sm" data-a="installCopy">Copiar enlace</button></div>' +
+      (env.ios ? '<div class="xs muted mt8">Copia el enlace, abre Safari y pégalo arriba.</div>' : '<div class="xs muted mt8">O toca los <b>⋮</b> arriba a la derecha y elige <b>Abrir en Chrome</b>.</div>');
+    else if (env.ios) body = '<div class="small muted mt4">' + (env.iosSafari ? '1. Toca <b>Compartir</b> (el cuadro con la flecha ⬆, abajo).'
+        : '1. Toca <b>Compartir</b> (el cuadro con la flecha ⬆, arriba a la derecha, al lado de la dirección). Si no lo ves, toca <b>⋯</b> y luego <b>Compartir</b>.') +
+      '<br>2. Baja y toca <b>Agregar a inicio</b>' + (env.iosSafari ? '' : ' (si no aparece, toca <b>Más</b> o <b>Editar acciones</b>)') + '.<br>3. Toca <b>Agregar</b>.' +
+      (env.iosSafari ? '' : '<div class="xs mt8">¿No sale? Abre pidoyido.co en <b>Safari</b> y hazlo ahí.</div>') + '</div>';
+    else if (env.samsung) body = '<div class="small muted mt4">1. Toca el menú <b>≡</b> (abajo a la derecha).<br>2. Toca <b>Agregar página a</b> y luego <b>Pantalla de inicio</b>.</div>';
+    else if (env.firefox) body = '<div class="small muted mt4">1. Toca el menú <b>⋮</b>.<br>2. Toca <b>Instalar</b> o <b>Agregar a pantalla de inicio</b>.</div>';
+    else body = '<div class="small muted mt4">1. Toca el menú <b>⋮</b> (arriba a la derecha).<br>2. Toca <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.<br>3. Toca <b>Instalar</b>.</div>';
+    return '<div class="card mt12" id="pyi-install"><div class="row top"><div class="icon-btn green">' + ic('install', 20) + '</div><div class="grow"><div class="b">Instálala como app</div>' + body + '</div></div></div>';
   }
   var ROLES = [
     { id: 'cliente', icon: 'bag', title: 'Quiero pedir', sub: 'Comida y tiendas de tu pueblo, a domicilio', cta: 'Empezar a pedir', home: '/inicio' },
@@ -3240,7 +3258,14 @@
       if (f.name && f.name.trim()) toast('¡Bienvenido, ' + f.name.trim() + '! Así se ve tu panel.');
       ui.reg = null; go('/rest?r=llanero');
     },
-    install: function () { if (ui.installEvt) { ui.installEvt.prompt(); ui.installEvt.userChoice.then(function () { ui.installEvt = null; render(); }); } },
+    install: function () {
+      var e = ui.installEvt; if (!e) return render();
+      ui.installEvt = null;
+      try { e.prompt(); } catch (x) { return render(); }
+      e.userChoice.then(function (c) { if (c && c.outcome === 'accepted') { try { localStorage.setItem('pyi-installed', '1'); } catch (x) {} toast('¡Listo! Pido y Ido queda en tu pantalla de inicio.'); } safeRender(); }, function () { safeRender(); });
+    },
+    installOpen: function () { location.href = 'intent://' + location.host + location.pathname + location.search + location.hash + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end'; },
+    installCopy: function () { copyTxt(location.origin + location.pathname, 'Enlace copiado'); },
     // restaurant
     // Menú de la cuenta (botón arriba a la derecha): datos, cambiar de rol y cerrar sesión.
     restAcct: function () {
@@ -4045,7 +4070,8 @@
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { sync(); keepAwake(parse().parts[0] === 'rest' && !!S.restId); } });
     window.addEventListener('online', function () { sync(); });
   }
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ui.installEvt = e; if (parse().parts.length === 0) render(); });
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ui.installEvt = e; try { localStorage.removeItem('pyi-installed'); } catch (x) {} if (document.getElementById('pyi-install')) safeRender(); });
+  window.addEventListener('appinstalled', function () { ui.installEvt = null; try { localStorage.setItem('pyi-installed', '1'); } catch (x) {} if (document.getElementById('pyi-install')) safeRender(); });
   closeStaleLocal();
   setInterval(function () {
     if (closeStaleLocal()) safeRender();
