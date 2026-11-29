@@ -1264,7 +1264,7 @@
     return '<div class="card mt12" id="pyi-install"><div class="row top"><div class="icon-btn green">' + ic('install', 20) + '</div><div class="grow"><div class="b">Instálala como app</div>' + body + '</div></div></div>';
   }
   var ROLES = [
-    { id: 'cliente', icon: 'bag', title: 'Quiero pedir', sub: 'Comida y tiendas de tu pueblo, a domicilio', cta: 'Empezar a pedir', home: '/inicio' },
+    { id: 'cliente', icon: 'bag', title: 'Quiero pedir', sub: 'Comida y tiendas de tu lugar favorito, a domicilio', cta: 'Empezar a pedir', home: '/inicio' },
     { id: 'rest', icon: 'store', title: 'Tengo un negocio', sub: 'Vende a domicilio: restaurante, droguería, tienda…', cta: 'Registrar mi negocio', home: '/rest', first: '/rest/registro' },
     { id: 'rider', icon: 'bike', title: 'Soy domiciliario', sub: 'Encuentra restaurantes que te contraten', cta: 'Crear mi perfil', home: '/dom', first: '/dom/perfil' },
     { id: 'promo', icon: 'gift', title: 'Recomendar y ganar', sub: 'Comparte tu enlace y gana', cta: 'Obtener mi enlace', home: '/promo' }
@@ -1955,10 +1955,12 @@
     if (o.status === 'en_camino' && rd) {
       var c = avColor(rd.id);
       h += '<div class="divider"></div><div class="row"><div class="avatar" style="background:' + c[0] + ';color:' + c[1] + '">' + initials(rd.name) + '</div><div class="grow"><div class="b">' + esc(rd.name) + '</div><div class="small muted">' + (o.pickedAt ? 'Recogió tu pedido a las ' + hora(o.pickedAt) : 'Domiciliario del restaurante · ' + esc((rd.vehicle || 'Moto').toLowerCase())) + '</div></div>' +
-        '<a class="icon-btn green" href="' + waLink(rd.phone, 'Hola ' + first(rd.name) + ', soy ' + S.user.name + ' (pedido #' + o.id + ').') + '" target="_blank" rel="noopener" aria-label="WhatsApp">' + ic('msg', 20) + '</a><a class="icon-btn green" href="tel:' + rd.phone + '" aria-label="Llamar">' + ic('phone', 20) + '</a></div>';
+        '<a class="icon-btn green" href="' + waLink(rd.phone, 'Hola ' + first(rd.name) + ', soy ' + S.user.name + ' (pedido #' + o.id + ').') + '" target="_blank" rel="noopener" aria-label="WhatsApp">' + ic('msg', 20) + '</a><a class="icon-btn green" href="tel:' + rd.phone + '" aria-label="Llamar">' + ic('phone', 20) + '</a><button class="icon-btn" data-a="copyPay" data-v="' + esc(String(rd.phone).replace(/\D/g, '')) + '" aria-label="Copiar número">' + ic('copy', 18) + '</button></div>';
     } else if (o.status === 'en_camino' && o.riderId === 'yo') {
-      h += '<div class="divider"></div><div class="row"><div class="avatar">' + ic('store', 22) + '</div><div class="grow"><div class="b">Lo lleva el restaurante</div><div class="small muted">' + r.name + '</div></div>' + (contactFor(o).phone ? '<a class="icon-btn green" href="tel:' + contactFor(o).phone + '" aria-label="Llamar">' + ic('phone', 20) + '</a>' : '') + '</div>';
+      h += '<div class="divider"></div><div class="row"><div class="avatar">' + ic('store', 22) + '</div><div class="grow"><div class="b">Lo lleva el restaurante</div><div class="small muted">' + r.name + '</div></div>' + (contactFor(o).phone ? '<a class="icon-btn green" href="tel:' + contactFor(o).phone + '" aria-label="Llamar">' + ic('phone', 20) + '</a><button class="icon-btn" data-a="copyPay" data-v="' + esc(String(contactFor(o).phone).replace(/\D/g, '')) + '" aria-label="Copiar número">' + ic('copy', 18) + '</button>' : '') + '</div>';
     }
+    if (o.status === 'preparando' && o.mode === 'dom' && !o.riderId && !(o.scheduledFor && o.scheduledFor - now() > 45 * 60000))
+      h += '<div class="divider"></div><div class="row small" style="gap:10px"><span class="pi">' + ic('bike', 18) + '</span><span class="grow">' + esc(r.short) + ' está preparando tu pedido y elige el domiciliario que te lo lleva. Cuando salga, aquí ves quién es.</span></div>';
     h += '</div>';
     if (o.status !== 'entregado') {
       h += '<div class="pin-box mt12"><div class="b" style="color:var(--soft-t)">' + (o.mode === 'rec' ? 'Dale este código al recoger' : 'Dale este código a ' + (rd ? esc(callName(rd.name)) : 'quien te entregue') + ' al recibir') + '</div>' +
@@ -1973,12 +1975,16 @@
     }
     if (o.pay !== 'ef' && o.status !== 'entregado' && !unpriced(o)) {
       var payApp = o.pay === 'nequi' ? 'Nequi' : 'Daviplata', ct = o.status === 'recibido' ? {} : contactFor(o);
-      h += '<div class="card mt12"><div class="b">Paga con ' + payApp + '</div>' +
+      // Título arriba: «Paga con Nequi», o la confirmación cuando ya pagó.
+      var payT = o.status !== 'recibido' && ct.nequi && o.payOk === true ? '<div class="pay-title ok">' + ic('check', 18, { sw: 3 }) + esc(r.short) + ' confirmó tu pago</div>'
+        : o.status !== 'recibido' && ct.nequi && o.paidClaimAt && o.payOk !== false ? '<div class="pay-title ok">' + ic('check', 18, { sw: 3 }) + 'Le avisamos a ' + esc(r.short) + ' que ya pagaste</div>'
+        : '<div class="pay-title">' + ic('wallet', 18) + 'Paga con ' + payApp + '</div>';
+      h += '<div class="card mt12">' + payT +
         (o.status === 'recibido' ? '<div class="small muted mt4">Cuando ' + esc(r.short) + ' acepte tu pedido, aquí te mostramos el número para transferir.</div>'
           : ct.nequi ? payBox(o, r, ct, payApp) +
-            (o.payOk === true ? '<div class="note green mt12 row" style="gap:8px">' + ic('check', 16, { sw: 3 }) + '<span>' + esc(r.short) + ' confirmó que le llegó tu pago.</span></div>'
+            (o.payOk === true ? '<div class="xs muted mt8">Ya no tienes que hacer nada más con el pago.</div>'
               : o.payOk === false ? '<div class="note amber mt12">' + esc(r.short) + ' todavía no ve tu transferencia. Revisa que salió bien' + (o.paidClaimAt ? '' : ' y toca <b>Ya transferí</b>') + '.' + (o.paidClaimAt ? '' : '<button class="btn btn-green btn-sm btn-block mt8" data-a="markPaid" data-id="' + o.id + '">' + ic('check', 18) + ' Ya transferí</button>') + '</div>'
-              : o.paidClaimAt ? '<div class="note green mt12 row" style="gap:8px">' + ic('check', 16, { sw: 3 }) + '<span>Le avisamos a ' + esc(r.short) + ' que ya pagaste. Lo revisan en su ' + payApp + '.</span></div>'
+              : o.paidClaimAt ? '<div class="xs muted mt8">' + esc(r.short) + ' lo revisa en su ' + payApp + ' y te confirma aquí.</div>'
               : '<button class="btn btn-pay btn-block mt12" data-a="payApp" data-id="' + o.id + '">' + ic('wallet', 18) + ' Pagar con ' + payApp + '</button>' +
                 '<button class="btn btn-green btn-block mt8" data-a="markPaid" data-id="' + o.id + '">' + ic('check', 18) + ' Ya transferí</button>' +
                 '<div class="xs muted mt8 center">Copiamos el número, abrimos ' + payApp + ' y al volver aquí te preguntamos si ya pagaste.</div>')
@@ -2378,7 +2384,8 @@
       var mins = Math.round((now() - o.acceptedAt) / 60000);
       var left = sf ? Math.round((sf - now()) / 60000) : 0;
       return '<div class="order-card' + (sf && left > 45 ? ' later' : '') + '"><div class="ob">' + head + '<div class="xs muted mt4">' + (sf ? (o.mode === 'rec' ? 'Listo para recoger ' : 'Entregar ') + cuandoCo(sf) + (left >= 720 ? '' : left > 0 ? ' · faltan ' + (left >= 60 ? Math.floor(left / 60) + ' h ' + (left % 60) + ' min' : left + ' min') : ' · ¡ya es la hora!') : 'Aceptado ' + ago(o.acceptedAt) + ' · ' + mins + ' de ' + o.etaMin + ' min') + '</div>' + note + riderLine(o) +
-        (o.mode === 'dom' && !o.riderId ? '<div class="row mt12" style="gap:8px"><a class="btn btn-outline btn-sm" style="flex:1" href="#/rest/enviar/' + o.id + '">' + ic('bike', 16) + ' Avisar domiciliario</a><button class="btn btn-green btn-sm" style="flex:1" data-a="ready" data-id="' + o.id + '">' + ic('check', 16) + ' Listo</button></div>'
+        (o.mode === 'dom' && !o.riderId ? '<div class="next-step mt12">' + ic('bike', 18) + '<span><b>Siguiente paso: elige quién lo lleva.</b> Le mandamos el pedido a tu domiciliario por WhatsApp' + (o.pay !== 'ef' && o.payOk !== true ? '. Antes revisa que te llegó el pago.' : '.') + '</span></div>' +
+          '<a class="btn btn-primary btn-sm btn-block mt8" href="#/rest/enviar/' + o.id + '">' + ic('bike', 16) + ' Elegir domiciliario</a><button class="btn btn-ghost btn-xs btn-block mt4" data-a="ready" data-id="' + o.id + '">' + ic('check', 14) + ' Ya está listo (elijo después)</button>'
           : '<button class="btn btn-green btn-sm btn-block mt12" data-a="ready" data-id="' + o.id + '">' + ic('check', 18) + ' Listo' + (o.mode === 'dom' ? (riderOf(o) ? ', avisar a ' + esc(callName(riderOf(o).name)) : ', sale ya') : ' para recoger') + '</button>') + closeBits(o) + '</div></div>';
     }
     if (o.status === 'listo') {
@@ -3286,7 +3293,7 @@
     },
     editAddress: function () {
       sheet('<div class="t-h2">¿Dónde te lo llevamos?</div>' +
-        '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Pueblo</span><span class="b">' + esc(myTown()) + '</span></span><span class="link b">Cambiar</span></button>' +
+        '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(myTown()) + '</span></span><span class="link b">Cambiar</span></button>' +
         '<label class="label mt8" for="addrS">Dirección en ' + esc(myTown()) + '</label><textarea class="input" id="addrS" rows="3" placeholder="Calle, número y barrio">' + esc(S.user.address) + '</textarea><button class="btn btn-primary btn-block mt12" data-a="saveAddrSheet">Guardar dirección</button>');
     },
     saveAddrSheet: function () { var v = document.getElementById('addrS').value.trim(); if (v) { S.user.address = v; save(); } sheet(null); render(); },
