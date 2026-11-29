@@ -1138,6 +1138,7 @@
       var on = t[0] === active;
       var badge = '';
       if (kind === 'cliente' && t[0] === 'pedidos') { var n = S.orders.filter(function (o) { return o.mine && ['recibido', 'preparando', 'listo', 'en_camino'].indexOf(o.status) >= 0; }).length; if (n) badge = '<span class="dot">' + n + '</span>'; }
+      if (kind === 'dom' && t[0] === 'msgs') { var k = riderNewCount(); if (k) badge = '<span class="dot">' + k + '</span>'; }
       if (kind === 'rest' && t[0] === 'pedidos') { var m = S.orders.filter(function (o) { return o.restId === S.restId && o.status === 'recibido'; }).length; if (m) badge = '<span class="dot">' + m + '</span>'; }
       return '<a href="#' + t[3] + '" class="' + (on ? 'on' : '') + '">' + ic(t[1], 24, { fill: false, sw: on ? 2.4 : 2 }) + badge + '<span>' + t[2] + '</span></a>';
     }).join('') + dot + '</nav>';
@@ -2536,14 +2537,18 @@
     if (ONLINE) return S.riderRests;
     return Object.keys(S.myRiders).filter(function (k) { return (S.myRiders[k] || []).indexOf(S.myProfile) >= 0; }).map(function (k) { var r = R(k); return { restId: k, name: r ? r.name : k, town: r ? r.town : '', since: null }; });
   }
+  function riderNewCount() { var l = riderRestsList() || [], seen = S.riderSeen || []; return l.filter(function (x) { return seen.indexOf(x.restId) < 0; }).length; }
   function riderRestsCard(prof) {
     var l = riderRestsList();
     if (!prof || !l) return '';
+    var seen = S.riderSeen || [];
+    // Visto: después de mostrar la lista (con «Nuevo» y el número en la pestaña) se apaga el aviso en la próxima vista.
+    if (l.some(function (x) { return seen.indexOf(x.restId) < 0; })) setTimeout(function () { S.riderSeen = l.map(function (x) { return x.restId; }); save(); }, 0);
     return '<div class="card mt16"><div class="row" style="gap:10px;align-items:flex-start"><span class="pi">' + ic('bookmark', 18) + '</span><div class="grow"><div class="t-h3">Negocios que te guardaron' + (l.length ? ' <span class="badge green">' + l.length + '</span>' : '') + '</div><div class="small muted">' + (l.length ? 'Te tienen en su lista de domiciliarios. Cuando tengan un pedido para ti, te escriben por WhatsApp.' : 'Todavía ningún negocio te ha guardado. Cuando uno lo haga, aparece aquí.') + '</div></div></div>' +
       (l.length ? '<div class="mt8">' + l.map(function (x) {
         var r = R(x.restId), c = avColor(x.restId);
         var av = r && r.logo ? '<span class="avatar sm" style="overflow:hidden;padding:0">' + photo(r.logo, '', 'width:100%;height:100%', 80) + '</span>' : '<span class="avatar sm" style="background:' + c[0] + ';color:' + c[1] + '">' + initials(x.name) + '</span>';
-        return '<div class="list-row">' + av + '<div class="grow"><div class="b ellipsis">' + esc(x.name) + '</div><div class="small muted ellipsis">' + (x.since ? 'Te guardó el ' + diaTxt(x.since) : 'Te guardó') + (x.town ? ' · ' + esc(x.town) : '') + '</div></div></div>';
+        return '<div class="list-row">' + av + '<div class="grow"><div class="b ellipsis">' + esc(x.name) + (seen.indexOf(x.restId) < 0 ? ' <span class="badge orange">Nuevo</span>' : '') + '</div><div class="small muted ellipsis">' + (x.since ? 'Te guardó el ' + diaTxt(x.since) : 'Te guardó') + (x.town ? ' · ' + esc(x.town) : '') + '</div></div></div>';
       }).join('') + '</div>' : '') + '</div>';
   }
   // Después de guardar a alguien: el negocio le avisa por WhatsApp (la app no le manda nada sola).
@@ -4002,10 +4007,10 @@
     return ch;
   }
   // Aviso del sistema (también con la app en segundo plano, mientras siga abierta).
-  function notifyNew(text) {
+  function notifyNew(text, body) {
     try {
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
-      var opt = { body: 'Ábrelo en Pido y Ido para aceptarlo.', icon: ((document.querySelector('link[sizes="192x192"]') || {}).href || ''), tag: 'pyi-nuevo', renotify: true, vibrate: [300, 150, 300] };
+      var opt = { body: body || 'Ábrelo en Pido y Ido para aceptarlo.', icon: ((document.querySelector('link[sizes="192x192"]') || {}).href || ''), tag: 'pyi-nuevo', renotify: true, vibrate: [300, 150, 300] };
       var plain = function () { try { new Notification(text, opt); } catch (e) {} };
       if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (reg) { if (reg) reg.showNotification(text, opt); else plain(); }, plain);
       else plain();
@@ -4056,7 +4061,13 @@
     S.riders = d.riders;
     S.myRiders = {}; if (d.myRest) S.myRiders[d.myRest] = d.myRiders;
     S.myProfile = d.myProfile;
+    // Un negocio nuevo me guardó: aviso (notificación del celular + mensaje en pantalla).
+    var prevR = S.riderRests;
     S.riderRests = d.riderRests || null;
+    if (prevR && S.riderRests) {
+      var nuevosR = S.riderRests.filter(function (x) { return !prevR.some(function (y) { return y.restId === x.restId; }); });
+      if (nuevosR.length) { var tr = nuevosR[0].name + ' te guardó como domiciliario'; toast(tr); notifyNew(tr, 'Te escriben por WhatsApp cuando tengan un pedido para ti.'); }
+    }
     S.reward = d.reward || null;
     S.custPhone = d.custPhone || '';
     S.hasRecovery = d.hasRecovery;
