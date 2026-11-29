@@ -2720,7 +2720,7 @@
       // cover photo, as customers see it
       '<div class="cover mt16">' + cover(f, '', 'position:absolute;inset:0;width:100%;height:100%', 900) + '<div class="cover-fade"></div>' +
       '<div class="cover-txt"><div class="xs" style="opacity:.85">Así te ven los clientes</div><div class="t-h2" style="color:#fff">' + esc(f.name || r.name) + '</div></div></div>' +
-      '<div class="label mt12">Foto de portada' + (shop ? ' <span class="muted" style="font-weight:500">(opcional: tu local o tus productos)</span>' : '') + '</div>' + photoPick(f.img, 'rmImg', 'rest', shop) + '<div class="xs muted mt4">La foto grande arriba de tu página. Mejor una foto real de tu comida o de tu local.</div>' +
+      '<div class="label mt12">Foto de portada' + (shop ? ' <span class="muted" style="font-weight:500">(opcional: tu local o tus productos)</span>' : '') + '</div>' + photoPick(f.img, 'rmImg', 'rest', true) + (f.img && PHOTOS.some(function (p) { return p[1] === f.img; }) ? '<button class="btn btn-ghost btn-sm mt8" data-a="rmImg" data-v="">' + ic('x', 14) + 'Quitar la foto de ejemplo</button>' : '') + '<div class="xs muted mt4">La foto grande arriba de tu página. Sube una foto real de tu comida o de tu local. Sin foto mostramos tu logo o un dibujo de tu tipo de negocio.</div>' +
       '<div class="logo-up mt16"><label class="logo-circle">' + (f.logo ? photo(f.logo, '', 'width:100%;height:100%', 200) : ic(ui.upBusy === 'logo' ? 'refresh' : 'camera', 22)) + '<input type="file" accept="image/*" data-file="logoImg"></label>' +
         '<div class="grow"><div class="b">Logo</div><div class="xs muted">Sale redondo al lado de tu nombre. Cuadrado, con fondo claro.</div>' +
         '<div class="row mt8" style="gap:8px"><label class="btn btn-soft btn-sm" style="position:relative;overflow:hidden">' + ic('camera', 15) + (f.logo ? ' Cambiar logo' : ' Subir logo') + '<input type="file" accept="image/*" data-file="logoImg" style="position:absolute;inset:0;opacity:0"></label>' +
@@ -3858,7 +3858,7 @@
     var name = f.name.trim();
     var slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) + '-' + Math.random().toString(36).slice(2, 6);
     var shop = isShop(f);
-    var data = { id: slug, name: name, short: shortName(name), sub: '', img: shop ? '' : IMG.asado, cats: shop ? [] : (f.cats || []).slice(), address: f.addr.trim(), phone: ph, nequi: ph ? phoneFmt(ph) : '', dishes: [], open: false };
+    var data = { id: slug, name: name, short: shortName(name), sub: '', img: '', cats: shop ? [] : (f.cats || []).slice(), address: f.addr.trim(), phone: ph, nequi: ph ? phoneFmt(ph) : '', dishes: [], open: false };
     var tw = String(f.town || '').replace(/\s+/g, ' ').trim(), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase(); })[0];
     data.town = known || tw.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
     if ((f.kind || 'restaurante') !== 'restaurante') data.kind = f.kind;
