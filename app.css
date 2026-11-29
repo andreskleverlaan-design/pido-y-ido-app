@@ -711,3 +711,4 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .pay-title.ok{color:var(--green)}
 .next-step{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#FFF1EA;color:#7A2F0E;font-size:13px;line-height:1.4}
 .next-step svg{flex:none;margin-top:1px;color:var(--orange)}
+.wa-preview{background:#E7F7DC;border-radius:14px 14px 14px 4px;padding:12px 14px;font-size:14px;line-height:1.45;color:#1b2a1f;text-align:left}
