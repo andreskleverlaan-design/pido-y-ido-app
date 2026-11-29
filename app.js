@@ -1222,8 +1222,10 @@
       '<div class="row mt8" style="gap:8px;flex-wrap:wrap">' + (env.android ? '<button class="btn btn-green btn-sm" data-a="installOpen">Abrir en Chrome</button>' : '') +
       '<button class="btn btn-outline btn-sm" data-a="installCopy">Copiar enlace</button></div>' +
       (env.ios ? '<div class="xs muted mt8">Copia el enlace, abre Safari y pégalo arriba.</div>' : '<div class="xs muted mt8">O toca los <b>⋮</b> arriba a la derecha y elige <b>Abrir en Chrome</b>.</div>');
-    else if (env.ios) body = '<div class="small muted mt4">' + (env.iosSafari ? '1. Toca <b>Compartir</b> (el cuadro con la flecha ⬆, abajo).' : '1. Toca <b>Compartir</b> (el cuadro con la flecha ⬆, arriba a la derecha). Si no aparece, abre esta página en Safari.') +
-      '<br>2. Baja y toca <b>Agregar a inicio</b>.<br>3. Toca <b>Agregar</b>.</div>';
+    else if (env.ios) body = '<div class="small muted mt4">' + (env.iosSafari ? '1. Toca <b>Compartir</b> (el cuadro con la flecha ⬆, abajo).'
+        : '1. Toca <b>Compartir</b> (el cuadro con la flecha ⬆, arriba a la derecha, al lado de la dirección). Si no lo ves, toca <b>⋯</b> y luego <b>Compartir</b>.') +
+      '<br>2. Baja y toca <b>Agregar a inicio</b>' + (env.iosSafari ? '' : ' (si no aparece, toca <b>Más</b> o <b>Editar acciones</b>)') + '.<br>3. Toca <b>Agregar</b>.' +
+      (env.iosSafari ? '' : '<div class="xs mt8">¿No sale? Abre pidoyido.co en <b>Safari</b> y hazlo ahí.</div>') + '</div>';
     else if (env.samsung) body = '<div class="small muted mt4">1. Toca el menú <b>≡</b> (abajo a la derecha).<br>2. Toca <b>Agregar página a</b> y luego <b>Pantalla de inicio</b>.</div>';
     else if (env.firefox) body = '<div class="small muted mt4">1. Toca el menú <b>⋮</b>.<br>2. Toca <b>Instalar</b> o <b>Agregar a pantalla de inicio</b>.</div>';
     else body = '<div class="small muted mt4">1. Toca el menú <b>⋮</b> (arriba a la derecha).<br>2. Toca <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.<br>3. Toca <b>Instalar</b>.</div>';
