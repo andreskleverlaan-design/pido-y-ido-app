@@ -698,3 +698,5 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .bh-name{position:relative;margin-top:16px;font-family:var(--head);font-weight:700;font-size:44px;line-height:1;letter-spacing:-1.4px;color:#fff}
 .bh-name span{color:#FF6B2C}
 .bh-tag{position:relative;margin-top:10px;font-size:17px;font-weight:500;color:#F3D9C6;letter-spacing:.1px}
+.map-confirm{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#FFF1EA;color:#9A3B12;font-size:13px;font-weight:500;line-height:1.35}
+.map-confirm svg{flex:none;margin-top:1px}
