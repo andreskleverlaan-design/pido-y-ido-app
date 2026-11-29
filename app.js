@@ -1277,7 +1277,7 @@
     // Portada de marca: logo grande y el nombre, sin foto.
     return '<div class="welcome"><div class="welcome-hero brand-hero"><span class="bh-dot d1"></span><span class="bh-dot d2"></span>' +
       '<div class="bh-mark">' + logo(76, 'white') + '</div>' +
-      '<div class="bh-name">Pido <span>y</span> Ido</div><div class="bh-tag">Si lo quieres, lo tienes</div></div>' +
+      '<div class="bh-name">Pido <span>y</span> Ido</div><div class="bh-tag">¡Si lo quieres, lo tienes!</div></div>' +
       '<div class="welcome-pick">Elige una opción para empezar</div>' +
       '<div class="welcome-roles">' + ROLES.map(function (r) {
         var on = r.id === sel;
@@ -4182,7 +4182,7 @@
     if ((!h || h === '/') && S.role) location.replace('#' + roleById(S.role).home);
     var sp = document.createElement('div');
     sp.className = 'splash';
-    sp.innerHTML = '<div class="splash-mid">' + logo(104, 'white') + '<span>Pido y Ido</span></div><span class="splash-foot">SI LO QUIERES, LO TIENES</span>';
+    sp.innerHTML = '<div class="splash-mid">' + logo(104, 'white') + '<span>Pido y Ido</span></div><span class="splash-foot">¡SI LO QUIERES, LO TIENES!</span>';
     document.body.appendChild(sp);
     setTimeout(function () { sp.classList.add('out'); setTimeout(function () { sp.remove(); }, 400); }, 1500);
   })();
