@@ -2397,7 +2397,7 @@
     }
     if (o.status === 'en_camino') {
       var rd = riderOf(o);
-      return '<div class="order-card"><div class="ob">' + head + '<div class="small mt8">' + ic('bike', 14) + ' ' + (rd ? esc(rd.name) + (o.pickedAt ? ' · lo recogió a las ' + hora(o.pickedAt) : ' · enviado ' + ago(o.sentAt) + ', aún no marca recogido') : 'Lo lleva alguien del restaurante') + '</div>' + cust +
+      return '<div class="order-card"><div class="ob">' + head + '<div class="small mt8">' + ic('bike', 14) + ' ' + (rd ? esc(rd.name) + (o.pickedAt ? ' · lo recogió a las ' + hora(o.pickedAt) : riderAns(o) === 'si' ? riderAnsTxt(o) + ', aún no marca recogido' : riderAns(o) === 'no' ? riderAnsTxt(o) : ' · enviado ' + ago(o.sentAt) + (ONLINE ? ', aún no responde' : ', aún no marca recogido')) : 'Lo lleva alguien del restaurante') + '</div>' + (rd ? riderOtro(o) : '') + cust +
         '<div class="row mt12" style="gap:8px">' + (rd ? (ONLINE ? '<a class="btn btn-outline btn-sm" style="flex:1" target="_blank" rel="noopener" href="' + waLink(rd.phone, riderMsg(o)) + '">Reenviar</a>' : '<a class="btn btn-outline btn-sm" style="flex:1" href="#/wa/' + o.id + '">Ver chat</a>') : '') + '<button class="btn btn-green btn-sm" style="flex:1" data-a="pinAsk" data-id="' + o.id + '">Confirmar entrega</button></div>' + closeBits(o) + '</div></div>';
     }
     return '<div class="order-card" style="opacity:' + (o.status === 'entregado' ? 1 : .6) + '"><div class="ob">' + head + (o.status === 'entregado' && o.deliveredAt ? '<div class="xs muted mt4">' + ic('check', 12, { sw: 3 }) + ' Entregado a las ' + hora(o.deliveredAt) + (porTxt(o) ? ' · ' + porTxt(o) : '') + '</div>' : '') + ((o.status === 'no_entregado' || o.status === 'sin_respuesta') && o.rejectReason ? '<div class="xs muted mt4">' + esc(o.rejectReason) + '</div>' : '') + restIssue(o) + (o.rating ? '<div class="small mt4"><span style="color:var(--orange)">' + '★★★★★'.slice(0, o.rating) + '</span> ' + esc((o.tags || []).join(', ')) + '</div>' : '') + '</div></div>';
@@ -2445,12 +2445,16 @@
     return out;
   }
   // Quién lo lleva y a qué hora lo recoge (cuando se avisó mientras se cocinaba).
+  // Respuesta del domiciliario elegido ahora («Acepto» / «No puedo», 023-acepto.sql). '' = aún no responde.
+  function riderAns(o) { return o && o.riderOk && o.riderOkRider === o.riderId && !o.pickedAt ? o.riderOk : ''; }
+  function riderAnsTxt(o) { var a = riderAns(o); return a === 'si' ? ' · <span style="color:var(--green);font-weight:700">aceptó</span>' : a === 'no' ? ' · <span style="color:#A1291B;font-weight:700">no puede</span>' : ''; }
+  function riderOtro(o) { return riderAns(o) === 'no' ? '<a class="btn btn-primary btn-sm btn-block mt8" href="#/rest/enviar/' + o.id + '">' + ic('bike', 16) + ' Elegir otro domiciliario</a>' : ''; }
   function riderLine(o) {
     if (o.mode !== 'dom' || !o.riderId) return '';
     var rd = riderOf(o);
     if (!rd) return '<div class="small mt8">' + ic('store', 14) + ' Lo lleva alguien del restaurante' + (o.readyAt ? ' · sale ' + aLasCo(o.readyAt) : '') + '</div>';
-    return '<div class="small mt8 row" style="gap:6px">' + ic('bike', 14) + '<span class="grow"><b>' + esc(rd.name) + '</b>' + (o.pickedAt ? ' · lo recogió a las ' + hora(o.pickedAt) : o.readyAt ? ' · recoge ' + aLasCo(o.readyAt) : '') + '</span>' +
-      (o.status === 'preparando' && ONLINE ? '<a class="link xs" target="_blank" rel="noopener" href="' + waLink(rd.phone, riderMsg(o)) + '">Reenviar</a>' : '') + '</div>';
+    return '<div class="small mt8 row" style="gap:6px">' + ic('bike', 14) + '<span class="grow"><b>' + esc(rd.name) + '</b>' + riderAnsTxt(o) + (o.pickedAt ? ' · lo recogió a las ' + hora(o.pickedAt) : o.readyAt ? ' · recoge ' + aLasCo(o.readyAt) : '') + '</span>' +
+      (o.status === 'preparando' && ONLINE ? '<a class="link xs" target="_blank" rel="noopener" href="' + waLink(rd.phone, riderMsg(o)) + '">Reenviar</a>' : '') + '</div>' + riderOtro(o);
   }
   function riderMsg(o) {
     var r = R(o.restId);
@@ -2463,7 +2467,7 @@
       (o.geo ? 'Mapa: ' + mapsLink(o.geo) + '\n' : '') +
       'Cliente: ' + o.customer.name + ' · ' + phoneFmt(o.customer.phone) + '\n' +
       cash + '\n' +
-      (ONLINE ? 'Tu enlace: toca *Ya lo recogí* al salir y *Entregado* con el código de 4 números del cliente: ' + location.href.split('#')[0] + '#/entrega/' + o.dbId + (o.riderKey ? '-' + o.riderKey : '')
+      (ONLINE ? 'Tu enlace: toca *Acepto* (o *No puedo*), después *Ya lo recogí* al salir y *Entregado* con el código de 4 números del cliente: ' + location.href.split('#')[0] + '#/entrega/' + o.dbId + (o.riderKey ? '-' + o.riderKey : '')
         : 'Responde *RECOGIDO* al salir. Al entregar, pide el código de 4 números y responde: ENTREGADO + código');
   }
   function scrMisRiders() {
@@ -2871,6 +2875,14 @@
     }
     if (['preparando', 'listo', 'en_camino'].indexOf(i.status) < 0) return h + '<div class="note amber mt12">Este pedido ya no está activo (' + esc(STATUS_TXT[i.status] || i.status) + ').</div></div></div>';
     var picked = i.picked_at ? new Date(i.picked_at).getTime() : 0;
+    // ¿Puedes llevarlo? Solo cuando la base ya tiene 023-acepto.sql (rider_ok viene en la respuesta).
+    if (!picked && 'rider_ok' in i) {
+      if (i.rider_ok === 'no') return h + '<div class="card mt12 center"><div class="t-h3">Le avisamos a ' + esc(i.rest) + ' que no puedes</div><div class="small muted mt4">Van a buscar a otra persona. Gracias por responder.</div>' +
+        '<button class="btn btn-outline btn-block mt16" data-a="entregaAns" data-v="1"' + (ui.busy ? ' disabled' : '') + '>Me equivoqué, sí puedo</button></div><div class="err-msg center">' + esc(e.msg || '') + '</div></div></div>';
+      if (i.rider_ok !== 'si') h += '<div class="card mt12"><div class="t-h3">¿Puedes llevar este pedido?</div><div class="small muted mt4">' + esc(i.rest) + ' te lo pidió a ti. Responde para que sepan si vienes.</div>' +
+        '<div class="row mt12" style="gap:8px"><button class="btn btn-green grow" data-a="entregaAns" data-v="1"' + (ui.busy ? ' disabled' : '') + '>' + ic('check', 18) + ' Acepto</button><button class="btn btn-outline grow" data-a="entregaAns" data-v="0"' + (ui.busy ? ' disabled' : '') + '>No puedo</button></div></div>';
+      else h += '<div class="note green mt12">' + ic('check', 16, { sw: 3 }) + ' Aceptaste. ' + esc(i.rest) + ' ya lo sabe.</div>';
+    }
     if (!picked && i.ready_at) {
       var rt = new Date(i.ready_at).getTime();
       h += '<div class="prog-box mt12">' + ic('clock', 20, { sw: 2.2 }) + '<div class="grow"><div class="b">Recoger ' + aLasCo(rt) + '</div><div class="xs">' + (i.status === 'preparando' ? 'Lo están preparando. Llega a esa hora para que no se enfríe.' : '¡Ya está listo! Pasa por él.') + '</div></div></div>';
@@ -3792,6 +3804,17 @@
         render();
       }, function (err) { ui.busy = false; e.msg = errTxt(err); render(); });
     },
+    entregaAns: function (el) {
+      var e = ui.ent, ok = el.dataset.v === '1';
+      if (!e || ui.busy) return;
+      ui.busy = true; render();
+      CLOUD.riderAnswer(e.id, e.key, ok).then(function (res) {
+        ui.busy = false;
+        if (res === 'ok' && e.info) { e.info.rider_ok = ok ? 'si' : 'no'; e.msg = ''; toast(ok ? 'Listo, el restaurante ya sabe que vas' : 'Gracias, le avisamos al restaurante'); }
+        else e.msg = PIN_TXT[res] || 'No se pudo guardar.';
+        render();
+      }, function (err) { ui.busy = false; e.msg = errTxt(err); render(); });
+    },
     entregaPick: function () {
       var e = ui.ent;
       if (!e || ui.busy) return;
@@ -4081,6 +4104,13 @@
       if (nuevos.length) { var nt = nuevos.length > 1 ? nuevos.length + ' pedidos nuevos' : '¡Pedido nuevo #' + nuevos[0] + '!'; beep(); toast(nt); notifyNew(nt); }
     }
     seenNew = d.myRest ? fresh : null;
+    // Un domiciliario respondió «No puedo»: aviso una vez por pedido.
+    if (d.myRest) d.orders.forEach(function (o) {
+      if (o.restId !== d.myRest || riderAns(o) !== 'no') return;
+      var k = o.id + ':' + o.riderId; S.noSeen = S.noSeen || [];
+      if (S.noSeen.indexOf(k) >= 0) return; S.noSeen.push(k); save();
+      var rd = riderOf(o), nt = (rd ? first(rd.name) : 'El domiciliario') + ' no puede llevar el #' + o.id; beep(); toast(nt); notifyNew(nt, 'Elige otro domiciliario en Pido y Ido.');
+    });
     document.title = fresh.length ? '(' + fresh.length + ') Pido y Ido' : 'Pido y Ido';
   }
   function sync(force) {
