@@ -78,7 +78,7 @@
       discount: o.discount || 0, paidClaimAt: ms(o.paid_claim_at),
       geo: o.geo, ref: o.ref_slug ? { slug: o.ref_slug } : null, rating: o.rating, tags: o.tags || [], wish: o.wish || '', wishImg: o.wish_img || '',
       scheduledFor: ms(o.scheduled_for), createdAt: ms(o.created_at), acceptedAt: ms(o.accepted_at), sentAt: ms(o.sent_at), deliveredAt: ms(o.delivered_at),
-      riderKey: o.rider_key || '', pickedAt: ms(o.picked_at), deliveredBy: o.delivered_by || '',
+      riderKey: o.rider_key || '', pickedAt: ms(o.picked_at), riderOk: o.rider_ok || '', riderOkRider: o.rider_ok_rider || '', riderOkAt: ms(o.rider_ok_at), deliveredBy: o.delivered_by || '',
       phoneOk: !!o.phone_ok, readyAt: ms(o.ready_at), payOk: o.pay_ok == null ? null : !!o.pay_ok, flags: 0,
       issue: o.issue || '', issueNote: o.issue_note || '', issueAt: ms(o.issue_at), issueDoneAt: ms(o.issue_done_at)
     };
@@ -175,6 +175,8 @@
   }
   // Enlace del domiciliario: #/entrega/<id>-<clave> (014-entrega.sql).
   async function orderForRider(dbId, key) { await ensureCust(); return check(await cust.rpc('order_for_rider', { p_id: dbId, p_key: key || '' })); }
+  // «Acepto» / «No puedo» (023-acepto.sql).
+  async function riderAnswer(dbId, key, ok) { await ensureCust(); return check(await cust.rpc('rider_answer', { p_id: dbId, p_key: key || '', p_ok: !!ok })); }
   async function riderPicked(dbId, key) { await ensureCust(); return check(await cust.rpc('rider_picked', { p_id: dbId, p_key: key || '' })); }
   // El cliente confirma "Ya lo recibí".
   // "¿Algo salió mal?" (016-reclamo.sql).
@@ -317,7 +319,7 @@
 
   window.PYI_CLOUD = {
     fetchAll: fetchAll, placeOrder: placeOrder, orderContact: orderContact, markPaid: markPaid, cancelOrder: cancelOrder, rateOrder: rateOrder,
-    deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, confirmReceived: confirmReceived,
+    deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
     restLogin: restLogin, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone,
     addMyRider: addMyRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
     saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, suggestBiz: suggestBiz, bizExtra: bizExtra,
