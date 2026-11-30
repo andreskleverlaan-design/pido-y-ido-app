@@ -2732,6 +2732,7 @@
     autoSave.t = setTimeout(function () {
       if (!/^#\/rest\/menu/.test(location.hash) || !ui.rm || ui.busy || !R(S.restId) || ui.rm.id !== S.restId) return;
       if (rmDirty(R(S.restId), ui.rm)) rmSaveDo(null, true);
+      else { var sb = document.getElementById('saveBar'); if (sb) sb.innerHTML = saveBtn(false); }
     }, AUTO_MS);
   }
   function rmDirty(r, f) { return RM_KEYS.some(function (k) { return rmVal(f, k) !== rmVal(r, k); }); }
@@ -4127,7 +4128,8 @@
       S.cart.wish = t.value; save();
       var cb = document.getElementById('cbar'); if (cb) cb.innerHTML = cartBar(false);
     }
-    if (t.dataset.dirty) { var sb = document.getElementById('saveBar'); if (sb && !sb.querySelector('[data-a="rmSave"].btn-green')) sb.innerHTML = saveBtn(true); autoSave(); }
+    // Solo cuenta como cambio si el valor de verdad es distinto de lo guardado (escribir y borrar = sin cambios).
+    if (t.dataset.dirty) { var sb = document.getElementById('saveBar'), rd0 = R(S.restId), dz = !!(ui.rm && rd0 && rmDirty(rd0, ui.rm)); if (sb && !ui.busy) sb.innerHTML = saveBtn(dz); if (dz) autoSave(); else clearTimeout(autoSave.t); }
     if (t.dataset.live === 'q') { ui.q = t.value; var res = document.getElementById('results'); if (res) res.innerHTML = searchResults(); }
   });
   document.addEventListener('change', function (ev) {
