@@ -3009,6 +3009,7 @@
         if (p[1] === 'mes') return scrRestMes(rt.query);
         if (p[1] === 'domiciliarios') return scrMisRiders();
         if (p[1] === 'bolsa') { try { history.replaceState(null, '', '#/rest/domiciliarios'); } catch (e) {} setTimeout(function () { A.toBolsa(); }, 60); return scrMisRiders(); }
+        if (p[1] === 'qr') return scrRestQr();
         if (p[1] === 'facturacion') return scrRestFact(rt.query);
         return scrRest(rt.query);
       case 'dom': return p[1] === 'perfil' ? scrDomPerfil() : scrDom();
@@ -3037,6 +3038,7 @@
     if (ONLINE) keepAwake(rt.parts[0] === 'rest' && !!S.restId);
     if (document.getElementById('secTabs')) { secMark.last = -1; window.dispatchEvent(new Event('scroll')); }
     if (rt.parts[0] === 'promo' && !rt.parts[1]) drawQR();
+    if (rt.parts[0] === 'rest' && rt.parts[1] === 'qr') drawRestQR();
     if (rt.parts[0] === 'wa') { setTimeout(function () { window.scrollTo(0, document.body.scrollHeight); }, 30); }
     if (rt.parts[0] === 'buscar' && !same) { var q = document.getElementById('q'); if (q && !('ontouchstart' in window)) q.focus(); }
     if (same && active) { var el = document.getElementById(active); if (el && el.tagName === 'INPUT' && el.type !== 'file') { el.focus(); try { var v = el.value.length; el.setSelectionRange(v, v); } catch (e) {} } }
@@ -3080,6 +3082,133 @@
       var a = document.createElement('a'); a.download = 'qr-' + pr.id + '.png'; a.href = c.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove();
       toast('QR descargado');
     }
+  }
+
+  // ---------- Mi código QR (restaurante) ----------
+  // Cada negocio tiene su propio QR que abre directo su menú (#/r/<id>). src= dice de qué material vino el pedido.
+  function restLink(r, src) { return location.origin + location.pathname + '#/r/' + r.id + (src ? '?src=' + src : ''); }
+  var RQ_KINDS = {
+    mesa: { t: 'Habladero para las mesas', s: 'Tamaño A6 (10,5 × 14,8 cm). Para un portahabladores de acrílico.', icon: 'store' },
+    pedido: { t: 'Tarjeta para cada pedido', s: '10,5 × 7,4 cm. Métala en la bolsa de cada domicilio que ya hace.', icon: 'receipt' },
+    sticker: { t: 'Sticker redondo', s: '8 cm. Para la puerta, la caja o la bolsa.', icon: 'qr' }
+  };
+  function scrRestQr() {
+    var r = R(S.restId);
+    var link = restLink(r), pretty = link.replace(/^https?:\/\//, '');
+    return '<div class="screen">' + topbar('Mi código QR', '/rest', esc(r.name)) +
+      '<div class="muted">Quien escanee este código llega directo a ' + (isShop(r) ? 'su tienda' : 'su menú') + ' en Pido y Ido. Es solo suyo.</div>' +
+      '<div class="qr-card mt16"><div class="qr-wrap"><canvas id="rqr" width="210" height="210"></canvas><div class="qr-logo">' + logo(40, 'icon') + '</div></div><div class="t-h3 mt12">' + esc(r.name) + '</div>' +
+      '<div class="linkbox"><span>' + esc(pretty) + '</span><button class="btn btn-soft btn-sm" style="height:38px" data-a="rqCopy">' + ic('copy', 16) + ' Copiar</button></div>' +
+      '<a class="small muted" href="' + esc('#/r/' + r.id) + '" style="text-decoration:underline">Ver cómo lo ven sus clientes</a></div>' +
+      '<div class="t-h3 mt24">¿Se le acabó el material?</div><div class="small muted mt4">Pido y Ido le entrega su material impreso. Si necesita más, descárguelo aquí y llévelo a cualquier papelería para imprimirlo en el tamaño indicado.</div>' +
+      Object.keys(RQ_KINDS).map(function (k) {
+        var d = RQ_KINDS[k];
+        return '<button class="card flat row mt8" style="gap:12px;width:100%;text-align:left;padding:14px" data-a="rqDl" data-v="' + k + '"><span class="pi">' + ic(d.icon, 20) + '</span><span class="grow"><span class="b" style="display:block">' + d.t + '</span><span class="small muted">' + d.s + '</span></span>' + ic('download', 20) + '</button>';
+      }).join('') +
+      '<a class="btn btn-primary btn-block mt20" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('Ya nos puede pedir a domicilio por Pido y Ido 🛵 ' + r.name + ': ' + restLink(r, 'wa')) + '">' + ic('share', 20) + ' Compartir por WhatsApp</a>' +
+      '<div class="xs muted mt8" style="text-align:center">Para sus estados de WhatsApp, su Facebook y sus clientes.</div></div>';
+  }
+  function drawRestQR() {
+    var c = document.getElementById('rqr'); if (!c || typeof qrcode === 'undefined') return;
+    var q = makeQR(restLink(R(S.restId))), n = q.getModuleCount(), scale = 4, size = n * scale;
+    c.width = size; c.height = size;
+    var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, size, size); x.fillStyle = '#1F4D3A';
+    for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) if (q.isDark(i, j)) x.fillRect(j * scale, i * scale, scale, scale);
+  }
+  // Dibuja la pieza para imprimir (300 dpi) y la entrega como imagen.
+  function rqMake(kind) {
+    var r = R(S.restId), G = '#1F4D3A', O = '#FF6B2C', BG = '#FAF8F5';
+    var M = { mesa: [1240, 1748], pedido: [1240, 874], sticker: [945, 945] }[kind];
+    var W = M[0], H = M[1], c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d');
+    function rr(px, py, w, h, rad) { x.beginPath(); x.moveTo(px + rad, py); x.arcTo(px + w, py, px + w, py + h, rad); x.arcTo(px + w, py + h, px, py + h, rad); x.arcTo(px, py + h, px, py, rad); x.arcTo(px, py, px + w, py, rad); x.closePath(); }
+    function qr(text, px, py, size, col) {
+      var q = makeQR(text), n = q.getModuleCount(), cell = Math.floor(size / n), off = Math.floor((size - cell * n) / 2);
+      x.fillStyle = '#fff'; x.fillRect(px, py, size, size); x.fillStyle = col || G;
+      for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) if (q.isDark(i, j)) x.fillRect(px + off + j * cell, py + off + i * cell, cell, cell);
+    }
+    function font(w, s, fam) { x.font = w + ' ' + s + 'px ' + (fam === 'i' ? 'Inter, Arial, sans-serif' : 'Poppins, Arial, sans-serif'); }
+    function fit(t, w, s, fam, maxW) { font(w, s, fam); while (x.measureText(t).width > maxW && s > 10) { s -= 2; font(w, s, fam); } return s; }
+    function wrap(t, maxW) {
+      var words = String(t).split(/\s+/), lines = [], cur = '';
+      words.forEach(function (wd) { var tr = cur ? cur + ' ' + wd : wd; if (x.measureText(tr).width > maxW && cur) { lines.push(cur); cur = wd; } else cur = tr; });
+      if (cur) lines.push(cur); return lines;
+    }
+    var icon = logo(100, 'icon').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+    var light = icon.replace('stroke="#fff"', 'stroke="#1F4D3A"').replace('rx="24" fill="#1F4D3A"', 'rx="24" fill="#fff"');
+    function img(svg) { return new Promise(function (ok) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }); }
+    var fonts = document.fonts && document.fonts.load ? Promise.all(['700 40px Poppins', '600 40px Poppins', '500 40px Inter', '600 40px Inter'].map(function (f) { return document.fonts.load(f).catch(function () {}); })) : Promise.resolve();
+    return Promise.all([fonts, img(light), img(icon)]).then(function (res) {
+      var LI = res[1], DI = res[2];
+      function brand(px, py, size, onDark) { var im = onDark ? LI : DI; if (im) x.drawImage(im, px, py, size, size); font('600', Math.round(size * 0.62)); x.fillStyle = onDark ? '#fff' : G; x.textAlign = 'left'; x.fillText('Pido y Ido', px + size * 1.22, py + size * 0.76); }
+      if (kind === 'mesa') {
+        x.fillStyle = BG; x.fillRect(0, 0, W, H);
+        x.fillStyle = O; x.fillRect(0, 0, W, 820);
+        x.fillStyle = 'rgba(255,255,255,.10)'; x.beginPath(); x.arc(W - 60, 80, 300, 0, 7); x.fill();
+        brand(110, 100, 92, true);
+        var hs = fit('Pídalo también', '700', 116, 'p', W - 220); x.textAlign = 'left';
+        x.fillStyle = '#fff'; x.fillText('¿Le gusta?', 110, 390); x.fillText('Pídalo también', 110, 390 + hs * 1.02);
+        x.fillStyle = G; x.fillText('para la casa.', 110, 390 + hs * 2.04);
+        x.save(); x.shadowColor = 'rgba(31,77,58,.18)'; x.shadowBlur = 50; x.shadowOffsetY = 16; x.fillStyle = '#fff'; rr(110, 720, W - 220, 920, 56); x.fill(); x.restore();
+        var qs = 560, qx = (W - qs) / 2, qy = 790;
+        x.strokeStyle = O; x.lineWidth = 10; rr(qx - 34, qy - 34, qs + 68, qs + 68, 40); x.stroke();
+        qr(restLink(r, 'mesa'), qx, qy, qs);
+        x.textAlign = 'center'; font('600', 34, 'i'); x.fillStyle = O; x.fillText('ESCANEE CON LA CÁMARA', W / 2, qy + qs + 100);
+        var ns = fit('Pida de ' + r.name, '600', 54, 'p', W - 300); x.fillStyle = G; x.fillText('Pida de ' + r.name, W / 2, qy + qs + 100 + ns + 18);
+        font('500', 40, 'i'); x.fillStyle = '#444'; x.fillText('a domicilio, desde su celular', W / 2, qy + qs + 100 + ns + 80);
+        font('500', 32, 'i'); x.fillStyle = '#666'; x.fillText('Sin descargar nada · Pague al recibir', W / 2, H - 50);
+      } else if (kind === 'pedido') {
+        x.fillStyle = G; x.fillRect(0, 0, W, H);
+        x.fillStyle = '#24543F'; x.beginPath(); x.arc(W - 120, H + 60, 420, 0, 7); x.fill();
+        brand(90, 80, 72, true);
+        font('700', 82); x.textAlign = 'left';
+        x.fillStyle = '#fff'; x.fillText('¿Le gustó?', 90, 290); x.fillStyle = O; x.fillText('La próxima,', 90, 382); x.fillStyle = '#fff'; x.fillText('pídalo aquí.', 90, 474);
+        font('500', 34, 'i'); x.fillStyle = '#DCE8E1';
+        wrap(r.name + ' a domicilio, desde su celular. Pague al recibir.', 600).slice(0, 3).forEach(function (l, i) { x.fillText(l, 90, 580 + i * 46); });
+        font('600', 38); x.fillStyle = O; x.fillText(location.host || 'pidoyido.co', 90, H - 80);
+        x.fillStyle = '#fff'; rr(W - 90 - 430, 140, 430, 430, 30); x.fill();
+        qr(restLink(r, 'pedido'), W - 90 - 430 + 25, 165, 380);
+        x.textAlign = 'center'; font('600', 34); x.fillStyle = O; x.fillText('Escanee y pida', W - 90 - 215, 640);
+      } else {
+        x.fillStyle = O; x.beginPath(); x.arc(W / 2, H / 2, W / 2, 0, 7); x.fill();
+        x.fillStyle = '#fff'; x.beginPath(); x.arc(W / 2, H / 2, 345, 0, 7); x.fill();
+        x.textAlign = 'center'; font('700', 46); x.fillStyle = '#fff'; x.fillText('PIDA A DOMICILIO', W / 2, 98);
+        font('600', 30, 'i'); x.fillText('efectivo · Nequi · Daviplata', W / 2, H - 52);
+        font('700', 50); x.fillStyle = G; x.fillText('Escanee y pida', W / 2, 250);
+        qr(restLink(r, 'sticker'), (W - 360) / 2, 290, 360);
+        fit(r.name, '600', 40, 'p', 480); x.fillStyle = G; x.fillText(r.name, W / 2, 712);
+        if (DI) x.drawImage(DI, W / 2 - 30, 740, 60, 60);
+      }
+      return c;
+    });
+  }
+  // Pone 300 dpi dentro del PNG (bloque pHYs) para que la papelería lo imprima en su tamaño real (8 cm, A6...).
+  function png300(b) {
+    return b.arrayBuffer().then(function (buf) {
+      var u = new Uint8Array(buf), ppm = 11811, ch = new Uint8Array(21), dv = new DataView(ch.buffer);
+      dv.setUint32(0, 9); ch.set([112, 72, 89, 115], 4); dv.setUint32(8, ppm); dv.setUint32(12, ppm); ch[16] = 1;
+      var crc = -1; for (var i = 4; i < 17; i++) { crc ^= ch[i]; for (var k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1)); }
+      dv.setUint32(17, (crc ^ -1) >>> 0);
+      var at = 33; // firma (8) + IHDR (25)
+      return new Blob([u.slice(0, at), ch, u.slice(at)], { type: 'image/png' });
+    }).catch(function () { return b; });
+  }
+  function rqDeliver(c, name) {
+    c.toBlob(function (b0) {
+      if (!b0) return toast('No se pudo crear la imagen');
+      png300(b0).then(function (b) { rqGive(b, name); });
+    }, 'image/png');
+  }
+  function rqGive(b, name) {
+    (function () {
+      var f = null; try { f = new File([b], name, { type: 'image/png' }); } catch (e) {}
+      if (f && navigator.canShare && navigator.canShare({ files: [f] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
+        navigator.share({ files: [f], title: name }).catch(function () {});
+        return;
+      }
+      var u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 4000); toast('Imagen descargada');
+    })();
   }
 
   // ---------- Actions ----------
@@ -3381,6 +3510,7 @@
       var row = function (href, a, icon, t, s2, red) { return (href ? '<a class="acct-row" href="' + href + '">' : '<button class="acct-row" data-a="' + a + '">') + '<span class="pi"' + (red ? ' style="background:#FDECEA;color:#A1291B"' : '') + '>' + ic(icon, 18) + '</span><span class="grow"><span class="b" style="display:block' + (red ? ';color:#A1291B' : '') + '">' + t + '</span>' + (s2 ? '<span class="xs muted">' + s2 + '</span>' : '') + '</span>' + (href ? '</a>' : '</button>'); };
       sheet('<div class="row" style="gap:12px">' + cover(r, 'thumb s44') + '<div class="grow"><div class="t-h2">' + esc(r.name) + '</div><div class="small muted">' + (ONLINE ? 'Entraste con el WhatsApp ' + phoneFmt(r.phone) : 'Demo') + '</div></div></div><div class="mt16">' +
         (ONLINE ? row('#/rest/menu', '', 'store', isShop(r) ? 'Editar mi tienda' : 'Editar menú y datos', 'Nombre, dirección, domicilios, horario') : row('', 'pickRestList', 'swap', 'Ver otro negocio de la demo', '')) +
+        row('#/rest/qr', '', 'qr', 'Mi código QR', 'Para sus mesas, sus bolsas y WhatsApp') +
         row('#/rest/facturacion', '', 'wallet', 'Facturación', 'Tus facturas y cómo pagarlas') +
         row('', 'restRole', 'users', 'Usar la app como cliente o domiciliario', 'Vuelve al inicio sin cerrar sesión') +
         (ONLINE ? row('', 'restLogout', 'logout', 'Cerrar sesión', 'Para entrar otra vez necesitas tu WhatsApp y tu clave', true) : '') + '</div>');
@@ -3825,6 +3955,11 @@
         else e.msg = PIN_TXT[res] || 'No se pudo guardar.';
         render();
       }, function (err) { ui.busy = false; e.msg = /rider_picked|function/i.test(String(err && err.message)) ? 'Falta un paso en la base de datos (014-entrega.sql).' : errTxt(err); render(); });
+    },
+    rqCopy: function () { copyTxt(restLink(R(S.restId)), 'Enlace copiado'); },
+    rqDl: function (el) {
+      var k = el.dataset.v, r = R(S.restId); toast('Preparando la imagen…');
+      rqMake(k).then(function (c) { rqDeliver(c, 'pidoyido-' + k + '-' + (String(r.name).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || r.id) + '.png'); }, function () { toast('No se pudo crear la imagen'); });
     },
     copyLink: function () {
       var link = promoLink(S.promo.restId);
