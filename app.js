@@ -3182,9 +3182,25 @@
       return c;
     });
   }
+  // Pone 300 dpi dentro del PNG (bloque pHYs) para que la papelería lo imprima en su tamaño real (8 cm, A6...).
+  function png300(b) {
+    return b.arrayBuffer().then(function (buf) {
+      var u = new Uint8Array(buf), ppm = 11811, ch = new Uint8Array(21), dv = new DataView(ch.buffer);
+      dv.setUint32(0, 9); ch.set([112, 72, 89, 115], 4); dv.setUint32(8, ppm); dv.setUint32(12, ppm); ch[16] = 1;
+      var crc = -1; for (var i = 4; i < 17; i++) { crc ^= ch[i]; for (var k = 0; k < 8; k++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1)); }
+      dv.setUint32(17, (crc ^ -1) >>> 0);
+      var at = 33; // firma (8) + IHDR (25)
+      return new Blob([u.slice(0, at), ch, u.slice(at)], { type: 'image/png' });
+    }).catch(function () { return b; });
+  }
   function rqDeliver(c, name) {
-    c.toBlob(function (b) {
-      if (!b) return toast('No se pudo crear la imagen');
+    c.toBlob(function (b0) {
+      if (!b0) return toast('No se pudo crear la imagen');
+      png300(b0).then(function (b) { rqGive(b, name); });
+    }, 'image/png');
+  }
+  function rqGive(b, name) {
+    (function () {
       var f = null; try { f = new File([b], name, { type: 'image/png' }); } catch (e) {}
       if (f && navigator.canShare && navigator.canShare({ files: [f] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
         navigator.share({ files: [f], title: name }).catch(function () {});
@@ -3192,7 +3208,7 @@
       }
       var u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(u); }, 4000); toast('Imagen descargada');
-    }, 'image/png');
+    })();
   }
 
   // ---------- Actions ----------
