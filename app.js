@@ -1158,7 +1158,7 @@
   function unpriced(o) { return !!o.wish && o.status === 'recibido'; }
   function payTxt(o) {
     if (unpriced(o)) return o.pay === 'ef' ? 'Efectivo' + (o.cashGiven ? ' · paga con billete de ' + fmt(o.cashGiven) : '') : (o.pay === 'nequi' ? 'Nequi' : 'Daviplata') + ' · transferencia';
-    if (o.pay === 'ef') return 'Efectivo ' + fmt(o.total) + (o.cashGiven > o.total ? ' · paga con ' + fmt(o.cashGiven) + ' · vueltas ' + fmt(o.cashGiven - o.total) : ' · exacto');
+    if (o.pay === 'ef') return 'Efectivo ' + fmt(o.total) + (o.cashGiven > o.total ? ' · paga con ' + fmt(o.cashGiven) + ' · cambio ' + fmt(o.cashGiven - o.total) : ' · exacto');
     return (o.pay === 'nequi' ? 'Nequi ' : 'Daviplata ') + fmt(o.total) + ' · transferencia';
   }
   // ---------- Premio: cada 5º pedido por la app, $2.000 menos (lo paga Pido y Ido) ----------
@@ -1751,10 +1751,10 @@
       return '<div class="bill' + (n ? ' on' : '') + '" data-b="' + v + '"><button class="bill-add" data-a="billAdd" data-v="' + v + '"><span class="bill-v">' + fmt(v).replace('.000', ' mil').replace('$', '$') + '</span>' + (n ? '<span class="bill-n">× ' + n + '</span>' : '') + '</button>' +
         (n ? '<button class="bill-dec" data-a="billDec" data-v="' + v + '" aria-label="Quitar un billete de ' + fmt(v) + '">' + ic('minus', 14) + '</button>' : '') + '</div>';
     }).join('') + '</div>';
-    if (!sum) return h + '<div class="xs muted mt8">Así ' + (shop ? 'la tienda' : 'el domiciliario') + ' lleva las vueltas exactas.</div>';
+    if (!sum) return h + '<div class="xs muted mt8">Así ' + (shop ? 'la tienda' : 'el domiciliario') + ' lleva el cambio exacto.</div>';
     if (shop) return h + '<div class="note green mt12 row between b"><span>Pagas con ' + billsTxt(b) + '</span><span>' + fmt(sum) + '</span></div>';
     if (sum < total) return h + '<div class="note amber mt12 row between b"><span>Te faltan</span><span>' + fmt(total - sum) + '</span></div>';
-    return h + '<div class="note green mt12"><div class="row between"><span>Pagas con</span><b>' + fmt(sum) + '</b></div><div class="row between b mt4"><span>Tus vueltas</span><span>' + fmt(sum - total) + '</span></div></div>';
+    return h + '<div class="note green mt12"><div class="row between"><span>Pagas con</span><b>' + fmt(sum) + '</b></div><div class="row between b mt4"><span>Tu cambio</span><span>' + fmt(sum - total) + '</span></div></div>';
   }
   // "¿Para cuándo?": lo antes posible o programado (hoy / mañana, dentro del horario del negocio).
   function whenCard(r) {
@@ -1838,7 +1838,7 @@
     h += '<div class="card mt12"><div class="t-h3" style="margin-bottom:12px">¿Cómo pagas?</div>' +
       [['ef', 'Efectivo', 'Pagas al recibir'], ['nequi', 'Nequi', 'Transfieres y nos avisas aquí'], ['davi', 'Daviplata', 'Transfieres y nos avisas aquí']].map(function (p) {
         var on = co.pay === p[0];
-        var subt = p[0] === 'ef' && on ? (co.cash === 'bills' && billsSum() ? 'Pagas con ' + billsTxt(co.bills) + (!shop && cashVal > total ? ' · vueltas ' + fmt(cashVal - total) : '') : 'Pago exacto') : p[2];
+        var subt = p[0] === 'ef' && on ? (co.cash === 'bills' && billsSum() ? 'Pagas con ' + billsTxt(co.bills) + (!shop && cashVal > total ? ' · cambio ' + fmt(cashVal - total) : '') : 'Pago exacto') : p[2];
         return '<button class="radio-row' + (on ? ' on' : '') + '" data-a="pay" data-v="' + p[0] + '"><span class="ring"></span><span class="grow"><span class="b" style="display:block">' + p[1] + '</span><span class="small muted">' + subt + '</span></span></button>';
       }).join('');
     if (co.pay === 'ef') {
@@ -1996,7 +1996,7 @@
           : '<div class="small muted mt4">' + (ct.loading ? 'Cargando el número…' : 'Paga al recibir o pregúntale al domiciliario.') + '</div>') + '</div>';
     }
     h += '<div class="card mt12 small">' + (o.discount ? '<div class="row between green b" style="padding:3px 0"><span>Premio 5º pedido (ya descontado)</span><span>−' + fmt(o.discount) + '</span></div>' : '') + (unpriced(o) ? '<div class="row between" style="padding:3px 0"><span class="muted">Total</span><span class="b">Por confirmar</span></div>' : o.pay === 'ef' ? '<div class="row between" style="padding:3px 0"><span class="muted">Pagas en efectivo</span><span class="b">' + fmt(o.total) + '</span></div>' +
-      (o.cashGiven > o.total ? '<div class="row between" style="padding:3px 0"><span class="muted">Ten listo</span><span class="b" style="text-align:right">' + (o.cashBills ? esc(o.cashBills) : fmt(o.cashGiven)) + ' · vueltas ' + fmt(o.cashGiven - o.total) + '</span></div>' : '') : '<div class="row between" style="padding:3px 0"><span class="muted">Total</span><span class="b">' + fmt(o.total) + '</span></div>') +
+      (o.cashGiven > o.total ? '<div class="row between" style="padding:3px 0"><span class="muted">Ten listo</span><span class="b" style="text-align:right">' + (o.cashBills ? esc(o.cashBills) : fmt(o.cashGiven)) + ' · cambio ' + fmt(o.cashGiven - o.total) + '</span></div>' : '') : '<div class="row between" style="padding:3px 0"><span class="muted">Total</span><span class="b">' + fmt(o.total) + '</span></div>') +
       '<div class="row between" style="padding:3px 0"><span class="muted">' + (o.mode === 'rec' ? 'Recoges en' : 'Entrega') + '</span><span class="b" style="text-align:right;max-width:65%">' + esc(o.mode === 'rec' ? r.address : o.customer.address) + '</span></div>' +
       '<div class="row between" style="padding:3px 0"><span class="muted">Pediste</span><span style="text-align:right;max-width:65%' + (o.wish ? ';white-space:pre-line' : '') + '">' + esc(o.wish ? (o.wish === '(Ver la foto)' ? 'Lista en foto' : o.wish) : itemsTxt(o)) + '</span></div>' +
       (o.wishImg ? '<div class="row" style="justify-content:flex-end;padding-top:6px">' + wishPic(o, false) + '</div>' : '') + '</div>';
@@ -2464,7 +2464,7 @@
   }
   function riderMsg(o) {
     var r = R(o.restId);
-    var cash = o.pay === 'ef' ? 'Cobrar ' + fmt(o.total) + ' en efectivo' + (o.cashGiven > o.total ? '. Paga con ' + fmt(o.cashGiven) + ', lleva ' + fmt(o.cashGiven - o.total) + ' de vueltas' : '') : 'Ya pagó por ' + (o.pay === 'nequi' ? 'Nequi' : 'Daviplata') + ' (no cobrar)';
+    var cash = o.pay === 'ef' ? 'Cobrar ' + fmt(o.total) + ' en efectivo' + (o.cashGiven > o.total ? '. Paga con ' + fmt(o.cashGiven) + ', lleva ' + fmt(o.cashGiven - o.total) + ' de cambio' : '') : 'Ya pagó por ' + (o.pay === 'nequi' ? 'Nequi' : 'Daviplata') + ' (no cobrar)';
     var early = o.status === 'preparando' && o.readyAt;
     return '*Domicilio #' + o.id + '* · ' + r.name + '\n' +
       (early ? '*Recoger ' + aLasCo(o.readyAt) + '* (lo estamos preparando)\n' : '') +
@@ -2606,7 +2606,7 @@
     var r = R(o.restId), rd = riderOf(o);
     var chat = S.chats[id] || [];
     var d = r.dishes.filter(function (x) { return o.items[0] && x.id === o.items[0].id; })[0];
-    var cash = o.pay === 'ef' ? '<b>Cobrar ' + fmt(o.total) + ' en efectivo</b>' + (o.cashGiven > o.total ? '<br>Paga con ' + fmt(o.cashGiven) + ' · lleva ' + fmt(o.cashGiven - o.total) + ' de vueltas' : '') : '<b>Ya pagó por ' + (o.pay === 'nequi' ? 'Nequi' : 'Daviplata') + '.</b> No cobrar.';
+    var cash = o.pay === 'ef' ? '<b>Cobrar ' + fmt(o.total) + ' en efectivo</b>' + (o.cashGiven > o.total ? '<br>Paga con ' + fmt(o.cashGiven) + ' · lleva ' + fmt(o.cashGiven - o.total) + ' de cambio' : '') : '<b>Ya pagó por ' + (o.pay === 'nequi' ? 'Nequi' : 'Daviplata') + '.</b> No cobrar.';
     var mapQ = o.geo ? o.geo.lat + ',' + o.geo.lng : o.customer.address + ', Villanueva, Casanare';
     var h = '<div class="wa"><div class="wa-head"><a href="#/dom" aria-label="Volver" style="padding:6px">' + ic('back', 22) + '</a>' + logo(40, 'icon') + '<div class="grow"><div class="b">' + r.name + '</div><div class="xs muted">vía Pido y Ido · WhatsApp de ' + esc(rd ? rd.name : 'domiciliario') + '</div></div></div><div class="wa-body">' +
       '<div class="day-pill">Hoy ' + hora(o.sentAt || now()) + '</div>' +
