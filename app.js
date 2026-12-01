@@ -1293,7 +1293,7 @@
   function scrRestRegistro() {
     if (ONLINE) return scrRestRegistroLive();
     var f = ui.reg || (ui.reg = { name: '', phone: '', addr: '' });
-    return '<div class="screen has-cta" style="padding-bottom:calc(170px + var(--safe-b))">' + topbar('Registra tu restaurante', '/', 'Gratis para empezar') +
+    return '<div class="screen has-cta" style="padding-bottom:calc(170px + var(--safe-b))">' + topbar('Registra tu restaurante', '/', '0% de comisión los primeros 3 meses') +
       '<div class="muted small" style="margin-top:-6px">En 10 minutos recibes pedidos. Nosotros pasamos tu menú a la app con una foto de la carta.</div>' +
       '<div class="card mt16"><div class="field"><label class="label" for="rg1">Nombre del restaurante</label><input class="input" id="rg1" enterkeyhint="next" data-m="ui.reg.name" value="' + esc(f.name) + '" placeholder="Asadero El Llanero"></div>' +
       '<div class="field"><label class="label" for="rg2">WhatsApp del negocio</label><input class="input" id="rg2" enterkeyhint="next" data-m="ui.reg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000"></div>' +
@@ -1322,7 +1322,7 @@
   function scrRestRegistroLive() {
     var f = ui.reg || (ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: '' });
     var logged = !!CLOUD.restUid(), err = ui.regErr || {}, k = kindOf(f), shop = isShop(f);
-    var perks = [['bell', 'Cada pedido nuevo te llega como notificación al celular'], ['bike', 'Despachas con tus propios domiciliarios'], shop ? ['list', 'Sin menú: el cliente escribe su lista y tú pones el precio'] : ['clock', 'Listo en 10 minutos, sin papeleo']];
+    var perks = [['gift', '<span><b>0% de comisión</b> los primeros 3 meses. Sin mensualidad ni contrato</span>'], ['bell', 'Cada pedido nuevo te llega como notificación al celular'], ['bike', 'Despachas con tus propios domiciliarios'], shop ? ['list', 'Sin menú: el cliente escribe su lista y tú pones el precio'] : ['clock', 'Listo en 10 minutos, sin papeleo']];
     return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu pueblo'), '/', 'Negocios', IMG.fresh) +
       '<div class="auth-body">' + steps(shop ? SHOP_STEPS : SETUP_STEPS, 0) +
       '<div class="reg-hint mt12">' + ic('down', 14) + (shop ? 'Dos pasos para registrar tu negocio con Pido y Ido.' : 'Tres pasos para registrar tu negocio con Pido y Ido.') + ' Desliza hacia abajo.</div>' +
@@ -1531,9 +1531,9 @@
         sec('Pagos', 'Pagas directo al negocio, en efectivo o por transferencia (Nequi u otra). Pido y Ido no recibe tu dinero. Revisa el total antes de pagar.') +
         sec('Cancelaciones', 'Puedes cancelar mientras el negocio no haya aceptado el pedido. Las tiendas te muestran el precio antes de preparar y puedes cancelar si no estás de acuerdo. Si el negocio no responde en 15 minutos, el pedido se cierra solo.') +
         sec('Uso correcto', 'No hagas pedidos falsos ni dejes de pagar pedidos entregados. Para evitar abusos hay un límite de pedidos abiertos por persona, y los negocios ven si un cliente tuvo pedidos sin pagar. Te podemos pedir que confirmes tu celular con un código por WhatsApp. Tu cuenta es tu número: no compartas el código con nadie. Podemos bloquear el número de quien abuse.') +
-        sec('Para negocios', 'Registrarse es gratis. Pido y Ido puede revisar los negocios nuevos antes de mostrarlos y ocultar un negocio con datos falsos, quejas repetidas o que no cumpla estos términos. La comisión es la acordada (hoy 5% de cada pedido entregado, sin el domicilio), se cobra fuera de la app y puede cambiar con aviso de 30 días. El negocio cuida su clave y su código de recuperación, mantiene su menú, precios y horario al día, y trata los datos de sus clientes solo para entregar los pedidos.') +
+        sec('Para negocios', 'Registrarse es gratis. Pido y Ido puede revisar los negocios nuevos antes de mostrarlos y ocultar un negocio con datos falsos, quejas repetidas o que no cumpla estos términos. Los primeros 3 meses Pido y Ido no cobra comisión. Después, si hace falta una comisión, la acordamos antes con los negocios: no se cobra nada sin ese acuerdo y avisamos con al menos 30 días. La comisión nunca se cobra sobre el domicilio y se paga fuera de la app. El negocio cuida su clave y su código de recuperación, mantiene su menú, precios y horario al día, y trata los datos de sus clientes solo para entregar los pedidos.') +
         sec('Cambios y contacto', 'Si cambiamos estos términos, lo avisamos en la app. Contacto: ' + contacto + '.') +
-        '<div class="xs muted center mt16">Vigente desde el 23 de noviembre de 2026.</div>';
+        '<div class="xs muted center mt16">Vigente desde el 1 de diciembre de 2026.</div>';
     }
     return h + '</div>';
   }
@@ -2149,7 +2149,9 @@
   }
   // ---------- Resumen del mes (lo que Pido y Ido le trajo al negocio) ----------
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-  var COMISION = 5, OTRA_APP = 25;
+  // Comisión: los primeros 3 meses 0% (decisión 1-dic-2026). Si después hace falta una, se acuerda con los negocios; la cifra vive en restaurants.comision_pct.
+  var COMISION = 0, OTRA_APP = 25;
+  var GRATIS_TXT = 'Los primeros 3 meses no cobramos comisión: todo lo que vendes por la app es tuyo. Después miramos si hace falta una comisión; si sí, la hablamos con ustedes, los negocios, para que sea justa. Nunca te cobramos nada sin tu acuerdo.';
   function ymOf(t) { var d = new Date(t - CO_OFF); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); }
   function ymShift(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + String(m + 1).padStart(2, '0'); }
   function ymTxt(ym) { return MESES[+ym.slice(5) - 1]; }
@@ -2246,9 +2248,9 @@
     // La cuenta
     h += '<div class="card mt12"><div class="t-h3">La cuenta del mes</div>' +
       '<div class="row between small mt12"><span>Ventas por la app</span><span class="b">' + fmt(st.ventas) + '</span></div>' +
-      '<div class="row between small mt8"><span>Comisión Pido y Ido (' + pctTxt(pct) + ')</span><span>−' + fmt(com) + '</span></div>' +
+      '<div class="row between small mt8"><span>' + (pct ? 'Comisión Pido y Ido (' + pctTxt(pct) + ')' : 'Comisión Pido y Ido (primeros 3 meses)') + '</span><span>' + (pct ? '−' + fmt(com) : '<b class="green">$0</b>') + '</span></div>' +
       '<div class="divider dashed"></div><div class="row between"><span class="t-h3">Te queda</span><span class="num" style="font-size:18px">' + fmt(queda) + '</span></div>' +
-      (st.premios ? '<div class="note green mt12 row" style="gap:8px;align-items:flex-start">' + ic('gift', 16) + '<span>Tus clientes recibieron ' + fmt(st.premios) + ' en premios (cada 5º pedido). Ese descuento lo paga Pido y Ido: se resta de la comisión, así que nos pagas ' + fmt(net) + '.</span></div>' : '') +
+      (st.premios ? '<div class="note green mt12 row" style="gap:8px;align-items:flex-start">' + ic('gift', 16) + '<span>Tus clientes recibieron ' + fmt(st.premios) + ' en premios (cada 5º pedido). Ese descuento lo paga Pido y Ido: ' + (com >= st.premios ? 'se resta de la comisión, así que nos pagas ' + fmt(net) + '.' : (com ? 'se resta de la comisión y ' : '') + 'te devolvemos ' + fmt(st.premios - com) + '.') + '</span></div>' : '') +
       '<div class="xs muted mt8">Los domicilios (' + fmt(st.domicilios) + ') no pagan comisión: son todos tuyos.</div></div>';
     h += '<div class="card mt12 compare"><div class="row" style="gap:10px;align-items:flex-start"><span class="orange">' + ic('wallet', 20) + '</span><div class="grow"><div class="b">Con una app grande pagarías ' + fmt(otra) + '</div>' +
       '<div class="small muted mt4">Las apps grandes cobran ' + OTRA_APP + '% o más. Con Pido y Ido ' + (pct ? 'son ' + fmt(com) : 'no pagas nada este mes') + ', o sea <b class="green">' + fmt(otra - com) + ' más para ti</b>.</div></div></div></div>';
@@ -2258,7 +2260,8 @@
     return h + '</div>' + tabs('rest', 'fact');
   }
   // ---------- Facturación: lo que el negocio le paga a Pido y Ido (comisión de los pedidos entregados) ----------
-  // Cada mes cerrado es una factura: comisión (5%, fundador 4,5%, mes gratis 0%) menos los premios que pagó Pido y Ido.
+  // Cada mes cerrado es una factura: comisión (restaurants.comision_pct; 0% los primeros 3 meses) menos los premios que paga Pido y Ido.
+  // Si los premios son más que la comisión, Pido y Ido le devuelve la diferencia al negocio (f.devolver).
   // Se factura el 1 del mes siguiente y vence el día FACT_VENCE. El negocio avisa «Ya pagué» y Pido y Ido lo confirma (020-facturacion.sql).
   var FACT_VENCE = 10;
   function factHead(on, r) {
@@ -2295,19 +2298,19 @@
   }
   function factOf(r, ym, pagos) {
     var st = restMonth(r, ym); if (!st) return null;
-    var pct = +st.comision_pct, com = Math.round(st.ventas * pct / 100), total = Math.max(com - (st.premios || 0), 0), p = pagos[ym];
+    var pct = +st.comision_pct, com = Math.round(st.ventas * pct / 100), total = Math.max(com - (st.premios || 0), 0), devolver = Math.max((st.premios || 0) - com, 0), p = pagos[ym];
     var vence = Date.UTC(+ymShift(ym, 1).slice(0, 4), +ymShift(ym, 1).slice(5) - 1, FACT_VENCE, 23, 59) + CO_OFF;
     var est = !total ? 'cero' : p && p.estado === 'pagado' ? 'pagada' : p && p.estado === 'enviado' ? 'revision' : p && p.estado === 'no_llego' ? 'nollego' : now() > vence ? 'vencida' : 'pendiente';
-    return { ym: ym, st: st, pct: pct, com: com, total: total, pago: p, est: est, vence: vence, num: 'PYI-' + ym.replace('-', '') + '-' + String(r.id).replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase() };
+    return { ym: ym, st: st, pct: pct, com: com, total: total, devolver: devolver, pago: p, est: est, vence: vence, num: 'PYI-' + ym.replace('-', '') + '-' + String(r.id).replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase() };
   }
-  var FACT_EST = { cero: ['grey', 'Sin cobro'], pagada: ['green', 'Pagada'], revision: ['amber', 'Revisando tu pago'], nollego: ['red', 'El pago no llegó'], vencida: ['red', 'Vencida'], pendiente: ['orange', 'Por pagar'] };
+  var FACT_EST = { cero: ['green', 'Sin cobro'], pagada: ['green', 'Pagada'], revision: ['amber', 'Revisando tu pago'], nollego: ['red', 'El pago no llegó'], vencida: ['red', 'Vencida'], pendiente: ['orange', 'Por pagar'] };
   function factMethodChips() {
     var ms = payMethods().map(function (m) { return [m.id, m.t.replace(/ \(.*\)/, '')]; }).concat([['otro', 'Otro']]);
     return ms.map(function (m) { return '<button class="chip sm' + (ui.fpay.metodo === m[0] ? ' on' : '') + '" data-a="factMetodo" data-v="' + m[0] + '">' + m[1] + '</button>'; }).join('');
   }
   function factDue(f) { return f.est === 'pendiente' || f.est === 'vencida' || f.est === 'nollego'; }
   function diaTxt(t) { var d = new Date(t - CO_OFF); return d.getUTCDate() + ' de ' + MESES[d.getUTCMonth()]; }
-  function planTxt(pct) { return pct === 0 ? 'Mes gratis' : pct === 4.5 ? 'Fundador · 4,5%' : pctTxt(pct) + ' por pedido entregado'; }
+  function planTxt(pct) { return pct === 0 ? 'Sin comisión' : pctTxt(pct) + ' por pedido entregado'; }
   function scrRestFact() {
     var r = R(S.restId), cur = ymOf(now()), pagos = factPagos();
     var since = r.createdAt ? ymOf(r.createdAt) : ymShift(cur, -3), months = [];
@@ -2325,11 +2328,11 @@
     // Mes en curso
     if (now0) {
       var comNow = Math.max(Math.round(now0.ventas * pctNow / 100) - (now0.premios || 0), 0);
-      h += '<div class="card mt12 row" style="gap:12px"><span class="pi">' + ic('clock', 18) + '</span><div class="grow"><div class="b">' + capi(ymTxt(cur)) + ', hasta hoy</div><div class="xs muted">' + now0.pedidos + ' pedidos entregados · se factura el 1 de ' + ymTxt(ymShift(cur, 1)) + '</div></div><div class="b">' + fmt(comNow) + '</div></div>';
+      h += '<div class="card mt12 row" style="gap:12px"><span class="pi">' + ic('clock', 18) + '</span><div class="grow"><div class="b">' + capi(ymTxt(cur)) + ', hasta hoy</div><div class="xs muted">' + now0.pedidos + ' pedidos entregados · ' + (pctNow ? 'se factura el 1 de ' + ymTxt(ymShift(cur, 1)) : 'sin comisión') + '</div></div><div class="b">' + fmt(comNow) + '</div></div>';
     }
     // Plan
-    h += '<div class="card mt12"><div class="row between"><span class="t-h3">Tu plan</span><span class="badge ' + (pctNow < COMISION ? 'green' : 'orange') + '">' + planTxt(pctNow) + '</span></div>' +
-      '<div class="small muted mt8">Solo pagas por pedidos <b>entregados</b> por la app: ' + pctTxt(pctNow) + ' del valor de la comida. Sin mensualidad ni contrato. Los domicilios no pagan comisión. Los premios de tus clientes (cada 5º pedido) los paga Pido y Ido y se restan de tu factura.</div></div>';
+    h += '<div class="card mt12"><div class="row between"><span class="t-h3">Tu plan</span><span class="badge ' + (pctNow ? 'orange' : 'green') + '">' + planTxt(pctNow) + '</span></div>' +
+      '<div class="small muted mt8">' + (pctNow ? 'Pagas solo por pedidos <b>entregados</b> por la app: ' + pctTxt(pctNow) + ' del valor de la comida, la comisión que acordamos contigo. Sin mensualidad ni contrato. Los domicilios no pagan comisión. Los premios de tus clientes (cada 5º pedido) los paga Pido y Ido y se restan de tu factura.' : GRATIS_TXT + ' Sin mensualidad ni contrato. Los premios de tus clientes (cada 5º pedido) los paga Pido y Ido: te los devolvemos.') + '</div></div>';
     // Facturas
     h += '<h2 class="t-h2 mt24">Tus facturas</h2>';
     if (!facts.length) h += '<div class="card mt12"><div class="empty" style="padding:18px 8px">' + (loading ? 'Cargando…' : 'Aún no tienes facturas. La primera llega el 1 de ' + ymTxt(ymShift(cur, 1)) + ', con los pedidos de ' + ymTxt(cur) + '.') + '</div></div>';
@@ -2339,13 +2342,13 @@
         '<div style="text-align:right"><div class="b">' + fmt(f.total) + '</div><span class="badge ' + e[0] + '">' + e[1] + '</span></div></button>';
     }).join('') + '</div>';
     // Cómo pagar
-    h += '<h2 class="t-h2 mt24">Cómo pagar</h2><div class="card mt12">' + payMethodsHtml() + '<div class="xs muted mt8">Después de pagar toca la factura y <b>Ya pagué</b>. Nosotros lo revisamos y queda como pagada.</div></div>';
+    if (pctNow || sum) h += '<h2 class="t-h2 mt24">Cómo pagar</h2><div class="card mt12">' + payMethodsHtml() + '<div class="xs muted mt8">Después de pagar toca la factura y <b>Ya pagué</b>. Nosotros lo revisamos y queda como pagada.</div></div>';
     if (ONLINE && ui.fact && ui.fact.off) h += '<div class="xs muted mt12 center">El aviso «Ya pagué» se activa muy pronto.</div>';
     return h + '</div>' + tabs('rest', 'fact');
   }
   function due(o) { return o.scheduledFor || (o.acceptedAt || o.createdAt || 0) + (o.etaMin || 30) * 60000; }
   function restPayNotes(o) {
-    return (o.discount ? '<div class="xs green b mt4">' + ic('gift', 12) + ' Premio Pido y Ido: el cliente paga ' + fmt(o.discount) + ' menos. Te lo descontamos de la comisión.</div>' : '') +
+    return (o.discount ? '<div class="xs green b mt4">' + ic('gift', 12) + ' Premio Pido y Ido: el cliente paga ' + fmt(o.discount) + ' menos. Ese descuento lo paga Pido y Ido.</div>' : '') +
       (o.pay === 'ef' || ['preparando', 'listo', 'en_camino', 'entregado'].indexOf(o.status) < 0 ? '' : payCheckBox(o));
   }
   // Nequi / Daviplata: el negocio confirma si la plata llegó (015-cierre.sql).
@@ -3391,10 +3394,10 @@
       ui.fpay = { ym: f.ym, metodo: (f.pago && f.pago.metodo) || (ms[0] && ms[0].id) || 'otro', total: f.total };
       var line = function (a, b, cls) { return '<div class="row between small mt8' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><span>' + b + '</span></div>'; };
       var h = '<div class="row between"><div><div class="xs muted">Factura ' + f.num + '</div><div class="t-h2">' + capi(ymTxt(f.ym)) + ' ' + f.ym.slice(0, 4) + '</div></div><span class="badge ' + e[0] + '">' + e[1] + '</span></div>' +
-        '<div class="card flat mt12">' + line('Pedidos entregados', st.pedidos) + line('Ventas por la app', fmt(st.ventas)) + line('Comisión (' + pctTxt(f.pct) + ')', fmt(f.com)) +
+        '<div class="card flat mt12">' + line('Pedidos entregados', st.pedidos) + line('Ventas por la app', fmt(st.ventas)) + line(f.pct ? 'Comisión (' + pctTxt(f.pct) + ')' : 'Comisión (primeros 3 meses)', f.pct ? fmt(f.com) : '$0') +
         (st.premios ? line('Premios de tus clientes (los paga Pido y Ido)', '−' + fmt(st.premios), 'green') : '') +
         '<div class="divider dashed"></div><div class="row between"><span class="t-h3">Total a pagar</span><span class="num" style="font-size:20px">' + fmt(f.total) + '</span></div>' +
-        (f.total ? '<div class="xs muted mt4">Vence el ' + diaTxt(f.vence) + '.</div>' : '') + '</div>';
+        (f.total ? '<div class="xs muted mt4">Vence el ' + diaTxt(f.vence) + '.</div>' : '') + (f.devolver ? '<div class="note green mt8">' + ic('gift', 14) + ' Pido y Ido te devuelve ' + fmt(f.devolver) + ' por los premios de tus clientes.</div>' : '') + '</div>';
       if (f.est === 'pagada') h += '<div class="note green mt12">' + ic('check', 14) + ' Pagada. ¡Gracias!</div>';
       else if (f.est === 'revision') h += '<div class="note amber mt12">Nos avisaste que pagaste por ' + esc(({ nequi: 'Nequi', banco: 'transferencia', breb: 'Bre-B', otro: 'otro medio' })[f.pago.metodo] || '') + (f.pago.referencia ? ' (comprobante ' + esc(f.pago.referencia) + ')' : '') + '. Lo estamos revisando.</div>';
       else if (f.total) {
