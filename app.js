@@ -1163,8 +1163,12 @@
   }
   // ---------- Premio: cada 5º pedido por la app, $2.000 menos (lo paga Pido y Ido) ----------
   // Online lo calcula el servidor (supabase/006-clientes-fieles.sql); sin ese paso, el premio no se muestra.
+  // En pausa durante los 3 meses sin comisión (decisión 1-dic-2026): el servidor manda paused (supabase/024-sin-comision.sql)
+  // y la demo usa PREMIOS_ON. En pausa no hay tarjeta de sellos ni descuento.
+  var PREMIOS_ON = false;
   function reward() {
-    if (ONLINE) return S.reward || null;
+    if (ONLINE) return S.reward && !S.reward.paused ? S.reward : null;
+    if (!PREMIOS_ON) return null;
     var mine = S.orders.filter(function (o) { return o.mine; });
     var normal = mine.filter(function (o) { return o.status === 'entregado' && !o.discount; }).length;
     var used = mine.filter(function (o) { return o.discount > 0 && CLOSED_BAD.indexOf(o.status) < 0; }).length;
@@ -1419,14 +1423,14 @@
     var h = '<div class="screen flush has-cta auth">' + authHero('Tu cuenta', S.custPhone ? 'Tu número está confirmado' : 'Confirma tu número', next, 'Clientes') + '<div class="auth-body">';
     if (S.custPhone) {
       return h + '<div class="card row" style="gap:12px;align-items:flex-start"><span class="pi" style="background:var(--gtint);color:var(--green)">' + ic('check', 18, { sw: 3 }) + '</span><div class="grow"><div class="b">' + phoneFmt(S.custPhone) + '</div>' +
-        '<div class="xs muted mt4">Tus pedidos y sellos quedan guardados en este número. Si cambias de celular, entra con el mismo número y los recuperas.</div></div></div>' +
+        '<div class="xs muted mt4">Tus pedidos quedan guardados en este número. Si cambias de celular, entra con el mismo número y los recuperas.</div></div></div>' +
         '<button class="btn btn-ghost btn-block mt16" data-a="cuentaSalir">Salir de esta cuenta</button>' +
         '<div class="xs muted center mt8">Solo si este celular lo usa otra persona.</div></div></div>' +
         '<div class="cta-wrap"><a class="btn btn-primary btn-xl btn-block" href="#' + esc(next) + '">Listo</a></div>';
     }
     h += '<div class="card">';
     if (f.step === 1) {
-      h += '<div class="small">Te mandamos un código por <b>WhatsApp</b>. Así tus sellos y pedidos quedan en tu número y no los pierdes si cambias de celular.</div>' +
+      h += '<div class="small">Te mandamos un código por <b>WhatsApp</b>. Así tus pedidos quedan en tu número y no los pierdes si cambias de celular.</div>' +
         fieldIc('cu1', 'Tu celular (WhatsApp)', 'msg', '<input class="input" id="cu1" data-m="ui.cuenta.phone" inputmode="tel" autocomplete="tel" data-enter="cuentaEnviar" value="' + esc(f.phone) + '" placeholder="310 000 0000">', '', '+57');
     } else {
       h += '<div class="small">Escribe el código de 6 números que te llegó por WhatsApp al <b>' + phoneFmt(f.phone) + '</b>.</div>' +
@@ -1441,8 +1445,8 @@
   }
   function cuentaCard() {
     if (!loginOn()) return '';
-    if (S.custPhone) return '<a class="card mt12 row" href="#/cuenta" style="gap:12px"><span class="pi" style="background:var(--gtint);color:var(--green)">' + ic('check', 18, { sw: 3 }) + '</span><div class="grow"><div class="b">Número confirmado</div><div class="xs muted mt4">Tus sellos y pedidos están guardados en ' + phoneFmt(S.custPhone) + '.</div></div>' + ic('right', 18) + '</a>';
-    return '<a class="card mt12 row" href="#/cuenta" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('lock', 18) + '</span><div class="grow"><div class="b">Guarda tus sellos en tu número</div><div class="xs muted mt4">Confírmalo una vez con un código por WhatsApp. Si cambias de celular, no pierdes nada.</div><span class="btn btn-green btn-sm mt8">Confirmar mi número</span></div></a>';
+    if (S.custPhone) return '<a class="card mt12 row" href="#/cuenta" style="gap:12px"><span class="pi" style="background:var(--gtint);color:var(--green)">' + ic('check', 18, { sw: 3 }) + '</span><div class="grow"><div class="b">Número confirmado</div><div class="xs muted mt4">Tus pedidos están guardados en ' + phoneFmt(S.custPhone) + '.</div></div>' + ic('right', 18) + '</a>';
+    return '<a class="card mt12 row" href="#/cuenta" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('lock', 18) + '</span><div class="grow"><div class="b">Guarda tus pedidos en tu número</div><div class="xs muted mt4">Confírmalo una vez con un código por WhatsApp. Si cambias de celular, no pierdes nada.</div><span class="btn btn-green btn-sm mt8">Confirmar mi número</span></div></a>';
   }
   // Pido y Ido: historia de cada cliente por número (pedidos, cancelados, no pagó, reclamos).
   function admClientes(A2) {
@@ -1800,7 +1804,7 @@
   }
   function cuentaNote() {
     if (!needLogin()) return '';
-    return '<div class="note green mt8 row" style="gap:8px;align-items:flex-start">' + ic('lock', 16) + '<span>La primera vez te mandamos un <b>código por WhatsApp</b> para confirmar tu celular. Así tus sellos quedan guardados en tu número.</span></div>';
+    return '<div class="note green mt8 row" style="gap:8px;align-items:flex-start">' + ic('lock', 16) + '<span>La primera vez te mandamos un <b>código por WhatsApp</b> para confirmar tu celular. Así tus pedidos quedan guardados en tu número.</span></div>';
   }
   function scrConfirmar() {
     var lines = cartLines(), shop = cartShop();
@@ -2192,7 +2196,7 @@
         for (var q = 0; q < k; q++) { var d = dishes[Math.floor(rnd() * dishes.length)]; items.push({ id: d.id, name: d.name, price: d.price, qty: 1 + (rnd() < .25 ? 1 : 0) }); }
         var sub = items.reduce(function (a, i) { return a + i.price * i.qty; }, 0), at = t0 - day * 86400000 + (11 + rnd() * 9) * 3600000;
         if (at > t0) continue;
-        out.push({ status: 'entregado', restId: r.id, createdAt: at, subtotal: sub, fee: r.fee || 0, discount: rnd() < .08 ? 2000 : 0, items: items, customer: { phone: '3' + String(100000000 + c * 7919).slice(0, 9) } });
+        out.push({ status: 'entregado', restId: r.id, createdAt: at, subtotal: sub, fee: r.fee || 0, discount: PREMIOS_ON && rnd() < .08 ? 2000 : 0, items: items, customer: { phone: '3' + String(100000000 + c * 7919).slice(0, 9) } });
       }
     }
     ui.demoHist = ui.demoHist || {}; ui.demoHist[r.id] = out;
@@ -2250,7 +2254,7 @@
       '<div class="row between small mt12"><span>Ventas por la app</span><span class="b">' + fmt(st.ventas) + '</span></div>' +
       '<div class="row between small mt8"><span>' + (pct ? 'Comisión Pido y Ido (' + pctTxt(pct) + ')' : 'Comisión Pido y Ido (primeros 3 meses)') + '</span><span>' + (pct ? '−' + fmt(com) : '<b class="green">$0</b>') + '</span></div>' +
       '<div class="divider dashed"></div><div class="row between"><span class="t-h3">Te queda</span><span class="num" style="font-size:18px">' + fmt(queda) + '</span></div>' +
-      (st.premios ? '<div class="note green mt12 row" style="gap:8px;align-items:flex-start">' + ic('gift', 16) + '<span>Tus clientes recibieron ' + fmt(st.premios) + ' en premios (cada 5º pedido). Ese descuento lo paga Pido y Ido: ' + (com >= st.premios ? 'se resta de la comisión, así que nos pagas ' + fmt(net) + '.' : (com ? 'se resta de la comisión y ' : '') + 'te devolvemos ' + fmt(st.premios - com) + '.') + '</span></div>' : '') +
+      (st.premios && com ? '<div class="note green mt12 row" style="gap:8px;align-items:flex-start">' + ic('gift', 16) + '<span>Tus clientes recibieron ' + fmt(st.premios) + ' en premios (cada 5º pedido). Ese descuento lo paga Pido y Ido: se resta de la comisión, así que nos pagas ' + fmt(net) + '.</span></div>' : '') +
       '<div class="xs muted mt8">Los domicilios (' + fmt(st.domicilios) + ') no pagan comisión: son todos tuyos.</div></div>';
     h += '<div class="card mt12 compare"><div class="row" style="gap:10px;align-items:flex-start"><span class="orange">' + ic('wallet', 20) + '</span><div class="grow"><div class="b">Con una app grande pagarías ' + fmt(otra) + '</div>' +
       '<div class="small muted mt4">Las apps grandes cobran ' + OTRA_APP + '% o más. Con Pido y Ido ' + (pct ? 'son ' + fmt(com) : 'no pagas nada este mes') + ', o sea <b class="green">' + fmt(otra - com) + ' más para ti</b>.</div></div></div></div>';
@@ -2261,7 +2265,6 @@
   }
   // ---------- Facturación: lo que el negocio le paga a Pido y Ido (comisión de los pedidos entregados) ----------
   // Cada mes cerrado es una factura: comisión (restaurants.comision_pct; 0% los primeros 3 meses) menos los premios que paga Pido y Ido.
-  // Si los premios son más que la comisión, Pido y Ido le devuelve la diferencia al negocio (f.devolver).
   // Se factura el 1 del mes siguiente y vence el día FACT_VENCE. El negocio avisa «Ya pagué» y Pido y Ido lo confirma (020-facturacion.sql).
   var FACT_VENCE = 10;
   function factHead(on, r) {
@@ -2298,10 +2301,10 @@
   }
   function factOf(r, ym, pagos) {
     var st = restMonth(r, ym); if (!st) return null;
-    var pct = +st.comision_pct, com = Math.round(st.ventas * pct / 100), total = Math.max(com - (st.premios || 0), 0), devolver = Math.max((st.premios || 0) - com, 0), p = pagos[ym];
+    var pct = +st.comision_pct, com = Math.round(st.ventas * pct / 100), total = Math.max(com - (st.premios || 0), 0), p = pagos[ym];
     var vence = Date.UTC(+ymShift(ym, 1).slice(0, 4), +ymShift(ym, 1).slice(5) - 1, FACT_VENCE, 23, 59) + CO_OFF;
     var est = !total ? 'cero' : p && p.estado === 'pagado' ? 'pagada' : p && p.estado === 'enviado' ? 'revision' : p && p.estado === 'no_llego' ? 'nollego' : now() > vence ? 'vencida' : 'pendiente';
-    return { ym: ym, st: st, pct: pct, com: com, total: total, devolver: devolver, pago: p, est: est, vence: vence, num: 'PYI-' + ym.replace('-', '') + '-' + String(r.id).replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase() };
+    return { ym: ym, st: st, pct: pct, com: com, total: total, pago: p, est: est, vence: vence, num: 'PYI-' + ym.replace('-', '') + '-' + String(r.id).replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase() };
   }
   var FACT_EST = { cero: ['green', 'Sin cobro'], pagada: ['green', 'Pagada'], revision: ['amber', 'Revisando tu pago'], nollego: ['red', 'El pago no llegó'], vencida: ['red', 'Vencida'], pendiente: ['orange', 'Por pagar'] };
   function factMethodChips() {
@@ -2332,7 +2335,7 @@
     }
     // Plan
     h += '<div class="card mt12"><div class="row between"><span class="t-h3">Tu plan</span><span class="badge ' + (pctNow ? 'orange' : 'green') + '">' + planTxt(pctNow) + '</span></div>' +
-      '<div class="small muted mt8">' + (pctNow ? 'Pagas solo por pedidos <b>entregados</b> por la app: ' + pctTxt(pctNow) + ' del valor de la comida, la comisión que acordamos contigo. Sin mensualidad ni contrato. Los domicilios no pagan comisión. Los premios de tus clientes (cada 5º pedido) los paga Pido y Ido y se restan de tu factura.' : GRATIS_TXT + ' Sin mensualidad ni contrato. Los premios de tus clientes (cada 5º pedido) los paga Pido y Ido: te los devolvemos.') + '</div></div>';
+      '<div class="small muted mt8">' + (pctNow ? 'Pagas solo por pedidos <b>entregados</b> por la app: ' + pctTxt(pctNow) + ' del valor de la comida, la comisión que acordamos contigo. Sin mensualidad ni contrato. Los domicilios no pagan comisión. Los premios de tus clientes (cada 5º pedido) los paga Pido y Ido y se restan de tu factura.' : GRATIS_TXT + ' Sin mensualidad ni contrato.') + '</div></div>';
     // Facturas
     h += '<h2 class="t-h2 mt24">Tus facturas</h2>';
     if (!facts.length) h += '<div class="card mt12"><div class="empty" style="padding:18px 8px">' + (loading ? 'Cargando…' : 'Aún no tienes facturas. La primera llega el 1 de ' + ymTxt(ymShift(cur, 1)) + ', con los pedidos de ' + ymTxt(cur) + '.') + '</div></div>';
@@ -3395,9 +3398,9 @@
       var line = function (a, b, cls) { return '<div class="row between small mt8' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><span>' + b + '</span></div>'; };
       var h = '<div class="row between"><div><div class="xs muted">Factura ' + f.num + '</div><div class="t-h2">' + capi(ymTxt(f.ym)) + ' ' + f.ym.slice(0, 4) + '</div></div><span class="badge ' + e[0] + '">' + e[1] + '</span></div>' +
         '<div class="card flat mt12">' + line('Pedidos entregados', st.pedidos) + line('Ventas por la app', fmt(st.ventas)) + line(f.pct ? 'Comisión (' + pctTxt(f.pct) + ')' : 'Comisión (primeros 3 meses)', f.pct ? fmt(f.com) : '$0') +
-        (st.premios ? line('Premios de tus clientes (los paga Pido y Ido)', '−' + fmt(st.premios), 'green') : '') +
+        (st.premios && f.com ? line('Premios de tus clientes (los paga Pido y Ido)', '−' + fmt(st.premios), 'green') : '') +
         '<div class="divider dashed"></div><div class="row between"><span class="t-h3">Total a pagar</span><span class="num" style="font-size:20px">' + fmt(f.total) + '</span></div>' +
-        (f.total ? '<div class="xs muted mt4">Vence el ' + diaTxt(f.vence) + '.</div>' : '') + (f.devolver ? '<div class="note green mt8">' + ic('gift', 14) + ' Pido y Ido te devuelve ' + fmt(f.devolver) + ' por los premios de tus clientes.</div>' : '') + '</div>';
+        (f.total ? '<div class="xs muted mt4">Vence el ' + diaTxt(f.vence) + '.</div>' : '') + '</div>';
       if (f.est === 'pagada') h += '<div class="note green mt12">' + ic('check', 14) + ' Pagada. ¡Gracias!</div>';
       else if (f.est === 'revision') h += '<div class="note amber mt12">Nos avisaste que pagaste por ' + esc(({ nequi: 'Nequi', banco: 'transferencia', breb: 'Bre-B', otro: 'otro medio' })[f.pago.metodo] || '') + (f.pago.referencia ? ' (comprobante ' + esc(f.pago.referencia) + ')' : '') + '. Lo estamos revisando.</div>';
       else if (f.total) {
