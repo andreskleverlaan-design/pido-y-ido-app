@@ -1562,11 +1562,19 @@
     if (cartShop()) return '<div class="cta-wrap' + (above ? ' above-tabs' : '') + '"><a class="cart-bar" href="#/confirmar"><span class="c">' + ic('list', 16, { sw: 2.4 }) + '</span><span class="grow">Continuar · ' + esc(R(S.cart.restId).short) + '</span>' + ic('right', 20) + '</a></div>';
     return '<div class="cta-wrap' + (above ? ' above-tabs' : '') + '"><a class="cart-bar" href="#/confirmar"><span class="c">' + n + '</span><span class="grow">Ver carrito · ' + R(S.cart.restId).short + '</span><span>' + fmt(cartSubtotal()) + '</span></a></div>';
   }
+  // Pedidos en curso del cliente (pueden ser de varios restaurantes a la vez; cada uno lo lleva su propio domiciliario).
+  function myActive() { return S.orders.filter(function (o) { return o.mine && ['recibido', 'preparando', 'listo', 'en_camino'].indexOf(o.status) >= 0; }).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); }); }
+  function stageDot(o) { return '<span class="st-dot ' + stageOf(o) + '"></span>'; }
+  function actRow(o) {
+    var r = R(o.restId), e = etaInfo(o), short = String(e[0]).length <= 9;
+    return '<a class="act-row" href="#/pedido/' + o.id + '">' + cover(r, 'thumb s44') + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.short) + '</div><div class="small muted ellipsis">' + stageDot(o) + statusLine(o) + '</div></div>' +
+      (short ? '<span class="act-eta ' + stageOf(o) + '">' + e[0] + '</span>' : '') + ic('right', 18) + '</a>';
+  }
   function scrInicio() {
     if (!hasTown()) return scrPueblo(true);
     if (ONLINE && !ui.synced) return scrLoading('Pido y Ido');
     if (!isLive(myTown())) return scrInicioPronto();
-    var active = S.orders.filter(function (o) { return o.mine && ['recibido', 'preparando', 'listo', 'en_camino'].indexOf(o.status) >= 0; })[0];
+    var acts = myActive(), active = acts.length === 1 ? acts[0] : null;
     var here = shownHere(), shops = here.filter(isShop), pr = prontoHere(), prShops = pr.filter(isShop), tiendas = (shops.length || prShops.length) && ui.home === 'tiendas';
     var base = here.filter(function (r) { return isShop(r) === !!tiendas; });
     var list = base.filter(function (r) { return tiendas ? (!ui.kind || r.kind === ui.kind) : (!ui.cat || r.cats.indexOf(ui.cat) >= 0); });
@@ -1579,7 +1587,8 @@
       '<a class="search mt16" href="#/buscar">' + ic('search', 20) + '<span class="muted">' + (tiendas ? 'Busca droguerías, minimercados…' : 'Busca empanadas, pizza, arepas…') + '</span></a>' +
       (shops.length || prShops.length ? '<div class="seg home-seg mt16"><button class="' + (tiendas ? '' : 'on') + '" data-a="homeTab" data-v="comida">' + ic('utensils', 17) + 'Comida</button><button class="' + (tiendas ? 'on' : '') + '" data-a="homeTab" data-v="tiendas">' + ic('basket', 17) + 'Tiendas</button></div>' : '');
     if (active) {
-      h += '<a class="card mt16 row" href="#/pedido/' + active.id + '" style="border:2px solid var(--green)"><span class="pulse"></span><div class="grow"><div class="b">Pedido #' + active.id + ' · ' + R(active.restId).short + '</div><div class="small muted">' + statusLine(active) + '</div></div>' + ic('right', 20) + '</a>';
+      h += '<a class="card mt16 row" href="#/pedido/' + active.id + '" style="border:2px solid var(--green)"><span class="pulse"></span><div class="grow"><div class="b">Pedido #' + active.id + ' · ' + R(active.restId).short + '</div><div class="small muted">' + statusLine(active) + '</div></div>' + ic('right', 20) + '</a>';    } else if (acts.length > 1) {
+      h += '<div class="card mt16 act-card"><div class="row between act-top"><div class="b row" style="gap:8px"><span class="pulse"></span>' + acts.length + ' pedidos en curso</div><a class="small muted" href="#/pedidos">Ver todos</a></div>' + acts.map(actRow).join('') + '</div>';
     }
     if (!ui.cat && !tiendas) h += stampCard('mt16');
     if (tiendas) {
@@ -1930,7 +1939,9 @@
     var r = R(o.restId), e = etaInfo(o);
     var steps = o.mode === 'rec' ? ['Recibido', 'Preparando', 'Listo', 'Entregado'] : ['Recibido', 'Preparando', 'En camino', 'Entregado'];
     var idx = { recibido: 0, preparando: 1, listo: o.mode === 'rec' ? 2 : 1, en_camino: 2, entregado: 3 }[o.status];
-    var h = '<div class="screen flush has-tabs"><div class="status-head ' + stageOf(o) + '"><div class="row between"><div class="small" style="opacity:.85">Pedido #' + o.id + ' · ' + r.name + '</div><a href="#/pedidos" class="small b" style="opacity:.9">Mis pedidos</a></div>';
+    var others = myActive();
+    var sw = others.length > 1 && others.indexOf(o) >= 0 ? '<div class="ord-switch">' + others.map(function (x) { return '<a class="' + (x === o ? 'on' : '') + '" href="#/pedido/' + x.id + '">' + stageDot(x) + esc(R(x.restId).short) + '</a>'; }).join('') + '</div>' : '';
+    var h = '<div class="screen flush has-tabs"><div class="status-head ' + stageOf(o) + '">' + sw + '<div class="row between"><div class="small" style="opacity:.85">Pedido #' + o.id + ' · ' + r.name + '</div><a href="#/pedidos" class="small b" style="opacity:.9">Mis pedidos</a></div>';
     if (o.status === 'rechazado' || o.status === 'sin_respuesta' || o.status === 'no_entregado') {
       var ttl = o.status === 'rechazado' ? 'No pudieron aceptar tu pedido' : o.status === 'sin_respuesta' ? r.short + ' no respondió a tiempo' : 'Pedido cerrado sin entregar';
       var why = o.status === 'rechazado' ? esc(o.rejectReason || 'El restaurante está muy lleno ahora.') + ' No se cobró nada.'
@@ -3226,8 +3237,9 @@
   }
   function addToCart(restId, dishId) {
     if (S.cart.restId && S.cart.restId !== restId && cartCount() > 0) {
-      sheet('<div class="t-h2">¿Empezar un carrito nuevo?</div><div class="muted mt8">Tu carrito tiene productos de ' + R(S.cart.restId).name + '. Solo puedes pedir de un restaurante a la vez.</div>' +
-        '<button class="btn btn-primary btn-block mt16" data-a="newCart" data-r="' + restId + '" data-d="' + dishId + '">Sí, empezar de nuevo</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Mantener mi carrito</button>');
+      sheet('<div class="t-h2">¿Empezar un carrito nuevo?</div><div class="muted mt8">Tu carrito tiene productos de ' + R(S.cart.restId).name + '. Cada pedido es de un solo restaurante, porque cada uno te lo lleva con su propio domiciliario.</div>' +
+        '<div class="note green mt12 small">¿Quieres de los dos? Pide primero en ' + esc(R(S.cart.restId).short) + ' y después aquí. Puedes tener varios pedidos en curso.</div>' +
+        '<button class="btn btn-primary btn-block mt16" data-a="cartFirst">Pedir primero en ' + esc(R(S.cart.restId).short) + '</button><button class="btn btn-ghost btn-block mt8" data-a="newCart" data-r="' + restId + '" data-d="' + dishId + '">Vaciar y empezar aquí</button>');
       return;
     }
     if (S.cart.restId !== restId) S.cart = { restId: restId, items: {}, mode: S.cart.restId === restId ? S.cart.mode : 'dom' };
@@ -3236,6 +3248,7 @@
   }
   var A = {
     closeSheet: function () { sheet(null); },
+    cartFirst: function () { sheet(null); go('/confirmar'); },
     waGo: function (el) { window.open(el.href, '_blank', 'noopener'); sheet(null); },
     cat: function (el) { ui.cat = el.dataset.v || null; if (ui.cat === ui._lastCat) ui.cat = null; ui._lastCat = ui.cat; render(); },
     qset: function (el) { ui.q = el.dataset.v; render(); },

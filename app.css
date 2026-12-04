@@ -712,3 +712,17 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .next-step{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#FFF1EA;color:#7A2F0E;font-size:13px;line-height:1.4}
 .next-step svg{flex:none;margin-top:1px;color:var(--orange)}
 .wa-preview{background:#E7F7DC;border-radius:14px 14px 14px 4px;padding:12px 14px;font-size:14px;line-height:1.45;color:#1b2a1f;text-align:left}
+
+/* Varios pedidos en curso (de distintos restaurantes) */
+.act-card{border:2px solid var(--green);padding:4px 14px}
+.act-top{padding:10px 0 6px}
+.act-row{display:flex;align-items:center;gap:12px;padding:10px 0;width:100%;text-align:left;border-top:1px solid var(--divider)}
+.st-dot{width:8px;height:8px;border-radius:999px;display:inline-block;margin-right:6px;vertical-align:1px;background:#5B5B5B;flex:none}
+.st-dot.st-red{background:#D63A2F}.st-dot.st-orange{background:#F26A1B}.st-dot.st-yellow{background:#E9B10F}.st-dot.st-green{background:#1F8A4C}
+.act-eta{font-size:12px;font-weight:700;padding:5px 9px;border-radius:999px;white-space:nowrap;background:var(--track)}
+.act-eta.st-red{background:#FDE8E6;color:#A1291B}.act-eta.st-orange{background:#FFEBDD;color:#B4470C}.act-eta.st-yellow{background:#FFF4CF;color:#7A5900}.act-eta.st-green{background:#E3F4EA;color:#1F7A44}
+.ord-switch{display:flex;gap:8px;overflow-x:auto;margin:0 -20px 14px;padding:0 20px;scrollbar-width:none}
+.ord-switch::-webkit-scrollbar{display:none}
+.ord-switch a{flex:none;display:inline-flex;align-items:center;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:700;background:rgba(255,255,255,.2);color:inherit}
+.ord-switch a.on{background:#fff;color:#1A1A1A}
+.ord-switch a .st-dot{box-shadow:0 0 0 2px rgba(255,255,255,.8)}
