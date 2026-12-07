@@ -961,7 +961,7 @@
     var mk = function (o) { o.subtotal = o.items.reduce(function (a, i) { return a + i.price * i.qty; }, 0); o.total = o.subtotal + (o.fee || 0); return o; };
     return {
       v: 2,
-      user: { name: 'Luz Marina', phone: '3100000000', address: 'Barrio El Centro, dos casas después de la iglesia, puerta azul' },
+      user: { name: 'Luz Marina', address: 'Barrio El Centro, dos casas después de la iglesia, puerta azul' },
       open: { llanero: true, plaza: true, rosa: true, salud: true },
       ratings: {},
       cart: { restId: null, items: {}, mode: 'dom' },
@@ -1844,11 +1844,71 @@
     if (!needLogin()) return '';
     return '<div class="note green mt8 row" style="gap:8px;align-items:flex-start">' + ic('lock', 16) + '<span>La primera vez te mandamos un <b>código por WhatsApp</b> para confirmar tu celular. Así tus pedidos quedan guardados en tu número.</span></div>';
   }
+  // ---------- Tus datos al pedir (la primera vez) ----------
+  // Se pide el WhatsApp (y el código, si loginWhatsapp está activo) y el nombre justo cuando el cliente va a pedir.
+  // Rondar la app no pide nada. Apagar con datosEnCarrito: false en config.js.
+  function datosOn() { return (window.PYI_CONFIG || {}).datosEnCarrito !== false; }
+  function datosListos() {
+    if (!(S.user.name || '').trim()) return false;
+    if (loginOn()) return !!S.custPhone;
+    return !!fullPhone(S.user.phone, S.user.cc);
+  }
+  // Clientes que ya pidieron antes (aceptaron la política) no pasan otra vez por aquí.
+  function needDatos() { return datosOn() && (!!ui.datosEdit || !!ui.datos || !datosListos() || (!S.datosOk && !S.legalOk)); }
+  function scrDatos() {
+    var r = R(S.cart.restId), cc = S.user.cc || '57';
+    var f = ui.datos || (ui.datos = { step: loginOn() && S.custPhone ? 'name' : 'tel', msg: '' });
+    if (f.step === 'tel' && loginOn() && S.custPhone) f.step = 'name';
+    var edit = !!ui.datosEdit && datosListos();
+    var h = '<div class="screen has-cta datos">' + topbar(edit ? 'Tus datos' : f.step === 'tel' ? 'Último paso' : f.step === 'code' ? 'Confirma tu número' : 'Casi listo', f.step === 'tel' && !edit ? '/r/' + r.id : null, r.name);
+    var back = f.step !== 'tel' ? '<button class="link small mb12" data-a="datosAtras">' + ic('back', 14) + ' ' + (f.step === 'code' ? 'Cambiar número' : 'Atrás') + '</button>' :
+      edit ? '<button class="link small mb12" data-a="datosCancelar">' + ic('back', 14) + ' Volver al pedido</button>' : '';
+    if (f.step === 'tel') h += back;
+    var btn;
+    if (f.step === 'tel') {
+      h += '<div class="card datos-card"><h2 class="datos-h">¿A qué WhatsApp te avisamos?</h2>' +
+        '<div class="small muted mt4">' + (loginOn() ? 'Te mandamos un código por WhatsApp. Solo esta vez: después la app te recuerda.' : 'Ahí te escribe el negocio si hay algo con tu pedido. Solo te lo pedimos esta vez.') + '</div>' +
+        '<div class="mt16"><div class="tel-row"><label class="tel-cc"><span>' + ccFlag(cc) + ' +' + cc + '</span>' + ic('down', 14) +
+        '<select data-a-change="cc" aria-label="País del celular">' + PAISES.map(function (x) { return '<option value="' + x[1] + '"' + (x[1] === cc ? ' selected' : '') + '>' + x[0] + ' ' + x[2] + ' (+' + x[1] + ')</option>'; }).join('') + '</select></label>' +
+        '<input class="input" id="ph" data-m="user.phone" inputmode="tel" autocomplete="tel-national" data-enter="datosTel" value="' + esc(S.user.phone) + '" placeholder="' + (cc === '57' ? '310 123 4567' : 'Número') + '" aria-label="Tu celular (WhatsApp)"></div></div>' +
+        (f.msg ? '<div class="err-msg">' + esc(f.msg) + '</div>' : '') +
+        (S.legalOk ? '' : '<div class="xs muted mt12">Al continuar autorizas a Pido y Ido y al negocio a usar tu nombre, celular y dirección para entregar tus pedidos. <a class="link" href="#/legal/privacidad">Política de datos</a> · <a class="link" href="#/legal/terminos">Términos</a></div>') + '</div>';
+      btn = ['datosTel', ui.busy ? 'Enviando…' : 'Continuar'];
+    } else if (f.step === 'code') {
+      var left = f.sentAt ? Math.ceil((60000 - (now() - f.sentAt)) / 1000) : 0;
+      if (left > 0) { clearTimeout(scrDatos.t); scrDatos.t = setTimeout(function () { if (ui.datos && ui.datos.step === 'code' && /confirmar/.test(location.hash)) render(); }, 1000); }
+      h += back + '<div class="card datos-card"><h2 class="datos-h">Escribe el código</h2>' +
+        '<div class="small muted mt4">Te lo mandamos por WhatsApp al <b style="color:var(--text)">' + phoneFmt(f.phone) + '</b>.</div>' +
+        '<div class="note green mt12 row" style="gap:8px;align-items:flex-start">' + ic('msg', 16) + '<span><b>Revisa tu WhatsApp.</b> El mensaje de Pido y Ido puede llegar sin sonido.</span></div>' +
+        '<label class="pin-wrap otp mt16"><input id="dCode" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="Código de 6 números" data-enter="datosCode" data-pin="1" data-full="datosCode" value="' + esc(f.code || '') + '">' +
+        '<span class="pin-boxes" aria-hidden="true">' + [0, 1, 2, 3, 4, 5].map(function (k) { var c = (f.code || '')[k] || ''; return '<i' + (k === (f.code || '').length ? ' class="cur"' : '') + '>' + c + '</i>'; }).join('') + '</span></label>' +
+        (f.msg ? '<div class="err-msg center">' + esc(f.msg) + '</div>' : '') +
+        '<div class="row between mt12 small">' + (navigator.clipboard && navigator.clipboard.readText ? '<button class="link b" data-a="datosPegar">' + ic('copy', 14) + ' Pegar código</button>' : '<span></span>') +
+        (left > 0 ? '<span class="muted">Reenviar en ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + '</span>' : '<button class="link" data-a="datosReenviar">Reenviar código</button>') + '</div></div>';
+      btn = ['datosCode', ui.busy ? 'Revisando…' : 'Confirmar'];
+    } else {
+      var num = loginOn() && S.custPhone ? S.custPhone : fullPhone(S.user.phone, S.user.cc);
+      h += back + '<div class="card row" style="gap:12px"><span class="pi" style="background:var(--gtint);color:var(--green)">' + ic('check', 18, { sw: 3 }) + '</span><div class="grow"><div class="b">' + (loginOn() ? 'Número confirmado' : 'Tu WhatsApp') + '</div><div class="xs muted">' + phoneFmt(num) + '</div></div></div>' +
+        '<div class="card datos-card mt12"><h2 class="datos-h">¿Cómo te llamas?</h2><div class="small muted mt4">Así el negocio y el domiciliario saben a quién entregar.</div>' +
+        '<input class="input mt16" id="nm" data-m="user.name" autocomplete="name" autocapitalize="words" enterkeyhint="done" data-enter="datosListo" value="' + esc(S.user.name) + '" placeholder="Tu nombre" aria-label="Tu nombre">' +
+        (f.msg ? '<div class="err-msg">' + esc(f.msg) + '</div>' : '') + '</div>';
+      btn = ['datosListo', 'Continuar al pedido'];
+    }
+    return h + '</div><div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="' + btn[0] + '"' + (ui.busy ? ' disabled' : '') + '>' + btn[1] + '</button></div>';
+  }
+  // En «Confirmar pedido»: nombre y número ya puestos, con un enlace para cambiarlos.
+  function datosResumen() {
+    var num = loginOn() && S.custPhone ? S.custPhone : fullPhone(S.user.phone, S.user.cc);
+    return '<div class="card mb12 row" style="gap:12px"><span class="pi" style="background:var(--gtint);color:var(--green)">' + ic('check', 18, { sw: 3 }) + '</span>' +
+      '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(first(S.user.name) || S.user.name) + ' · ' + phoneFmt(num) + '</div><div class="xs muted">' + (loginOn() && S.custPhone ? 'Número confirmado por WhatsApp' : 'Te escriben a este WhatsApp si hace falta') + '</div></div>' +
+      '<button class="link small b" data-a="datosCambiar">Cambiar</button></div>';
+  }
   function scrConfirmar() {
     var lines = cartLines(), shop = cartShop();
     if (!lines.length && !wishHas()) {
       return '<div class="screen">' + topbar('Tu carrito', '/inicio') + '<div class="empty"><div class="ic">' + ic('bag', 28) + '</div><div class="b" style="color:var(--text)">Tu carrito está vacío</div><div class="small mt4">Elige un restaurante y agrega algo rico.</div><a class="btn btn-primary mt16" href="#/inicio">Ver restaurantes</a></div></div>';
     }
+    if (needDatos()) return scrDatos();
     var r = R(S.cart.restId), sub = cartSubtotal(), fee = cartFee(), disc = cartDiscount(), total = sub + fee - disc, co = S.co, rw = reward();
     var short = shop ? 0 : r.min - sub;
     if (co.cash !== 'exact' && co.cash !== 'bills') co.cash = 'exact';
@@ -1858,18 +1918,19 @@
     var ag = ui.again && ui.again.rest === r.id && !ui.again.shop ? ui.again : null;
     if (ag) h += '<div class="note green row mb12" style="gap:10px;align-items:flex-start">' + ic('refresh', 18, { sw: 2.4 }) + '<span><b>Repetimos tu pedido.</b> Con la misma dirección y forma de pago. Revisa y toca el botón naranja.' +
       (ag.gone && ag.gone.length ? '<br><b>Ya no está en el menú:</b> ' + esc(ag.gone.join(', ')) + '.' : '') + (ag.changed ? '<br>Algunos precios cambiaron desde la última vez.' : '') + '</span></div>';
+    if (datosOn()) h += datosResumen();
     if (S.cart.mode === 'dom') {
       h += '<div class="card"><div class="row b" style="gap:8px"><span class="orange">' + ic('pin', 18) + '</span>¿Dónde te lo llevamos?</div>' +
         '<textarea class="input mt12" id="addr" data-m="user.address" rows="2" placeholder="Barrio, calle y cómo llegar (ej.: dos casas después de la iglesia, puerta azul)">' + esc(S.user.address) + '</textarea>' +
         '<button class="dashed-btn mt8' + (co.geo ? ' done' : '') + (ONLINE && !co.geo ? ' need' : '') + '" data-a="geo">' + ic(co.geo ? 'check' : 'map', 18) + (co.geo ? 'Casa marcada en el mapa · cambiar' : ONLINE ? 'Marca tu casa en el mapa' : 'Poner pin en el mapa (opcional)') + '</button>' +
         (far ? '<div class="note amber mt8">Estás a ' + kmTxt(km(r, co.geo)) + ' y ' + esc(r.short) + ' entrega hasta ' + kmTxt(r.radius || 3) + '. Puedes elegir <b>Recoger</b>.</div>' : '') +
-        '<div class="row mt12" style="gap:10px"><div class="grow"><label class="label" for="nm">Tu nombre</label><input class="input" id="nm" data-m="user.name" value="' + esc(S.user.name) + '" autocomplete="name"></div>' +
-        '<div class="grow">' + phoneField(true) + '</div></div>' + cuentaNote() +
+        (datosOn() ? '' : '<div class="row mt12" style="gap:10px"><div class="grow"><label class="label" for="nm">Tu nombre</label><input class="input" id="nm" data-m="user.name" value="' + esc(S.user.name) + '" autocomplete="name"></div>' +
+        '<div class="grow">' + phoneField(true) + '</div></div>' + cuentaNote()) +
         '<label class="label mt12" for="note">' + (shop ? 'Nota para la tienda' : 'Nota para la cocina') + '</label><input class="input" id="note" data-m="co.note" value="' + esc(co.note) + '" placeholder="' + (shop ? 'Ej.: si no hay, me llaman' : 'Ej.: carne término medio, sin ají') + '"></div>';
     } else {
       h += '<div class="card"><div class="row b" style="gap:8px"><span class="orange">' + ic('store', 18) + '</span>Recoges en ' + (shop ? 'la tienda' : 'el restaurante') + '</div><div class="small muted mt4">' + r.address + ' · listo en ' + r.pickup + '</div>' +
-        '<div class="row mt12" style="gap:10px"><div class="grow"><label class="label" for="nm">Tu nombre</label><input class="input" id="nm" data-m="user.name" value="' + esc(S.user.name) + '"></div>' +
-        '<div class="grow">' + phoneField(false) + '</div></div>' + cuentaNote() +
+        (datosOn() ? '' : '<div class="row mt12" style="gap:10px"><div class="grow"><label class="label" for="nm">Tu nombre</label><input class="input" id="nm" data-m="user.name" value="' + esc(S.user.name) + '"></div>' +
+        '<div class="grow">' + phoneField(false) + '</div></div>' + cuentaNote()) +
         '<label class="label mt12" for="note">' + (shop ? 'Nota para la tienda' : 'Nota para la cocina') + '</label><input class="input" id="note" data-m="co.note" value="' + esc(co.note) + '" placeholder="' + (shop ? 'Ej.: paso a las 5 p. m.' : 'Ej.: sin cebolla') + '"></div>';
     }
     h += whenCard(r);
@@ -3362,6 +3423,52 @@
       CLOUD.adminBlock(A2.key, d.phone, on, why).then(function () { ui.busy = false; d.bloqueo = on ? { reason: why, at: new Date().toISOString() } : null; A2.cl = null; render(); toast(on ? 'Número bloqueado' : 'Número desbloqueado'); },
         function (e) { ui.busy = false; toast(errTxt(e)); });
     },
+    datosTel: function () {
+      var f = ui.datos; if (!f || ui.busy) return;
+      var phone = fullPhone(S.user.phone, S.user.cc);
+      if (!phone) { f.msg = (S.user.cc || '57') === '57' ? 'Escribe tu celular de 10 números.' : 'Revisa tu número de celular.'; render(); var pe = document.getElementById('ph'); if (pe) pe.focus(); return; }
+      if (loginOn() && (phone.length !== 10 || phone[0] !== '3')) { f.msg = 'Por ahora confirmamos solo celulares de Colombia (empiezan por 3).'; render(); return; }
+      f.msg = ''; S.legalOk = S.legalOk || Date.now(); save();
+      var toName = function () { f.step = 'name'; render(); setTimeout(function () { var n = document.getElementById('nm'); if (n && !n.value) n.focus(); }, 60); };
+      if (!loginOn() || S.custPhone === phone) return toName();
+      if (f.sentAt && now() - f.sentAt < 60000 && f.phone === phone) { f.step = 'code'; render(); return; }
+      f.phone = phone; ui.busy = true; render();
+      CLOUD.sendCode(phone).then(function () { ui.busy = false; f.step = 'code'; f.code = ''; f.sentAt = now(); render(); setTimeout(function () { var c = document.getElementById('dCode'); if (c) c.focus(); }, 60); },
+        function (e) { ui.busy = false; f.msg = codeErr(e); render(); });
+    },
+    datosReenviar: function () { var f = ui.datos; if (!f) return; f.sentAt = 0; A.datosTel(); },
+    datosPegar: function () {
+      navigator.clipboard.readText().then(function (t) {
+        var d = String(t || '').replace(/\D/g, '').slice(0, 6); if (!ui.datos) return;
+        if (d.length !== 6) { toast('No encontramos un código de 6 números'); return; }
+        ui.datos.code = d; render(); A.datosCode();
+      }, function () { toast('Escribe el código a mano'); });
+    },
+    datosCode: function () {
+      var f = ui.datos; if (!f || ui.busy) return;
+      var el = document.getElementById('dCode'); if (el) f.code = el.value.replace(/\D/g, '').slice(0, 6);
+      if (String(f.code || '').length !== 6) { f.msg = 'El código tiene 6 números.'; render(); return; }
+      f.msg = ''; ui.busy = true; render();
+      CLOUD.verifyCode(f.phone, f.code).then(function () {
+        ui.busy = false; S.custPhone = f.phone; S.user.phone = f.phone; S.user.cc = '57'; f.step = 'name'; f.code = ''; save();
+        render(); setTimeout(function () { var n = document.getElementById('nm'); if (n && !n.value) n.focus(); }, 60);
+        sync(true).then(render, function () {});
+      }, function (e) { ui.busy = false; f.code = ''; f.msg = codeErr(e); render(); });
+    },
+    datosAtras: function () {
+      var f = ui.datos; if (!f) return;
+      if (f.step === 'name' && loginOn() && S.custPhone) { ui.datosEdit = false; go('/r/' + S.cart.restId); return; }
+      f.step = 'tel'; f.msg = ''; render();
+    },
+    datosListo: function () {
+      var f = ui.datos || {}, nm = String(S.user.name || '').replace(/\s+/g, ' ').trim();
+      if (nm.length < 2) { f.msg = 'Escribe tu nombre.'; render(); var n = document.getElementById('nm'); if (n) n.focus(); return; }
+      S.user.name = nm; S.datosOk = Date.now(); ui.datos = null; ui.datosEdit = false; save(); render();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      toast('¡Listo, ' + first(nm) + '! Ya puedes pedir.');
+    },
+    datosCancelar: function () { ui.datos = null; ui.datosEdit = false; render(); },
+    datosCambiar: function () { ui.datosEdit = true; ui.datos = { step: loginOn() && S.custPhone ? 'name' : 'tel', msg: '' }; render(); },
     cuentaEnviar: function () {
       var f = ui.cuenta; if (!f || ui.busy) return;
       var ph = String(f.phone || '').replace(/\D/g, '').slice(-10);
@@ -4369,7 +4476,7 @@
   document.addEventListener('input', function (ev) {
     var t = ev.target;
     if (t.dataset.m) { setPath(t.dataset.m, t.value); t.classList.remove('err'); }
-    if (t.dataset.pin) { t.value = t.value.replace(/\D/g, '').slice(0, 4); var bx = t.parentNode.querySelectorAll('.pin-boxes i'); for (var k = 0; k < bx.length; k++) { bx[k].textContent = t.value[k] || ''; bx[k].className = k === t.value.length ? 'cur' : ''; } }
+    if (t.dataset.pin) { var bx = t.parentNode.querySelectorAll('.pin-boxes i'); t.value = t.value.replace(/\D/g, '').slice(0, bx.length || 4); for (var k = 0; k < bx.length; k++) { bx[k].textContent = t.value[k] || ''; bx[k].className = k === t.value.length ? 'cur' : ''; } if (t.dataset.full && t.value.length === bx.length) A[t.dataset.full](t); }
     if (t.dataset.price) { ui.choose['p' + t.dataset.price] = t.value.replace(/\D/g, ''); t.classList.remove('err'); }
     if (t.dataset.wish) {
       var wr = t.dataset.wish;

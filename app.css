@@ -726,6 +726,13 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .ord-switch a{flex:none;display:inline-flex;align-items:center;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:700;background:rgba(255,255,255,.2);color:inherit}
 .ord-switch a.on{background:#fff;color:#1A1A1A}
 .ord-switch a .st-dot{box-shadow:0 0 0 2px rgba(255,255,255,.8)}
+/* Tus datos al pedir (primera vez) */
+.datos-card{padding:20px 18px}
+.datos-h{font-family:var(--head);font-weight:700;font-size:22px;line-height:1.2;margin:0}
+.pin-wrap.otp{width:100%;max-width:330px;height:58px}
+.pin-wrap.otp .pin-boxes{gap:6px}
+.pin-wrap.otp .pin-boxes i{font-size:24px;border-radius:12px}
+.pin-wrap.otp .pin-boxes i:nth-child(3){margin-right:8px}
 /* Ingredientes y alérgenos (opcional por plato) */
 .more-box{background:var(--input);border-radius:14px;padding:12px 14px}
 .more-box summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
