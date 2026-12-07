@@ -11,7 +11,7 @@ window.PYI_CONFIG = {
   // Entonces el cliente confirma su número una vez y sus sellos y pedidos quedan guardados en su número.
   loginWhatsapp: false,
   // El cliente da su WhatsApp y su nombre la primera vez que va a pedir (al abrir el carrito). false = como antes (campos en «Confirmar pedido»).
-  datosEnCarrito: false,
+  datosEnCarrito: true,
   // WhatsApp de Pido y Ido para ayuda (clave olvidada, negocios nuevos). 10 números, ej. '3101234567'.
   soporteWhatsapp: '3006358524',
   // Cómo le pagan los negocios sus facturas a Pido y Ido (pestaña Facturación). Solo salen los que tienen datos.
