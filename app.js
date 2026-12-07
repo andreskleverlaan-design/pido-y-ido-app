@@ -252,6 +252,11 @@
   }
 
   // ---------- Seed data ----------
+  // Demo: foto de Pexels (licencia libre) y logo de ejemplo (iniciales sobre un color).
+  var P = PX;
+  function LG(t, bg, fg) {
+    return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="' + bg + '"/><circle cx="100" cy="100" r="80" fill="none" stroke="' + fg + '" stroke-opacity=".35" stroke-width="5"/><text x="100" y="100" dy=".35em" text-anchor="middle" font-family="Poppins,Arial,Helvetica,sans-serif" font-weight="700" font-size="' + (t.length > 1 ? 66 : 84) + '" fill="' + fg + '">' + t + '</text></svg>');
+  }
   var RESTAURANTS = [
     { id: 'llanero', name: 'Asadero El Llanero', short: 'El Llanero', img: IMG.asado, rating: 4.7, count: 86, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 0,
       cats: ['Asados', 'Empanadas', 'Arepas', 'Jugos'], sub: 'Carne a la llanera · Pollo asado', address: 'Calle 10 # 8-24, El Centro', phone: '3100000001', nequi: '310 000 0001',
@@ -282,11 +287,186 @@
         { id: 'emp', name: 'Empanadas x3', desc: 'De pipián o de carne', price: 7500, img: IMG.emp },
         { id: 'jugo', name: 'Jugo de maracuyá', desc: 'En agua o en leche', price: 5000, img: IMG.jugo }
       ] },
-    { id: 'salud', kind: 'drogueria', name: 'Droguería La Salud', short: 'La Salud', img: '', rating: 4.9, count: 23, eta: '20–30 min', pickup: '10 min', min: 0, fee: 2000,
-      cats: [], sub: 'Medicamentos · Aseo personal · Bebés', address: 'Calle 9 # 7-15, El Centro', phone: '3100000004', nequi: '310 000 0004', dishes: [] }
+    { id: 'salud', kind: 'drogueria', name: 'Droguería La Salud', short: 'La Salud', img: P(9629685, 900), logo: LG('LS', '#0E7490', '#FFFFFF'), rating: 4.9, count: 23, eta: '20–30 min', pickup: '10 min', min: 0, fee: 2000,
+      cats: [], sub: 'Medicamentos · Aseo personal · Bebés', address: 'Calle 9 # 7-15, El Centro', phone: '3100000004', nequi: '310 000 0004', dishes: [] },
+    // ---- Más negocios de demo (nombres inventados; no son negocios reales de Villanueva) ----
+    { id: 'sazon', name: 'La Sazón de Doña Inés', short: 'Doña Inés', img: P(37024910, 900), logo: LG('DI', '#7A3E1D', '#FFE7C2'), rating: 4.8, count: 203, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 2000,
+      cats: ['Almuerzos', 'Comida típica', 'Pescado'], sub: 'Comida típica · Almuerzo del día', address: 'Calle 11 # 9-18, El Centro', phone: '3100000005', nequi: '310 000 0005',
+      horario: [['08:00', '16:00'], ['07:00', '16:00'], ['07:00', '16:00'], ['07:00', '16:00'], ['07:00', '16:00'], ['07:00', '16:00'], ['07:00', '16:00']],
+      dishes: [
+        { id: 'corriente', sec: 'Platos', name: 'Almuerzo del día', desc: 'Sopa, arroz, principio, carne o pollo, ensalada y jugo', price: 15000, img: P(37039789), top: true },
+        { id: 'bandeja', sec: 'Platos', name: 'Bandeja paisa', desc: 'Frijoles, arroz, carne molida, chicharrón, huevo, chorizo, maduro y arepa', price: 26000, img: P(37024910) },
+        { id: 'ajiaco', sec: 'Platos', name: 'Ajiaco con pollo', desc: 'Con mazorca, alcaparras, crema de leche, arroz y aguacate', price: 22000, img: P(37039787) },
+        { id: 'sancocho', sec: 'Platos', name: 'Sancocho de gallina', desc: 'Presa de gallina criolla, yuca, plátano y mazorca. Con arroz', price: 24000, img: P(32655226) },
+        { id: 'mojarra', sec: 'Platos', name: 'Mojarra frita', desc: 'Con patacón, arroz de coco y ensalada', price: 28000, img: P(37039789) },
+        { id: 'tamal', sec: 'Entradas', name: 'Tamal llanero', desc: 'Envuelto en hoja de plátano, con pollo y cerdo', price: 9000, img: P(14179987) },
+        { id: 'maduro', sec: 'Adicionales', name: 'Porción de maduro', desc: 'Plátano maduro frito', price: 3000, img: P(27556971) },
+        { id: 'limonada', sec: 'Bebidas', name: 'Limonada natural', desc: '16 oz, bien fría', price: 4000, img: P(33107433) }
+      ] },
+    { id: 'crispy', kind: 'polleria', name: 'Pollos Crispy del Llano', short: 'Pollos Crispy', img: P(38644468, 900), logo: LG('PC', '#D62828', '#FFD23F'), rating: 4.6, count: 318, eta: '20–30 min', pickup: '10 min', min: 12000, fee: 0,
+      cats: ['Pollo', 'Comida rápida'], sub: 'Pollo broaster · Pollo asado · Alitas', address: 'Carrera 10 # 12-40, Barrio Los Libertadores', phone: '3100000006', nequi: '310 000 0006',
+      horario: [['11:00', '22:00'], ['11:00', '22:00'], ['11:00', '22:00'], ['11:00', '22:00'], ['11:00', '22:00'], ['11:00', '23:00'], ['11:00', '23:00']],
+      dishes: [
+        { id: 'combo4', sec: 'Combos', name: 'Combo familiar', desc: '8 presas de broaster, papa francesa grande, ensalada y gaseosa 1,5 L', price: 54000, img: P(38644468), top: true },
+        { id: 'combo1', sec: 'Combos', name: 'Combo personal', desc: '2 presas, papa francesa, arepa y gaseosa personal', price: 17000, img: P(33254639) },
+        { id: 'asado', sec: 'Platos', name: 'Pollo asado entero', desc: 'Con papa salada, arepa y guacamole', price: 38000, img: P(13458086) },
+        { id: 'alitas', sec: 'Platos', name: 'Alitas BBQ x10', desc: 'Con papa francesa y salsa de la casa', price: 25000, img: P(38366578) },
+        { id: 'salchi', sec: 'Platos', name: 'Salchipapa especial', desc: 'Salchicha, papa, queso gratinado, pollo desmechado y salsas', price: 16000, img: P(31533631) },
+        { id: 'papa', sec: 'Adicionales', name: 'Porción de papa francesa', desc: 'Grande, para compartir', price: 6000, img: P(29150162) },
+        { id: 'gaseosa', sec: 'Bebidas', name: 'Gaseosa 1,5 L', desc: 'Coca-Cola, Postobón o Colombiana', price: 7000, img: P(7414290) }
+      ] },
+    { id: 'parque', name: 'Hamburguesería del Parque', short: 'Del Parque', img: P(36869509, 900), logo: LG('HP', '#1F1F1F', '#FF8A3D'), rating: 4.7, count: 241, eta: '25–40 min', pickup: '15 min', min: 15000, fee: 2500,
+      cats: ['Hamburguesas', 'Comida rápida'], sub: 'Hamburguesas · Perros · Salchipapas', address: 'Carrera 9 # 10-12, frente al parque principal', phone: '3100000007', nequi: '310 000 0007',
+      horario: [['11:00', '23:30'], ['11:00', '22:00'], ['11:00', '23:00'], ['11:00', '23:00'], ['11:00', '23:00'], ['11:00', '23:30'], ['11:00', '23:30']],
+      dishes: [
+        { id: 'doble', sec: 'Platos', name: 'Hamburguesa doble carne', desc: '2 carnes de 150 g, doble queso, tocineta, cebolla caramelizada y papas', price: 26000, img: P(36869509), top: true },
+        { id: 'clasica', sec: 'Platos', name: 'Hamburguesa clásica', desc: 'Carne 150 g, queso, lechuga, tomate y papas', price: 17000, img: P(4109233) },
+        { id: 'perro', sec: 'Platos', name: 'Perro caliente gratinado', desc: 'Salchicha americana, queso, ripio de papa y salsas', price: 12000, img: P(29476591) },
+        { id: 'salchi', sec: 'Platos', name: 'Salchipapa para dos', desc: 'Papa, salchicha, maíz tierno, queso y huevos de codorniz', price: 22000, img: P(31533630) },
+        { id: 'combo', sec: 'Combos', name: 'Combo pareja', desc: '2 hamburguesas clásicas, papas grandes y 2 gaseosas', price: 38000, img: P(4109233) },
+        { id: 'queso', sec: 'Adicionales', name: 'Queso extra', desc: 'Tajada de queso cheddar', price: 2500, img: '' },
+        { id: 'tocineta', sec: 'Adicionales', name: 'Tocineta extra', desc: '2 tiras', price: 3500, img: '' },
+        { id: 'malteada', sec: 'Bebidas', name: 'Malteada de vainilla', desc: '16 oz con crema', price: 9000, img: P(6463660) }
+      ] },
+    { id: 'wok', name: 'Wok Dragón de Oro', short: 'Dragón de Oro', img: P(37173662, 900), logo: LG('DO', '#B3121D', '#F7C948'), rating: 4.5, count: 132, eta: '30–45 min', pickup: '20 min', min: 18000, fee: 3000,
+      cats: ['China', 'Comida rápida'], sub: 'Comida china · Arroz frito · Chow mein', address: 'Calle 12 # 8-55, El Centro', phone: '3100000008', nequi: '310 000 0008',
+      horario: [['11:00', '21:30'], ['11:00', '21:30'], ['11:00', '21:30'], ['11:00', '21:30'], ['11:00', '21:30'], ['11:00', '22:30'], ['11:00', '22:30']],
+      dishes: [
+        { id: 'esp', sec: 'Platos', name: 'Arroz especial de la casa', desc: 'Arroz frito con camarón, pollo, cerdo y raíces chinas', price: 24000, img: P(37173662), top: true },
+        { id: 'res', sec: 'Platos', name: 'Arroz frito con res', desc: 'Porción para una persona, con papas a la francesa', price: 19000, img: P(35228295) },
+        { id: 'pollo', sec: 'Platos', name: 'Arroz frito con pollo', desc: 'Porción para una persona, con papas a la francesa', price: 17000, img: P(40262815) },
+        { id: 'chowmein', sec: 'Platos', name: 'Chow mein de pollo', desc: 'Fideos salteados al wok con verduras', price: 20000, img: P(28895969) },
+        { id: 'combo', sec: 'Combos', name: 'Combo para dos', desc: 'Arroz especial grande, 4 lumpias y 2 gaseosas', price: 45000, img: P(34683317) },
+        { id: 'limonada', sec: 'Bebidas', name: 'Limonada de coco', desc: '16 oz', price: 7000, img: P(27551844) }
+      ] },
+    { id: 'nori', name: 'Nori Sushi & Bowls', short: 'Nori Sushi', img: P(34313381, 900), logo: LG('N', '#111827', '#F4F1EA'), rating: 4.7, count: 88, eta: '35–50 min', pickup: '25 min', min: 25000, fee: 3500,
+      cats: ['Saludable', 'Mariscos'], sub: 'Sushi · Poke · Ramen', address: 'Carrera 8 # 13-20, Barrio Villa del Prado', phone: '3100000009', nequi: '310 000 0009',
+      horario: [['12:00', '21:00'], null, ['12:00', '22:00'], ['12:00', '22:00'], ['12:00', '22:00'], ['12:00', '23:00'], ['12:00', '23:00']],
+      dishes: [
+        { id: 'llanero', sec: 'Platos', name: 'Rollo Llanero', desc: '10 piezas: carne a la parrilla, maduro, queso crema y salsa de ají', price: 32000, img: P(34313381), top: true },
+        { id: 'hot', sec: 'Platos', name: 'Hot roll de salmón', desc: '10 piezas apanadas con salsa anguila', price: 34000, img: P(11064614) },
+        { id: 'mixto', sec: 'Combos', name: 'Bandeja para compartir', desc: '30 piezas surtidas, salsa soya y jengibre', price: 85000, img: P(1028429) },
+        { id: 'poke', sec: 'Platos', name: 'Poke de atún', desc: 'Arroz, atún, aguacate, mango, pepino y ajonjolí', price: 29000, img: P(4828100) },
+        { id: 'ramen', sec: 'Platos', name: 'Ramen de cerdo', desc: 'Caldo de la casa, fideos, huevo y cebollín', price: 30000, img: P(31393431) },
+        { id: 'te', sec: 'Bebidas', name: 'Té frío de limón', desc: '16 oz', price: 6000, img: P(16976656) }
+      ] },
+    { id: 'charro', name: 'Taquería El Charro', short: 'El Charro', img: P(28558349, 900), logo: LG('EC', '#0F7B52', '#FFF3D6'), rating: 4.5, count: 76, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 2500,
+      cats: ['Mexicana', 'Comida rápida'], sub: 'Tacos · Burritos · Nachos', address: 'Calle 10 # 11-03, Barrio San Agustín', phone: '3100000010', nequi: '310 000 0010',
+      horario: [['12:00', '22:00'], ['12:00', '22:00'], ['12:00', '22:00'], ['12:00', '22:00'], ['12:00', '22:00'], ['12:00', '23:30'], ['12:00', '23:30']],
+      dishes: [
+        { id: 'tacos', sec: 'Platos', name: 'Tacos al pastor x3', desc: 'Cerdo marinado, piña, cebolla y cilantro', price: 18000, img: P(28558349), top: true },
+        { id: 'burrito', sec: 'Platos', name: 'Burrito de res', desc: 'Carne, frijol, arroz, queso y pico de gallo', price: 20000, img: P(18330013) },
+        { id: 'quesa', sec: 'Platos', name: 'Quesadilla de pollo', desc: 'Con guacamole y crema agria', price: 17000, img: P(32351725) },
+        { id: 'nachos', sec: 'Entradas', name: 'Nachos supremos', desc: 'Carne, queso fundido, guacamole y jalapeños', price: 22000, img: P(29851128) },
+        { id: 'guaca', sec: 'Adicionales', name: 'Guacamole extra', desc: 'Porción pequeña', price: 4000, img: '' },
+        { id: 'jamaica', sec: 'Bebidas', name: 'Agua de jamaica', desc: '16 oz', price: 5000, img: P(39798571) }
+      ] },
+    { id: 'upia', name: 'Pescadería El Upía', short: 'El Upía', img: P(8250340, 900), logo: LG('EU', '#0B5C8A', '#D9F1FF'), rating: 4.6, count: 97, eta: '30–40 min', pickup: '20 min', min: 20000, fee: 2000,
+      cats: ['Pescado', 'Mariscos', 'Almuerzos'], sub: 'Cachama · Mojarra · Ceviche', address: 'Vía a Barranca de Upía, km 1', phone: '3100000011', nequi: '310 000 0011',
+      horario: [['10:00', '18:00'], ['10:00', '17:00'], ['10:00', '17:00'], ['10:00', '17:00'], ['10:00', '17:00'], ['10:00', '20:00'], ['10:00', '20:00']],
+      dishes: [
+        { id: 'cachama', sec: 'Platos', name: 'Cachama a la plancha', desc: 'Con arroz con coco, patacón y ensalada', price: 30000, img: P(8250340), top: true },
+        { id: 'mojarra', sec: 'Platos', name: 'Mojarra frita grande', desc: 'Con patacón, arroz y limón', price: 32000, img: P(37039789) },
+        { id: 'ceviche', sec: 'Entradas', name: 'Ceviche de camarón', desc: 'Con galletas de soda y aguacate', price: 22000, img: P(39320143) },
+        { id: 'cazuela', sec: 'Platos', name: 'Cazuela de mariscos', desc: 'Camarón, calamar y pescado en salsa de coco', price: 38000, img: P(29168410) },
+        { id: 'patacon', sec: 'Adicionales', name: 'Patacón extra', desc: '2 unidades', price: 3000, img: '' },
+        { id: 'jugo', sec: 'Bebidas', name: 'Jugo de lulo', desc: 'En agua o en leche, 16 oz', price: 5000, img: P(30900665) }
+      ] },
+    { id: 'trigo', name: 'Panadería Trigo Dorado', short: 'Trigo Dorado', img: P(30403209, 900), logo: LG('TD', '#C8892B', '#FFF8EC'), rating: 4.9, count: 276, eta: '15–25 min', pickup: '10 min', min: 8000, fee: 1500,
+      cats: ['Panadería'], sub: 'Pan · Pandebono · Tortas', address: 'Calle 9 # 8-30, El Centro', phone: '3100000012', nequi: '310 000 0012',
+      horario: [['06:00', '20:00'], ['05:30', '20:30'], ['05:30', '20:30'], ['05:30', '20:30'], ['05:30', '20:30'], ['05:30', '21:00'], ['05:30', '21:00']],
+      dishes: [
+        { id: 'pandebono', sec: 'Entradas', name: 'Pandebonos x6', desc: 'Recién horneados, con queso costeño', price: 7200, img: P(18545412), top: true },
+        { id: 'bunuelos', sec: 'Entradas', name: 'Buñuelos x6', desc: 'Calienticos', price: 7200, img: P(37178844) },
+        { id: 'croissant', sec: 'Entradas', name: 'Croissant de jamón y queso', desc: 'Hojaldre de mantequilla', price: 5500, img: P(30403209) },
+        { id: 'pan', sec: 'Platos', name: 'Pan francés grande', desc: 'Para el desayuno de la familia', price: 6000, img: P(7543099) },
+        { id: 'desayuno', sec: 'Combos', name: 'Desayuno completo', desc: 'Huevos al gusto, arepa, queso, pandebono y chocolate', price: 14000, img: P(37025259) },
+        { id: 'torta', sec: 'Postres', name: 'Torta de tres leches', desc: 'Porción', price: 6500, img: P(19651306) },
+        { id: 'chocolate', sec: 'Bebidas', name: 'Chocolate caliente', desc: 'En leche, con queso', price: 4500, img: P(35210027) },
+        { id: 'tinto', sec: 'Bebidas', name: 'Tinto', desc: 'Café de Colombia', price: 1500, img: P(459489) }
+      ] },
+    { id: 'verde', name: 'Verde Natural', short: 'Verde Natural', img: P(38972076, 900), logo: LG('VN', '#2F7D4A', '#E8F7EC'), rating: 4.8, count: 64, eta: '20–30 min', pickup: '10 min', min: 15000, fee: 2000,
+      cats: ['Saludable', 'Jugos'], sub: 'Bowls · Ensaladas · Jugos naturales', address: 'Carrera 11 # 9-07, Barrio La Esperanza', phone: '3100000013', nequi: '310 000 0013',
+      horario: [['08:00', '15:00'], ['07:00', '19:00'], ['07:00', '19:00'], ['07:00', '19:00'], ['07:00', '19:00'], ['07:00', '19:00'], ['08:00', '17:00']],
+      dishes: [
+        { id: 'bowl', sec: 'Platos', name: 'Bowl de pollo', desc: 'Quinua, pollo a la plancha, aguacate, garbanzos y vegetales', price: 24000, img: P(38972076), top: true },
+        { id: 'ensalada', sec: 'Platos', name: 'Ensalada César con pollo', desc: 'Lechuga, crutones, parmesano y aderezo César', price: 21000, img: P(4958946) },
+        { id: 'wrap', sec: 'Platos', name: 'Wrap de pollo', desc: 'Tortilla integral, pollo, vegetales y salsa de yogur', price: 18000, img: P(29306505) },
+        { id: 'acai', sec: 'Postres', name: 'Bowl de frutas con granola', desc: 'Banano, fresa, mango, yogur y miel', price: 15000, img: P(4099231) },
+        { id: 'frutas', sec: 'Postres', name: 'Ensalada de frutas', desc: 'Con queso rallado y helado', price: 12000, img: P(38280506) },
+        { id: 'verde', sec: 'Bebidas', name: 'Jugo verde', desc: 'Piña, pepino, apio y hierbabuena', price: 8000, img: P(17612823) }
+      ] },
+    { id: 'cocofrio', name: 'Heladería Coco Frío', short: 'Coco Frío', img: P(9227980, 900), logo: LG('CF', '#E5487A', '#FFF0F5'), rating: 4.8, count: 155, eta: '15–25 min', pickup: '10 min', min: 10000, fee: 2000,
+      cats: ['Postres'], sub: 'Helados · Malteadas · Waffles', address: 'Carrera 9 # 10-40, Parque principal', phone: '3100000014', nequi: '310 000 0014',
+      horario: [['10:00', '22:00'], ['10:00', '21:00'], ['10:00', '21:00'], ['10:00', '21:00'], ['10:00', '21:00'], ['10:00', '22:00'], ['10:00', '22:00']],
+      dishes: [
+        { id: 'copa', sec: 'Postres', name: 'Copa de 3 bolas', desc: 'Sabores a elegir, con salsa y galleta', price: 11000, img: P(9227980), top: true },
+        { id: 'waffle', sec: 'Postres', name: 'Waffle con helado y fresas', desc: 'Con arequipe o Nutella', price: 15000, img: P(36999587) },
+        { id: 'crepe', sec: 'Postres', name: 'Crepe de Nutella y banano', desc: 'Con helado de vainilla', price: 14000, img: P(39083062) },
+        { id: 'brownie', sec: 'Postres', name: 'Brownie con helado', desc: 'Tibio, con salsa de chocolate', price: 12000, img: P(4597835) },
+        { id: 'malteada', sec: 'Bebidas', name: 'Malteada de fresa', desc: '16 oz con crema chantilly', price: 10000, img: P(6463660) }
+      ] },
+    { id: 'esquina', name: 'Arepas La Esquina', short: 'La Esquina', img: P(29465172, 900), logo: LG('AE', '#F2B705', '#3A2A00'), rating: 4.7, count: 189, eta: '20–30 min', pickup: '10 min', min: 10000, fee: 1500,
+      cats: ['Arepas', 'Empanadas', 'Comida típica'], sub: 'Arepas rellenas · Empanadas · Desayunos', address: 'Calle 13 # 10-02, Barrio El Progreso', phone: '3100000015', nequi: '310 000 0015',
+      horario: [['06:00', '13:00'], ['06:00', '12:00'], ['06:00', '12:00'], ['06:00', '12:00'], ['06:00', '12:00'], ['06:00', '12:00'], ['06:00', '13:00']],
+      dishes: [
+        { id: 'carne', sec: 'Platos', name: 'Arepa rellena de carne', desc: 'Carne desmechada, queso y hogao', price: 10000, img: P(29465172), top: true },
+        { id: 'pollo', sec: 'Platos', name: 'Arepa de pollo y aguacate', desc: 'Pollo desmechado, aguacate y salsa rosada', price: 10000, img: P(29496091) },
+        { id: 'queso', sec: 'Platos', name: 'Arepa de queso', desc: 'Doble queso, asada en budare', price: 6000, img: P(37025263) },
+        { id: 'emp', sec: 'Entradas', name: 'Empanadas de carne x4', desc: 'Con ají de la casa', price: 8000, img: P(37025262) },
+        { id: 'desayuno', sec: 'Combos', name: 'Desayuno llanero', desc: 'Huevos pericos, arepa, queso y chocolate', price: 12000, img: P(37025259) },
+        { id: 'jugo', sec: 'Bebidas', name: 'Jugo de naranja', desc: 'Natural, 16 oz', price: 5000, img: P(4958852) }
+      ] },
+    { id: 'forno', name: 'Pasta & Forno', short: 'Pasta & Forno', img: P(31596394, 900), logo: LG('PF', '#2D4A2B', '#F5E6C8'), rating: 4.6, count: 71, eta: '30–45 min', pickup: '20 min', min: 20000, fee: 3000,
+      cats: ['Italiana', 'Pizza'], sub: 'Pizza al horno de leña · Pasta · Lasaña', address: 'Carrera 10 # 8-15, El Centro', phone: '3100000016', nequi: '310 000 0016',
+      horario: [['11:30', '22:00'], ['11:30', '21:00'], ['11:30', '22:00'], ['11:30', '22:00'], ['11:30', '22:00'], ['11:30', '23:00'], ['11:30', '23:00']],
+      dishes: [
+        { id: 'marg', sec: 'Platos', name: 'Pizza margarita mediana', desc: 'Tomate, mozzarella y albahaca, horno de leña', price: 30000, img: P(31596394), top: true },
+        { id: 'pepp', sec: 'Platos', name: 'Pizza pepperoni mediana', desc: 'Pepperoni y mozzarella', price: 33000, img: P(30948829) },
+        { id: 'lasana', sec: 'Platos', name: 'Lasaña boloñesa', desc: 'Con pan de ajo', price: 24000, img: P(33312938) },
+        { id: 'spaghetti', sec: 'Platos', name: 'Spaghetti a la boloñesa', desc: 'Salsa de la casa y parmesano', price: 22000, img: P(31637792) },
+        { id: 'calzone', sec: 'Platos', name: 'Calzone de pollo y champiñones', desc: 'Con salsa napolitana', price: 23000, img: P(36642833) },
+        { id: 'limonada', sec: 'Bebidas', name: 'Limonada de hierbabuena', desc: '16 oz', price: 6000, img: P(27551844) }
+      ] },
+    { id: 'corrales', name: 'Parrilla Los Corrales', short: 'Los Corrales', img: P(34495394, 900), logo: LG('LC', '#5B1A0E', '#F2C14E'), rating: 4.8, count: 167, eta: '35–45 min', pickup: '25 min', min: 25000, fee: 0,
+      cats: ['Asados'], sub: 'Costillas · Punta de anca · Chorizo', address: 'Vía a Sabanalarga, km 0,5', phone: '3100000017', nequi: '310 000 0017',
+      horario: [['11:00', '20:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '22:00'], ['11:00', '22:00']],
+      dishes: [
+        { id: 'punta', sec: 'Platos', name: 'Punta de anca 350 g', desc: 'Con papa criolla, yuca y chimichurri', price: 36000, img: P(37336824), top: true },
+        { id: 'costillas', sec: 'Platos', name: 'Costillas BBQ', desc: 'Media costilla de cerdo, papas y ensalada', price: 34000, img: P(34495394) },
+        { id: 'cerdo', sec: 'Platos', name: 'Lomo de cerdo a la brasa', desc: 'Con arepa, papa salada y guacamole', price: 28000, img: P(38980161) },
+        { id: 'mixta', sec: 'Combos', name: 'Parrillada para dos', desc: 'Res, cerdo, pollo, chorizo, morcilla, papa y yuca', price: 72000, img: P(28308007) },
+        { id: 'chorizo', sec: 'Entradas', name: 'Chorizo con arepa', desc: '2 chorizos a la parrilla', price: 10000, img: P(36901783) },
+        { id: 'cerveza', sec: 'Bebidas', name: 'Cerveza nacional', desc: 'Botella, bien fría', price: 5000, img: P(12489338) }
+      ] },
+    // Tiendas: el cliente manda su lista y la tienda pone el precio.
+    { id: 'canasta', kind: 'minimercado', name: 'Supermercado La Canasta', short: 'La Canasta', img: P(5498026, 900), logo: LG('LC', '#1D4ED8', '#FFFFFF'), rating: 4.7, count: 142, eta: '30–45 min', pickup: '15 min', min: 0, fee: 2500,
+      horario: [['07:00', '20:00'], ['07:00', '21:00'], ['07:00', '21:00'], ['07:00', '21:00'], ['07:00', '21:00'], ['07:00', '21:00'], ['07:00', '21:00']],
+      cats: [], sub: 'Mercado · Aseo · Bebidas', address: 'Calle 10 # 10-50, El Centro', phone: '3100000018', nequi: '310 000 0018', dishes: [] },
+    { id: 'cosecha', kind: 'minimercado', name: 'Fruver La Cosecha', short: 'La Cosecha', img: P(34622401, 900), logo: LG('LC', '#3F8F29', '#FFFFFF'), rating: 4.8, count: 58, eta: '25–35 min', pickup: '15 min', min: 0, fee: 2000,
+      horario: [['06:00', '14:00'], ['06:00', '19:00'], ['06:00', '19:00'], ['06:00', '19:00'], ['06:00', '19:00'], ['06:00', '19:00'], ['06:00', '19:00']],
+      cats: [], sub: 'Frutas · Verduras · Huevos', address: 'Plaza de mercado, local 12', phone: '3100000019', nequi: '310 000 0019', dishes: [] },
+    { id: 'vidasana', kind: 'drogueria', name: 'Farmacia Vida Sana', short: 'Vida Sana', img: P(14797864, 900), logo: LG('VS', '#0E9F8E', '#FFFFFF'), rating: 4.8, count: 47, eta: '20–30 min', pickup: '10 min', min: 0, fee: 2000,
+      cats: [], sub: 'Medicamentos · Cuidado del bebé · Belleza', address: 'Carrera 9 # 12-08, Barrio Los Libertadores', phone: '3100000020', nequi: '310 000 0020', dishes: [] },
+    { id: 'fiesta', kind: 'licorera', name: 'Licorera La Fiesta', short: 'La Fiesta', img: P(28843270, 900), logo: LG('LF', '#4C1D95', '#FBBF24'), rating: 4.6, count: 121, eta: '20–30 min', pickup: '10 min', min: 0, fee: 2000,
+      horario: [['10:00', '23:30'], ['10:00', '22:00'], ['10:00', '22:00'], ['10:00', '22:00'], ['10:00', '23:00'], ['10:00', '23:30'], ['10:00', '23:30']],
+      cats: [], sub: 'Cerveza · Aguardiente · Hielo', address: 'Calle 8 # 9-21, Barrio San Agustín', phone: '3100000021', nequi: '310 000 0021', dishes: [] },
+    { id: 'vaquera', kind: 'carniceria', name: 'Carnes Finas La Vaquera', short: 'La Vaquera', img: P(40429442, 900), logo: LG('LV', '#9B1C1C', '#FFFFFF'), rating: 4.7, count: 39, eta: '30–40 min', pickup: '15 min', min: 0, fee: 2000,
+      horario: [['06:00', '13:00'], ['06:00', '18:00'], ['06:00', '18:00'], ['06:00', '18:00'], ['06:00', '18:00'], ['06:00', '18:00'], ['06:00', '18:00']],
+      cats: [], sub: 'Res · Cerdo · Pollo', address: 'Plaza de mercado, local 4', phone: '3100000022', nequi: '310 000 0022', dishes: [] },
+    { id: 'mascotas', kind: 'otro', name: 'Mascotas Felices', short: 'Mascotas Felices', img: P(34952074, 900), logo: LG('MF', '#F97316', '#FFFFFF'), rating: 4.9, count: 26, eta: '30–45 min', pickup: '15 min', min: 0, fee: 2500,
+      cats: [], sub: 'Concentrado · Arena · Accesorios', address: 'Carrera 11 # 11-30, Barrio El Progreso', phone: '3100000023', nequi: '310 000 0023', dishes: [] },
+    { id: 'orquidea', kind: 'floristeria', name: 'Floristería La Orquídea', short: 'La Orquídea', img: P(36739287, 900), logo: LG('LO', '#BE185D', '#FFFFFF'), rating: 4.9, count: 33, eta: '40–60 min', pickup: '30 min', min: 0, fee: 3000,
+      cats: [], sub: 'Ramos · Arreglos · Detalles', address: 'Calle 11 # 7-44, El Centro', phone: '3100000024', nequi: '310 000 0024', dishes: [] },
+    { id: 'constructor', kind: 'ferreteria', name: 'Ferretería El Constructor', short: 'El Constructor', img: P(29151932, 900), logo: LG('EC', '#374151', '#FACC15'), rating: 4.6, count: 41, eta: '40–60 min', pickup: '20 min', min: 0, fee: 3000,
+      horario: [['08:00', '13:00'], ['07:00', '18:00'], ['07:00', '18:00'], ['07:00', '18:00'], ['07:00', '18:00'], ['07:00', '18:00'], ['07:00', '17:00']],
+      cats: [], sub: 'Herramientas · Eléctricos · Plomería', address: 'Carrera 12 # 10-15, Barrio La Esperanza', phone: '3100000025', nequi: '310 000 0025', dishes: [] }
   ];
   var CATS = [['Empanadas', IMG.emp], ['Asados', IMG.carne], ['Pollo', IMG.pollo], ['Arepas', IMG.arepa], ['Almuerzos', IMG.almuerzo], ['Hamburguesas', IMG.burger], ['Pizza', IMG.pizza], ['Jugos', IMG.jugo], ['Pescado', IMG.pescado], ['Comida rápida', IMG.pincho],
     ['Comida típica', IMG.almuerzo], ['Italiana', IMG.pizza], ['China', ''], ['Mexicana', ''], ['Mariscos', IMG.pescado], ['Panadería', ''], ['Saludable', ''], ['Otros', '']];
+  // Demo: fotos para las categorías que todavía no tenían, y Postres.
+  if (!ONLINE) { var CAT_IMG = { 'China': P(37173662), 'Mexicana': P(28558349), 'Panadería': P(18545412), 'Saludable': P(38972076) };
+    CATS.forEach(function (c) { if (CAT_IMG[c[0]]) c[1] = CAT_IMG[c[0]]; }); CATS.splice(CATS.length - 1, 0, ['Postres', P(9227980)]); }
   // Categorías propias que escribió algún negocio visible (además de las fijas). 'Otros' siempre al final.
   function catList() {
     var fixed = CATS.map(function (c) { return c[0]; }), extra = [];
@@ -986,7 +1166,13 @@
           status: 'preparando', etaMin: 30, createdAt: t - 13 * 60000, acceptedAt: t - 12 * 60000 }),
         mk({ id: '0141', restId: 'llanero', mine: true, customer: { name: 'Luz Marina', phone: '3100000000', address: 'Barrio El Centro, dos casas después de la iglesia, puerta azul' },
           items: [{ id: 'carne', name: 'Carne a la llanera', price: 28000, qty: 1 }, { id: 'jugo', name: 'Jugo de maracuyá', price: 5000, qty: 1 }], fee: 0, mode: 'dom', note: '', pay: 'ef', cashGiven: 50000, pin: '2210',
-          status: 'entregado', riderId: 'jairo', createdAt: t - 26 * 3600000, deliveredAt: t - 25.5 * 3600000, rating: 5, tags: ['Llegó caliente'] })
+          status: 'entregado', riderId: 'jairo', createdAt: t - 26 * 3600000, deliveredAt: t - 25.5 * 3600000, rating: 5, tags: ['Llegó caliente'] }),
+        mk({ id: '0139', restId: 'crispy', mine: true, customer: { name: 'Luz Marina', phone: '3100000000', address: 'Barrio El Centro, dos casas después de la iglesia, puerta azul' },
+          items: [{ id: 'combo4', name: 'Combo familiar', price: 54000, qty: 1 }], fee: 0, mode: 'dom', note: '', pay: 'nequi', cashGiven: 0, pin: '6614',
+          status: 'entregado', createdAt: t - 3 * 86400000, deliveredAt: t - 3 * 86400000 + 35 * 60000, rating: 5, tags: ['Llegó rápido'] }),
+        mk({ id: '0137', restId: 'trigo', mine: true, customer: { name: 'Luz Marina', phone: '3100000000', address: 'Barrio El Centro, dos casas después de la iglesia, puerta azul' },
+          items: [{ id: 'pandebono', name: 'Pandebonos x6', price: 7200, qty: 1 }, { id: 'chocolate', name: 'Chocolate caliente', price: 4500, qty: 2 }], fee: 1500, mode: 'dom', note: '', pay: 'ef', cashGiven: 20000, pin: '1290',
+          status: 'entregado', createdAt: t - 5 * 86400000, deliveredAt: t - 5 * 86400000 + 25 * 60000, rating: 5, tags: ['Llegó caliente'] })
       ]
     };
   }
@@ -1005,7 +1191,8 @@
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   S = load();
-  if (!ONLINE && S.open && S.open.salud === undefined) S.open.salud = true;
+  // Demo: negocios nuevos en el código salen abiertos también en celulares que ya tenían la demo guardada.
+  if (!ONLINE && S.open) RESTAURANTS.forEach(function (r) { if (S.open[r.id] === undefined) S.open[r.id] = true; });
   if (ONLINE && S.restCache && S.restCache.length) Array.prototype.splice.apply(RESTAURANTS, [0, RESTAURANTS.length].concat(S.restCache));
   else if (ONLINE) RESTAURANTS.length = 0;
   var ui = { cat: null, q: '', rtab: 'nuevos', bf: {}, rate: null, signup: null, choose: {}, lastRoute: '', installEvt: null };
