@@ -182,15 +182,13 @@
     return 'Platos';
   }
   function secChips(cur, action, did) { return SECS.map(function (x) { return '<button class="chip sm' + (x === cur ? ' on' : '') + '" data-a="' + action + '" data-v="' + x + '"' + (did ? ' data-d="' + esc(did) + '"' : '') + '>' + secTxt(x) + '</button>'; }).join(''); }
-  // Ingredientes, alérgenos y valor nutricional por plato (todo opcional). Se guardan dentro del plato:
-  // d.ing (texto), d.alg (lista de claves; [] = «ninguno de estos»; sin campo = no lo dijo), d.nut {kcal, prot, carb, gras}.
+  // Ingredientes y alérgenos por plato (todo opcional). Se guardan dentro del plato:
+  // d.ing (texto), d.alg (lista de claves; [] = «ninguno de estos»; sin campo = no lo dijo).
   // El cliente marca sus alergias (S.avoid) y los platos que las tienen salen avisados en el menú.
   var ALG = [['gluten', 'Gluten', 'trigo, cebada, avena'], ['leche', 'Lácteos', 'leche, queso, crema'], ['huevo', 'Huevo'], ['mani', 'Maní'], ['nueces', 'Nueces', 'almendra, marañón…'], ['soya', 'Soya'], ['pescado', 'Pescado'], ['mariscos', 'Mariscos', 'camarón, langostino…'], ['ajonjoli', 'Ajonjolí'], ['sulfitos', 'Sulfitos', 'vino, frutas secas']];
-  var NUT = [['kcal', 'Calorías', 'kcal'], ['prot', 'Proteína', 'g'], ['carb', 'Carbohidratos', 'g'], ['gras', 'Grasa', 'g']];
   function algName(k) { var a = ALG.filter(function (x) { return x[0] === k; })[0]; return a ? a[1] : k; }
   function algKnown(d) { return Array.isArray(d.alg); }
   function algHit(d) { var av = S.avoid || []; return algKnown(d) ? d.alg.filter(function (k) { return av.indexOf(k) >= 0; }) : []; }
-  function hasNut(d) { return !!(d.nut && NUT.some(function (n) { return d.nut[n[0]]; })); }
   function listTxt(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]; }
   function menuSecs(dishes) { return SECS.map(function (s) { return { t: secTxt(s), list: dishes.filter(function (d) { return secOf(d) === s; }) }; }).filter(function (x) { return x.list.length; }); }
   // Con menú (platos con precio): restaurante y pollería. Los demás reciben una lista escrita y ponen el precio.
@@ -1671,7 +1669,7 @@
         '<button class="qbtn add" data-a="xAdd" data-r="' + r.id + '" data-d="' + x.id + '" data-p="' + d.id + '" aria-label="Agregar ' + esc(x.name) + '">' + ic('plus', 16) + '</button></div>';
     }).join('') + '</div>';
   }
-  // Lo que el restaurante contó del plato: ingredientes, alérgenos y valor nutricional.
+  // Lo que el restaurante contó del plato: ingredientes y alérgenos.
   function dishInfo(d) {
     var h = '', hit = algHit(d);
     if (d.ing) h += '<div class="t-h3 mt16">Ingredientes</div><div class="small mt4" style="line-height:1.5">' + esc(d.ing) + '</div>';
@@ -1681,7 +1679,6 @@
         : '<div class="small mt4 alg-ok" style="display:flex">' + ic('check', 14, { sw: 2.6 }) + ' No contiene los alérgenos más comunes</div>');
       if (hit.length) h += '<div class="note red mt8">' + ic('alert', 15) + ' <b>Ojo:</b> contiene ' + esc(listTxt(hit.map(algName)).toLowerCase()) + ', que marcaste en tus alergias.</div>';
     }
-    if (hasNut(d)) h += '<div class="t-h3 mt16">Valor nutricional <span class="xs muted" style="font-weight:500">por porción, aproximado</span></div><div class="nut-grid mt8">' + NUT.filter(function (n) { return d.nut[n[0]]; }).map(function (n) { return '<div><b>' + esc(d.nut[n[0]]) + (n[0] === 'kcal' ? ' kcal' : ' g') + '</b><span>' + n[1] + '</span></div>'; }).join('') + '</div>';
     if (h) h += '<div class="xs muted mt8">Información dada por el restaurante. Si tienes una alergia fuerte, confírmalo con ellos antes de pedir.</div>';
     return h;
   }
@@ -2886,7 +2883,7 @@
       (r.dishes.length ? SECS.map(function (sx) {
         var list = r.dishes.filter(function (d) { return secOf(d) === sx; }); if (!list.length) return '';
         return '<div class="menu-sec-h">' + esc(secTxt(sx)) + ' <span class="muted">' + list.length + '</span></div><div class="card" style="padding:4px 14px">' + list.map(function (d) {
-          return '<div class="list-row">' + photo(d.img, 'thumb') + '<div class="grow"><div class="b ellipsis">' + esc(d.name) + '</div><div class="small muted ellipsis">' + (d.desc ? esc(d.desc) : 'Sin descripción') + '</div><div class="row mt4" style="gap:8px"><span class="b" style="font-size:14px">' + priceTxt(d.price) + '</span><button class="sec-pill" data-a="dishSec" data-v="' + esc(d.id) + '">' + esc(secTxt(secOf(d))) + ' ' + ic('down', 12) + '</button></div>' + (d.ing || algKnown(d) || hasNut(d) ? '<div class="xs mt4" style="color:var(--green);white-space:nowrap">' + ic('check', 12, { sw: 2.6 }) + ' Alérgenos</div>' : '') + '</div>' +
+          return '<div class="list-row">' + photo(d.img, 'thumb') + '<div class="grow"><div class="b ellipsis">' + esc(d.name) + '</div><div class="small muted ellipsis">' + (d.desc ? esc(d.desc) : 'Sin descripción') + '</div><div class="row mt4" style="gap:8px"><span class="b" style="font-size:14px">' + priceTxt(d.price) + '</span><button class="sec-pill" data-a="dishSec" data-v="' + esc(d.id) + '">' + esc(secTxt(secOf(d))) + ' ' + ic('down', 12) + '</button></div>' + (d.ing || algKnown(d) ? '<div class="xs mt4" style="color:var(--green);white-space:nowrap">' + ic('check', 12, { sw: 2.6 }) + ' Alérgenos</div>' : '') + '</div>' +
             '<button class="icon-btn" style="width:40px;height:40px;box-shadow:none;background:var(--track);margin-right:6px" data-a="dishForm" data-v="' + esc(d.id) + '" aria-label="Editar ' + esc(d.name) + '">' + ic('edit', 17) + '</button>' +
             '<button class="icon-btn" style="width:40px;height:40px;box-shadow:none;background:var(--track)" data-a="dishDel" data-v="' + esc(d.id) + '" aria-label="Quitar">' + ic('x', 18) + '</button></div>';
         }).join('') + '</div>';
@@ -3956,7 +3953,7 @@
     dishForm: function (el) {
       var r = R(S.restId), d = el && el.dataset && el.dataset.v ? r.dishes.filter(function (x) { return x.id === el.dataset.v; })[0] : null;
       d = d || {};
-      var sec = d.id ? secOf(d) : 'Platos', nut = d.nut || {}, more = !!(d.ing || algKnown(d) || hasNut(d));
+      var sec = d.id ? secOf(d) : 'Platos', more = !!(d.ing || algKnown(d));
       ui.dish = { id: d.id || '', img: d.img || '', sec: sec, alg: algKnown(d) ? d.alg.slice() : [], algNone: algKnown(d) && !d.alg.length };
       sheet('<div class="t-h2">' + (d.id ? 'Editar plato' : 'Agregar un plato') + '</div>' +
         '<div class="label mt12">1. Categoría</div><div class="chips" id="dSec">' + secChips(sec, 'dishSecPick') + '</div><div class="xs muted mt4" id="dSecHint">' + (SEC_HINT[sec] || '') + '</div>' +
@@ -3967,9 +3964,6 @@
         '<details class="more-box mt16"' + (more ? ' open' : '') + '><summary><span class="grow"><b>6. Ingredientes y alérgenos</b><span class="xs muted" style="display:block">Opcional. Ayuda a quien tiene alergias a pedir tranquilo.</span></span>' + ic('down', 18) + '</summary>' +
           '<label class="label mt12" for="di">Ingredientes</label><textarea class="input" id="di" rows="2" maxlength="300" placeholder="Carne de res, yuca, papa criolla, ají, sal">' + esc(d.ing || '') + '</textarea>' +
           '<div class="label mt12">¿Contiene alguno de estos?</div><div class="chips" id="dAlg">' + algChips() + '</div><div class="xs muted mt4">Gluten = trigo, cebada, avena (pan, apanado, pasta). Lácteos = leche, queso, crema, mantequilla.</div>' +
-          '<div class="label mt16">Valor nutricional <span class="muted" style="font-weight:500">(si lo sabes)</span></div><div class="nut-in mt8">' +
-            NUT.map(function (n) { return '<label><span class="xs muted">' + n[1] + '</span><span class="nut-f"><input class="input" id="dn_' + n[0] + '" inputmode="numeric" maxlength="5" placeholder="—" value="' + esc(nut[n[0]] || '') + '"><i>' + n[2] + '</i></span></label>'; }).join('') +
-          '</div><div class="xs muted mt4">Por porción. Si no lo sabes, déjalo en blanco.</div>' +
         '</details>' +
         '<div id="dErr" class="err-msg"></div><button class="btn btn-primary btn-block mt16" data-a="dishAdd">' + (d.id ? 'Guardar cambios' : 'Agregar al menú') + '</button>');
     },
@@ -3999,12 +3993,10 @@
       if (!free && (!pr || pr < 500)) { document.getElementById('dErr').textContent = ui.dish.sec === 'Adicionales' ? 'Escribe el precio en pesos (ej.: 3000), o 0 si es gratis (una salsa, por ejemplo).' : 'Escribe el precio en pesos (ej.: 25000).'; return; }
       var r = R(S.restId), old = ui.dish.id ? r.dishes.filter(function (x) { return x.id === ui.dish.id; })[0] : null;
       var nd = Object.assign({}, old || { id: 'd' + now().toString(36), top: !r.dishes.length }, { name: n, desc: d, price: pr, img: ui.dish.img, sec: ui.dish.sec || 'Platos' });
-      // Opcional: ingredientes, alérgenos y valor nutricional. Lo que se deja en blanco no se guarda.
-      var ing = ((document.getElementById('di') || {}).value || '').trim().slice(0, 300), nut = {};
+      // Opcional: ingredientes y alérgenos. Lo que se deja en blanco no se guarda.
+      var ing = ((document.getElementById('di') || {}).value || '').trim().slice(0, 300);
       if (ing) nd.ing = ing; else delete nd.ing;
       if (ui.dish.alg.length) nd.alg = ALG.map(function (x) { return x[0]; }).filter(function (k) { return ui.dish.alg.indexOf(k) >= 0; }); else if (ui.dish.algNone) nd.alg = []; else delete nd.alg;
-      NUT.forEach(function (x) { var v = +String((document.getElementById('dn_' + x[0]) || {}).value || '').replace(/[^\d]/g, '').slice(0, 5); if (v) nut[x[0]] = v; });
-      if (Object.keys(nut).length) nd.nut = nut; else delete nd.nut;
       var dishes = old ? r.dishes.map(function (x) { return x.id === old.id ? nd : x; }) : r.dishes.concat([nd]);
       el.disabled = true;
       CLOUD.updateRest({ dishes: dishes }).then(function () { r.dishes = dishes; sheet(null); render(); toast(n + (old ? ' guardado' : ' agregado')); sync(); },

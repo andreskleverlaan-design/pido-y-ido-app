@@ -726,22 +726,13 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .ord-switch a{flex:none;display:inline-flex;align-items:center;padding:7px 12px;border-radius:999px;font-size:13px;font-weight:700;background:rgba(255,255,255,.2);color:inherit}
 .ord-switch a.on{background:#fff;color:#1A1A1A}
 .ord-switch a .st-dot{box-shadow:0 0 0 2px rgba(255,255,255,.8)}
-/* Ingredientes, alérgenos y valor nutricional (opcional por plato) */
+/* Ingredientes y alérgenos (opcional por plato) */
 .more-box{background:var(--input);border-radius:14px;padding:12px 14px}
 .more-box summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
 .more-box summary::-webkit-details-marker{display:none}
 .more-box[open] summary svg{transform:rotate(180deg)}
 .more-box .input{background:#fff}
 .more-box textarea.input{resize:vertical;min-height:60px;font-family:inherit;line-height:1.4;padding-top:10px}
-.nut-in{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.nut-in label{display:flex;flex-direction:column;gap:4px}
-.nut-f{position:relative;display:block}
-.nut-f .input{padding-right:42px}
-.nut-f i{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;font-size:12px;color:var(--muted)}
-.nut-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.nut-grid div{background:var(--input);border-radius:12px;padding:8px 4px;text-align:center;display:flex;flex-direction:column;gap:2px}
-.nut-grid b{font-size:15px}
-.nut-grid span{font-size:11px;color:var(--muted)}
 .alg-chip{display:inline-flex;align-items:center;font-size:13px;font-weight:600;padding:5px 11px;border-radius:999px;background:var(--amber);color:var(--amber-t)}
 .alg-chip.hit{background:#FDE8E6;color:#A1291B;box-shadow:inset 0 0 0 1.5px #E6A49B}
 .alg-warn,.alg-ok{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600}
