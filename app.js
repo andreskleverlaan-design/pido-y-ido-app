@@ -3947,7 +3947,7 @@
       if (!e || ui.busy) return;
       if (!/^\d{4}$/.test(v)) { e.msg = 'Escribe los 4 números.'; render(); return; }
       ui.busy = true; render();
-      CLOUD.deliver(e.id, v, false).then(function (res) {
+      CLOUD.deliver(e.id, v, false, e.key).then(function (res) {
         ui.busy = false;
         if (res === 'ok' || res === 'ya_entregado') { e.done = true; e.msg = ''; } else e.msg = PIN_TXT[res] || 'No se pudo confirmar.';
         render();
@@ -4099,6 +4099,7 @@
     if (/too_soon|too_late|out_of_hours/.test(m)) return 'Esa hora ya no se puede programar. Elige otra.';
     if (/too_far/.test(m)) return 'Estás fuera de la zona de entrega. Elige Recoger.';
     if (/not_approved/.test(m)) return 'Este negocio todavía no está activo en Pido y Ido.';
+    if (/rest_busy/.test(m)) return 'Este negocio tiene muchos pedidos nuevos en este momento. Intenta en unos minutos.';
     if (/too_many_open/.test(m)) return 'Ya tienes 3 pedidos en curso. Espera a que llegue uno para pedir otro.';
     if (/too_many/.test(m)) return 'Hiciste muchos pedidos en poco tiempo. Intenta en un rato.';
     if (/need_phone/.test(m)) return 'Confirma tu número con el código de WhatsApp para pedir.';
