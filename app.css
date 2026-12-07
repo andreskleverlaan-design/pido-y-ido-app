@@ -733,3 +733,20 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .pin-wrap.otp .pin-boxes{gap:6px}
 .pin-wrap.otp .pin-boxes i{font-size:24px;border-radius:12px}
 .pin-wrap.otp .pin-boxes i:nth-child(3){margin-right:8px}
+/* Ingredientes y alérgenos (opcional por plato) */
+.more-box{background:var(--input);border-radius:14px;padding:12px 14px}
+.more-box summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
+.more-box summary::-webkit-details-marker{display:none}
+.more-box[open] summary svg{transform:rotate(180deg)}
+.more-box .input{background:#fff}
+.more-box textarea.input{resize:vertical;min-height:60px;font-family:inherit;line-height:1.4;padding-top:10px}
+.alg-chip{display:inline-flex;align-items:center;font-size:13px;font-weight:600;padding:5px 11px;border-radius:999px;background:var(--amber);color:var(--amber-t)}
+.alg-chip.hit{background:#FDE8E6;color:#A1291B;box-shadow:inset 0 0 0 1.5px #E6A49B}
+.alg-warn,.alg-ok{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600}
+.alg-warn{color:#A1291B}
+.alg-ok{color:var(--green)}
+.dish.alg-hit{box-shadow:var(--shadow),inset 0 0 0 1.5px #F3B4AC}
+.dish.alg-hit .imgwrap{opacity:.7}
+.alg-btn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);font-size:14px;color:var(--text)}
+.alg-btn>svg:first-child{color:var(--orange)}
+.alg-btn.on{background:#FFF4EE;box-shadow:inset 0 0 0 1.5px #FFD2BC}
