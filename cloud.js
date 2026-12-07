@@ -169,9 +169,10 @@
   async function rateOrder(dbId, stars, tags) { return check(await cust.rpc('rate_order', { p_id: dbId, p_stars: stars, p_tags: tags })); }
 
   // ---------- delivery code (restaurant or rider link) ----------
-  async function deliver(dbId, pin, asRest) {
+  async function deliver(dbId, pin, asRest, key) {
     if (asRest && restUid) return check(await rest.rpc('deliver_order', { p_id: dbId, p_pin: pin }));
-    await ensureCust(); return check(await cust.rpc('deliver_order', { p_id: dbId, p_pin: pin }));
+    // 025-seguridad.sql: el domiciliario manda la clave de su enlace; sin ella no puede intentar el código.
+    await ensureCust(); return check(await cust.rpc('deliver_order', key ? { p_id: dbId, p_pin: pin, p_key: key } : { p_id: dbId, p_pin: pin }));
   }
   // Enlace del domiciliario: #/entrega/<id>-<clave> (014-entrega.sql).
   async function orderForRider(dbId, key) { await ensureCust(); return check(await cust.rpc('order_for_rider', { p_id: dbId, p_key: key || '' })); }
