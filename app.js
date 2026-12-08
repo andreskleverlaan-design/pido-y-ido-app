@@ -1012,7 +1012,7 @@
     var n = voteN(p) + (myV[p.id] ? 0 : 1);
     return '¡Hola! Me gustaría pedirles a domicilio por Pido y Ido, la app de domicilios de ' + p.town + '.' +
       (votes.ok && n > 1 ? ' Ya somos ' + n + ' personas que lo pedimos, miren: ' + pageLink(p) + ' .' : '') +
-      ' ¿Se animan a inscribirse? Es gratis y les llegan pedidos de todo el pueblo: ' + joinLink();
+      ' ¿Se animan a inscribirse? Es gratis y les llegan pedidos de todo el municipio: ' + joinLink();
   }
   function inviteHref(p) { return 'https://wa.me/?text=' + encodeURIComponent(inviteText(p)); }
   function prontoRow(p) {
@@ -1034,7 +1034,7 @@
       '<div class="label mt12">¿Qué es?</div><div class="kinds">' + pickKinds().map(function (x) {
         return '<button class="kind' + (x.id === f.kind ? ' on' : '') + '" data-a="sugKind" data-v="' + x.id + '" aria-pressed="' + (x.id === f.kind) + '"><span class="ki kt-' + x.id + '">' + ic(x.icon, 20, { sw: 1.8 }) + '</span><span>' + x.t + '</span></button>';
       }).join('') + '</div>' +
-      '<div class="field mt12"><label class="label" for="sg2">Pueblo</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns">' + towns.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist></div>' +
+      '<div class="field mt12"><label class="label" for="sg2">Municipio</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns">' + towns.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist></div>' +
       '<div class="field"><label class="label" for="sg3">Algo más (opcional)</label><textarea class="input" id="sg3" data-m="ui.sug.note" rows="2" maxlength="300" placeholder="Dónde queda, qué venden…">' + esc(f.note) + '</textarea></div></div>' +
       '<div class="small muted mt12">No pongas teléfonos ni datos personales. Revisamos cada sugerencia antes de mostrarla.</div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="sugSend"' + (ui.sugBusy ? ' disabled' : '') + '>' + (ui.sugBusy ? 'Enviando…' : 'Enviar sugerencia') + '</button></div></div>';
@@ -1107,16 +1107,16 @@
         '<span class="grow"><span class="b" style="display:block">' + esc(t) + '</span><span class="small muted">' + esc(TOWN_DEP[t] || '') + ' · ' + (live ? 'Ya puedes pedir a domicilio' : n + ' negocios por invitar') + '</span></span>' +
         (live ? '<span class="town-live">Activo</span>' : '<span class="town-soon">Pronto</span>') + '</button>';
     }).join('');
-    return '<div class="screen">' + (first ? '<div class="row" style="gap:10px">' + logo(40, 'mark') + '<span class="b" style="font-size:17px">Pido y Ido</span></div>' : topbar('Elige tu pueblo', '/inicio')) +
-      (first ? '<h1 class="t-title mt16" style="font-size:28px">¿Dónde estás?</h1><div class="muted mt4">Elige tu pueblo para ver los restaurantes y tiendas de allí.</div>' : '') +
+    return '<div class="screen">' + (first ? '<div class="row" style="gap:10px">' + logo(40, 'mark') + '<span class="b" style="font-size:17px">Pido y Ido</span></div>' : topbar('Elige tu municipio', '/inicio')) +
+      (first ? '<h1 class="t-title mt16" style="font-size:28px">¿Dónde estás?</h1><div class="muted mt4">Elige tu municipio para ver los restaurantes y tiendas de allí.</div>' : '') +
       '<button class="btn btn-soft btn-block mt16" data-a="townGeo">' + ic('pin', 18) + ' Usar mi ubicación</button>' +
       '<div class="card mt16 town-list">' + rows + '</div>' +
-      '<div class="small muted mt12 center">¿Tu pueblo no está? <a class="link" href="#/sugerir">Sugiere un negocio</a> y lo tenemos en cuenta.</div></div>';
+      '<div class="small muted mt12 center">¿Tu municipio no está? <a class="link" href="#/sugerir">Sugiere un negocio</a> y lo tenemos en cuenta.</div></div>';
   }
   // Home for a town where Pido y Ido does not take orders yet
   function scrInicioPronto() {
     var t = myTown(), pr = prontoHere(), prShops = pr.filter(isShop), tiendas = prShops.length && ui.home === 'tiendas';
-    var h = '<div class="screen has-tabs"><div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="goPueblo"><div class="xs muted">Tu pueblo</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + esc(t) + '</span><span class="town-soon sm">Pronto</span>' + ic('down', 16) + '</div></button></div>' +
+    var h = '<div class="screen has-tabs"><div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="goPueblo"><div class="xs muted">Tu municipio</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + esc(t) + '</span><span class="town-soon sm">Pronto</span>' + ic('down', 16) + '</div></button></div>' +
       '<div class="card mt16 town-soon-card"><div class="t-h2">Pido y Ido llega pronto a ' + esc(t) + '</div><div class="muted mt8" style="line-height:1.45">Todavía no puedes pedir aquí. Mira qué negocios de ' + esc(t) + ' queremos sumar, y pídeles que se unan: entre más vecinos lo pidan, más rápido llegamos.</div>' +
       '<a class="btn btn-outline btn-block mt12" href="#/rest/registro">¿Tienes un negocio en ' + esc(t) + '? Inscríbete gratis</a></div>' +
       (prShops.length && prShops.length < pr.length ? '<div class="seg home-seg mt16"><button class="' + (tiendas ? '' : 'on') + '" data-a="homeTab" data-v="comida">' + ic('utensils', 17) + 'Comida</button><button class="' + (tiendas ? 'on' : '') + '" data-a="homeTab" data-v="tiendas">' + ic('basket', 17) + 'Tiendas</button></div>' : '');
@@ -1260,7 +1260,7 @@
     var sc = document.createElement('script'); sc.src = BASE + 'vendor/leaflet/leaflet.js'; sc.onload = cb; sc.onerror = function () { toast('No se pudo abrir el mapa. Revisa tu internet.'); }; document.head.appendChild(sc);
   }
   // Dirección -> punto en el mapa (OpenStreetMap Nominatim). Las direcciones colombianas («Calle 10 # 8-24») casi nunca
-  // salen exactas: probamos la dirección, luego solo la calle y al final el pueblo. Devuelve { lat, lng, level }.
+  // salen exactas: probamos la dirección, luego solo la calle y al final el municipio. Devuelve { lat, lng, level }.
   function geocode(addr, town) {
     addr = String(addr || '').replace(/\s+/g, ' ').trim(); town = String(town || '').trim();
     var street = addr.replace(/\s*(#|No\.?|N°|nro\.?)\s*.*$/i, '').trim();
@@ -1467,8 +1467,7 @@
   var ROLES = [
     { id: 'cliente', icon: 'bag', title: 'Quiero pedir', sub: 'Comida y tiendas de tu lugar favorito, a domicilio', cta: 'Empezar a pedir', home: '/inicio' },
     { id: 'rest', icon: 'store', title: 'Tengo un negocio', sub: 'Vende a domicilio: restaurante, droguería, tienda…', cta: 'Registrar mi negocio', home: '/rest', first: '/rest/registro' },
-    { id: 'rider', icon: 'bike', title: 'Soy domiciliario', sub: 'Encuentra restaurantes que te contraten', cta: 'Crear mi perfil', home: '/dom', first: '/dom/perfil' },
-    { id: 'promo', icon: 'gift', title: 'Recomendar y ganar', sub: 'Comparte tu enlace y gana', cta: 'Obtener mi enlace', home: '/promo' }
+    { id: 'rider', icon: 'bike', title: 'Soy domiciliario', sub: 'Ofrece tus servicios a los negocios de tu municipio', cta: 'Crear mi perfil', home: '/dom', first: '/dom/perfil' }
   ];
   function roleById(id) { for (var i = 0; i < ROLES.length; i++) if (ROLES[i].id === id) return ROLES[i]; return ROLES[0]; }
   function scrStart() {
@@ -1523,7 +1522,7 @@
     var f = ui.reg || (ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: '' });
     var logged = !!CLOUD.restUid(), err = ui.regErr || {}, k = kindOf(f), shop = isShop(f);
     var perks = [['gift', '<span><b>0% de comisión</b> los primeros 3 meses. Sin mensualidad ni contrato</span>'], ['bell', 'Cada pedido nuevo te llega como notificación al celular'], ['bike', 'Despachas con tus propios domiciliarios'], shop ? ['list', 'Sin menú: el cliente escribe su lista y tú pones el precio'] : ['clock', 'Listo en 10 minutos, sin papeleo']];
-    return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu pueblo'), '/', 'Negocios', IMG.fresh) +
+    return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu municipio'), '/', 'Negocios', IMG.fresh) +
       '<div class="auth-body">' + steps(shop ? SHOP_STEPS : SETUP_STEPS, 0) +
       '<div class="reg-hint mt12">' + ic('down', 14) + (shop ? 'Dos pasos para registrar tu negocio con Pido y Ido.' : 'Tres pasos para registrar tu negocio con Pido y Ido.') + ' Desliza hacia abajo.</div>' +
       '<div class="label mt16">1. ¿Qué tipo de negocio tienes?</div><div class="kinds">' + pickKinds(k.id).map(function (x) {
@@ -1538,7 +1537,7 @@
       '<div class="label mt16">' + (shop ? '2' : '3') + '. Tus datos</div><div class="card mt8">' +
       fieldIc('rg1', 'Nombre del negocio', k.icon, '<input class="input' + (err.name ? ' err' : '') + '" id="rg1" enterkeyhint="next" data-m="ui.reg.name" value="' + esc(f.name) + '" placeholder="' + esc(k.ex) + '" autocomplete="organization">') +
       (logged ? '' : fieldIc('rg2', 'WhatsApp del negocio', 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="rg2" enterkeyhint="next" data-m="ui.reg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', 'Con este número entras a tu panel.', '+57')) +
-      fieldIc('rgT', 'Pueblo', 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>') +
+      fieldIc('rgT', 'Municipio', 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>') +
       fieldIc('rg3', 'Dirección', 'pin', '<input class="input' + (err.addr ? ' err' : '') + '" id="rg3" enterkeyhint="next" data-m="ui.reg.addr" value="' + esc(f.addr) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">') +
       (logged ? '' : fieldIc('rg4', 'Crea una clave', 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="rg4" data-m="ui.reg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.regMsg ? '<div class="err-msg">' + esc(ui.regMsg) + '</div>' : '') +
@@ -1598,7 +1597,7 @@
         '<button class="toggle" data-a="adminAuto" style="background:' + (A2.auto ? 'var(--gtint)' : 'var(--track)') + ';color:' + (A2.auto ? 'var(--green)' : 'var(--muted)') + '">' + (A2.auto ? 'Automático' : 'A mano') +
         '<span class="tr" style="background:' + (A2.auto ? 'var(--green)' : '#C9C1B7') + ';--k:' + (A2.auto ? '19px' : '3px') + '"></span></button></div>') +
       '<div class="small muted mt12">' + A2.list.length + ' negocios' + (hid ? ' · ' + hid + ' sin mostrar' : '') + '</div>' +
-      '<input class="input mt12" data-m="ui.admin.q" data-enter="adminFind" value="' + esc(A2.q) + '" placeholder="Buscar por nombre, pueblo o número">';
+      '<input class="input mt12" data-m="ui.admin.q" data-enter="adminFind" value="' + esc(A2.q) + '" placeholder="Buscar por nombre, municipio o número">';
     h += list.map(function (r) {
       var k = KINDS.filter(function (x) { return x.id === r.kind; })[0] || KINDS[0];
       return '<div class="card mt12' + (r.visible ? '' : ' adm-off') + '"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="b">' + esc(r.name) + '</div>' +
@@ -1726,7 +1725,7 @@
         sec('Cuánto tiempo', 'Mientras uses la app y hasta 5 años después del último pedido, por obligaciones contables y para atender reclamos. Después los borramos. La app no está dirigida a menores de 18 años.') +
         '<div class="xs muted center mt16">Vigente desde el 23 de noviembre de 2026.</div>';
     } else {
-      h += sec('Qué es Pido y Ido', 'Pido y Ido es una herramienta tecnológica que conecta a clientes con negocios de su pueblo. ' + quien + ' opera la app. <b>Pido y Ido no vende los productos, no fija precios y no contrata ni maneja domiciliarios.</b>') +
+      h += sec('Qué es Pido y Ido', 'Pido y Ido es una herramienta tecnológica que conecta a clientes con negocios de su municipio. ' + quien + ' opera la app. <b>Pido y Ido no vende los productos, no fija precios y no contrata ni maneja domiciliarios.</b>') +
         sec('El negocio responde por', 'Sus productos, precios, calidad, la factura cuando aplique, los tiempos y la entrega. El negocio elige y paga a sus propios domiciliarios. Ante cualquier problema con un pedido, usa «¿Algo salió mal?» o escríbele al negocio; el negocio debe responder según el Estatuto del Consumidor (Ley 1480 de 2011).') +
         sec('Pagos', 'Pagas directo al negocio, en efectivo o por transferencia (Nequi u otra). Pido y Ido no recibe tu dinero. Revisa el total antes de pagar.') +
         sec('Cancelaciones', 'Puedes cancelar mientras el negocio no haya aceptado el pedido. Las tiendas te muestran el precio antes de preparar y puedes cancelar si no estás de acuerdo. Si el negocio no responde en 15 minutos, el pedido se cierra solo.') +
@@ -2341,7 +2340,6 @@
       '<div class="field"><label class="label" for="pa">Dirección</label><textarea class="input" id="pa" data-m="user.address" rows="2">' + esc(S.user.address) + '</textarea></div>' +
       '<button class="btn btn-green btn-sm btn-block mt12" data-a="saveProfile">Guardar</button></div>' +
       '<div class="card mt12" style="padding:4px 14px">' +
-      '<a class="menu-row" href="#/promo"><span class="mi">' + ic('qr', 20) + '</span><span class="grow">Recomienda y gana</span>' + ic('right', 18) + '</a>' +
       '<a class="menu-row" href="#/dom"><span class="mi">' + ic('bike', 20) + '</span><span class="grow">Quiero ser domiciliario</span>' + ic('right', 18) + '</a>' +
       '<a class="menu-row" href="#/rest"><span class="mi">' + ic('store', 20) + '</span><span class="grow">Panel del restaurante</span>' + ic('right', 18) + '</a>' +
       '<a class="menu-row" href="#/"><span class="mi">' + ic('swap', 20) + '</span><span class="grow">Cambiar de rol</span>' + ic('right', 18) + '</a>' +
@@ -2779,7 +2777,7 @@
       '<button class="dashed-btn mt12" data-a="addRiderForm">' + ic('plus', 18) + ' Guardar un domiciliario</button>' +
       '<div class="note amber mt16">Consejo de prueba: guarda tu propio número como domiciliario. Al enviarle un pedido te llega el mensaje de verdad a WhatsApp.</div>' +
       // La bolsa, en la misma página, abajo.
-      '<div id="bolsa" class="bolsa-sec"><div class="row" style="gap:10px"><span class="pi">' + ic('users', 18) + '</span><div class="grow"><h2 class="t-h2">Bolsa de domiciliarios</h2><div class="small muted">Gente de tu pueblo buscando trabajo. Escríbeles y acuerden pago y horario. Toca <b>Guardar</b> y queda en tu lista de arriba.</div></div></div>' +
+      '<div id="bolsa" class="bolsa-sec"><div class="row" style="gap:10px"><span class="pi">' + ic('users', 18) + '</span><div class="grow"><h2 class="t-h2">Bolsa de domiciliarios</h2><div class="small muted">Gente de tu municipio buscando trabajo. Escríbeles y acuerden pago y horario. Toca <b>Guardar</b> y queda en tu lista de arriba.</div></div></div>' +
       bolsaList(true) + '</div></div>' + tabs('rest', 'riders');
   }
   // Lista de la bolsa (filtros + tarjetas). Se usa sola (domiciliario) y debajo de «Mis domiciliarios» (negocio).
@@ -2806,7 +2804,7 @@
   function scrBolsa(fromRest) {
     var canSave = !ONLINE || !!S.restId;
     return '<div class="screen has-tabs">' + topbar('Bolsa de domiciliarios', fromRest ? '/rest/domiciliarios' : null) +
-      '<div class="muted small" style="margin-top:-8px">Gente de tu pueblo buscando trabajo. Escríbeles y acuerden pago y horario.</div>' +
+      '<div class="muted small" style="margin-top:-8px">Gente de tu municipio buscando trabajo. Escríbeles y acuerden pago y horario.</div>' +
       bolsaList(canSave) + '</div>' + (canSave ? tabs('rest', 'riders') : tabs('dom', 'perfil'));
   }
 
@@ -4165,7 +4163,7 @@
         ui.map.setView([g.lat, g.lng], g.level === 'exact' ? 18 : g.level === 'street' ? 17 : 15);
         if (msg2) msg2.innerHTML = g.level === 'exact' ? '<b style="color:var(--green)">Encontramos la dirección.</b> Revisa que el pin quede justo encima de tu local.'
           : g.level === 'street' ? '<b>Encontramos la calle.</b> Mueve el mapa hasta que el pin quede encima de tu local.'
-            : '<b>Te llevamos al pueblo.</b> Mueve el mapa hasta tu local: la dirección exacta no está en el mapa.';
+            : '<b>Te llevamos al municipio.</b> Mueve el mapa hasta tu local: la dirección exacta no está en el mapa.';
       });
     },
     mapOk: function () {
@@ -4354,14 +4352,14 @@
     goPueblo: function () { sheet(null); go('/pueblo'); },
     pickTown: function (el) { setTown(el.dataset.v); ui.home = null; go('/inicio'); },
     townGeo: function () {
-      if (!navigator.geolocation) { toast('Tu celular no comparte la ubicación. Elige el pueblo de la lista.'); return; }
+      if (!navigator.geolocation) { toast('Tu celular no comparte la ubicación. Elige el municipio de la lista.'); return; }
       toast('Buscando tu ubicación…');
       navigator.geolocation.getCurrentPosition(function (pos) {
         var best = null, bd = 1e9, me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         Object.keys(TOWN_GEO).forEach(function (t) { var d = km(me, { lat: TOWN_GEO[t][0], lng: TOWN_GEO[t][1] }); if (d < bd) { bd = d; best = t; } });
         if (best && bd <= 25) { setTown(best); ui.home = null; go('/inicio'); toast('Estás en ' + best); }
-        else toast('No estás cerca de nuestros pueblos. Elige uno de la lista.');
-      }, function () { toast('No pudimos ver tu ubicación. Elige el pueblo de la lista.'); }, { timeout: 10000, maximumAge: 600000 });
+        else toast('No estás cerca de nuestros municipios. Elige uno de la lista.');
+      }, function () { toast('No pudimos ver tu ubicación. Elige el municipio de la lista.'); }, { timeout: 10000, maximumAge: 600000 });
     },
     ptown: function (el) { ui.ptown = el.dataset.v; ui.prontoAll = false; try { localStorage.setItem('pyi-town', ui.ptown); } catch (e) {} render(); },
     sugKind: function (el) { ui.sug.kind = el.dataset.v; render(); },
@@ -4370,7 +4368,7 @@
       var f = ui.sug; if (!f || ui.sugBusy) return;
       var name = String(f.name || '').replace(/\s+/g, ' ').trim(), town = String(f.town || '').replace(/\s+/g, ' ').trim();
       if (name.length < 3 || /\d{6,}|https?:|www\./i.test(name)) { ui.sugErr = 'name'; render(); toast('Escribe el nombre del negocio, sin teléfonos ni enlaces.'); return; }
-      if (town.length < 3) { ui.sugErr = 'town'; render(); toast('¿En qué pueblo queda?'); return; }
+      if (town.length < 3) { ui.sugErr = 'town'; render(); toast('¿En qué municipio queda?'); return; }
       ui.sugErr = '';
       if (name === name.toLowerCase()) name = name.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
       town = town.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
@@ -4494,7 +4492,7 @@
     if (!isShop(f) && !(f.cats || []).length) err.cats = 1;
     if (!f.legal) err.legal = 1;
     ui.regErr = err;
-    ui.regMsg = err.name ? 'Escribe el nombre del negocio.' : err.cats ? 'Elige qué tipo de comida vendes.' : err.phone ? 'El WhatsApp debe tener 10 números.' : err.addr ? 'Escribe la dirección.' : err.town ? '¿En qué pueblo queda tu negocio?' : err.pass ? 'La clave debe tener mínimo 6 letras o números.' : err.legal ? 'Para seguir, acepta los términos y la política de datos.' : '';
+    ui.regMsg = err.name ? 'Escribe el nombre del negocio.' : err.cats ? 'Elige qué tipo de comida vendes.' : err.phone ? 'El WhatsApp debe tener 10 números.' : err.addr ? 'Escribe la dirección.' : err.town ? '¿En qué municipio queda tu negocio?' : err.pass ? 'La clave debe tener mínimo 6 letras o números.' : err.legal ? 'Para seguir, acepta los términos y la política de datos.' : '';
     if (ui.regMsg || ui.busy) {
       render();
       // Lleva al primer dato que falta (en el celular el formulario es largo).
