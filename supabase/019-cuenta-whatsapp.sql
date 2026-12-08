@@ -5,7 +5,7 @@
 -- 4. Pido y Ido ve la historia de cada cliente por número (pedidos, cancelados, no pagó, reclamos) y puede bloquear.
 -- 5. Interruptor en #/admin: "Pedir número confirmado para pedir" (apagado hasta que WhatsApp funcione).
 -- El código lo manda Supabase Auth por el "Send SMS hook" → esta base → WhatsApp (Meta Cloud API).
--- Necesita 018-sin-revision.sql. Pega este archivo en Supabase > SQL Editor y pulsa "Run". Se puede ejecutar otra vez.
+-- Necesita 018-sin-revision.sql. Actualizado 2026-12-08: orders_guard incluye también el límite de 025-seguridad.sql. Pega este archivo en Supabase > SQL Editor y pulsa "Run". Se puede ejecutar otra vez.
 
 create extension if not exists pg_net;
 
@@ -49,9 +49,7 @@ language plpgsql set search_path = public as $$
 declare n int; v_phone text;
 begin
   if tg_op = 'INSERT' then
-    if not exists (select 1 from public.restaurants where id = new.rest_id and aprobado) then
-      raise exception 'not_approved';
-    end if;
+    if not exists (select 1 from public.restaurants where id = new.rest_id and aprobado) then raise exception 'not_approved'; end if;
     if new.customer_uid is not null then
       -- 019: número confirmado por WhatsApp → ese es el número del pedido.
       if new.customer_uid = auth.uid() then v_phone := public.pyi_my_phone(); end if;
@@ -63,13 +61,18 @@ begin
         if public.pyi_need_phone() then raise exception 'need_phone'; end if;
       end if;
       if public.pyi_is_blocked(coalesce(v_phone, new.customer->>'phone')) then raise exception 'blocked'; end if;
-      select count(*) into n from public.orders
-        where customer_uid = new.customer_uid and status in ('recibido', 'preparando', 'listo', 'en_camino')
-          and created_at > now() - interval '12 hours';
+      select count(*) into n from public.orders where customer_uid = new.customer_uid
+        and status in ('recibido', 'preparando', 'listo', 'en_camino') and created_at > now() - interval '12 hours';
       if n >= 3 then raise exception 'too_many_open'; end if;
-      select count(*) into n from public.orders
-        where customer_uid = new.customer_uid and created_at > now() - interval '1 hour';
+      select count(*) into n from public.orders where customer_uid = new.customer_uid and created_at > now() - interval '1 hour';
       if n >= 6 then raise exception 'too_many'; end if;
+      -- 025: cliente nuevo (nunca recibió un pedido): máximo 8 pedidos nuevos esperando por negocio.
+      if not exists (select 1 from public.orders where customer_uid = new.customer_uid and status = 'entregado') then
+        select count(*) into n from public.orders o where o.rest_id = new.rest_id and o.status = 'recibido'
+          and o.created_at > now() - interval '30 minutes'
+          and not exists (select 1 from public.orders d where d.customer_uid = o.customer_uid and d.status = 'entregado');
+        if n >= 8 then raise exception 'rest_busy'; end if;
+      end if;
     end if;
     return new;
   end if;
