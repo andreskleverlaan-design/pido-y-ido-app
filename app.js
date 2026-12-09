@@ -1237,6 +1237,14 @@
   if (!ONLINE && S.open) RESTAURANTS.forEach(function (r) { if (S.open[r.id] === undefined) S.open[r.id] = true; });
   if (ONLINE && S.restCache && S.restCache.length) Array.prototype.splice.apply(RESTAURANTS, [0, RESTAURANTS.length].concat(S.restCache));
   else if (ONLINE) RESTAURANTS.length = 0;
+  // Demo: cambios del negocio en «Menú» (platos, datos) guardados en este celular.
+  if (!ONLINE && S.demoRest) Object.keys(S.demoRest).forEach(function (id) { RESTAURANTS.forEach(function (r) { if (r.id === id) { Object.assign(r, S.demoRest[id]); if (S.demoRest[id].radius_km != null) r.radius = S.demoRest[id].radius_km; } }); });
+  // Guardar cambios del negocio: en línea en la base de datos, en la demo en este celular.
+  function restUpdate(fl) {
+    if (ONLINE) return CLOUD.updateRest(fl);
+    var id = S.restId || 'llanero'; S.demoRest = S.demoRest || {}; S.demoRest[id] = Object.assign(S.demoRest[id] || {}, fl); save();
+    return Promise.resolve();
+  }
   var ui = { cat: null, q: '', rtab: 'nuevos', bf: {}, rate: null, signup: null, choose: {}, lastRoute: '', installEvt: null };
 
   function order(id) { for (var i = 0; i < S.orders.length; i++) if (S.orders[i].id === id) return S.orders[i]; return null; }
@@ -1358,7 +1366,7 @@
   function tabs(kind, active) {
     var T = {
       cliente: [['inicio', 'home', 'Inicio', '/inicio'], ['buscar', 'search', 'Buscar', '/buscar'], ['pedidos', 'receipt', 'Pedidos', '/pedidos'], ['perfil', 'user', 'Perfil', '/perfil']],
-      rest: [['pedidos', 'receipt', 'Pedidos', '/rest']].concat(ONLINE ? [['menu', 'store', isShop(R(S.restId)) ? 'Mi tienda' : 'Menú', '/rest/menu']] : [], [['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['fact', 'wallet', 'Facturación', '/rest/facturacion']]),
+      rest: [['pedidos', 'receipt', 'Pedidos', '/rest']].concat([['menu', 'store', isShop(R(S.restId)) ? 'Mi tienda' : 'Menú', '/rest/menu']], [['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['fact', 'wallet', 'Facturación', '/rest/facturacion']]),
       dom: [['msgs', 'msg', 'Mensajes', '/dom'], ['perfil', 'user', 'Mi perfil', '/dom/perfil'], ['salir', 'swap', 'Cambiar rol', '/']],
       promo: [['enlace', 'qr', 'Mi enlace', '/promo'], ['ganancias', 'chart', 'Ganancias', '/promo/ganancias'], ['salir', 'swap', 'Cambiar rol', '/']]
     }[kind];
@@ -3053,7 +3061,7 @@
       if (then) then(); else if (!auto) toast('Datos guardados');
       if (!auto) sync();
     };
-    if (!ONLINE) { ok(); return; }
+    if (!ONLINE) { restUpdate(fields); ok(); return; }
     var send = function (fl) { return CLOUD.updateRest(fl).then(function () { fields = fl; }); };
     send(fields).catch(function (e) {
       var m = String(e && e.message);
@@ -3355,7 +3363,7 @@
         if (ONLINE && !ui.synced && !S.restId) return scrLoading('Panel del restaurante');
         if (ONLINE && !CLOUD.restUid() && ui.synced) return scrRestLogin();
         if (ONLINE && !S.restId) return scrRestRegistro();
-        if (ONLINE && p[1] === 'menu') return scrRestMenu();
+        if (p[1] === 'menu') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } return scrRestMenu(); }
         if (p[1] === 'enviar') return scrEnviar(p[2]);
         if (p[1] === 'mes') return scrRestMes(rt.query);
         if (p[1] === 'domiciliarios') return scrMisRiders();
@@ -4338,12 +4346,12 @@
       if (ui.dish.alg.length) nd.alg = ALG.map(function (x) { return x[0]; }).filter(function (k) { return ui.dish.alg.indexOf(k) >= 0; }); else if (ui.dish.algNone) nd.alg = []; else delete nd.alg;
       var dishes = old ? r.dishes.map(function (x) { return x.id === old.id ? nd : x; }) : r.dishes.concat([nd]);
       el.disabled = true;
-      CLOUD.updateRest({ dishes: dishes }).then(function () { r.dishes = dishes; sheet(null); render(); toast(n + (old ? ' guardado' : ' agregado')); sync(); },
+      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; sheet(null); render(); toast(n + (old ? ' guardado' : ' agregado')); sync(); },
         function (e) { el.disabled = false; document.getElementById('dErr').textContent = errTxt(e); });
     },
     dishDel: function (el) {
       var r = R(S.restId), dishes = r.dishes.filter(function (d) { return d.id !== el.dataset.v; });
-      r.dishes = dishes; render(); push(CLOUD.updateRest({ dishes: dishes })); toast('Plato quitado');
+      r.dishes = dishes; render(); push(restUpdate({ dishes: dishes })); toast('Plato quitado');
     },
     entregaDo: function () {
       var e = ui.ent, v = ((document.getElementById('entPin') || {}).value || '').trim();
