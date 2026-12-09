@@ -1654,13 +1654,15 @@
         (A2.auto ? 'Salen de una vez. Tú puedes ocultar uno después.' : 'Esperan a que tú toques «Mostrar».') + '</div></div>' +
         '<button class="toggle" data-a="adminAuto" style="background:' + (A2.auto ? 'var(--gtint)' : 'var(--track)') + ';color:' + (A2.auto ? 'var(--green)' : 'var(--muted)') + '">' + (A2.auto ? 'Automático' : 'A mano') +
         '<span class="tr" style="background:' + (A2.auto ? 'var(--green)' : '#C9C1B7') + ';--k:' + (A2.auto ? '19px' : '3px') + '"></span></button></div>') +
+      '<div class="card mt12 row" style="gap:12px"><div class="grow"><div class="b">Periodo sin comisión</div><div class="xs muted mt4">Cada negocio: 3 meses desde que se registró. Puedes ampliarlo a uno o a todos.</div></div><button class="btn btn-outline btn-sm" data-a="adminGratis" data-v="">Ampliar a todos</button></div>' +
       '<div class="small muted mt12">' + A2.list.length + ' negocios' + (hid ? ' · ' + hid + ' sin mostrar' : '') + '</div>' +
       '<input class="input mt12" data-m="ui.admin.q" data-enter="adminFind" value="' + esc(A2.q) + '" placeholder="Buscar por nombre, municipio o número">';
     h += list.map(function (r) {
       var k = KINDS.filter(function (x) { return x.id === r.kind; })[0] || KINDS[0];
       return '<div class="card mt12' + (r.visible ? '' : ' adm-off') + '"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="b">' + esc(r.name) + '</div>' +
         '<div class="xs muted mt4">' + esc(k.t) + ' · ' + esc(r.town || '') + ' · desde ' + new Date(r.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + '</div>' +
-        '<div class="xs muted">' + r.dishes + ' platos · ' + r.pedidos + ' pedidos · ' + r.entregados + ' entregados' + (r.open ? ' · abierto' : '') + '</div></div>' +
+        '<div class="xs muted">' + r.dishes + ' platos · ' + r.pedidos + ' pedidos · ' + r.entregados + ' entregados' + (r.open ? ' · abierto' : '') + '</div>' +
+        (r.gratis_hasta ? '<div class="xs mt4"><b class="' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'green' : 'orange') + '">' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'Sin comisión hasta el ' + fechaLarga(String(r.gratis_hasta).slice(0, 10)) + ' · ' + gratisDias({ gratisHasta: r.gratis_hasta }) + ' días' : 'Periodo sin comisión terminado') + '</b> · <button class="link xs b" data-a="adminGratis" data-v="' + esc(r.id) + '">Ampliar</button></div>' : '') + '</div>' +
         '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Mostrar') + '</button></div>' +
         (r.phone ? '<a class="link small mt8" style="display:inline-block" target="_blank" rel="noopener" href="' + waLink(r.phone) + '">' + ic('msg', 14) + ' ' + phoneFmt(r.phone) + '</a>' : '') + '</div>';
     }).join('');
@@ -2702,6 +2704,11 @@
       h += '<div class="card mt12 row" style="gap:12px"><span class="pi">' + ic('clock', 18) + '</span><div class="grow"><div class="b">' + capi(ymTxt(cur)) + ', hasta hoy</div><div class="xs muted">' + now0.pedidos + ' pedidos entregados · ' + (pctNow ? 'se factura el 1 de ' + ymTxt(ymShift(cur, 1)) : 'sin comisión') + '</div></div><div class="b">' + fmt(comNow) + '</div></div>';
     }
     // Plan
+    var gh = gratisHasta(r), gd = gratisDias(r), gIni = r.createdAt ? hoyCo(r.createdAt) : hoyCo(), gTot = Math.max(diasEntre(gIni, gh) + 1, 1);
+    if (!pctNow) h += '<div class="card mt12 gratis-card"><div class="row" style="gap:14px"><div class="gratis-n"><b>' + gd + '</b><span>' + (gd === 1 ? 'día' : 'días') + '</span></div><div class="grow"><div class="b">' + (gd ? 'Te ' + (gd === 1 ? 'queda' : 'quedan') + ' ' + gd + ' ' + (gd === 1 ? 'día' : 'días') + ' sin comisión' : 'Terminó tu periodo sin comisión') + '</div>' +
+      '<div class="xs muted mt4">' + (gd ? 'Hasta el ' + fechaLarga(gh) + ', inclusive. Todo lo que vendes por la app es tuyo.' : 'Desde el ' + fechaLarga(gh) + '. Te avisamos antes de cobrar cualquier comisión.') + '</div></div></div>' +
+      '<div class="bar mt12"><i style="width:' + Math.min(100, Math.round((gTot - gd) / gTot * 100)) + '%;background:var(--green)"></i></div>' +
+      (gTot > 95 ? '<div class="xs green b mt8">' + ic('gift', 13) + ' Te ampliamos el periodo sin comisión.</div>' : '') + '</div>';
     h += '<div class="card mt12"><div class="row between"><span class="t-h3">Tu plan</span><span class="badge ' + (pctNow ? 'orange' : 'green') + '">' + planTxt(pctNow) + '</span></div>' +
       '<div class="small muted mt8">' + (pctNow ? 'Pagas solo por pedidos <b>entregados</b> por la app: ' + pctTxt(pctNow) + ' del valor de la comida, la comisión que acordamos contigo. Sin mensualidad ni contrato. Los domicilios no pagan comisión. Los premios de tus clientes (cada 5º pedido) los paga Pido y Ido y se restan de tu factura.' : GRATIS_TXT + ' Sin mensualidad ni contrato.') + '</div></div>';
     // Facturas
@@ -3675,6 +3682,14 @@
     if (corto) return t;
     return t + (p.min ? ' en pedidos desde ' + fmt(p.min) : '') + (p.codigo ? ' con el código ' + String(p.codigo).toUpperCase() : '') + (p.hasta ? ' · hasta el ' + diaCorto(p.hasta) : '');
   }
+  // Periodo sin comisión del negocio (restaurants.gratis_hasta, 027-gratis-hasta.sql). Demo: registro + 3 meses.
+  function gratisHasta(r) {
+    if (r && r.gratisHasta) return String(r.gratisHasta).slice(0, 10);
+    var d = new Date((r && r.createdAt) || now()); d.setUTCMonth(d.getUTCMonth() + 3); return hoyCo(d.getTime());
+  }
+  function diasEntre(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); }
+  function gratisDias(r) { return Math.max(diasEntre(hoyCo(), gratisHasta(r)) + 1, 0); }
+  function fechaLarga(ymd) { return diaCorto(ymd) + ' de ' + ymd.slice(0, 4); }
   function diaCorto(ymd) { var d = new Date(ymd + 'T12:00:00Z'); return d.getUTCDate() + ' de ' + MESES[d.getUTCMonth()]; }
   function promoDesc(r, sub, fee) {
     if (!promoOn(r)) return 0;
@@ -4238,6 +4253,23 @@
       ui.busy = true; f.err = ''; render();
       CLOUD.staffJoin(ph, f.pass, f.name.trim(), String(f.code).trim()).then(function () { ui.busy = false; ui.emp = null; sync(true).then(function () { go('/rest'); toast('¡Bienvenido! Ya ves los pedidos del negocio'); }); },
         function (e) { ui.busy = false; f.err = errTxt(e); render(); });
+    },
+    adminGratis: function (el) {
+      var A2 = ui.admin, id = el.getAttribute('data-v') || '', r = id ? (A2.list || []).filter(function (x) { return x.id === id; })[0] : null;
+      if (!A2) return;
+      sheet('<div class="t-h2">Ampliar el periodo sin comisión</div><div class="muted mt4 small">' + (r ? esc(r.name) + (r.gratis_hasta ? ' · ahora hasta el ' + fechaLarga(String(r.gratis_hasta).slice(0, 10)) : '') : 'Todos los negocios (' + (A2.list || []).length + '). A cada uno se le suma desde su propia fecha.') + '</div>' +
+        '<div class="stack mt16" style="gap:8px">' + [[1, '+1 mes'], [2, '+2 meses'], [3, '+3 meses'], [6, '+6 meses']].map(function (x) { return '<button class="btn btn-outline btn-block" data-a="adminGratisGo" data-v="' + esc(id) + '" data-mm="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        '<label class="label mt16" for="ghFecha">O una fecha exacta (último día sin comisión)</label><input class="input" type="date" id="ghFecha">' +
+        '<button class="btn btn-green btn-block mt8" data-a="adminGratisGo" data-v="' + esc(id) + '" data-mm="0">Guardar fecha</button>' +
+        '<div class="xs muted mt12">El negocio ve en Facturación cuántos días le quedan.</div>');
+    },
+    adminGratisGo: function (el) {
+      var A2 = ui.admin, id = el.getAttribute('data-v') || null, m = +el.getAttribute('data-mm') || 0, f = m ? null : ((document.getElementById('ghFecha') || {}).value || '');
+      if (!m && !/^\d{4}-\d{2}-\d{2}$/.test(f)) { toast('Elige una fecha'); return; }
+      el.disabled = true;
+      CLOUD.adminGratis(A2.key, id, m, f).then(function (n) {
+        sheet(null); A2.list = null; A2.loading = false; render(); toast(id ? 'Listo: periodo ampliado' : 'Listo: ampliado para ' + n + ' negocios');
+      }, function (e) { el.disabled = false; toast(errTxt(e)); });
     },
     adminLeer: function (el) {
       var A2 = ui.admin, id = el.getAttribute('data-v'), ta = document.getElementById('am' + id);
