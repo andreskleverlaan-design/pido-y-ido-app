@@ -148,7 +148,7 @@ textarea.input{min-height:76px;line-height:1.4}
 .cats{display:flex;gap:14px;overflow-x:auto;margin:0 -16px;padding:6px 16px 4px;scrollbar-width:none}
 .cats::-webkit-scrollbar{display:none}
 .cat{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:600;flex:none;width:68px}
-.cat .ph{width:64px;height:64px;border-radius:999px}
+.cat .ph{width:64px;height:64px;border-radius:16px}
 .cat.on .ph{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--orange)}
 .rest-card{display:block;background:#fff;border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
 .rest-card+.rest-card{margin-top:14px}
