@@ -14,8 +14,8 @@ android {
         applicationId "co.pidoyido.app"
         minSdkVersion rootProject.ext.minSdkVersion
         // El número de versión lo pone GitHub Actions (BUILD_NUMBER); cada subida a Google Play necesita uno mayor.
-        versionCode (System.getenv("BUILD_NUMBER") ?: "1") as int
-        versionName (System.getenv("VERSION_NAME") ?: "1.0")
+        versionCode = Integer.parseInt(System.getenv("BUILD_NUMBER") ?: "1")
+        versionName = (System.getenv("VERSION_NAME") ?: "1.0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -24,10 +24,11 @@ android {
         }
     }
     // Firma para Google Play: la llave (upload key) viene de los secretos de GitHub, nunca del repositorio.
-    signingConfigs {
-        release {
-            if (System.getenv("ANDROID_KEYSTORE_FILE")) {
-                storeFile file(System.getenv("ANDROID_KEYSTORE_FILE"))
+    def ks = System.getenv("ANDROID_KEYSTORE_FILE")
+    if (ks) {
+        signingConfigs {
+            release {
+                storeFile file(ks)
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "pidoyido"
                 keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
@@ -36,7 +37,7 @@ android {
     }
     buildTypes {
         release {
-            if (System.getenv("ANDROID_KEYSTORE_FILE")) signingConfig signingConfigs.release
+            if (ks) signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
