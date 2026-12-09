@@ -2753,7 +2753,7 @@
     var note = (o.note ? '<div class="note grey mt8">Nota: ' + esc(o.note) + '</div>' : '') +
       (o.zona ? '<div class="xs mt8">' + ic('pin', 12) + ' Barrio: <b>' + esc(o.zona) + '</b> · domicilio ' + fmt(o.fee) + '</div>' : '') +
       (o.promoDesc ? '<div class="xs green b mt4">' + ic('gift', 12) + ' Tu promoción: ' + esc(o.promoTxt || '') + ' · el cliente paga ' + fmt(o.promoDesc) + ' menos</div>' : '') +
-      '<button class="link xs mt8 row" style="gap:4px" data-a="printTk" data-id="' + o.id + '">' + ic('receipt', 13) + ' Imprimir comanda</button>';
+      '<button class="link xs mt8 row" style="gap:4px" data-a="printTk" data-id="' + o.id + '">' + ic('receipt', 13) + ' Imprimir comanda de pedido</button>';
     var sf = o.scheduledFor;
     if (o.status === 'recibido') {
       return '<div class="order-card"><div class="oh"><span class="row" style="gap:8px"><span class="pulse"></span>' + (sf ? 'Pedido programado' : 'Pedido nuevo') + ' · ' + ago(o.createdAt) + '</span><span>#' + o.id + '</span></div><div class="ob">' +
