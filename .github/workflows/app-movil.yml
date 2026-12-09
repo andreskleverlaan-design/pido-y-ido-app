@@ -85,7 +85,7 @@ jobs:
           <plist version="1.0"><dict><key>BUNDLE_ID</key><string>co.pidoyido.app</string></dict></plist>
           PL
       - working-directory: movil/ios/App
-        run: xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
+        run: set -o pipefail; xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
 
   ios:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.ios }}
