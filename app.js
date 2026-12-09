@@ -4025,27 +4025,96 @@
       '</div><div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="empDo"' + (ui.busy ? ' disabled' : '') + '>Entrar al panel</button></div>';
   }
 
-  // ---------- «Mándanos la foto de tu carta» ----------
+  // ---------- Tu menú desde una foto: la IA lo lee, el negocio revisa ----------
   function menuFotoCard(r) {
     if (isShop(r)) return '';
-    var n = (r.menuFotos || []).length;
-    if (n) return '<div class="card mt12 row" style="gap:12px;align-items:flex-start;border:2px solid var(--green)"><span class="pi">' + ic('check', 18) + '</span><div class="grow"><div class="b">Recibimos ' + (n > 1 ? n + ' fotos' : 'la foto') + ' de tu carta</div><div class="xs muted mt4">Nuestro equipo arma tu menú y te escribe por WhatsApp cuando esté. Después tú revisas precios y fotos.</div>' +
-      '<label class="btn btn-ghost btn-xs mt8" style="position:relative;overflow:hidden">' + ic('camera', 14) + ' Agregar otra foto<input type="file" accept="image/*" data-file="menuFoto" style="position:absolute;inset:0;opacity:0"></label></div></div>';
-    return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic(ui.upBusy === 'menu' ? 'refresh' : 'camera', 18) + '</span><div class="grow"><div class="b">¿Tienes tu carta en papel?</div><div class="xs muted mt4">Tómale una foto y nosotros montamos tu menú. Gratis.</div>' +
-      '<label class="btn btn-green btn-sm mt8" style="position:relative;overflow:hidden">' + ic('camera', 15) + ' Mandar foto de la carta<input type="file" accept="image/*" multiple data-file="menuFoto" style="position:absolute;inset:0;opacity:0"></label></div></div>';
+    var n = (r.menuFotos || []).length, busy = ui.upBusy === 'ia';
+    var fin = '<input type="file" accept="image/*" multiple data-file="menuIA" style="position:absolute;inset:0;opacity:0"' + (busy ? ' disabled' : '') + '>';
+    var ia = '<div class="card mt12 row" style="gap:12px;align-items:flex-start;border:2px solid var(--orange)"><span class="pi">' + ic(busy ? 'refresh' : 'star', 18) + '</span><div class="grow">' +
+      (busy ? '<div class="b">Leyendo tu carta…</div><div class="xs muted mt4">La IA está sacando los platos y precios. Puede tardar hasta 1 minuto; no cierres la app.</div>'
+        : '<div class="b">Sube una foto de tu carta</div><div class="xs muted mt4">La IA lee los platos y precios en un minuto. Tú revisas todo antes de que salga en tu menú.</div>' +
+          '<label class="btn btn-primary btn-sm mt8" style="position:relative;overflow:hidden">' + ic('camera', 15) + ' Subir foto de la carta' + fin + '</label>' +
+          '<div class="xs muted mt8">Puedes subir hasta 6 fotos a la vez (una por página).</div>') + '</div></div>';
+    if (busy) return ia;
+    if (n) return ia + '<div class="card mt8 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('check', 18) + '</span><div class="grow"><div class="b">Recibimos ' + (n > 1 ? n + ' fotos' : 'la foto') + ' de tu carta</div><div class="xs muted mt4">Nuestro equipo arma tu menú y te escribe por WhatsApp cuando esté.</div></div></div>';
+    return ia + '<div class="xs muted mt8 center">¿Prefieres que lo haga nuestro equipo? <label class="b orange" style="position:relative;overflow:hidden;cursor:pointer">Mándanos la foto<input type="file" accept="image/*" multiple data-file="menuFoto" style="position:absolute;inset:0;opacity:0"></label></div>';
+  }
+  function subirFotosCarta(files) {
+    var list = Array.prototype.slice.call(files, 0, 6);
+    return Promise.all(list.map(function (f) { return shrinkPhoto(f, 'list').then(function (x) { return CLOUD.uploadPhoto(x.blob); }); }));
   }
   function uploadMenuFotos(files) {
     var r = R(S.restId); if (!r) return;
+    sheet(null);
     if (!ONLINE) { r.menuFotos = (r.menuFotos || []).concat(['demo']); restUpdate({ menuFotos: r.menuFotos }); render(); toast('Demo: en la app real nos llega tu foto'); return; }
     ui.upBusy = 'menu'; render();
-    var list = Array.prototype.slice.call(files, 0, 6);
-    Promise.all(list.map(function (f) { return shrinkPhoto(f, 1600).then(function (b) { return CLOUD.uploadPhoto(b); }); }))
+    subirFotosCarta(files)
       .then(function (urls) {
         var all = (r.menuFotos || []).concat(urls).slice(-10);
         return CLOUD.updateRest({ menu_fotos: all, menu_fotos_at: new Date().toISOString() }).then(function () { r.menuFotos = all; });
       })
       .then(function () { ui.upBusy = null; render(); toast('¡Listo! Armamos tu menú y te avisamos'); sync(); },
         function (e) { ui.upBusy = null; render(); toast(errTxt(e)); });
+  }
+  var IA_ERR = {
+    ia_limite: 'Ya usaste la lectura con IA 10 veces hoy. Inténtalo mañana, o mándanos la foto y lo hace nuestro equipo.',
+    ia_no: 'La IA no encontró platos con precio en la foto. Prueba con una foto más cerca, derecha y con buena luz.',
+    sin_fotos: 'No llegó la foto. Inténtalo otra vez.',
+    not_logged: 'Entra otra vez a tu panel y vuelve a intentarlo.'
+  };
+  function cartaIA(files) {
+    var r = R(S.restId); if (!r || ui.upBusy) return;
+    ui.upBusy = 'ia'; render();
+    var job = ONLINE ? subirFotosCarta(files).then(function (urls) { return CLOUD.leerCarta(urls); })
+      : new Promise(function (ok) { setTimeout(function () { ok({ platos: [
+          { nombre: 'Mamona con yuca', precio: 32000, descripcion: '350 g, yuca, papa criolla y guacamole', seccion: 'Platos' },
+          { nombre: 'Pechuga a la plancha', precio: 22000, descripcion: 'Con arroz, ensalada y papa a la francesa', seccion: 'Platos' },
+          { nombre: 'Caldo de costilla', precio: 9000, descripcion: '', seccion: 'Entradas' },
+          { nombre: 'Jugo de maracuyá', precio: 5000, descripcion: 'En agua o en leche', seccion: 'Bebidas' },
+          { nombre: 'Gaseosa 400 ml', precio: 3500, descripcion: '', seccion: 'Bebidas' }],
+          dudas: 'Demo: estos platos son de ejemplo. En la app real salen los de tu foto.' }); }, 1500); });
+    job.then(function (res) {
+      ui.upBusy = null; render();
+      var pl = (res && res.platos) || [];
+      if (!pl.length) { sheet(iaFallo('ia_no')); return; }
+      ui.ia = { platos: pl.map(function (p) { return { on: true, nombre: p.nombre, precio: p.precio, descripcion: p.descripcion || '', seccion: iaSec(p.seccion) }; }), dudas: res.dudas || '' };
+      sheet(iaSheet());
+    }, function (e) {
+      ui.upBusy = null; render();
+      sheet(iaFallo(String(e && e.message || '')));
+    });
+  }
+  function iaSec(x) {
+    x = String(x || '').trim(); if (!x) return 'Platos';
+    if (/^platos?( fuertes?)?$/i.test(x)) return 'Platos';
+    var same = SECS.filter(function (s) { return s.toLowerCase() === x.toLowerCase(); })[0];
+    return same || x.slice(0, 30);
+  }
+  function iaFallo(code) {
+    return '<h2 class="t-h2">No pudimos leer la carta</h2><p class="small muted mt8">' + esc(IA_ERR[code] || 'Algo falló al leer la foto. Inténtalo otra vez en un momento, o mándanos la foto y nuestro equipo arma tu menú.') + '</p>' +
+      '<label class="btn btn-primary btn-block mt16" style="position:relative;overflow:hidden">' + ic('camera', 16) + ' Probar con otra foto<input type="file" accept="image/*" multiple data-file="menuIA" style="position:absolute;inset:0;opacity:0"></label>' +
+      '<label class="btn btn-ghost btn-block mt8" style="position:relative;overflow:hidden">Mandar la foto a nuestro equipo<input type="file" accept="image/*" multiple data-file="menuFoto" style="position:absolute;inset:0;opacity:0"></label>';
+  }
+  function iaSheet() {
+    var ia = ui.ia, on = ia.platos.filter(function (p) { return p.on; }).length;
+    return '<h2 class="t-h2">La IA leyó ' + ia.platos.length + ' platos</h2><p class="small muted mt4">Revisa nombres y precios. Quita la marca de lo que no quieras agregar. Después puedes poner fotos y opciones a cada plato.</p>' +
+      (ia.dudas ? '<div class="note amber mt8 small">' + esc(ia.dudas) + '</div>' : '') +
+      '<div class="ia-list mt12">' + ia.platos.map(function (p, i) {
+        return '<div class="ia-row' + (p.on ? '' : ' off') + '"><label class="ia-chk"><input type="checkbox" data-ia="' + i + '"' + (p.on ? ' checked' : '') + ' aria-label="Agregar ' + esc(p.nombre) + '"></label>' +
+          '<div class="grow"><input class="input ia-n" id="iaN' + i + '" value="' + esc(p.nombre) + '" maxlength="60" aria-label="Nombre">' +
+          '<div class="row mt4" style="gap:8px;align-items:center"><span class="small muted">$</span><input class="input ia-p" id="iaP' + i + '" inputmode="numeric" value="' + esc(String(p.precio)) + '" aria-label="Precio">' +
+          '<span class="xs muted">' + esc(SEC_TXT[p.seccion] || p.seccion) + '</span></div>' +
+          (p.descripcion ? '<div class="xs muted mt4">' + esc(p.descripcion) + '</div>' : '') + '</div></div>';
+      }).join('') + '</div>' +
+      '<div class="note red mt8 small" id="iaErr" style="display:none"></div>' +
+      '<button class="btn btn-primary btn-xl btn-block mt16" data-a="iaAdd" id="iaGo"' + (on ? '' : ' disabled') + '>Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú</button>' +
+      '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>';
+  }
+  function iaRead() {
+    (ui.ia ? ui.ia.platos : []).forEach(function (p, i) {
+      var n = document.getElementById('iaN' + i), pr = document.getElementById('iaP' + i);
+      if (n) p.nombre = n.value.trim(); if (pr) p.precio = +String(pr.value).replace(/\D/g, '') || 0;
+    });
   }
   // Admin: «Nombre | precio | descripción | sección», una línea por plato.
   function menuLines(txt) {
@@ -5133,6 +5202,17 @@
       var r = R(S.restId), dishes = r.dishes.map(function (x) { return x.id === el.dataset.d ? Object.assign({}, x, { sec: el.dataset.v }) : x; });
       r.dishes = dishes; sheet(null); render(); push(restUpdate({ dishes: dishes })); toast('Guardado en ' + secTxt(el.dataset.v));
     },
+    iaAdd: function () {
+      var r = R(S.restId); if (!r || !ui.ia) return;
+      iaRead();
+      var sel = ui.ia.platos.filter(function (p) { return p.on; }), bad = sel.filter(function (p) { return !p.nombre || !p.precio || p.precio < 500; });
+      if (bad.length) { var e = document.getElementById('iaErr'); e.style.display = ''; e.textContent = 'Revisa ' + bad.map(function (p) { return '«' + (p.nombre || 'sin nombre') + '»'; }).join(', ') + ': falta el nombre o el precio (mínimo $500).'; return; }
+      var t = now().toString(36), first = !r.dishes.length;
+      var nuevos = sel.map(function (p, i) { return { id: 'd' + t + i, name: p.nombre.slice(0, 60), price: p.precio, desc: String(p.descripcion || '').slice(0, 140), img: '', sec: p.seccion || 'Platos', top: first && i < 3 }; });
+      var dishes = r.dishes.concat(nuevos), b = document.getElementById('iaGo'); if (b) b.disabled = true;
+      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; ui.ia = null; sheet(null); render(); toast('¡Listo! ' + nuevos.length + (nuevos.length === 1 ? ' plato agregado' : ' platos agregados') + ' a tu menú'); sync(); },
+        function (e) { if (b) b.disabled = false; toast(errTxt(e)); });
+    },
     dishAdd: function (el) {
       var n = document.getElementById('dn').value.trim(), d = document.getElementById('dd').value.trim(), pr = +String(document.getElementById('dp').value).replace(/\D/g, '');
       if (!n) { document.getElementById('dErr').textContent = 'Escribe el nombre del plato.'; return; }
@@ -5542,6 +5622,8 @@
     var t = ev.target;
     if (t.dataset.aChange === 'zona') { S.co.zona = t.value; save(); render(); return; }
     if (t.dataset.file === 'menuFoto' && t.files && t.files.length) { uploadMenuFotos(t.files); t.value = ''; return; }
+    if (t.dataset.file === 'menuIA' && t.files && t.files.length) { sheet(null); cartaIA(t.files); t.value = ''; return; }
+    if (t.dataset.ia != null && ui.ia) { iaRead(); ui.ia.platos[+t.dataset.ia].on = t.checked; var row = t.closest('.ia-row'); if (row) row.classList.toggle('off', !t.checked); var on = ui.ia.platos.filter(function (p) { return p.on; }).length, b = document.getElementById('iaGo'); if (b) { b.disabled = !on; b.textContent = 'Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú'; } return; }
     if (t.dataset.aChange === 'cc') { S.user.cc = t.value; save(); render(); var pi = document.getElementById('ph'); if (pi) pi.focus(); return; }
     if (t.dataset.file === 'wish' && t.files && t.files[0]) { uploadWish(t.files[0], t.dataset.r); t.value = ''; return; }
     if ((t.dataset.file === 'restImg' || t.dataset.file === 'dishImg' || t.dataset.file === 'logoImg') && t.files && t.files[0]) { uploadOwnPhoto(t.files[0], t.dataset.file === 'dishImg' ? 'dish' : t.dataset.file === 'logoImg' ? 'logo' : 'rest'); t.value = ''; return; }
