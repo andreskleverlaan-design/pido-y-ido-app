@@ -67,7 +67,10 @@
       rating: r.rating_count ? Number(r.rating_sum) / r.rating_count : 0, count: r.rating_count,
       town: r.town || 'Villanueva', lat: r.lat == null ? null : Number(r.lat), lng: r.lng == null ? null : Number(r.lng), radius: r.radius_km == null ? 3 : Number(r.radius_km),
       abre: r.abre || null, cierra: r.cierra || null, progOk: Object.prototype.hasOwnProperty.call(r, 'abre'),
-      horario: Array.isArray(r.horario) && r.horario.length === 7 ? r.horario : null, horOk: Object.prototype.hasOwnProperty.call(r, 'horario')
+      horario: Array.isArray(r.horario) && r.horario.length === 7 ? r.horario : null, horOk: Object.prototype.hasOwnProperty.call(r, 'horario'),
+      // 026-gemakken.sql: «Estoy lleno», días cerrados, domicilio por barrio, promoción, foto de la carta.
+      pausaHasta: ms(r.pausa_hasta), extraMin: r.extra_min || 0, extraHasta: ms(r.extra_hasta), cerradoDias: r.cerrado_dias || [],
+      zonas: Array.isArray(r.zonas) ? r.zonas : [], promo: r.promo && typeof r.promo === 'object' ? r.promo : null, menuFotos: r.menu_fotos || [], gemOk: Object.prototype.hasOwnProperty.call(r, 'zonas')
     };
   }
   function mapOrder(o, mine, pin) {
@@ -80,7 +83,8 @@
       scheduledFor: ms(o.scheduled_for), createdAt: ms(o.created_at), acceptedAt: ms(o.accepted_at), sentAt: ms(o.sent_at), deliveredAt: ms(o.delivered_at),
       riderKey: o.rider_key || '', pickedAt: ms(o.picked_at), riderOk: o.rider_ok || '', riderOkRider: o.rider_ok_rider || '', riderOkAt: ms(o.rider_ok_at), deliveredBy: o.delivered_by || '',
       phoneOk: !!o.phone_ok, readyAt: ms(o.ready_at), payOk: o.pay_ok == null ? null : !!o.pay_ok, flags: 0,
-      issue: o.issue || '', issueNote: o.issue_note || '', issueAt: ms(o.issue_at), issueDoneAt: ms(o.issue_done_at)
+      issue: o.issue || '', issueNote: o.issue_note || '', issueAt: ms(o.issue_at), issueDoneAt: ms(o.issue_done_at),
+      promoDesc: o.promo_desc || 0, promoTxt: o.promo_txt || '', zona: o.zona || '', review: o.review || '', reviewReply: o.review_reply || ''
     };
   }
   function mapRider(r) {
@@ -112,6 +116,9 @@
     var mineRows = check(res[1]);
     check(res[2]).forEach(function (r) { out.riders[r.id] = mapRider(r); if (r.owner === custUid) out.myProfile = r.id; });
     myRest = restUid ? ((check(res[3])[0] || {}).id || null) : null;
+    out.restRole = myRest ? 'owner' : null;
+    // 026-gemakken.sql: empleado de un negocio (entra con su propia clave).
+    if (restUid && !myRest) try { var rr = await rest.rpc('my_rest_role'); if (!rr.error && rr.data && rr.data.rest_id) { myRest = rr.data.rest_id; out.restRole = rr.data.role; } } catch (e) {}
     out.myRest = myRest;
     // Mi negocio todavía en revisión: los clientes no lo ven, así que lo traigo con la sesión del dueño.
     if (myRest && !out.restaurants.some(function (r) { return r.id === myRest; })) {
@@ -166,7 +173,39 @@
   // Nequi del negocio (solo con pedido aceptado) y su teléfono (solo si lo lleva el mismo negocio y va en camino).
   async function orderContact(dbId) { await ensureCust(); return check(await cust.rpc('order_contact', { p_id: dbId })) || {}; }
   async function markPaid(dbId) { await ensureCust(); return check(await cust.rpc('mark_paid', { p_id: dbId })); }
-  async function rateOrder(dbId, stars, tags) { return check(await cust.rpc('rate_order', { p_id: dbId, p_stars: stars, p_tags: tags })); }
+  async function rateOrder(dbId, stars, tags, text) {
+    // 026-gemakken.sql: con comentario escrito. Sin esa función, como antes.
+    var r = await cust.rpc('rate_order_txt', { p_id: dbId, p_stars: stars, p_tags: tags, p_text: text || '' });
+    if (r.error && /function|schema cache/i.test(r.error.message || '')) return check(await cust.rpc('rate_order', { p_id: dbId, p_stars: stars, p_tags: tags }));
+    return check(r);
+  }
+  // ---------- 026-gemakken.sql ----------
+  async function restReviews(restId) { await ensureCust(); return check(await cust.rpc('rest_reviews', { p_rest: restId })) || []; }
+  async function restReply(dbId, text) { return check(await rest.rpc('rest_reply', { p_id: dbId, p_text: text })); }
+  async function restEstado(p) { return check(await rest.rpc('rest_estado', { p: p })); }
+  async function restCifras(dias) { return check(await rest.rpc('rest_cifras', { p_dias: dias })); }
+  async function riderHoy() { await ensureCust(); return check(await cust.rpc('rider_hoy')) || []; }
+  async function staffInvite() { return check(await rest.rpc('staff_invite')); }
+  async function staffList() { return check(await rest.from('rest_staff').select('*').eq('rest_id', myRest).order('created_at')) || []; }
+  async function staffRemove(uid) { return check(await rest.rpc('staff_remove', { p_uid: uid })); }
+  async function staffJoin(phone, pass, name, code) {
+    var r = await rest.auth.signUp({ email: phoneEmail(phone), password: pass });
+    if (r.error && /already|exists|registered/i.test(r.error.message || '')) {
+      var li = await rest.auth.signInWithPassword({ email: phoneEmail(phone), password: pass });
+      if (li.error) throw new Error('exists_wrong_pass');
+      restUid = li.data.user.id;
+    } else { check(r); if (!r.data.session) throw new Error('confirm_email_on'); restUid = r.data.user.id; }
+    var j = check(await rest.rpc('staff_join', { p_code: code, p_name: name, p_phone: String(phone).replace(/\D/g, '').slice(-10) }));
+    if (j === 'codigo' || j === 'es_dueno') { if (j === 'codigo') { try { await rest.auth.signOut({ scope: 'local' }); } catch (e) {} restUid = null; } throw new Error('staff_' + j); }
+    if (j !== 'ya') myRest = j;
+    return j;
+  }
+  async function adminMenus(key) { await ensureCust(); return check(await cust.rpc('admin_menus', { p_key: key })) || []; }
+  async function adminMenuAdd(key, id, dishes) { await ensureCust(); return check(await cust.rpc('admin_menu_add', { p_key: key, p_id: id, p_dishes: dishes, p_done: true })); }
+  async function pushSave(sub) { return check(await rest.rpc('push_save', { p_sub: sub })); }
+  // Aviso push al negocio de un pedido nuevo (Edge Function avisos-push). Si falla, el negocio igual lo ve con la app abierta.
+  async function pushKey() { await ensureCust(); var r = await cust.functions.invoke('avisos-push', { body: { key: true } }); return r.data && r.data.publicKey; }
+  async function avisarPush(dbId) { try { await ensureCust(); await cust.functions.invoke('avisos-push', { body: { id: dbId } }); } catch (e) {} }
 
   // ---------- delivery code (restaurant or rider link) ----------
   async function deliver(dbId, pin, asRest, key) {
@@ -326,6 +365,8 @@
     saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, suggestBiz: suggestBiz, bizExtra: bizExtra,
     newRecoveryCode: newRecoveryCode, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
+    restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
+    adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
 })();
