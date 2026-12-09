@@ -1,7 +1,7 @@
 // Pido y Ido: leer con IA (Claude) las fotos de la carta que mandó un negocio.
 // Solo para la página de administración: { key: <clave admin>, id: <id del negocio> }.
 // Devuelve los platos como líneas «Nombre | precio | descripción | sección» para revisar antes de agregarlos.
-// Necesita el secreto ANTHROPIC_API_KEY en Supabase (Edge Functions > Secrets).
+// La clave de Claude: secreto ANTHROPIC_API_KEY (Edge Functions > Secrets) o, si no está, Supabase Vault «pyi_anthropic».
 import Anthropic from "npm:@anthropic-ai/sdk";
 import postgres from "npm:postgres@3.4.5";
 
@@ -53,12 +53,14 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const ok = await sql`select public.admin_ok(${String(body.key || "")}) as ok`;
     if (!ok[0]?.ok) return json({ error: "not_admin" }, 403);
-    if (!Deno.env.get("ANTHROPIC_API_KEY")) return json({ error: "ia_sin_clave" }, 503);
+    let apiKey = Deno.env.get("ANTHROPIC_API_KEY") || "";
+    if (!apiKey) { const v = await sql`select decrypted_secret from vault.decrypted_secrets where name = 'pyi_anthropic' limit 1`; apiKey = v[0]?.decrypted_secret || ""; }
+    if (!apiKey) return json({ error: "ia_sin_clave" }, 503);
     const r = await sql`select name, menu_fotos from public.restaurants where id = ${String(body.id || "")}`;
     const fotos: string[] = (r[0]?.menu_fotos || []).filter((u: string) => /^https:\/\//.test(u)).slice(0, 8);
     if (!fotos.length) return json({ error: "sin_fotos" }, 404);
 
-    const client = new Anthropic();
+    const client = new Anthropic({ apiKey });
     const res = await client.beta.messages.create({
       model: "claude-opus-5-5",
       max_tokens: 16000,
