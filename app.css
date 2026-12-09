@@ -774,3 +774,4 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .tabbar a.on::before{content:'';position:absolute;top:8px;left:50%;width:56px;height:32px;margin-left:-28px;border-radius:999px;background:var(--tint)}
 .tabbar a > svg,.tabbar a > span:not(.dot){position:relative}
 .sec-tabs .chip.on{background:var(--green);border-color:var(--green)}
+.ph.ph-ok{background:none}

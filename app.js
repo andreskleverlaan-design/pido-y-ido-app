@@ -148,9 +148,13 @@
     return '<svg class="logo" width="' + size + '" height="' + size + '" viewBox="0 0 100 100" aria-label="Pido y Ido"><path d="M36 84V45a20 20 0 1 1 14 19.2" fill="none" stroke="' + (kind === 'white' ? '#fff' : '#1F4D3A') + '" stroke-width="11" stroke-linecap="round"/><circle cx="63" cy="65" r="8" fill="#FF6B2C"/></svg>';
   }
   // w = wanted width in px for the photo service (thumbs small, heroes big; phones are ~2x)
+  var PH_OK = {};
+  window.PYI_PHOK = function (im) { try { PH_OK[im.getAttribute('src').replace(/&amp;/g, '&')] = 1; } catch (e) {} };
   function photo(src, cls, style, w) {
     if (!w) w = /thumb/.test(cls || '') ? 200 : (style && /width:100%|inset:0/.test(style)) ? 900 : 400;
-    return '<div class="ph ' + (cls || '') + '"' + (style ? ' style="' + style + '"' : '') + '><span class="ph-ico">' + ic('fire', 26) + '</span>' + (src ? '<img src="' + esc(imgSrc(src, w)) + '" alt="" loading="lazy" decoding="async" onload="this.classList.add(\'in\')" onerror="this.classList.add(\'broken\')">' : '') + '</div>';
+    // Foto ya cargada antes: se pinta de una vez (sin carga perezosa) y sin el fondo de espera, así no parpadea al volver a dibujar la pantalla.
+    var u = src ? imgSrc(src, w) : '', ok = u && PH_OK[u];
+    return '<div class="ph ' + (cls || '') + (ok ? ' ph-ok' : '') + '"' + (style ? ' style="' + style + '"' : '') + '>' + (ok ? '' : '<span class="ph-ico">' + ic('fire', 26) + '</span>') + (u ? '<img src="' + esc(u) + '" alt=""' + (ok ? ' class="in" decoding="sync"' : ' loading="lazy" decoding="async" onload="this.classList.add(\'in\');window.PYI_PHOK(this)"') + ' onerror="this.classList.add(\'broken\')">' : '') + '</div>';
   }
 
   // ---------- Kinds of business ----------
