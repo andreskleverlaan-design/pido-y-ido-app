@@ -65,6 +65,28 @@ jobs:
         if: ${{ hashFiles('movil/android/app/build/outputs/bundle/release/*.aab') != '' }}
         with: { name: pido-y-ido-google-play, path: movil/android/app/build/outputs/bundle/release/*.aab }
 
+  # Revisión rápida en cada PR: la app de iPhone compila (simulador, sin firmar, Firebase de mentira).
+  ios-check:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: macos-26
+    defaults: { run: { working-directory: movil } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: gh-pages, path: web-src }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: movil/package-lock.json }
+      - run: npm ci
+      - run: WEB_SRC=../web-src npm run www && npx cap sync ios
+      - run: |
+          cat > ios/App/App/GoogleService-Info.plist <<'PL'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>BUNDLE_ID</key><string>co.pidoyido.app</string></dict></plist>
+          PL
+      - working-directory: movil/ios/App
+        run: xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
+
   ios:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.ios }}
     runs-on: macos-26
