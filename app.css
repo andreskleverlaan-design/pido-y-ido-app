@@ -776,3 +776,5 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .tabbar a > svg,.tabbar a > span:not(.dot){position:relative}
 .sec-tabs .chip.on{background:var(--green);border-color:var(--green)}
 .ph.ph-ok{background:none}
+.chip.auto-cat{background:var(--gtint);border-color:var(--gtint);color:var(--green);cursor:default}
+.dish.dish-hit{box-shadow:0 0 0 2px var(--orange),var(--shadow);transition:box-shadow .3s}
