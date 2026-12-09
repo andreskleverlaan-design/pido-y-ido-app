@@ -180,6 +180,7 @@
   function secTxt(x) { return SEC_TXT[x] || x; }
   function secOf(d) {
     if (d.sec && SECS.indexOf(d.sec) >= 0) return d.sec;
+    if (d.sec && String(d.sec).trim()) return String(d.sec).trim(); // sección propia del negocio
     var n = String(d.name || '').toLowerCase();
     if (/jugo|gaseosa|limonada|cerveza|agua |agua$|bebida|coca|pony|malteada|caf[eé]|tinto|t[eé] |avena|chicha|refresco|batido|milo/.test(n)) return 'Bebidas';
     if (/postre|helado|torta|flan|brownie|tres leches|arroz con leche|cuajada con/.test(n)) return 'Postres';
@@ -187,7 +188,18 @@
     if (/combo/.test(n)) return 'Combos';
     return 'Platos';
   }
-  function secChips(cur, action, did) { return SECS.map(function (x) { return '<button class="chip sm' + (x === cur ? ' on' : '') + '" data-a="' + action + '" data-v="' + x + '"' + (did ? ' data-d="' + esc(did) + '"' : '') + '>' + secTxt(x) + '</button>'; }).join(''); }
+  // Secciones propias (2026-12-09): el negocio crea las que quiera (Hamburguesas, Perros…). Van después de Platos fuertes.
+  function customSecs(dishes, extra) {
+    var out = [];
+    (dishes || []).map(function (d) { return d && d.sec; }).concat(extra || []).forEach(function (x) { x = String(x || '').trim(); if (x && SECS.indexOf(x) < 0 && out.indexOf(x) < 0) out.push(x); });
+    return out;
+  }
+  function allSecs(dishes, extra) { return SECS.slice(0, 2).concat(customSecs(dishes, extra), SECS.slice(2)); }
+  function secChips(cur, action, did) {
+    var r = R(S.restId), list = allSecs(r && r.dishes, (ui.newSecs || []).concat(cur ? [cur] : []));
+    return list.map(function (x) { return '<button class="chip sm' + (x === cur ? ' on' : '') + '" data-a="' + action + '" data-v="' + esc(x) + '"' + (did ? ' data-d="' + esc(did) + '"' : '') + '>' + esc(secTxt(x)) + '</button>'; }).join('') +
+      '<button class="chip sm chip-new" data-a="secNew" data-act="' + action + '"' + (did ? ' data-d="' + esc(did) + '"' : '') + '>' + ic('plus', 12, { sw: 3 }) + 'Nueva sección</button>';
+  }
   // Ingredientes y alérgenos por plato (todo opcional). Se guardan dentro del plato:
   // d.ing (texto), d.alg (lista de claves; [] = «ninguno de estos»; sin campo = no lo dijo).
   // El cliente marca sus alergias (S.avoid) y los platos que las tienen salen avisados en el menú.
@@ -196,7 +208,7 @@
   function algKnown(d) { return Array.isArray(d.alg); }
   function algHit(d) { var av = S.avoid || []; return algKnown(d) ? d.alg.filter(function (k) { return av.indexOf(k) >= 0; }) : []; }
   function listTxt(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]; }
-  function menuSecs(dishes) { return SECS.map(function (s) { return { t: secTxt(s), list: dishes.filter(function (d) { return secOf(d) === s; }) }; }).filter(function (x) { return x.list.length; }); }
+  function menuSecs(dishes) { return allSecs(dishes).map(function (s) { return { t: secTxt(s), list: dishes.filter(function (d) { return secOf(d) === s; }) }; }).filter(function (x) { return x.list.length; }); }
   // Con menú (platos con precio): restaurante y pollería. Los demás reciben una lista escrita y ponen el precio.
   var MENU_KINDS = ['restaurante', 'polleria'];
   function isShop(r) { return !!r && !!r.kind && MENU_KINDS.indexOf(r.kind) < 0; }
@@ -2995,7 +3007,7 @@
       (shop ? '<h2 class="t-h2 mt24">Cómo te piden</h2><div class="card mt12"><div class="row top" style="gap:12px"><span class="pi">' + ic('list', 18) + '</span><div class="grow small">Tus clientes <b>escriben su lista</b> o te mandan <b>una foto</b>' + (k.id === 'drogueria' ? ' (por ejemplo de la fórmula)' : '') + '. Tú pones el precio al aceptar y el cliente lo ve en su app. No necesitas subir productos.</div></div></div>' : '') +
       // dishes, grouped by category
       (shop ? '' : '<div class="row between mt24" id="rmMenu"><h2 class="t-h2">Tu menú</h2><span class="small muted">' + r.dishes.length + ' platos</span></div>' + dishMeter(r) +
-      (r.dishes.length ? SECS.map(function (sx) {
+      (r.dishes.length ? allSecs(r.dishes).map(function (sx) {
         var list = r.dishes.filter(function (d) { return secOf(d) === sx; }); if (!list.length) return '';
         return '<div class="menu-sec-h">' + esc(secTxt(sx)) + ' <span class="muted">' + list.length + '</span></div><div class="card" style="padding:4px 14px">' + list.map(function (d) {
           return '<div class="list-row">' + photo(d.img, 'thumb') + '<div class="grow"><div class="b ellipsis">' + esc(d.name) + '</div><div class="small muted ellipsis">' + (d.desc ? esc(d.desc) : 'Sin descripción') + '</div><div class="row mt4" style="gap:8px"><span class="b" style="font-size:14px">' + priceTxt(d.price) + '</span><button class="sec-pill" data-a="dishSec" data-v="' + esc(d.id) + '">' + esc(secTxt(secOf(d))) + ' ' + ic('down', 12) + '</button></div>' + (d.ing || algKnown(d) ? '<div class="xs mt4" style="color:var(--green);white-space:nowrap">' + ic('check', 12, { sw: 2.6 }) + ' Alérgenos</div>' : '') + '</div>' +
@@ -4139,6 +4151,21 @@
     avoidPick: function (el) { var a = ui.avoid, i = a.indexOf(el.dataset.v); if (i >= 0) a.splice(i, 1); else a.push(el.dataset.v); sheet(avoidSheet()); },
     avoidSave: function () { S.avoid = ui.avoid.slice(); save(); sheet(null); render(); toast(S.avoid.length ? 'Te avisamos en los platos que lo tengan' : 'Listo, sin alergias marcadas'); },
     dishImg: function (el) { ui.dish.img = el.dataset.v; refreshPick('dish'); },
+    secNew: function (el) {
+      el.outerHTML = '<span class="sec-new"><input class="input" id="secNewIn" maxlength="24" placeholder="Ej.: Hamburguesas" data-enter="secNewOk"><button class="btn btn-primary btn-sm" data-a="secNewOk" data-act="' + esc(el.dataset.act) + '"' + (el.dataset.d ? ' data-d="' + esc(el.dataset.d) + '"' : '') + '>Crear</button></span>';
+      var i = document.getElementById('secNewIn'); if (i) i.focus();
+    },
+    secNewOk: function (el) {
+      var b = el.dataset && el.dataset.act ? el : document.querySelector('[data-a="secNewOk"]'); if (!b) return;
+      var t = String((document.getElementById('secNewIn') || {}).value || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+      if (t.length < 3) { toast('Escribe el nombre de la sección (mínimo 3 letras)'); return; }
+      t = t.charAt(0).toUpperCase() + t.slice(1);
+      var r = R(S.restId), same = allSecs(r && r.dishes, ui.newSecs).concat(['Platos fuertes']).filter(function (x) { return x.toLowerCase() === t.toLowerCase(); })[0];
+      if (same === 'Platos fuertes') same = 'Platos';
+      t = same || t; ui.newSecs = (ui.newSecs || []).concat(same ? [] : [t]);
+      if (b.dataset.act === 'dishSecSet') { A.dishSecSet({ dataset: { d: b.dataset.d, v: t } }); return; }
+      A.dishSecPick({ dataset: { v: t } });
+    },
     dishSecPick: function (el) { ui.dish.sec = el.dataset.v; document.getElementById('dSec').innerHTML = secChips(ui.dish.sec, 'dishSecPick'); var hn = document.getElementById('dSecHint'); if (hn) hn.textContent = SEC_HINT[ui.dish.sec] || ''; },
     dishSec: function (el) {
       var r = R(S.restId), d = r.dishes.filter(function (x) { return x.id === el.dataset.v; })[0]; if (!d) return;
@@ -4146,7 +4173,7 @@
     },
     dishSecSet: function (el) {
       var r = R(S.restId), dishes = r.dishes.map(function (x) { return x.id === el.dataset.d ? Object.assign({}, x, { sec: el.dataset.v }) : x; });
-      r.dishes = dishes; sheet(null); render(); push(CLOUD.updateRest({ dishes: dishes })); toast('Guardado en ' + secTxt(el.dataset.v));
+      r.dishes = dishes; sheet(null); render(); push(restUpdate({ dishes: dishes })); toast('Guardado en ' + secTxt(el.dataset.v));
     },
     dishAdd: function (el) {
       var n = document.getElementById('dn').value.trim(), d = document.getElementById('dd').value.trim(), pr = +String(document.getElementById('dp').value).replace(/\D/g, '');

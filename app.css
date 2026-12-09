@@ -778,3 +778,6 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .ph.ph-ok{background:none}
 .chip.auto-cat{background:var(--gtint);border-color:var(--gtint);color:var(--green);cursor:default}
 .dish.dish-hit{box-shadow:0 0 0 2px var(--orange),var(--shadow);transition:box-shadow .3s}
+.chip-new{border-style:dashed;color:var(--cta);border-color:#F3B79A}
+.sec-new{display:inline-flex;gap:8px;align-items:center;width:100%;margin-top:4px}
+.sec-new .input{flex:1;height:44px}
