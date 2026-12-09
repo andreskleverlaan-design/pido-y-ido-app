@@ -1482,7 +1482,7 @@
     var cur = sel ? roleById(sel) : null;
     // Portada de marca: logo grande y el nombre, sin foto.
     return '<div class="welcome"><div class="welcome-hero brand-hero"><span class="bh-dot d1"></span><span class="bh-dot d2"></span>' +
-      '<div class="bh-masc">' + masc('pido-y-ido', 170) + '</div>' +
+      '<div class="bh-masc">' + masc('pido-y-ido', 120) + '</div>' +
       '<div class="bh-name">Pido <span>y</span> Ido</div><div class="bh-tag">¡Si lo quieres, lo tienes!</div></div>' +
       '<div class="welcome-pick">Elige una opción para empezar</div>' +
       '<div class="welcome-roles">' + ROLES.map(function (r) {
