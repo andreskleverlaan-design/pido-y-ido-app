@@ -23,6 +23,8 @@
   window.Notification = Shim;
   if (!FM) return;
   FM.checkPermissions().then(function (r) { perm = map(r && r.receive); }, function () {});
+  // Android: canal «Pedidos» con sonido y prioridad alta (el servidor manda channel_id: 'pedidos').
+  if (C.getPlatform() === 'android' && FM.createChannel) FM.createChannel({ id: 'pedidos', name: 'Pedidos', description: 'Pedidos nuevos y cambios de tu pedido', importance: 5, visibility: 1, vibration: true }).catch(function () {});
   // Token del celular; app.js lo guarda en Supabase (push_native_save).
   N.getToken = function () {
     return FM.getToken().then(function (r) { N.token = (r && r.token) || ''; return N.token; });
