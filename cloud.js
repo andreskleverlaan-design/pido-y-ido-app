@@ -70,7 +70,7 @@
       horario: Array.isArray(r.horario) && r.horario.length === 7 ? r.horario : null, horOk: Object.prototype.hasOwnProperty.call(r, 'horario'),
       // 026-gemakken.sql: «Estoy lleno», días cerrados, domicilio por barrio, promoción, foto de la carta.
       pausaHasta: ms(r.pausa_hasta), extraMin: r.extra_min || 0, extraHasta: ms(r.extra_hasta), cerradoDias: r.cerrado_dias || [],
-      zonas: Array.isArray(r.zonas) ? r.zonas : [], promo: r.promo && typeof r.promo === 'object' ? r.promo : null, menuFotos: r.menu_fotos || [], gemOk: Object.prototype.hasOwnProperty.call(r, 'zonas')
+      zonas: Array.isArray(r.zonas) ? r.zonas : [], promo: r.promo && typeof r.promo === 'object' ? r.promo : null, menuFotos: r.menu_fotos || [], gratisHasta: r.gratis_hasta || null, gemOk: Object.prototype.hasOwnProperty.call(r, 'zonas')
     };
   }
   function mapOrder(o, mine, pin) {
@@ -264,6 +264,7 @@
     return check(await cust.rpc('reset_clave', { p_phone: String(phone).replace(/\D/g, '').slice(-10), p_code: code, p_pass: pass }));
   }
   // Administración de Pido y Ido (018-sin-revision.sql).
+  async function adminGratis(key, id, meses, hasta) { await ensureCust(); return check(await cust.rpc('admin_gratis', { p_key: key, p_id: id || null, p_meses: meses || null, p_hasta: hasta || null })); }
   async function adminList(key) { await ensureCust(); return check(await cust.rpc('admin_list', { p_key: key })); }
   async function adminSet(key, id, visible) { await ensureCust(); return check(await cust.rpc('admin_set_visible', { p_key: key, p_id: id, p_visible: visible })); }
   async function adminSettings(key) { await ensureCust(); return check(await cust.rpc('admin_settings', { p_key: key })); }
@@ -373,7 +374,7 @@
     newRecoveryCode: newRecoveryCode, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
-    adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush,
+    adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
 })();
