@@ -3714,6 +3714,41 @@
   }
   // Editor de opciones en «Agregar un plato»: un texto por grupo, «Bebida: Limonada, Coca-Cola +1500».
   function optsTxt(d) { return optsOf(d).map(function (g) { return g.t + ': ' + g.ch.map(function (c) { return c.n + (+c.p ? ' +' + c.p : ''); }).join(', '); }).join('\n'); }
+  // Editor visual de opciones en «Agregar un plato»: preguntas con sus opciones y el precio extra de cada una.
+  function optsEd() {
+    var g = (ui.dish && ui.dish.opts) || [];
+    return g.map(function (x, i) {
+      return '<div class="opt-grp mt12"><div class="row" style="gap:8px"><input class="input grow oq" data-g="' + i + '" maxlength="30" value="' + esc(x.t) + '" placeholder="Pregunta, ej.: ¿Qué término?"><button class="icon-btn sm" data-a="optGrDel" data-g="' + i + '" aria-label="Quitar pregunta">' + ic('x', 16) + '</button></div>' +
+        '<div class="xs muted mt8">Opciones (el cliente elige 1):</div>' +
+        x.ch.map(function (c, j) {
+          return '<div class="row mt8" style="gap:6px"><input class="input grow ocn" data-g="' + i + '" data-c="' + j + '" maxlength="40" value="' + esc(c.n) + '" placeholder="' + (j === 0 ? 'Ej.: Término medio' : j === 1 ? 'Ej.: Bien asada' : 'Otra opción') + '">' +
+            '<div class="input-ic num-in" style="width:118px;flex:none"><span class="pre money">+$</span><input class="input ocp" data-g="' + i + '" data-c="' + j + '" inputmode="numeric" value="' + esc(c.p) + '" placeholder="0"></div>' +
+            (x.ch.length > 2 ? '<button class="icon-btn sm" data-a="optChDel" data-g="' + i + '" data-c="' + j + '" aria-label="Quitar opción">' + ic('x', 15) + '</button>' : '') + '</div>';
+        }).join('') +
+        (x.ch.length < 12 ? '<button class="link small b mt8" data-a="optChAdd" data-g="' + i + '">' + ic('plus', 14) + ' Otra opción</button>' : '') + '</div>';
+    }).join('') +
+    (g.length < 4 ? '<button class="dashed-btn mt12" data-a="optGrAdd">' + ic('plus', 16) + (g.length ? ' Agregar otra pregunta' : ' Agregar una pregunta') + '</button>' : '') +
+    (g.length ? '' : '<div class="xs muted mt8">+$ es lo que cuesta de más esa opción. Déjalo vacío si cuesta lo mismo.</div>');
+  }
+  function optsSync() {
+    var g = ui.dish && ui.dish.opts; if (!g) return;
+    Array.prototype.forEach.call(document.querySelectorAll('#dOpts .oq'), function (el) { var x = g[+el.dataset.g]; if (x) x.t = el.value; });
+    Array.prototype.forEach.call(document.querySelectorAll('#dOpts .ocn'), function (el) { var x = g[+el.dataset.g]; if (x && x.ch[+el.dataset.c]) x.ch[+el.dataset.c].n = el.value; });
+    Array.prototype.forEach.call(document.querySelectorAll('#dOpts .ocp'), function (el) { var x = g[+el.dataset.g]; if (x && x.ch[+el.dataset.c]) x.ch[+el.dataset.c].p = el.value; });
+  }
+  function optsRedraw(focus) { var box = document.getElementById('dOpts'); if (!box) return; box.innerHTML = optsEd(); if (focus) { var f = box.querySelector(focus); if (f) f.focus(); } }
+  function optsFrom() {
+    optsSync();
+    var out = [], bad = '';
+    ((ui.dish && ui.dish.opts) || []).forEach(function (g) {
+      var t = String(g.t || '').trim().slice(0, 30), ch = g.ch.map(function (c) { return { n: String(c.n || '').trim().slice(0, 40), p: +String(c.p || '').replace(/\D/g, '') || 0 }; }).filter(function (c) { return c.n; });
+      if (!t && !ch.length) return;
+      if (!t) { bad = bad || 'Escribe la pregunta (ej.: ¿Qué bebida?).'; return; }
+      if (ch.length < 2) { bad = bad || 'La pregunta «' + t + '» necesita mínimo 2 opciones.'; return; }
+      out.push({ t: t, ch: ch.slice(0, 12) });
+    });
+    return { opts: out.slice(0, 4), bad: bad };
+  }
   function optsParse(txt) {
     var out = [], bad = '';
     String(txt || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean).forEach(function (l) {
@@ -3988,7 +4023,10 @@
     return A2.menus.map(function (x) {
       return '<div class="card mt12"><div class="b">' + esc(x.name) + '</div><div class="xs muted mt4">' + esc(x.town || '') + ' · ya tiene ' + x.dishes + ' platos' + (x.at ? ' · ' + ago(Date.parse(x.at)) : '') + '</div>' +
         '<div class="row mt8" style="gap:8px;flex-wrap:wrap">' + (x.fotos || []).map(function (u, i) { return '<a class="btn btn-soft btn-xs" target="_blank" rel="noopener" href="' + esc(u) + '">' + ic('camera', 14) + ' Foto ' + (i + 1) + '</a>'; }).join('') + '</div>' +
-        '<label class="label mt12" for="am' + esc(x.id) + '">Platos: una línea por plato</label><textarea class="input" id="am' + esc(x.id) + '" rows="6" placeholder="Carne a la llanera | 25000 | 300 g, yuca y papa | Platos&#10;Limonada | 4000 | | Bebidas"></textarea>' +
+        '<button class="btn btn-primary btn-sm btn-block mt12" data-a="adminLeer" data-v="' + esc(x.id) + '"' + (A2.leyendo === x.id ? ' disabled' : '') + '>' + ic('star', 15) + (A2.leyendo === x.id ? ' Leyendo la carta… (hasta 1 min)' : ' Leer con IA') + '</button>' +
+        (A2.leido && A2.leido[x.id] && A2.leido[x.id].dudas ? '<div class="note amber mt8 small">' + esc(A2.leido[x.id].dudas) + '</div>' : '') +
+        (A2.leido && A2.leido[x.id] ? '<div class="xs green b mt8">La IA leyó ' + A2.leido[x.id].n + ' platos. Revisa nombres y precios antes de agregar.</div>' : '') +
+        '<label class="label mt12" for="am' + esc(x.id) + '">Platos: una línea por plato</label><textarea class="input" id="am' + esc(x.id) + '" rows="' + (A2.leido && A2.leido[x.id] ? 14 : 6) + '" placeholder="Carne a la llanera | 25000 | 300 g, yuca y papa | Platos&#10;Limonada | 4000 | | Bebidas">' + esc((A2.amTxt || {})[x.id] || '') + '</textarea>' +
         '<div class="xs muted mt4">Nombre | precio | descripción (opcional) | sección (opcional: Entradas, Platos, Bebidas, Postres, Adicionales…)</div>' +
         '<button class="btn btn-green btn-sm btn-block mt8" data-a="adminMenuAdd" data-v="' + esc(x.id) + '">Agregar al menú y marcar como hecho</button></div>';
     }).join('');
@@ -4201,12 +4239,26 @@
       CLOUD.staffJoin(ph, f.pass, f.name.trim(), String(f.code).trim()).then(function () { ui.busy = false; ui.emp = null; sync(true).then(function () { go('/rest'); toast('¡Bienvenido! Ya ves los pedidos del negocio'); }); },
         function (e) { ui.busy = false; f.err = errTxt(e); render(); });
     },
+    adminLeer: function (el) {
+      var A2 = ui.admin, id = el.getAttribute('data-v'), ta = document.getElementById('am' + id);
+      if (!A2 || A2.leyendo) return;
+      A2.amTxt = A2.amTxt || {}; if (ta) A2.amTxt[id] = ta.value;
+      A2.leyendo = id; render();
+      CLOUD.adminLeerCarta(A2.key, id).then(function (d) {
+        A2.leyendo = null; A2.leido = A2.leido || {}; A2.leido[id] = { n: d.n || 0, dudas: d.dudas || '' };
+        var prev = (A2.amTxt[id] || '').trim(); A2.amTxt[id] = (prev ? prev + '\n' : '') + (d.lineas || '');
+        render(); toast(d.n ? 'Listo: ' + d.n + ' platos para revisar' : 'La IA no encontró platos en las fotos');
+      }, function (e) {
+        A2.leyendo = null; render();
+        toast({ ia_sin_clave: 'Falta la clave de la IA en Supabase (ANTHROPIC_API_KEY)', sin_fotos: 'Este negocio ya no tiene fotos', not_admin: 'Clave de administración incorrecta', ia_no: 'La IA no pudo leer estas fotos' }[e.message] || 'La IA no pudo leer la carta. Inténtalo otra vez o escríbela a mano.');
+      });
+    },
     adminMenuAdd: function (el) {
       var id = el.dataset.v, ta = document.getElementById('am' + id), m = menuLines(ta && ta.value);
       if (m.bad.length) { toast('Revisa la línea ' + m.bad.join(', ') + ': nombre | precio'); return; }
       if (!m.dishes.length) { toast('Escribe al menos un plato'); return; }
       el.disabled = true;
-      CLOUD.adminMenuAdd(ui.admin.key, id, m.dishes).then(function (n) { ui.admin.menus = null; render(); toast(n + ' platos agregados'); }, function (e) { el.disabled = false; toast(errTxt(e)); });
+      CLOUD.adminMenuAdd(ui.admin.key, id, m.dishes).then(function (n) { ui.admin.menus = null; if (ui.admin.amTxt) delete ui.admin.amTxt[id]; if (ui.admin.leido) delete ui.admin.leido[id]; render(); toast(n + ' platos agregados'); }, function (e) { el.disabled = false; toast(errTxt(e)); });
     },
     pushOn: function () { pushSubscribe(false).then(render); },
     cartFirst: function () { sheet(null); go('/confirmar'); },
@@ -4930,7 +4982,7 @@
       var r = R(S.restId), d = el && el.dataset && el.dataset.v ? r.dishes.filter(function (x) { return x.id === el.dataset.v; })[0] : null;
       d = d || {};
       var sec = d.id ? secOf(d) : 'Platos', more = !!(d.ing || algKnown(d));
-      ui.dish = { id: d.id || '', img: d.img || '', sec: sec, alg: algKnown(d) ? d.alg.slice() : [], algNone: algKnown(d) && !d.alg.length };
+      ui.dish = { id: d.id || '', img: d.img || '', sec: sec, alg: algKnown(d) ? d.alg.slice() : [], algNone: algKnown(d) && !d.alg.length, opts: optsOf(d).map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { return { n: c.n, p: +c.p ? String(c.p) : '' }; }) }; }) };
       sheet('<div class="t-h2">' + (d.id ? 'Editar plato' : 'Agregar un plato') + '</div>' +
         '<div class="label mt12">1. Categoría</div><div class="chips" id="dSec">' + secChips(sec, 'dishSecPick') + '</div><div class="xs muted mt4" id="dSecHint">' + (SEC_HINT[sec] || '') + '</div>' +
         '<label class="label mt12" for="dn">2. Nombre</label><input class="input" id="dn" placeholder="Carne a la llanera" autocomplete="off" value="' + esc(d.name || '') + '">' +
@@ -4942,11 +4994,15 @@
           '<div class="label mt12">¿Contiene alguno de estos?</div><div class="chips" id="dAlg">' + algChips() + '</div><div class="xs muted mt4">Gluten = trigo, cebada, avena (pan, apanado, pasta). Lácteos = leche, queso, crema, mantequilla.</div>' +
         '</details>' +
         '<details class="more-box mt12"' + (optsOf(d).length ? ' open' : '') + '><summary><span class="grow"><b>7. Opciones que el cliente elige</b><span class="xs muted" style="display:block">Opcional. Ej.: sopa o seco, la bebida del almuerzo, el sabor.</span></span>' + ic('down', 18) + '</summary>' +
-          '<textarea class="input mt12" id="dop" rows="3" placeholder="Principio: Fríjol, Lenteja, Arveja&#10;Bebida: Limonada, Jugo de mora +1000">' + esc(optsTxt(d)) + '</textarea>' +
-          '<div class="xs muted mt4">Una línea por pregunta: el nombre, dos puntos y las opciones separadas por coma. Si una opción cuesta más, ponle +precio. El cliente tiene que elegir una de cada línea.</div>' +
-        '</details>' +
+          '<div class="xs muted mt8">Como en las apps grandes: el cliente responde una pregunta antes de agregar el plato (el término de la carne, la bebida del almuerzo, el sabor). Tiene que elegir 1 opción de cada pregunta.</div>' +
+          '<div id="dOpts">' + optsEd() + '</div>' +
+          '</details>' +
         '<div id="dErr" class="err-msg"></div><button class="btn btn-primary btn-block mt16" data-a="dishAdd">' + (d.id ? 'Guardar cambios' : 'Agregar al menú') + '</button>');
     },
+    optGrAdd: function () { optsSync(); ui.dish.opts.push({ t: '', ch: [{ n: '', p: '' }, { n: '', p: '' }] }); optsRedraw('.oq[data-g="' + (ui.dish.opts.length - 1) + '"]'); },
+    optGrDel: function (el) { optsSync(); ui.dish.opts.splice(+el.dataset.g, 1); optsRedraw(); },
+    optChAdd: function (el) { optsSync(); var g = ui.dish.opts[+el.dataset.g]; g.ch.push({ n: '', p: '' }); optsRedraw('.ocn[data-g="' + el.dataset.g + '"][data-c="' + (g.ch.length - 1) + '"]'); },
+    optChDel: function (el) { optsSync(); ui.dish.opts[+el.dataset.g].ch.splice(+el.dataset.c, 1); optsRedraw(); },
     dishAlg: function (el) {
       var k = el.dataset.v, a = ui.dish.alg;
       if (k === '_none') { ui.dish.alg = []; ui.dish.algNone = !ui.dish.algNone; }
@@ -4992,8 +5048,8 @@
       var ing = ((document.getElementById('di') || {}).value || '').trim().slice(0, 300);
       if (ing) nd.ing = ing; else delete nd.ing;
       if (ui.dish.alg.length) nd.alg = ALG.map(function (x) { return x[0]; }).filter(function (k) { return ui.dish.alg.indexOf(k) >= 0; }); else if (ui.dish.algNone) nd.alg = []; else delete nd.alg;
-      var op = optsParse((document.getElementById('dop') || {}).value);
-      if (op.bad) { document.getElementById('dErr').textContent = 'Revisa las opciones: «' + op.bad + '». Escribe el nombre, dos puntos y mínimo 2 opciones separadas por coma.'; return; }
+      var op = optsFrom();
+      if (op.bad) { document.getElementById('dErr').textContent = op.bad; return; }
       if (op.opts.length) nd.opts = op.opts; else delete nd.opts;
       var dishes = old ? r.dishes.map(function (x) { return x.id === old.id ? nd : x; }) : r.dishes.concat([nd]);
       el.disabled = true;
