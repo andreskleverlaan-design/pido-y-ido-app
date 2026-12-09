@@ -78,7 +78,7 @@
   function avColor(id) { var s = 0; String(id).split('').forEach(function (c) { s += c.charCodeAt(0); }); return AV[s % AV.length]; }
 
   // ---------- Icons (Lucide style) ----------
-  var P = {
+  var ICO = {
     home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
@@ -137,8 +137,10 @@
   function ic(name, size, opts) {
     opts = opts || {};
     var fill = opts.fill ? 'fill="currentColor"' : 'fill="none"';
-    return '<svg width="' + (size || 20) + '" height="' + (size || 20) + '" viewBox="0 0 24 24" ' + fill + ' stroke="currentColor" stroke-width="' + (opts.sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + P[name] + '</svg>';
+    return '<svg width="' + (size || 20) + '" height="' + (size || 20) + '" viewBox="0 0 24 24" ' + fill + ' stroke="currentColor" stroke-width="' + (opts.sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICO[name] + '</svg>';
   }
+  // Mascotas Pido (el que pide) e Ido (el que va): ilustración, nunca un domiciliario de Pido y Ido.
+  function masc(name, h, cls) { return '<img class="masc' + (cls ? ' ' + cls : '') + '" src="' + BASE + 'img/' + name + '.svg" alt="" aria-hidden="true" style="height:' + h + 'px">'; }
   // Logo "P met stip" (2a): kind = 'mark' (green P, light bg) | 'white' (dark bg) | 'icon' (green rounded square)
   function logo(size, kind) {
     kind = kind || 'mark';
@@ -1476,12 +1478,12 @@
     var cur = sel ? roleById(sel) : null;
     // Portada de marca: logo grande y el nombre, sin foto.
     return '<div class="welcome"><div class="welcome-hero brand-hero"><span class="bh-dot d1"></span><span class="bh-dot d2"></span>' +
-      '<div class="bh-mark">' + logo(76, 'white') + '</div>' +
+      '<div class="bh-masc">' + masc('pido-y-ido', 170) + '</div>' +
       '<div class="bh-name">Pido <span>y</span> Ido</div><div class="bh-tag">¡Si lo quieres, lo tienes!</div></div>' +
       '<div class="welcome-pick">Elige una opción para empezar</div>' +
       '<div class="welcome-roles">' + ROLES.map(function (r) {
         var on = r.id === sel;
-        return '<button class="role-card' + (on ? ' on' : '') + '" data-a="rolePick" data-v="' + r.id + '"><span class="ic">' + ic(r.icon, 22, { sw: 1.75 }) + '</span><span class="grow"><span class="rt">' + r.title + '</span><span class="rs">' + r.sub + (r.id === 'promo' ? ' ' + S.promo.pct + '%' : '') + '</span></span><span class="ring"></span></button>';
+        return '<button class="role-card rc-' + r.id + (on ? ' on' : '') + '" data-a="rolePick" data-v="' + r.id + '"><span class="ic">' + ic(r.icon, 22, { sw: 1.75 }) + '</span><span class="grow"><span class="rt">' + r.title + '</span><span class="rs">' + r.sub + (r.id === 'promo' ? ' ' + S.promo.pct + '%' : '') + '</span></span><span class="ring"></span></button>';
       }).join('') + '</div>' +
       '<div class="welcome-cta"><button class="btn btn-primary btn-block" style="height:58px;font-size:17px;font-weight:600" data-a="roleGo"' + (cur ? '' : ' disabled') + '>' + (cur ? cur.cta : 'Elige una opción') + '</button>' +
       (ONLINE ? '<a class="welcome-login" href="#/rest/login">¿Tienes negocio? <b>Iniciar sesión</b></a>' +
@@ -1778,7 +1780,7 @@
     var h = '<div class="screen has-tabs' + (cartCount() ? ' has-cta' : '') + '">' +
       '<div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="editAddress"><div class="xs muted">Entregar en</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + (S.user.address ? esc(S.user.address.split(',')[0]) + ', ' + esc(myTown()) : esc(myTown()) + ' · Agrega tu dirección') + '</span>' + ic('down', 16) + '</div></button>' +
       '<a class="icon-btn" href="#/confirmar" aria-label="Carrito" style="position:relative">' + ic('bag', 20) + (cartCount() ? '<span style="position:absolute;top:-2px;right:-2px;background:var(--cta);color:#fff;border-radius:999px;min-width:18px;height:18px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">' + cartCount() + '</span>' : '') + '</a></div>' +
-      '<h1 class="t-title mt16" style="font-size:28px">' + (S.user.name ? esc(first(S.user.name)) + ', ' + (tiendas ? '¿qué necesitas hoy?' : '¿qué se te antoja hoy?') : (tiendas ? '¿Qué necesitas hoy?' : '¿Qué se te antoja hoy?')) + '</h1>' +
+      '<h1 class="t-title mt16" style="font-size:25px">' + (S.user.name ? esc(first(S.user.name)) + ', ' + (tiendas ? '¿qué necesitas hoy?' : '¿qué se te antoja hoy?') : (tiendas ? '¿Qué necesitas hoy?' : '¿Qué se te antoja hoy?')) + '</h1>' +
       '<a class="search mt16" href="#/buscar">' + ic('search', 20) + '<span class="muted">' + (tiendas ? 'Busca droguerías, minimercados…' : 'Busca empanadas, pizza, arepas…') + '</span></a>' +
       (shops.length || prShops.length ? '<div class="seg home-seg mt16"><button class="' + (tiendas ? '' : 'on') + '" data-a="homeTab" data-v="comida">' + ic('utensils', 17) + 'Comida</button><button class="' + (tiendas ? 'on' : '') + '" data-a="homeTab" data-v="tiendas">' + ic('basket', 17) + 'Tiendas</button></div>' : '');
     if (active) {
@@ -1799,6 +1801,7 @@
       if (favs.length) h += '<div class="t-h2 mt20">Tus favoritos</div><div class="chips scroll mt12">' + favs.map(function (r) { return '<a class="chip fav-chip" href="#/r/' + r.id + '">' + cover(r, 'fav-ph') + esc(r.short || r.name) + (abierto(r) ? '' : ' <span class="xs muted">· cerrado</span>') + '</a>'; }).join('') + '</div>';
     }
     var filt = tiendas ? ui.kind && kindOf({ kind: ui.kind }).t : ui.cat;
+    if (!filt) h += '<div class="pido-tip mt20"><span class="pt-ic">' + ic('wallet', 20) + '</span><div><div class="b">Pides directo a los negocios de ' + esc(myTown()) + '</div><div class="small">Efectivo al recibir, o Nequi y Daviplata al pedir.</div></div></div>';
     h += '<div class="row between mt24"><div class="t-h2">' + (filt || (tiendas ? 'Tiendas cerca' : 'Cerca de ti')) + '</div><div class="small muted">' + (filt ? '<button class="link" data-a="' + (tiendas ? 'kindPick' : 'cat') + '" data-v="">Ver todos</button>' : openN + ' abiertos') + '</div></div><div class="mt12">' +
       (tiendas ? '<div class="note green row" style="gap:10px;margin-bottom:12px">' + ic('list', 18) + '<span>Escribe tu lista o mándale una foto. La tienda te confirma el precio.</span></div>' : '') +
       (list.length ? list.map(restCard).join('') : '<div class="empty">' + (ui.cat && !tiendas ? 'Todavía no hay restaurantes con ' + ui.cat + '.' : ONLINE && !ui.synced ? 'Cargando restaurantes…' : tiendas ? 'Todavía no hay tiendas en Pido y Ido.' : 'Pronto vas a ver aquí los restaurantes de Villanueva.') + '</div>') + '</div>' +
@@ -4733,7 +4736,7 @@
       : o.scheduledFor ? esc(r.short) + ' lo tiene para ' + cuandoCo(o.scheduledFor) + '.' + (cash ? ' Pagas en efectivo al recibir.' : '')
       : cash ? 'Le llegó a ' + esc(r.short) + '. Pagas ' + fmt(o.total) + ' en efectivo al recibir. ¡Todo listo!' : 'Le llegó a ' + esc(r.short) + '. Cuando lo acepte, aquí te mostramos el número para pagar.';
     var art = fifth ? '<div class="stamps big cel-stamps">' + [0, 1, 2, 3].map(function (i) { return '<i class="on" style="animation-delay:' + (i * 140) + 'ms">' + ic('check', 18, { sw: 3 }) + '</i>'; }).join('') + '<i class="gift on" style="animation-delay:640ms">' + ic('gift', 22) + '</i></div><div class="cel-save">−' + fmt(o.discount) + '</div>'
-      : '<div class="cel-check">' + ic('check', 46, { sw: 3 }) + '</div>';
+      : '<div class="cel-masc">' + masc('pido-y-ido', 150) + '<span class="cel-ok">' + ic('check', 22, { sw: 3.2 }) + '</span></div><div class="cel-thanks">¡Gracias por pedir con Pido y Ido!</div>';
     var d = document.createElement('div'); d.className = 'celebrate' + (fifth ? ' fifth' : '');
     d.innerHTML = '<div class="cel-card" role="dialog" aria-live="polite">' + art + '<div class="t-title mt16" style="font-size:26px">' + title + '</div><div class="muted mt8">' + sub + '</div><button class="btn btn-primary btn-block btn-xl mt20" data-cel="1">Ver mi pedido</button></div>';
     document.body.appendChild(d);

@@ -750,3 +750,27 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .alg-btn{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);font-size:14px;color:var(--text)}
 .alg-btn>svg:first-child{color:var(--orange)}
 .alg-btn.on{background:#FFF4EE;box-shadow:inset 0 0 0 1.5px #FFD2BC}
+
+/* ---- Diseño 2026-12-09: Pido e Ido (inicio + gracias) y detalles ---- */
+.masc{display:block;width:auto;user-select:none;pointer-events:none}
+.brand-hero{min-height:calc(300px + var(--safe-t));padding-top:calc(22px + var(--safe-t))}
+.bh-masc{position:relative;margin-bottom:-4px}
+.bh-masc .masc{filter:drop-shadow(0 10px 18px rgba(0,0,0,.25))}
+.brand-hero .bh-name{margin-top:6px;font-size:40px}
+.role-card .ic{transition:background-color .2s,color .2s}
+.role-card.rc-cliente .ic{background:var(--tint);color:var(--tint-t)}
+.role-card.rc-rest .ic{background:var(--gtint);color:var(--green)}
+.role-card.rc-rider .ic{background:#FFF4D6;color:#8A5A00}
+.role-card.on .ic{background:var(--green);color:#fff}
+.role-card{transition:box-shadow .2s,transform .1s}
+.role-card:active{transform:scale(.99)}
+.pido-tip{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:16px;padding:12px 14px;box-shadow:inset 0 0 0 1px #FFE0CF;color:var(--soft-t)}
+.pido-tip .b{color:var(--text);font-size:14px}
+.pido-tip .pt-ic{flex:none;width:40px;height:40px;border-radius:12px;background:#fff;color:var(--cta);display:flex;align-items:center;justify-content:center}
+.cel-masc{position:relative;display:flex;justify-content:center;animation:zoomIn .35s ease-out}
+.cel-masc .cel-ok{animation:celPop .6s cubic-bezier(.2,1.6,.4,1) .3s both;position:absolute;right:calc(50% - 98px);top:2px;width:40px;height:40px;border-radius:999px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(31,77,58,.35)}
+.cel-thanks{margin-top:8px;font-size:13px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--cta)}
+.tabbar{border-top:0;box-shadow:0 -6px 20px rgba(26,26,26,.06)}
+.tabbar a.on::before{content:'';position:absolute;top:8px;left:50%;width:56px;height:32px;margin-left:-28px;border-radius:999px;background:var(--tint)}
+.tabbar a > svg,.tabbar a > span:not(.dot){position:relative}
+.sec-tabs .chip.on{background:var(--green);border-color:var(--green)}
