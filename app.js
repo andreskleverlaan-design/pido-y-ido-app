@@ -3988,7 +3988,10 @@
     return A2.menus.map(function (x) {
       return '<div class="card mt12"><div class="b">' + esc(x.name) + '</div><div class="xs muted mt4">' + esc(x.town || '') + ' · ya tiene ' + x.dishes + ' platos' + (x.at ? ' · ' + ago(Date.parse(x.at)) : '') + '</div>' +
         '<div class="row mt8" style="gap:8px;flex-wrap:wrap">' + (x.fotos || []).map(function (u, i) { return '<a class="btn btn-soft btn-xs" target="_blank" rel="noopener" href="' + esc(u) + '">' + ic('camera', 14) + ' Foto ' + (i + 1) + '</a>'; }).join('') + '</div>' +
-        '<label class="label mt12" for="am' + esc(x.id) + '">Platos: una línea por plato</label><textarea class="input" id="am' + esc(x.id) + '" rows="6" placeholder="Carne a la llanera | 25000 | 300 g, yuca y papa | Platos&#10;Limonada | 4000 | | Bebidas"></textarea>' +
+        '<button class="btn btn-primary btn-sm btn-block mt12" data-a="adminLeer" data-v="' + esc(x.id) + '"' + (A2.leyendo === x.id ? ' disabled' : '') + '>' + ic('star', 15) + (A2.leyendo === x.id ? ' Leyendo la carta… (hasta 1 min)' : ' Leer con IA') + '</button>' +
+        (A2.leido && A2.leido[x.id] && A2.leido[x.id].dudas ? '<div class="note amber mt8 small">' + esc(A2.leido[x.id].dudas) + '</div>' : '') +
+        (A2.leido && A2.leido[x.id] ? '<div class="xs green b mt8">La IA leyó ' + A2.leido[x.id].n + ' platos. Revisa nombres y precios antes de agregar.</div>' : '') +
+        '<label class="label mt12" for="am' + esc(x.id) + '">Platos: una línea por plato</label><textarea class="input" id="am' + esc(x.id) + '" rows="' + (A2.leido && A2.leido[x.id] ? 14 : 6) + '" placeholder="Carne a la llanera | 25000 | 300 g, yuca y papa | Platos&#10;Limonada | 4000 | | Bebidas">' + esc((A2.amTxt || {})[x.id] || '') + '</textarea>' +
         '<div class="xs muted mt4">Nombre | precio | descripción (opcional) | sección (opcional: Entradas, Platos, Bebidas, Postres, Adicionales…)</div>' +
         '<button class="btn btn-green btn-sm btn-block mt8" data-a="adminMenuAdd" data-v="' + esc(x.id) + '">Agregar al menú y marcar como hecho</button></div>';
     }).join('');
@@ -4201,12 +4204,26 @@
       CLOUD.staffJoin(ph, f.pass, f.name.trim(), String(f.code).trim()).then(function () { ui.busy = false; ui.emp = null; sync(true).then(function () { go('/rest'); toast('¡Bienvenido! Ya ves los pedidos del negocio'); }); },
         function (e) { ui.busy = false; f.err = errTxt(e); render(); });
     },
+    adminLeer: function (el) {
+      var A2 = ui.admin, id = el.getAttribute('data-v'), ta = document.getElementById('am' + id);
+      if (!A2 || A2.leyendo) return;
+      A2.amTxt = A2.amTxt || {}; if (ta) A2.amTxt[id] = ta.value;
+      A2.leyendo = id; render();
+      CLOUD.adminLeerCarta(A2.key, id).then(function (d) {
+        A2.leyendo = null; A2.leido = A2.leido || {}; A2.leido[id] = { n: d.n || 0, dudas: d.dudas || '' };
+        var prev = (A2.amTxt[id] || '').trim(); A2.amTxt[id] = (prev ? prev + '\n' : '') + (d.lineas || '');
+        render(); toast(d.n ? 'Listo: ' + d.n + ' platos para revisar' : 'La IA no encontró platos en las fotos');
+      }, function (e) {
+        A2.leyendo = null; render();
+        toast({ ia_sin_clave: 'Falta la clave de la IA en Supabase (ANTHROPIC_API_KEY)', sin_fotos: 'Este negocio ya no tiene fotos', not_admin: 'Clave de administración incorrecta', ia_no: 'La IA no pudo leer estas fotos' }[e.message] || 'La IA no pudo leer la carta. Inténtalo otra vez o escríbela a mano.');
+      });
+    },
     adminMenuAdd: function (el) {
       var id = el.dataset.v, ta = document.getElementById('am' + id), m = menuLines(ta && ta.value);
       if (m.bad.length) { toast('Revisa la línea ' + m.bad.join(', ') + ': nombre | precio'); return; }
       if (!m.dishes.length) { toast('Escribe al menos un plato'); return; }
       el.disabled = true;
-      CLOUD.adminMenuAdd(ui.admin.key, id, m.dishes).then(function (n) { ui.admin.menus = null; render(); toast(n + ' platos agregados'); }, function (e) { el.disabled = false; toast(errTxt(e)); });
+      CLOUD.adminMenuAdd(ui.admin.key, id, m.dishes).then(function (n) { ui.admin.menus = null; if (ui.admin.amTxt) delete ui.admin.amTxt[id]; if (ui.admin.leido) delete ui.admin.leido[id]; render(); toast(n + ' platos agregados'); }, function (e) { el.disabled = false; toast(errTxt(e)); });
     },
     pushOn: function () { pushSubscribe(false).then(render); },
     cartFirst: function () { sheet(null); go('/confirmar'); },

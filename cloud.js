@@ -202,6 +202,13 @@
   }
   async function adminMenus(key) { await ensureCust(); return check(await cust.rpc('admin_menus', { p_key: key })) || []; }
   async function adminMenuAdd(key, id, dishes) { await ensureCust(); return check(await cust.rpc('admin_menu_add', { p_key: key, p_id: id, p_dishes: dishes, p_done: true })); }
+  // Admin: leer con IA las fotos de la carta (Edge Function leer-carta). Devuelve { lineas, n, dudas }.
+  async function adminLeerCarta(key, id) {
+    await ensureCust();
+    var r = await cust.functions.invoke('leer-carta', { body: { key: key, id: id } });
+    if (r.error) { var code = 'ia_error'; try { code = (await r.error.context.json()).error || code; } catch (e) {} throw new Error(code); }
+    return r.data;
+  }
   async function pushSave(sub) { return check(await rest.rpc('push_save', { p_sub: sub })); }
   // Aviso push al negocio de un pedido nuevo (Edge Function avisos-push). Si falla, el negocio igual lo ve con la app abierta.
   async function pushKey() { await ensureCust(); var r = await cust.functions.invoke('avisos-push', { body: { key: true } }); return r.data && r.data.publicKey; }
@@ -366,7 +373,7 @@
     newRecoveryCode: newRecoveryCode, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
-    adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush,
+    adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
 })();
