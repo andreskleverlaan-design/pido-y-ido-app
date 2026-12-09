@@ -145,7 +145,7 @@
     if (myRest) {
       var r2 = await Promise.all([
         rest.from('orders').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }).limit(100),
-        rest.from('rest_riders').select('rider_id').eq('rest_id', myRest).order('created_at')
+        rest.from('rest_riders').select('*').eq('rest_id', myRest).order('created_at')
       ]);
       check(r2[0]).forEach(function (o) { if (!byId[o.id]) byId[o.id] = mapOrder(o, false); });
       // ¿Clientes con pedidos sin pagar o sin recibir? Solo para pedidos nuevos.
@@ -155,6 +155,7 @@
         if (!fl.error) (fl.data || []).forEach(function (x) { if (byId[x.order_id]) byId[x.order_id].flags = x.fallos || 0; });
       } catch (e) {}
       out.myRiders = check(r2[1]).map(function (x) { return x.rider_id; });
+      out.riderMeta = {}; check(r2[1]).forEach(function (x) { out.riderMeta[x.rider_id] = { hoy: x.hoy || null, nota: x.nota || '', alias: x.alias || '' }; });
       // Mi WhatsApp y Nequi: ya no son públicos, solo los ve el dueño (006-clientes-fieles.sql).
       try {
         var ct = await rest.from('rest_contact').select('phone,nequi').eq('rest_id', myRest).maybeSingle();
@@ -285,6 +286,9 @@
     check(await rest.from('rest_riders').insert({ rest_id: myRest, rider_id: row.id }));
     return mapRider(row);
   }
+  // Mis domiciliarios (028): quién trabaja hoy, nota y nombre propio por negocio; y editar un domiciliario que creó el negocio.
+  async function riderMeta(id, patch) { return check(await rest.from('rest_riders').update(patch).eq('rest_id', myRest).eq('rider_id', id)); }
+  async function riderEdit(id, row) { return check(await rest.from('riders').update(row).eq('id', id).eq('owner', restUid)); }
   async function linkRider(id) { return check(await rest.from('rest_riders').insert({ rest_id: myRest, rider_id: id })); }
   async function unlinkRider(id, ownPrivate) {
     check(await rest.from('rest_riders').delete().eq('rest_id', myRest).eq('rider_id', id));
@@ -374,7 +378,7 @@
     newRecoveryCode: newRecoveryCode, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
-    adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush,
+    adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, riderMeta: riderMeta, riderEdit: riderEdit, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
 })();
