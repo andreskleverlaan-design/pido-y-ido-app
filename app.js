@@ -2796,15 +2796,36 @@
       '<div class="row mt8" style="gap:8px"><a class="btn btn-green btn-xs" style="flex:1" target="_blank" rel="noopener" href="' + waLink(o.customer.phone, msg) + '">' + ic('msg', 14) + 'Escribirle</a>' +
       '<button class="btn btn-outline btn-xs" style="flex:1" data-a="issueDone" data-id="' + o.id + '">' + ic('check', 14, { sw: 2.6 }) + 'Resuelto</button></div></div>';
   }
+  // ---------- Mis domiciliarios: hoy trabaja, nota, nombre propio, cuentas del día y la semana ----------
+  function rmeta(id) { S.rmeta = S.rmeta || {}; var m = S.rmeta[S.restId] = S.rmeta[S.restId] || {}; return m[id] || (m[id] = {}); }
+  function riderNm(rd) { return (rd && rmeta(rd.id).alias) || (rd && rd.name) || ''; }
+  function hoyTrabaja(id) { return rmeta(id).hoy === hoyCo(); }
+  function metaSet(id, patch) {
+    Object.assign(rmeta(id), patch); save(); render();
+    if (ONLINE) push(CLOUD.riderMeta(id, patch));
+  }
+  function riderCuentas(id) {
+    var hoy = hoyCo(), semana = now() - 7 * 864e5, h = { n: 0, fee: 0 }, w = { n: 0, fee: 0 };
+    S.orders.forEach(function (o) {
+      if (o.riderId !== id || o.restId !== S.restId || o.status !== 'entregado') return;
+      var t = o.deliveredAt || o.createdAt;
+      if (t >= semana) { w.n++; w.fee += +o.fee || 0; }
+      if (hoyCo(t) === hoy) { h.n++; h.fee += +o.fee || 0; }
+    });
+    return { hoy: h, semana: w };
+  }
+  function riderOrden(ids) {
+    return ids.slice().sort(function (a, b) { return (hoyTrabaja(b) - hoyTrabaja(a)) || (riderBusy(a) - riderBusy(b)); });
+  }
   function scrEnviar(id) {
     var o = order(id); if (!o) return scrRest();
     var r = R(o.restId);
-    var ids = (S.myRiders[r.id] || []).filter(function (x) { return S.riders[x]; });
-    var sel = ui.choose['r' + id] || ids.filter(function (x) { return !riderBusy(x); })[0] || 'yo';
+    var ids = riderOrden((S.myRiders[r.id] || []).filter(function (x) { return S.riders[x]; }));
+    var sel = ui.choose['r' + id] || ids.filter(function (x) { return !riderBusy(x) && hoyTrabaja(x); })[0] || ids.filter(function (x) { return !riderBusy(x); })[0] || 'yo';
     ui.choose['r' + id] = sel;
     var rowsH = ids.map(function (rid) {
       var rd = S.riders[rid], busy = riderBusy(rid), c = avColor(rid), on = sel === rid;
-      return '<button class="radio-row' + (on ? ' on' : '') + '" data-a="choose" data-id="' + id + '" data-v="' + rid + '"><span class="avatar sm" style="background:' + c[0] + ';color:' + c[1] + '">' + initials(rd.name) + '</span><span class="grow"><span class="b" style="display:block">' + esc(rd.name) + '</span><span class="small muted">' + esc(rd.vehicle || 'Moto') + ' · ' + phoneFmt(rd.phone) + '</span></span>' +
+      return '<button class="radio-row' + (on ? ' on' : '') + '" data-a="choose" data-id="' + id + '" data-v="' + rid + '"><span class="avatar sm" style="background:' + c[0] + ';color:' + c[1] + '">' + initials(riderNm(rd)) + '</span><span class="grow"><span class="b" style="display:block">' + esc(riderNm(rd)) + (hoyTrabaja(rid) ? ' <span class="badge green" style="font-size:10px;padding:2px 6px">Hoy</span>' : '') + '</span><span class="small muted">' + esc(rd.vehicle || 'Moto') + ' · ' + phoneFmt(rd.phone) + '</span>' + (rmeta(rid).nota ? '<span class="xs muted" style="display:block;font-style:italic">' + esc(rmeta(rid).nota) + '</span>' : '') + '</span>' +
         riderStatus(rid) + '<span class="ring"></span></button>';
     }).join('');
     rowsH += '<button class="radio-row' + (sel === 'yo' ? ' on' : '') + '" data-a="choose" data-id="' + id + '" data-v="yo"><span class="avatar sm" style="background:var(--track);color:var(--text)">' + ic('store', 18) + '</span><span class="grow"><span class="b" style="display:block">Lo llevo yo</span><span class="small muted">Alguien del restaurante</span></span><span class="ring"></span></button>';
@@ -2858,18 +2879,23 @@
   }
   function scrMisRiders() {
     var r = R(S.restId);
-    var ids = (S.myRiders[r.id] || []).filter(function (x) { return S.riders[x]; });
+    var ids = riderOrden((S.myRiders[r.id] || []).filter(function (x) { return S.riders[x]; })), nHoy = ids.filter(hoyTrabaja).length;
+    var tot = ids.reduce(function (a, id) { var c = riderCuentas(id).hoy; a.n += c.n; a.fee += c.fee; return a; }, { n: 0, fee: 0 });
     return '<div class="screen has-tabs">' + restHeader(r) + '<div class="row between mt20"><h1 class="t-title" style="font-size:22px">Mis domiciliarios</h1><button class="link" data-a="toBolsa">Buscar más</button></div>' +
       '<div class="small muted mt4">Tu propia lista. Tú eliges a quién mandar cada pedido; el pago lo acuerdan ustedes.</div>' +
-      '<div class="card mt12" style="padding:4px 14px">' + (ids.length ? ids.map(function (rid) {
-        var rd = S.riders[rid], c = avColor(rid), busy = riderBusy(rid);
-        return '<div class="list-row"><span class="avatar sm" style="background:' + c[0] + ';color:' + c[1] + '">' + initials(rd.name) + '</span><div class="grow"><div class="b ellipsis">' + esc(rd.name) + '</div><div class="small muted ellipsis">' + esc(rd.vehicle || 'Moto') + ' · ' + phoneFmt(rd.phone) + '</div></div>' +
-          riderStatus(rid, true) +
-          '<a class="icon-btn green" style="width:40px;height:40px" target="_blank" rel="noopener" href="' + waLink(rd.phone, 'Hola ' + first(rd.name) + ', te escribo de ' + r.name + '.') + '" aria-label="WhatsApp">' + ic('msg', 18) + '</a>' +
-          '<button class="icon-btn" style="width:40px;height:40px;box-shadow:none;background:var(--track)" data-a="removeRider" data-v="' + rid + '" aria-label="Quitar">' + ic('x', 18) + '</button></div>';
-      }).join('') : '<div class="empty">Aún no tienes domiciliarios guardados.</div>') + '</div>' +
+      (ids.length ? '<div class="stats mt12"><div class="stat"><div class="xs muted">Hoy trabajan</div><div class="v">' + nHoy + '<span class="small muted"> de ' + ids.length + '</span></div></div><div class="stat"><div class="xs muted">Domicilios hoy</div><div class="v">' + tot.n + '</div></div><div class="stat"><div class="xs muted">En domicilios</div><div class="v">' + fmt(tot.fee) + '</div></div></div>' : '') +
+      (ids.length ? ids.map(function (rid) {
+        var rd = S.riders[rid], c = avColor(rid), m = rmeta(rid), on = hoyTrabaja(rid), k = riderCuentas(rid);
+        return '<div class="card mt12 rider-card' + (on ? ' on' : '') + '"><div class="row" style="gap:10px"><span class="avatar sm" style="background:' + c[0] + ';color:' + c[1] + '">' + initials(riderNm(rd)) + '</span><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(riderNm(rd)) + '</div><div class="small muted ellipsis">' + esc(rd.vehicle || 'Moto') + ' · ' + phoneFmt(rd.phone) + '</div></div>' + riderStatus(rid, true) + '</div>' +
+          (m.nota ? '<div class="rider-nota mt8">' + ic('edit', 13) + ' ' + esc(m.nota) + '</div>' : '') +
+          '<div class="row between mt12" style="gap:8px"><button class="toggle sm" data-a="riderHoy" data-v="' + rid + '" style="background:' + (on ? 'var(--gtint)' : 'var(--track)') + ';color:' + (on ? 'var(--green)' : 'var(--muted)') + '">' + (on ? 'Hoy trabaja' : 'Hoy no') + '<span class="tr" style="background:' + (on ? 'var(--green)' : '#C9C1B7') + ';--k:' + (on ? '19px' : '3px') + '"></span></button>' +
+          '<div class="xs muted" style="text-align:right">Hoy: <b style="color:var(--text)">' + k.hoy.n + '</b> · ' + fmt(k.hoy.fee) + '<br>7 días: <b style="color:var(--text)">' + k.semana.n + '</b> · ' + fmt(k.semana.fee) + '</div></div>' +
+          '<div class="row mt12" style="gap:8px"><a class="btn btn-soft btn-sm grow" target="_blank" rel="noopener" href="' + waLink(rd.phone, 'Hola ' + first(riderNm(rd)) + ', te escribo de ' + r.name + '.') + '">' + ic('msg', 15) + ' WhatsApp</a>' +
+          '<button class="btn btn-ghost btn-sm grow" data-a="riderCuenta" data-v="' + rid + '">' + ic('receipt', 15) + ' Cuentas</button>' +
+          '<button class="btn btn-ghost btn-sm" data-a="riderEditForm" data-v="' + rid + '" aria-label="Editar">' + ic('edit', 15) + '</button></div></div>';
+      }).join('') : '<div class="card mt12"><div class="empty">Aún no tienes domiciliarios guardados.</div></div>') +
       '<button class="dashed-btn mt12" data-a="addRiderForm">' + ic('plus', 18) + ' Guardar un domiciliario</button>' +
-      '<div class="note amber mt16">Consejo de prueba: guarda tu propio número como domiciliario. Al enviarle un pedido te llega el mensaje de verdad a WhatsApp.</div>' +
+      (ids.length ? '' : '<div class="note amber mt16">Consejo de prueba: guarda tu propio número como domiciliario. Al enviarle un pedido te llega el mensaje de verdad a WhatsApp.</div>') +
       // La bolsa, en la misma página, abajo.
       '<div id="bolsa" class="bolsa-sec"><div class="row" style="gap:10px"><span class="pi">' + ic('users', 18) + '</span><div class="grow"><h2 class="t-h2">Bolsa de domiciliarios</h2><div class="small muted">Gente de tu municipio buscando trabajo. Escríbeles y acuerden pago y horario. Toca <b>Guardar</b> y queda en tu lista de arriba.</div></div></div>' +
       bolsaList(true) + '</div></div>' + tabs('rest', 'riders');
@@ -4841,6 +4867,42 @@
         el.disabled = false; toast(res === 'cerrado' ? 'Este pedido todavía no ha salido.' : 'No se pudo confirmar.');
       }, function (err) { ui.busy = false; el.disabled = false; toast(/confirm_received|function/i.test(String(err && err.message)) ? 'Falta un paso en la base de datos (014-entrega.sql).' : errTxt(err)); });
     },
+    riderHoy: function (el) { var id = el.dataset.v, on = !hoyTrabaja(id); metaSet(id, { hoy: on ? hoyCo() : null }); toast(on ? first(riderNm(S.riders[id])) + ' trabaja hoy' : first(riderNm(S.riders[id])) + ' no trabaja hoy'); },
+    riderCuenta: function (el) {
+      var id = el.dataset.v, rd = S.riders[id], hoy = hoyCo(), semana = now() - 7 * 864e5;
+      var os = S.orders.filter(function (o) { return o.riderId === id && o.restId === S.restId && o.status === 'entregado' && (o.deliveredAt || o.createdAt) >= semana; });
+      var k = riderCuentas(id), txt = 'Hola ' + first(riderNm(rd)) + ', tus domicilios de ' + R(S.restId).name + ':\nHoy: ' + k.hoy.n + ' (' + fmt(k.hoy.fee) + ' en domicilios)\nÚltimos 7 días: ' + k.semana.n + ' (' + fmt(k.semana.fee) + ')';
+      sheet('<div class="t-h2">Cuentas con ' + esc(riderNm(rd)) + '</div><div class="small muted mt4">Pedidos que le mandaste y se entregaron. Para que cuadren cuentas entre ustedes: el pago lo acuerdan entre ustedes.</div>' +
+        '<div class="stats mt12"><div class="stat"><div class="xs muted">Hoy</div><div class="v">' + k.hoy.n + '</div><div class="xs muted">' + fmt(k.hoy.fee) + '</div></div><div class="stat"><div class="xs muted">7 días</div><div class="v">' + k.semana.n + '</div><div class="xs muted">' + fmt(k.semana.fee) + '</div></div></div>' +
+        '<div class="card flat mt12" style="padding:4px 12px">' + (os.length ? os.map(function (o) { var t = o.deliveredAt || o.createdAt; return '<div class="row between small" style="padding:8px 0;border-bottom:1px solid var(--divider)"><span><b>#' + o.id + '</b> · ' + (hoyCo(t) === hoy ? 'hoy ' : diaCorto(hoyCo(t)) + ' ') + hora(t) + '<span class="xs muted" style="display:block">' + esc(o.customer.address || '') + '</span></span><span class="b">' + fmt(o.fee || 0) + '</span></div>'; }).join('') : '<div class="empty">Sin domicilios entregados en los últimos 7 días.</div>') + '</div>' +
+        '<a class="btn btn-green btn-block mt12" target="_blank" rel="noopener" href="' + waLink(rd.phone, txt) + '">' + ic('msg', 17) + ' Mandarle el resumen por WhatsApp</a>' +
+        '<div class="xs muted mt8 center">Cuenta los pedidos de las últimas semanas que tiene la app en este celular.</div>');
+    },
+    riderEditForm: function (el) {
+      var id = el.dataset.v, rd = S.riders[id], m = rmeta(id), propio = !ONLINE || (!rd.board && rd.owner === CLOUD.restUid());
+      ui.rv = rd.vehicle || 'Moto';
+      sheet('<div class="t-h2">Editar domiciliario</div>' +
+        '<label class="label mt12" for="ren">Nombre</label><input class="input" id="ren" maxlength="60" value="' + esc(riderNm(rd)) + '">' +
+        (propio ? '<label class="label mt12" for="rep">WhatsApp</label><input class="input" id="rep" inputmode="tel" value="' + esc(phoneFmt(rd.phone)) + '">' +
+          '<div class="label mt12">Vehículo</div><div class="chips">' + ['Moto', 'Bicicleta', 'A pie'].map(function (v) { return '<button class="chip' + (ui.rv === v ? ' on' : '') + '" data-a="rv" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div>'
+          : '<div class="xs muted mt4">Tiene perfil en la bolsa: su número lo cambia él. El nombre de aquí solo lo ves tú.</div>') +
+        '<label class="label mt12" for="reno">Nota (solo tú la ves)</label><textarea class="input" id="reno" rows="2" maxlength="200" placeholder="Ej.: solo en la tarde · Nequi 310 000 0000">' + esc(m.nota || '') + '</textarea>' +
+        '<div id="reErr" class="err-msg"></div><button class="btn btn-primary btn-block mt16" data-a="riderEditSave" data-v="' + id + '">Guardar</button>' +
+        '<button class="btn btn-ghost btn-block mt8" data-a="removeRider" data-v="' + id + '" style="color:#A1291B">Quitar de mi lista</button>');
+    },
+    riderEditSave: function (el) {
+      var id = el.dataset.v, rd = S.riders[id], propio = !ONLINE || (!rd.board && rd.owner === CLOUD.restUid());
+      var n = document.getElementById('ren').value.trim().slice(0, 60), nota = document.getElementById('reno').value.trim().slice(0, 200), err = document.getElementById('reErr');
+      if (!n) { err.textContent = 'Escribe el nombre.'; return; }
+      if (propio) {
+        var p = (document.getElementById('rep').value || '').replace(/\D/g, ''); if (p.length === 12 && p.indexOf('57') === 0) p = p.slice(2);
+        if (p.length !== 10) { err.textContent = 'El WhatsApp debe tener 10 números.'; return; }
+        var row = { name: n, phone: p, vehicle: ui.rv || 'Moto' };
+        Object.assign(rd, row); metaSet(id, { nota: nota, alias: null });
+        if (ONLINE) push(CLOUD.riderEdit(id, row));
+      } else metaSet(id, { nota: nota, alias: n === rd.name ? null : n });
+      sheet(null); render(); toast('Guardado');
+    },
     addRiderForm: function () {
       sheet('<div class="t-h2">Guardar un domiciliario</div><div class="small muted mt4">Alguien de confianza que te hace domicilios. Solo tú ves esta lista.</div>' +
         '<label class="label mt12" for="rn">Nombre</label><input class="input" id="rn" placeholder="Don Jairo" autocomplete="off">' +
@@ -4876,7 +4938,7 @@
     },
     removeRider: function (el) {
       var id = el.dataset.v, rd = S.riders[id], l = S.myRiders[S.restId] || [];
-      S.myRiders[S.restId] = l.filter(function (x) { return x !== id; }); save(); render(); toast('Quitado de tu lista');
+      S.myRiders[S.restId] = l.filter(function (x) { return x !== id; }); save(); sheet(null); render(); toast('Quitado de tu lista');
       if (ONLINE) push(CLOUD.unlinkRider(id, !!(rd && !rd.board && rd.owner === CLOUD.restUid())));
     },
     saveRider: function (el) {
@@ -5396,6 +5458,7 @@
     S.orders = d.orders;
     S.riders = d.riders;
     S.myRiders = {}; if (d.myRest) S.myRiders[d.myRest] = d.myRiders;
+    S.rmeta = S.rmeta || {}; if (d.myRest && d.riderMeta) S.rmeta[d.myRest] = d.riderMeta;
     S.myProfile = d.myProfile;
     // Un negocio nuevo me guardó: aviso (notificación del celular + mensaje en pantalla).
     var prevR = S.riderRests;
