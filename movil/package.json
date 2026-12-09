@@ -1,0 +1,24 @@
+{
+  "name": "pido-y-ido-movil",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pido y Ido como app de iPhone (App Store) y Android (Google Play), con Capacitor.",
+  "scripts": {
+    "www": "node scripts/www.mjs",
+    "sync": "npm run www && npx cap sync",
+    "assets": "npx @capacitor/assets generate --iconBackgroundColor '#FAF8F5' --splashBackgroundColor '#FAF8F5' --iconBackgroundColorDark '#FAF8F5' --splashBackgroundColorDark '#FAF8F5'"
+  },
+  "dependencies": {
+    "@capacitor-firebase/messaging": "^8.7.0",
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2",
+    "firebase": "^12.6.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.1"
+  }
+}
