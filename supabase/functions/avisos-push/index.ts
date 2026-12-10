@@ -1,6 +1,6 @@
 // Pido y Ido: avisos push.
 // 1) Pedido nuevo al negocio, aunque la app esté cerrada (026-gemakken.sql). La app del cliente llama { id: <pedido> }.
-//    Llega por web push (página instalada) y por Firebase (app de iPhone/Android, 029-app-movil.sql).
+//    Llega por web push (página instalada) y por Firebase (app de iPhone/Android, 030-app-movil.sql).
 // 2) Cambio de estado al cliente (aceptado, listo, en camino, rechazado). La app del negocio llama { estado: <pedido> }
 //    después de cambiarlo. Solo llega a clientes con la app de la tienda (push_native). Cada estado se avisa una vez (orders.push_estado).
 // La app web del negocio pide la clave pública con { key: true } para suscribirse.

@@ -1,5 +1,7 @@
 // Pido y Ido: leer con IA (Claude) las fotos de la carta que mandó un negocio.
-// Solo para la página de administración: { key: <clave admin>, id: <id del negocio> }.
+// Dos usos:
+// - Administración: { key: <clave admin>, id: <id del negocio> } lee las fotos que el negocio mandó (menu_fotos).
+// - El negocio mismo: { fotos: [urls] } con su sesión; solo fotos suyas del bucket «fotos», máx. 10 lecturas por día.
 // Devuelve los platos como líneas «Nombre | precio | descripción | sección» para revisar antes de agregarlos.
 // La clave de Claude: secreto ANTHROPIC_API_KEY (Edge Functions > Secrets) o, si no está, Supabase Vault «pyi_anthropic».
 import Anthropic from "npm:@anthropic-ai/sdk";
@@ -51,14 +53,34 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const body = await req.json().catch(() => ({}));
-    const ok = await sql`select public.admin_ok(${String(body.key || "")}) as ok`;
-    if (!ok[0]?.ok) return json({ error: "not_admin" }, 403);
+    let fotos: string[] = [], nombre = "", restId = "";
+    if (Array.isArray(body.fotos)) {
+      // El negocio: quién es sale del token (la puerta de Supabase ya revisó la firma).
+      const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      let uid = "";
+      try { uid = JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || ""; } catch (_) { /* sin token */ }
+      if (!uid) return json({ error: "not_logged" }, 401);
+      const rr = await sql`select id, name from public.restaurants where owner = ${uid} limit 1`;
+      if (!rr.length) return json({ error: "not_owner" }, 403);
+      restId = rr[0].id; nombre = rr[0].name;
+      const pre = (Deno.env.get("SUPABASE_URL") || "") + "/storage/v1/object/public/fotos/" + uid + "/";
+      fotos = body.fotos.map(String).filter((u: string) => u.startsWith(pre)).slice(0, 6);
+      if (!fotos.length) return json({ error: "sin_fotos" }, 400);
+      const usos = await sql`select count(*)::int as n from public.ia_usos where rest_id = ${restId} and at > now() - interval '1 day'`;
+      if (usos[0].n >= 10) return json({ error: "ia_limite" }, 429);
+    } else {
+      const ok = await sql`select public.admin_ok(${String(body.key || "")}) as ok`;
+      if (!ok[0]?.ok) return json({ error: "not_admin" }, 403);
+    }
     let apiKey = Deno.env.get("ANTHROPIC_API_KEY") || "";
     if (!apiKey) { const v = await sql`select decrypted_secret from vault.decrypted_secrets where name = 'pyi_anthropic' limit 1`; apiKey = v[0]?.decrypted_secret || ""; }
     if (!apiKey) return json({ error: "ia_sin_clave" }, 503);
-    const r = await sql`select name, menu_fotos from public.restaurants where id = ${String(body.id || "")}`;
-    const fotos: string[] = (r[0]?.menu_fotos || []).filter((u: string) => /^https:\/\//.test(u)).slice(0, 8);
-    if (!fotos.length) return json({ error: "sin_fotos" }, 404);
+    if (!restId) {
+      const r = await sql`select name, menu_fotos from public.restaurants where id = ${String(body.id || "")}`;
+      fotos = (r[0]?.menu_fotos || []).filter((u: string) => /^https:\/\//.test(u)).slice(0, 8);
+      nombre = r[0]?.name || "";
+      if (!fotos.length) return json({ error: "sin_fotos" }, 404);
+    }
 
     const client = new Anthropic({ apiKey });
     const res = await client.beta.messages.create({
@@ -71,17 +93,19 @@ Deno.serve(async (req) => {
         role: "user",
         content: [
           ...fotos.map((url) => ({ type: "image" as const, source: { type: "url" as const, url } })),
-          { type: "text" as const, text: `Negocio: ${r[0].name}\n\n${PROMPT}` },
+          { type: "text" as const, text: `Negocio: ${nombre}\n\n${PROMPT}` },
         ],
       }],
     } as any);
     if (res.stop_reason === "refusal") return json({ error: "ia_no" }, 422);
     const txt = res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
     const out = JSON.parse(txt);
-    const lineas = (out.platos || [])
+    const platos = (out.platos || [])
       .filter((p: any) => p && p.nombre && p.precio > 0)
-      .map((p: any) => [limpio(p.nombre, 60), Math.round(p.precio), limpio(p.descripcion, 140), limpio(p.seccion, 30)].join(" | "));
-    return json({ lineas: lineas.join("\n"), n: lineas.length, dudas: limpio(out.dudas, 300) });
+      .map((p: any) => ({ nombre: limpio(p.nombre, 60), precio: Math.round(p.precio), descripcion: limpio(p.descripcion, 140), seccion: limpio(p.seccion, 30) }));
+    if (restId) await sql`insert into public.ia_usos (rest_id, fotos, platos) values (${restId}, ${fotos.length}, ${platos.length})`;
+    const lineas = platos.map((p: any) => [p.nombre, p.precio, p.descripcion, p.seccion].join(" | "));
+    return json({ platos, lineas: lineas.join("\n"), n: platos.length, dudas: limpio(out.dudas, 300) });
   } catch (e) {
     console.error("leer-carta", e);
     return json({ error: "ia_error" }, 500);

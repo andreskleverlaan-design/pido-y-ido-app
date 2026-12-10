@@ -1602,7 +1602,7 @@
       (logged ? '' : fieldIc('rg4', 'Crea una clave', 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="rg4" data-m="ui.reg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.regMsg ? '<div class="err-msg">' + esc(ui.regMsg) + '</div>' : '') +
       (ui.regExists ? '<div class="row mt8" style="gap:8px;flex-wrap:wrap"><a class="btn btn-green btn-sm" href="#/rest/login">Iniciar sesión</a><a class="btn btn-outline btn-sm" href="#/rest/clave">Recuperar mi clave</a></div>' : '') + '</div>' +
-      '<div id="rgLegal">' + legalCheck(!!f.legal, 'regLegal', 'Acepto los <a class="link" href="#/legal/terminos">términos para negocios</a> y la <a class="link" href="#/legal/privacidad">política de datos</a>.', err.legal) + '</div>' +
+      '<div id="rgLegal">' + legalCheck(!!f.legal, 'regLegal', 'Acepto los <a class="link" href="#/legal/negocios">términos para negocios</a> y la <a class="link" href="#/legal/privacidad">política de datos</a>.', err.legal) + '</div>' +
       (logged ? '' : '<div class="small muted center mt16">¿Ya tienes cuenta? <a class="link" href="#/rest/login">Inicia sesión</a></div>') + '</div></div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="regDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : logged ? 'Crear mi negocio' : 'Crear mi cuenta') + (ui.busy ? '' : ic('right', 20)) + '</button></div>';
   }
@@ -1771,32 +1771,66 @@
       '<div class="xs muted center mt16">¿No tienes el código? ' + (sup ? '<a class="link" target="_blank" rel="noopener" href="' + waLink(sup, 'Hola, olvidé la clave de mi negocio en Pido y Ido.') + '">Escríbele a Pido y Ido</a> y te ayudamos.' : 'Escríbele a Pido y Ido y te ayudamos.') + '</div></div></div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="claveDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : 'Guardar clave nueva') + '</button></div>';
   }
-  // Política de datos (Ley 1581 de 2012) y términos. Los datos del responsable vienen de config.js (legal).
+  // Política de datos (Ley 1581 de 2012) y términos para clientes, negocios y la bolsa de domiciliarios.
+  // Los datos del responsable vienen de config.js (legal). Textos revisados el 10-dic-2026, pendientes de revisión de abogado.
   function scrLegal(which) {
     var L = (window.PYI_CONFIG || {}).legal || {}, sup = supportWa();
     var quien = (L.responsable ? esc(L.responsable) : 'Pido y Ido') + (L.documento ? ', ' + esc(L.documento) : '') + (L.direccion ? ', ' + esc(L.direccion) : '');
     var contacto = [L.correo ? 'correo <b>' + esc(L.correo) + '</b>' : '', sup ? 'WhatsApp <b>' + phoneFmt(sup.slice(-10)) + '</b>' : ''].filter(Boolean).join(' o ') || 'los canales de contacto de Pido y Ido';
     var sec = function (t, body) { return '<div class="card mt12"><div class="t-h3">' + t + '</div><div class="small mt8 legal-txt">' + body + '</div></div>'; };
-    var priv = which !== 'terminos';
-    var h = '<div class="screen">' + topbar(priv ? 'Tus datos y privacidad' : 'Términos de uso', '/', 'Pido y Ido') +
-      '<div class="chips mt4"><a class="chip' + (priv ? ' on' : '') + '" href="#/legal/privacidad">Privacidad</a><a class="chip' + (priv ? '' : ' on') + '" href="#/legal/terminos">Términos</a></div>';
-    if (priv) {
+    var tabsL = [['privacidad', 'Privacidad'], ['terminos', 'Clientes'], ['negocios', 'Negocios'], ['domiciliarios', 'Domiciliarios']];
+    if (!tabsL.some(function (t) { return t[0] === which; })) which = 'privacidad';
+    var titles = { privacidad: 'Tus datos y privacidad', terminos: 'Términos de uso', negocios: 'Términos para negocios', domiciliarios: 'Términos de la bolsa' };
+    var vigente = function (d) { return '<div class="xs muted center mt16">Vigente desde el ' + d + '.</div>'; };
+    var cierre = sec('Ley, cambios y contacto', 'Estos términos se rigen por las leyes de Colombia. Nada de lo que dicen te quita los derechos que te da la ley. Si los cambiamos, lo avisamos en la app antes de que empiecen a regir. Contacto: ' + contacto + '.');
+    var h = '<div class="screen">' + topbar(titles[which], '/', 'Pido y Ido') +
+      '<div class="chips scroll mt4">' + tabsL.map(function (t) { return '<a class="chip' + (t[0] === which ? ' on' : '') + '" href="#/legal/' + t[0] + '">' + t[1] + '</a>'; }).join('') + '</div>';
+    if (which === 'privacidad') {
       h += sec('Quién trata tus datos', 'Responsable: ' + quien + '. Contacto para todo lo relacionado con tus datos: ' + contacto + '. Esta política cumple la Ley 1581 de 2012 y el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015).') +
-        sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código de WhatsApp vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, número de Nequi y sus domiciliarios (nombre y celular).<br><b>Domiciliarios en la bolsa:</b> lo que tú publicas (nombre, celular, barrio, vehículo, horario).') +
-        sec('Para qué los usamos', 'Solo para: (1) que el negocio reciba, prepare y entregue tu pedido; (2) mostrarte el estado del pedido y tu historial; (3) el premio de cliente fiel; (4) atender reclamos; (5) calcular la comisión de los negocios; (6) evitar fraudes y pedidos falsos: Pido y Ido revisa el historial de pedidos de cada número (entregados, cancelados, sin pagar y reclamos) y puede bloquear un número que abusa; (7) mandarte por WhatsApp el código para confirmar tu número. No vendemos tus datos ni te enviamos publicidad sin tu permiso.') +
-        sec('Quién más los ve', 'El negocio al que le pides ve tu nombre, celular, dirección y pedido. El domiciliario que el negocio elige ve tu nombre, dirección y el valor a cobrar. Los datos se guardan con proveedores de tecnología (Supabase, servidores en la Unión Europea; Meta/WhatsApp, que recibe tu número para mandarte el código; Google Firebase, que entrega los avisos de la app de iPhone y Android; y GitHub para la página), que solo los guardan por encargo nuestro. Al aceptar, autorizas esa transmisión internacional.') +
-        sec('Tus derechos', 'Puedes eliminar tu cuenta tú mismo en <b>Perfil &gt; Eliminar mi cuenta</b> (negocios: menú de la cuenta &gt; Eliminar mi cuenta). También puedes conocer, actualizar, corregir y pedir que borremos tus datos, saber cómo los usamos, revocar tu autorización y quejarte ante la Superintendencia de Industria y Comercio (SIC). Escríbenos por ' + contacto + '. Respondemos consultas en máximo 10 días hábiles y reclamos en máximo 15 días hábiles.') +
+        sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones, reseñas y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código de WhatsApp vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, número de Nequi y sus domiciliarios (nombre y celular).<br><b>Domiciliarios en la bolsa:</b> lo que tú publicas (nombre, celular, barrio, vehículo, horario y, si quieres, foto de tu licencia y del SOAT).') +
+        sec('Para qué los usamos', 'Solo para: (1) que el negocio reciba, prepare y entregue tu pedido; (2) mostrarte el estado del pedido y tu historial; (3) el premio de cliente fiel, cuando esté activo; (4) atender reclamos; (5) calcular la comisión de los negocios, si la hay; (6) evitar fraudes y pedidos falsos: Pido y Ido revisa el historial de pedidos de cada número (entregados, cancelados, sin pagar y reclamos) y puede bloquear un número que abusa; (7) mandarte por WhatsApp el código para confirmar tu número; (8) mandarte avisos del estado de tu pedido. No vendemos tus datos ni te enviamos publicidad sin tu permiso.') +
+        sec('Quién más los ve', 'El negocio al que le pides ve tu nombre, celular, dirección y pedido. Para cuidarse de pedidos falsos, el negocio también ve si tu número tiene pedidos sin pagar o sin recibir en Pido y Ido (solo cuántos, no en qué negocio). El domiciliario que el negocio elige ve tu nombre, dirección y el valor a cobrar. Tu reseña sale en la app con tu primer nombre. Los negocios que buscan domiciliarios ven el perfil de la bolsa. Cada negocio responde por usar los datos que recibe solo para tu pedido.<br>Los datos se guardan con proveedores de tecnología (Supabase, servidores en la Unión Europea; Meta/WhatsApp, que recibe tu número para mandarte el código; Google Firebase, que entrega los avisos de la app de iPhone y Android; y GitHub para la página), que solo los guardan por encargo nuestro. Al aceptar, autorizas esa transmisión internacional.') +
+        sec('En tu celular', 'La app guarda en tu celular tu carrito, tu sesión y tus preferencias, para que no tengas que escribirlas otra vez. No usamos cookies de publicidad ni de rastreo. Si nos das permiso de <b>ubicación</b>, la usamos solo para marcar tu dirección en el mapa. Si activas los <b>avisos</b>, guardamos un código de tu celular para mandarte avisos de tus pedidos; los apagas cuando quieras en la configuración del celular.') +
+        sec('Tus derechos', 'Puedes eliminar tu cuenta tú mismo en <b>Perfil &gt; Eliminar mi cuenta</b> (negocios: menú de la cuenta &gt; Eliminar mi cuenta). También puedes conocer, actualizar, corregir y pedir que borremos tus datos o tu cuenta, saber cómo los usamos, revocar tu autorización y quejarte ante la Superintendencia de Industria y Comercio (SIC). Escríbenos por ' + contacto + '. Respondemos consultas en máximo 10 días hábiles y reclamos en máximo 15 días hábiles. Si pides borrar tu cuenta, la borramos en ese plazo, salvo lo que la ley nos obliga a guardar (por ejemplo, registros contables).') +
+        sec('Seguridad', 'Cuidamos tus datos con acceso con clave, conexión cifrada y permisos para que cada quien vea solo lo suyo. Si algo falla y afecta tus datos, te avisamos y le avisamos a la SIC como pide la ley.') +
         sec('Cuánto tiempo', 'Mientras uses la app y hasta 5 años después del último pedido, por obligaciones contables y para atender reclamos. Después los borramos. La app no está dirigida a menores de 18 años.') +
-        '<div class="xs muted center mt16">Vigente desde el 23 de noviembre de 2026.</div>';
+        vigente('10 de diciembre de 2026');
+    } else if (which === 'terminos') {
+      h += sec('Qué es Pido y Ido', 'Pido y Ido es una herramienta tecnológica que conecta a clientes con negocios de su municipio. ' + quien + ' opera la app. <b>Pido y Ido no vende los productos, no fija precios y no contrata, no asigna ni le paga a domiciliarios.</b> Al usar la app aceptas estos términos y la política de datos. Debes ser mayor de 18 años y usar tu propio número.') +
+        sec('El negocio responde por', 'Sus productos, precios, calidad, la garantía, la factura cuando aplique, los tiempos y la entrega. El negocio elige y paga a sus propios domiciliarios y responde por ellos. Si un producto sale malo o no es lo que pediste, el negocio debe responder según el Estatuto del Consumidor (Ley 1480 de 2011).') +
+        sec('Precios, productos y tiempos', 'Antes de pedir ves el precio de cada producto, el domicilio y el total. Pido y Ido no le cobra nada al cliente: no hay tarifa de servicio. Si un producto se acabó o el precio tiene un error, el negocio te avisa antes de preparar y tú decides si sigues o cancelas, sin pagar nada. El tiempo de entrega es un cálculo del negocio.') +
+        sec('Pagos y devoluciones', 'Pagas directo al negocio: en efectivo al recibir, o por Nequi o Daviplata al pedir. Pido y Ido no recibe tu dinero. Revisa el total antes de pagar. Si hay que devolverte dinero (por ejemplo, pagaste y el pedido no llegó o el negocio lo canceló), te lo devuelve el negocio por el mismo medio, en máximo 15 días calendario.') +
+        sec('Cancelaciones y retracto', 'Puedes cancelar mientras el negocio no haya aceptado el pedido. Las tiendas te muestran el precio antes de preparar y puedes cancelar si no estás de acuerdo. Si el negocio no responde en 15 minutos, el pedido se cierra solo. La comida y los productos que se dañan rápido no tienen derecho de retracto (artículo 47 de la Ley 1480). Para otros productos de tiendas puedes retractarte dentro de 5 días hábiles después de recibirlos, si los devuelves sin usar y como llegaron; el negocio te devuelve el dinero en máximo 15 días calendario.') +
+        sec('Reclamos', 'Usa «¿Algo salió mal?» en tu pedido (hasta 24 horas después de la entrega). Tu reclamo queda guardado con fecha y hora, y el número de tu pedido es el número de tu reclamo: así lo puedes seguir en la app. El negocio te responde por WhatsApp. Si no te responde o pasaron más de 24 horas, escríbenos por ' + contacto + ' con el número del pedido y te respondemos en máximo 15 días hábiles. También puedes acudir a la Superintendencia de Industria y Comercio (SIC).') +
+        sec('Alergias', 'Los ingredientes y alérgenos los escribe cada negocio; Pido y Ido no los revisa. Si tienes una alergia, confírmala con el negocio antes de pedir.') +
+        sec('Licor y cigarrillos', 'Solo para mayores de 18 años. El negocio o su domiciliario te pueden pedir la cédula y no entregar si no la muestras.') +
+        sec('Reseñas y fotos', 'Puedes calificar y escribir una reseña de un pedido que recibiste. Escribe la verdad, con respeto: sin groserías, sin datos de otras personas y sin publicidad. El negocio puede contestar. Pido y Ido puede ocultar una reseña que no cumpla estas reglas. Tu reseña sale en la app con tu primer nombre.') +
+        sec('Premio de cliente fiel', 'Cuando está activo, cada 5.º pedido entregado por la app te sale $2.000 más barato; ese descuento lo paga Pido y Ido. No se cambia por dinero, es solo para tu número y no cuenta en pedidos falsos o cancelados. Ahora está en pausa. Si lo cambiamos o lo terminamos, lo avisamos antes en la app.') +
+        sec('Uso correcto', 'No hagas pedidos falsos ni dejes de pagar pedidos entregados. Para evitar abusos hay un límite de pedidos abiertos por persona, y los negocios ven si un número tuvo pedidos sin pagar o sin recibir. Te podemos pedir que confirmes tu celular con un código por WhatsApp. Tu cuenta es tu número: no compartas el código con nadie. Podemos bloquear el número de quien abuse.') +
+        sec('Si la app falla', 'Hacemos todo lo posible para que la app funcione siempre, pero puede fallar o estar en mantenimiento. Pido y Ido responde por el buen funcionamiento de la app; por los productos y la entrega responde el negocio.') +
+        cierre + vigente('10 de diciembre de 2026');
+    } else if (which === 'negocios') {
+      h += sec('Qué es Pido y Ido para tu negocio', 'Pido y Ido es una herramienta tecnológica para que los clientes de tu municipio te hagan pedidos. ' + quien + ' opera la app. Tu negocio es el vendedor: tú pones los productos y los precios, preparas, entregas y cobras. Al registrarte aceptas estos términos.') +
+        sec('Tu cuenta', 'Registrarse es gratis. Usa datos reales: nombre, WhatsApp, dirección y tipo de negocio. Cuida tu clave y tu código de recuperación; respondes por lo que se haga con tu cuenta, también por tu personal. Pido y Ido puede revisar los negocios nuevos antes de mostrarlos.') +
+        sec('Menú, precios y fotos', 'Mantén al día tu menú, precios, horario y lo que tienes disponible. Si pones ingredientes o alérgenos, deben ser correctos. Usa fotos tuyas o que tengas permiso de usar; nos das permiso para mostrarlas en la app y en la publicidad de Pido y Ido mientras estés en la app. Licor y cigarrillos solo se venden a mayores de 18 años: pide la cédula si hay duda.') +
+        sec('Pedidos y clientes', 'Acepta o rechaza cada pedido lo antes posible. Si algo se acabó o un precio cambió, avísale al cliente antes de preparar. Cobra solo el total que el cliente vio. Tú respondes ante el cliente por tus productos, la garantía, la factura cuando aplique, la entrega y los reclamos, según la Ley 1480 de 2011. Si hay que devolverle dinero a un cliente, devuélvelo por el mismo medio en máximo 15 días calendario. Contesta los reclamos de «¿Algo salió mal?» por WhatsApp.') +
+        sec('Tus domiciliarios', '<b>Tú eliges, contratas y le pagas a tus propios domiciliarios, y respondes por ellos.</b> Pido y Ido no los asigna, no les paga, no los califica y no fija sus tarifas, horarios ni zonas. La bolsa de domiciliarios es solo un tablero de anuncios para que los encuentres; lo que acuerdes con cada uno (pago, horario, seguridad social) es entre ustedes y debe cumplir la ley.') +
+        sec('Pagos', 'El cliente te paga directo a ti: en efectivo, por Nequi o por Daviplata. Pido y Ido nunca recibe el dinero de tus ventas.') +
+        sec('Comisión', 'Los primeros 3 meses Pido y Ido no cobra comisión. Después, si hace falta una comisión, la acordamos antes contigo: no se cobra nada sin ese acuerdo y te avisamos con al menos 30 días. La comisión nunca se cobra sobre el domicilio, se paga fuera de la app y lleva IVA cuando la ley lo pide; te mandamos la factura. Puedes ver tus cifras en la pestaña Facturación.') +
+        sec('Datos de tus clientes', 'Recibes el nombre, el celular y la dirección de tus clientes solo para preparar y entregar sus pedidos y atender sus reclamos. No los uses para publicidad sin su permiso (Ley 1581 de 2012 y Ley 2300 de 2023), no los vendas ni se los pases a otros, y cuídalos. Tú respondes por el uso que les des.') +
+        sec('Reseñas', 'Los clientes pueden calificar tus pedidos. Puedes contestar con respeto. No puedes borrar reseñas; si una es falsa u ofensiva, escríbenos y la revisamos.') +
+        sec('Salir o pausar', 'Puedes pausar tu negocio en la app, o pedirnos que lo borremos, cuando quieras. Pido y Ido puede ocultar un negocio con datos falsos, quejas repetidas, fraude o que no cumpla estos términos; salvo en casos graves, te avisamos antes y te escuchamos.') +
+        sec('Responsabilidad', 'Hacemos todo lo posible para que la app funcione bien, pero no garantizamos un número de pedidos ni que nunca falle. Si un cliente o una autoridad le reclama a Pido y Ido por tus productos o tu servicio, tú respondes por ello.') +
+        cierre + vigente('10 de diciembre de 2026');
     } else {
-      h += sec('Qué es Pido y Ido', 'Pido y Ido es una herramienta tecnológica que conecta a clientes con negocios de su municipio. ' + quien + ' opera la app. <b>Pido y Ido no vende los productos, no fija precios y no contrata ni maneja domiciliarios.</b>') +
-        sec('El negocio responde por', 'Sus productos, precios, calidad, la factura cuando aplique, los tiempos y la entrega. El negocio elige y paga a sus propios domiciliarios. Ante cualquier problema con un pedido, usa «¿Algo salió mal?» o escríbele al negocio; el negocio debe responder según el Estatuto del Consumidor (Ley 1480 de 2011).') +
-        sec('Pagos', 'Pagas directo al negocio, en efectivo o por transferencia (Nequi u otra). Pido y Ido no recibe tu dinero. Revisa el total antes de pagar.') +
-        sec('Cancelaciones', 'Puedes cancelar mientras el negocio no haya aceptado el pedido. Las tiendas te muestran el precio antes de preparar y puedes cancelar si no estás de acuerdo. Si el negocio no responde en 15 minutos, el pedido se cierra solo.') +
-        sec('Uso correcto', 'No hagas pedidos falsos ni dejes de pagar pedidos entregados. Para evitar abusos hay un límite de pedidos abiertos por persona, y los negocios ven si un cliente tuvo pedidos sin pagar. Te podemos pedir que confirmes tu celular con un código por WhatsApp. Tu cuenta es tu número: no compartas el código con nadie. Podemos bloquear el número de quien abuse.') +
-        sec('Para negocios', 'Registrarse es gratis. Pido y Ido puede revisar los negocios nuevos antes de mostrarlos y ocultar un negocio con datos falsos, quejas repetidas o que no cumpla estos términos. Los primeros 3 meses Pido y Ido no cobra comisión. Después, si hace falta una comisión, la acordamos antes con los negocios: no se cobra nada sin ese acuerdo y avisamos con al menos 30 días. La comisión nunca se cobra sobre el domicilio y se paga fuera de la app. El negocio cuida su clave y su código de recuperación, mantiene su menú, precios y horario al día, y trata los datos de sus clientes solo para entregar los pedidos.') +
-        sec('Cambios y contacto', 'Si cambiamos estos términos, lo avisamos en la app. Contacto: ' + contacto + '.') +
-        '<div class="xs muted center mt16">Vigente desde el 1 de diciembre de 2026.</div>';
+      h += sec('Qué es la bolsa', 'La bolsa de domiciliarios es un tablero de anuncios gratis: publicas tu perfil y los negocios de tu municipio te escriben por WhatsApp. ' + quien + ' opera la app. <b>Pido y Ido no es tu empleador ni tu contratante: no te asigna pedidos, no te paga, no te califica y no fija tus tarifas, horarios ni zonas.</b> Al publicar tu perfil aceptas estos términos.') +
+        sec('Tu acuerdo con cada negocio', 'El pago, el horario y la forma de trabajar los acuerdas directamente con cada negocio. Lo que pide la ley (por ejemplo, seguridad social) también es entre tú y el negocio. Puedes trabajar con los negocios que quieras, también fuera de Pido y Ido.') +
+        sec('Tu perfil', 'Debes ser mayor de 18 años y publicar datos reales. Si manejas moto, debes tener licencia y SOAT vigentes. Las fotos de la licencia y del SOAT son opcionales y las ven los negocios que buscan domiciliarios. Puedes cambiar o quitar tu perfil cuando quieras desde Mi perfil.') +
+        sec('Cuando un negocio te manda un pedido', 'El negocio te puede mandar un enlace con el pedido. Tú decides libremente: «Acepto» o «No puedo», sin ninguna consecuencia. Los botones Recogido y Entregado y el código del cliente solo sirven para que el cliente sepa dónde va su pedido y para confirmar la entrega; Pido y Ido no los usa para evaluarte.') +
+        sec('Cuida al cliente', 'Entrega con cuidado y con respeto, cobra solo el valor que dice el pedido y devuelve el cambio exacto. Usa los datos del cliente solo para esa entrega.') +
+        sec('Perfiles falsos', 'Pido y Ido puede quitar un perfil con datos falsos o con quejas de abuso o maltrato.') +
+        sec('Tus datos', 'Lo que publicas lo tratamos según la política de datos (pestaña Privacidad).') +
+        cierre + vigente('10 de diciembre de 2026');
     }
     return h + '</div>';
   }
@@ -3010,7 +3044,8 @@
       '<div class="label mt16">Documentos (opcional)</div><div class="row" style="gap:10px">' +
       '<label class="photo-up' + (f.lic ? ' done' : '') + '">' + ic(f.lic ? 'check' : 'camera', 18) + (f.lic ? 'Licencia' : 'Foto licencia') + '<input type="file" accept="image/*" data-file="lic"></label>' +
       '<label class="photo-up' + (f.soat ? ' done' : '') + '">' + ic(f.soat ? 'check' : 'camera', 18) + (f.soat ? 'SOAT' : 'Foto SOAT') + '<input type="file" accept="image/*" data-file="soat"></label></div>' +
-      '<div class="note grey mt16 center"><b style="color:var(--text)">Pido y Ido no es tu empleador ni te asigna pedidos.</b> El pago y el horario los acuerdas con cada restaurante.</div></div></div>' +
+      '<div class="note grey mt16 center"><b style="color:var(--text)">Pido y Ido no es tu empleador ni te asigna pedidos.</b> El pago y el horario los acuerdas con cada restaurante.</div>' +
+      '<div class="xs muted center mt12">Al publicar aceptas los <a class="link" href="#/legal/domiciliarios">términos de la bolsa</a> y la <a class="link" href="#/legal/privacidad">política de datos</a>.</div></div></div>' +
       '<div class="cta-wrap above-tabs"><button class="btn btn-primary btn-xl btn-block" data-a="publish">' + (prof ? 'Guardar cambios' : 'Publicar mi perfil') + '</button></div>' + tabs('dom', 'perfil');
   }
   function scrWa(id) {
@@ -4030,27 +4065,96 @@
       '</div><div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="empDo"' + (ui.busy ? ' disabled' : '') + '>Entrar al panel</button></div>';
   }
 
-  // ---------- «Mándanos la foto de tu carta» ----------
+  // ---------- Tu menú desde una foto: la IA lo lee, el negocio revisa ----------
   function menuFotoCard(r) {
     if (isShop(r)) return '';
-    var n = (r.menuFotos || []).length;
-    if (n) return '<div class="card mt12 row" style="gap:12px;align-items:flex-start;border:2px solid var(--green)"><span class="pi">' + ic('check', 18) + '</span><div class="grow"><div class="b">Recibimos ' + (n > 1 ? n + ' fotos' : 'la foto') + ' de tu carta</div><div class="xs muted mt4">Nuestro equipo arma tu menú y te escribe por WhatsApp cuando esté. Después tú revisas precios y fotos.</div>' +
-      '<label class="btn btn-ghost btn-xs mt8" style="position:relative;overflow:hidden">' + ic('camera', 14) + ' Agregar otra foto<input type="file" accept="image/*" data-file="menuFoto" style="position:absolute;inset:0;opacity:0"></label></div></div>';
-    return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic(ui.upBusy === 'menu' ? 'refresh' : 'camera', 18) + '</span><div class="grow"><div class="b">¿Tienes tu carta en papel?</div><div class="xs muted mt4">Tómale una foto y nosotros montamos tu menú. Gratis.</div>' +
-      '<label class="btn btn-green btn-sm mt8" style="position:relative;overflow:hidden">' + ic('camera', 15) + ' Mandar foto de la carta<input type="file" accept="image/*" multiple data-file="menuFoto" style="position:absolute;inset:0;opacity:0"></label></div></div>';
+    var n = (r.menuFotos || []).length, busy = ui.upBusy === 'ia';
+    var fin = '<input type="file" accept="image/*" multiple data-file="menuIA" style="position:absolute;inset:0;opacity:0"' + (busy ? ' disabled' : '') + '>';
+    var ia = '<div class="card mt12 row" style="gap:12px;align-items:flex-start;border:2px solid var(--orange)"><span class="pi">' + ic(busy ? 'refresh' : 'star', 18) + '</span><div class="grow">' +
+      (busy ? '<div class="b">Leyendo tu carta…</div><div class="xs muted mt4">La IA está sacando los platos y precios. Puede tardar hasta 1 minuto; no cierres la app.</div>'
+        : '<div class="b">Sube una foto de tu carta</div><div class="xs muted mt4">La IA lee los platos y precios en un minuto. Tú revisas todo antes de que salga en tu menú.</div>' +
+          '<label class="btn btn-primary btn-sm mt8" style="position:relative;overflow:hidden">' + ic('camera', 15) + ' Subir foto de la carta' + fin + '</label>' +
+          '<div class="xs muted mt8">Puedes subir hasta 6 fotos a la vez (una por página).</div>') + '</div></div>';
+    if (busy) return ia;
+    if (n) return ia + '<div class="card mt8 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('check', 18) + '</span><div class="grow"><div class="b">Recibimos ' + (n > 1 ? n + ' fotos' : 'la foto') + ' de tu carta</div><div class="xs muted mt4">Nuestro equipo arma tu menú y te escribe por WhatsApp cuando esté.</div></div></div>';
+    return ia + '<div class="xs muted mt8 center">¿Prefieres que lo haga nuestro equipo? <label class="b orange" style="position:relative;overflow:hidden;cursor:pointer">Mándanos la foto<input type="file" accept="image/*" multiple data-file="menuFoto" style="position:absolute;inset:0;opacity:0"></label></div>';
+  }
+  function subirFotosCarta(files) {
+    var list = Array.prototype.slice.call(files, 0, 6);
+    return Promise.all(list.map(function (f) { return shrinkPhoto(f, 'list').then(function (x) { return CLOUD.uploadPhoto(x.blob); }); }));
   }
   function uploadMenuFotos(files) {
     var r = R(S.restId); if (!r) return;
+    sheet(null);
     if (!ONLINE) { r.menuFotos = (r.menuFotos || []).concat(['demo']); restUpdate({ menuFotos: r.menuFotos }); render(); toast('Demo: en la app real nos llega tu foto'); return; }
     ui.upBusy = 'menu'; render();
-    var list = Array.prototype.slice.call(files, 0, 6);
-    Promise.all(list.map(function (f) { return shrinkPhoto(f, 1600).then(function (b) { return CLOUD.uploadPhoto(b); }); }))
+    subirFotosCarta(files)
       .then(function (urls) {
         var all = (r.menuFotos || []).concat(urls).slice(-10);
         return CLOUD.updateRest({ menu_fotos: all, menu_fotos_at: new Date().toISOString() }).then(function () { r.menuFotos = all; });
       })
       .then(function () { ui.upBusy = null; render(); toast('¡Listo! Armamos tu menú y te avisamos'); sync(); },
         function (e) { ui.upBusy = null; render(); toast(errTxt(e)); });
+  }
+  var IA_ERR = {
+    ia_limite: 'Ya usaste la lectura con IA 10 veces hoy. Inténtalo mañana, o mándanos la foto y lo hace nuestro equipo.',
+    ia_no: 'La IA no encontró platos con precio en la foto. Prueba con una foto más cerca, derecha y con buena luz.',
+    sin_fotos: 'No llegó la foto. Inténtalo otra vez.',
+    not_logged: 'Entra otra vez a tu panel y vuelve a intentarlo.'
+  };
+  function cartaIA(files) {
+    var r = R(S.restId); if (!r || ui.upBusy) return;
+    ui.upBusy = 'ia'; render();
+    var job = ONLINE ? subirFotosCarta(files).then(function (urls) { return CLOUD.leerCarta(urls); })
+      : new Promise(function (ok) { setTimeout(function () { ok({ platos: [
+          { nombre: 'Mamona con yuca', precio: 32000, descripcion: '350 g, yuca, papa criolla y guacamole', seccion: 'Platos' },
+          { nombre: 'Pechuga a la plancha', precio: 22000, descripcion: 'Con arroz, ensalada y papa a la francesa', seccion: 'Platos' },
+          { nombre: 'Caldo de costilla', precio: 9000, descripcion: '', seccion: 'Entradas' },
+          { nombre: 'Jugo de maracuyá', precio: 5000, descripcion: 'En agua o en leche', seccion: 'Bebidas' },
+          { nombre: 'Gaseosa 400 ml', precio: 3500, descripcion: '', seccion: 'Bebidas' }],
+          dudas: 'Demo: estos platos son de ejemplo. En la app real salen los de tu foto.' }); }, 1500); });
+    job.then(function (res) {
+      ui.upBusy = null; render();
+      var pl = (res && res.platos) || [];
+      if (!pl.length) { sheet(iaFallo('ia_no')); return; }
+      ui.ia = { platos: pl.map(function (p) { return { on: true, nombre: p.nombre, precio: p.precio, descripcion: p.descripcion || '', seccion: iaSec(p.seccion) }; }), dudas: res.dudas || '' };
+      sheet(iaSheet());
+    }, function (e) {
+      ui.upBusy = null; render();
+      sheet(iaFallo(String(e && e.message || '')));
+    });
+  }
+  function iaSec(x) {
+    x = String(x || '').trim(); if (!x) return 'Platos';
+    if (/^platos?( fuertes?)?$/i.test(x)) return 'Platos';
+    var same = SECS.filter(function (s) { return s.toLowerCase() === x.toLowerCase(); })[0];
+    return same || x.slice(0, 30);
+  }
+  function iaFallo(code) {
+    return '<h2 class="t-h2">No pudimos leer la carta</h2><p class="small muted mt8">' + esc(IA_ERR[code] || 'Algo falló al leer la foto. Inténtalo otra vez en un momento, o mándanos la foto y nuestro equipo arma tu menú.') + '</p>' +
+      '<label class="btn btn-primary btn-block mt16" style="position:relative;overflow:hidden">' + ic('camera', 16) + ' Probar con otra foto<input type="file" accept="image/*" multiple data-file="menuIA" style="position:absolute;inset:0;opacity:0"></label>' +
+      '<label class="btn btn-ghost btn-block mt8" style="position:relative;overflow:hidden">Mandar la foto a nuestro equipo<input type="file" accept="image/*" multiple data-file="menuFoto" style="position:absolute;inset:0;opacity:0"></label>';
+  }
+  function iaSheet() {
+    var ia = ui.ia, on = ia.platos.filter(function (p) { return p.on; }).length;
+    return '<h2 class="t-h2">La IA leyó ' + ia.platos.length + ' platos</h2><p class="small muted mt4">Revisa nombres y precios. Quita la marca de lo que no quieras agregar. Después puedes poner fotos y opciones a cada plato.</p>' +
+      (ia.dudas ? '<div class="note amber mt8 small">' + esc(ia.dudas) + '</div>' : '') +
+      '<div class="ia-list mt12">' + ia.platos.map(function (p, i) {
+        return '<div class="ia-row' + (p.on ? '' : ' off') + '"><label class="ia-chk"><input type="checkbox" data-ia="' + i + '"' + (p.on ? ' checked' : '') + ' aria-label="Agregar ' + esc(p.nombre) + '"></label>' +
+          '<div class="grow"><input class="input ia-n" id="iaN' + i + '" value="' + esc(p.nombre) + '" maxlength="60" aria-label="Nombre">' +
+          '<div class="row mt4" style="gap:8px;align-items:center"><span class="small muted">$</span><input class="input ia-p" id="iaP' + i + '" inputmode="numeric" value="' + esc(String(p.precio)) + '" aria-label="Precio">' +
+          '<span class="xs muted">' + esc(SEC_TXT[p.seccion] || p.seccion) + '</span></div>' +
+          (p.descripcion ? '<div class="xs muted mt4">' + esc(p.descripcion) + '</div>' : '') + '</div></div>';
+      }).join('') + '</div>' +
+      '<div class="note red mt8 small" id="iaErr" style="display:none"></div>' +
+      '<button class="btn btn-primary btn-xl btn-block mt16" data-a="iaAdd" id="iaGo"' + (on ? '' : ' disabled') + '>Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú</button>' +
+      '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>';
+  }
+  function iaRead() {
+    (ui.ia ? ui.ia.platos : []).forEach(function (p, i) {
+      var n = document.getElementById('iaN' + i), pr = document.getElementById('iaP' + i);
+      if (n) p.nombre = n.value.trim(); if (pr) p.precio = +String(pr.value).replace(/\D/g, '') || 0;
+    });
   }
   // Admin: «Nombre | precio | descripción | sección», una línea por plato.
   function menuLines(txt) {
@@ -4628,7 +4732,7 @@
     addrDel: function (el) { var l = addrList(); l.splice(+el.dataset.v, 1); S.addrs = l; save(); sheet(addrSheet()); },
     addrLbl: function (el) { ui.addrLbl = el.dataset.v; var v = document.getElementById('addrS'), keep = v ? v.value : ''; sheet(addrSheet()); var n = document.getElementById('addrS'); if (n) n.value = keep; },
     saveProfile: function () { save(); render(); toast('Datos guardados'); },
-    // Eliminar mi cuenta (lo piden Apple y Google; también Ley 1581). 029-app-movil.sql
+    // Eliminar mi cuenta (lo piden Apple y Google; también Ley 1581). 030-app-movil.sql
     cuentaAsk: function () {
       sheet('<div class="t-h2">¿Eliminar tu cuenta?</div><div class="muted mt8">Borramos tu nombre, celular, direcciones y el punto del mapa de tus pedidos, tus premios y tus avisos. Esto no se puede deshacer.</div>' +
         '<div class="xs muted mt8">Los negocios guardan solo el valor de los pedidos ya entregados, para sus cuentas.</div>' +
@@ -5162,6 +5266,17 @@
       var r = R(S.restId), dishes = r.dishes.map(function (x) { return x.id === el.dataset.d ? Object.assign({}, x, { sec: el.dataset.v }) : x; });
       r.dishes = dishes; sheet(null); render(); push(restUpdate({ dishes: dishes })); toast('Guardado en ' + secTxt(el.dataset.v));
     },
+    iaAdd: function () {
+      var r = R(S.restId); if (!r || !ui.ia) return;
+      iaRead();
+      var sel = ui.ia.platos.filter(function (p) { return p.on; }), bad = sel.filter(function (p) { return !p.nombre || !p.precio || p.precio < 500; });
+      if (bad.length) { var e = document.getElementById('iaErr'); e.style.display = ''; e.textContent = 'Revisa ' + bad.map(function (p) { return '«' + (p.nombre || 'sin nombre') + '»'; }).join(', ') + ': falta el nombre o el precio (mínimo $500).'; return; }
+      var t = now().toString(36), first = !r.dishes.length;
+      var nuevos = sel.map(function (p, i) { return { id: 'd' + t + i, name: p.nombre.slice(0, 60), price: p.precio, desc: String(p.descripcion || '').slice(0, 140), img: '', sec: p.seccion || 'Platos', top: first && i < 3 }; });
+      var dishes = r.dishes.concat(nuevos), b = document.getElementById('iaGo'); if (b) b.disabled = true;
+      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; ui.ia = null; sheet(null); render(); toast('¡Listo! ' + nuevos.length + (nuevos.length === 1 ? ' plato agregado' : ' platos agregados') + ' a tu menú'); sync(); },
+        function (e) { if (b) b.disabled = false; toast(errTxt(e)); });
+    },
     dishAdd: function (el) {
       var n = document.getElementById('dn').value.trim(), d = document.getElementById('dd').value.trim(), pr = +String(document.getElementById('dp').value).replace(/\D/g, '');
       if (!n) { document.getElementById('dErr').textContent = 'Escribe el nombre del plato.'; return; }
@@ -5571,6 +5686,8 @@
     var t = ev.target;
     if (t.dataset.aChange === 'zona') { S.co.zona = t.value; save(); render(); return; }
     if (t.dataset.file === 'menuFoto' && t.files && t.files.length) { uploadMenuFotos(t.files); t.value = ''; return; }
+    if (t.dataset.file === 'menuIA' && t.files && t.files.length) { sheet(null); cartaIA(t.files); t.value = ''; return; }
+    if (t.dataset.ia != null && ui.ia) { iaRead(); ui.ia.platos[+t.dataset.ia].on = t.checked; var row = t.closest('.ia-row'); if (row) row.classList.toggle('off', !t.checked); var on = ui.ia.platos.filter(function (p) { return p.on; }).length, b = document.getElementById('iaGo'); if (b) { b.disabled = !on; b.textContent = 'Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú'; } return; }
     if (t.dataset.aChange === 'cc') { S.user.cc = t.value; save(); render(); var pi = document.getElementById('ph'); if (pi) pi.focus(); return; }
     if (t.dataset.file === 'wish' && t.files && t.files[0]) { uploadWish(t.files[0], t.dataset.r); t.value = ''; return; }
     if ((t.dataset.file === 'restImg' || t.dataset.file === 'dishImg' || t.dataset.file === 'logoImg') && t.files && t.files[0]) { uploadOwnPhoto(t.files[0], t.dataset.file === 'dishImg' ? 'dish' : t.dataset.file === 'logoImg' ? 'logo' : 'rest'); t.value = ''; return; }

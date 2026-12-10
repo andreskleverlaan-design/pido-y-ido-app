@@ -1,4 +1,4 @@
--- Pido y Ido 029: app de iPhone y Android (App Store / Google Play).
+-- Pido y Ido 030: app de iPhone y Android (App Store / Google Play).
 -- 1) Avisos push nativos (Firebase Cloud Messaging) para negocios y clientes.
 -- 2) «Eliminar mi cuenta» dentro de la app (Apple y Google lo exigen).
 
