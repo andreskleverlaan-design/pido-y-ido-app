@@ -1658,7 +1658,7 @@
   function tabs(kind, active) {
     var T = {
       cliente: [['inicio', 'home', 'Inicio', '/inicio'], ['buscar', 'search', 'Buscar', '/buscar'], ['pedidos', 'receipt', 'Pedidos', '/pedidos'], ['perfil', 'user', 'Perfil', '/perfil']],
-      rest: esStaff() ? [['pedidos', 'receipt', 'Pedidos', '/rest'], ['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['cifras', 'chart', 'Cifras', '/rest/cifras']] : [['pedidos', 'receipt', 'Pedidos', '/rest']].concat([['menu', 'store', isShop(R(S.restId)) ? 'Mi tienda' : 'Menú', '/rest/menu']], [['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['fact', 'wallet', 'Facturación', '/rest/facturacion']]),
+      rest: esStaff() ? [['pedidos', 'receipt', 'Pedidos', '/rest'], ['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['cifras', 'chart', 'Cifras', '/rest/cifras']] : [['pedidos', 'receipt', 'Pedidos', '/rest']].concat(!madeRest(R(S.restId)) ? [['menu', 'store', isShop(R(S.restId)) ? 'Mi tienda' : 'Menú', '/rest/menu']] : isShop(R(S.restId)) ? [['negocio', 'store', 'Mi tienda', '/rest/negocio']] : [['menu', 'utensils', 'Menú', '/rest/menu'], ['negocio', 'store', 'Mi negocio', '/rest/negocio']], [['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['fact', 'wallet', 'Facturación', '/rest/facturacion']]),
       dom: [['msgs', 'msg', 'Mensajes', '/dom'], ['perfil', 'user', 'Mi perfil', '/dom/perfil'], ['salir', 'swap', 'Cambiar rol', '/']],
       promo: [['enlace', 'qr', 'Mi enlace', '/promo'], ['ganancias', 'chart', 'Ganancias', '/promo/ganancias'], ['salir', 'swap', 'Cambiar rol', '/']]
     }[kind];
@@ -3495,7 +3495,7 @@
   function autoSave() {
     clearTimeout(autoSave.t);
     autoSave.t = setTimeout(function () {
-      if (!/^#\/rest\/menu/.test(location.hash) || !ui.rm || ui.busy || !R(S.restId) || ui.rm.id !== S.restId) return;
+      if (!/^#\/rest\/(menu|negocio)/.test(location.hash) || !ui.rm || ui.busy || !R(S.restId) || ui.rm.id !== S.restId) return;
       if (rmDirty(R(S.restId), ui.rm)) rmSaveDo(null, true);
       else { var sb = document.getElementById('saveBar'); if (sb) sb.innerHTML = saveBtn(false); }
     }, AUTO_MS);
@@ -3590,24 +3590,45 @@
     var t = document.getElementById(id), bar = document.getElementById('rmNav'); if (!t) return;
     window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - (bar ? bar.offsetHeight : 0) - 8, behavior: smooth ? 'smooth' : 'auto' });
   }
-  function scrRestMenu() {
+  // «Mi negocio»: un resumen por tema (como en Rappi Aliados / Uber Eats Manager); cada fila abre su propia página.
+  function scrNegocioHub(r, f, shop) {
+    var z = (r.zonas || []).length, cd = (r.cerradoDias || []).filter(function (d) { return d >= hoyCo(); }).length;
+    var row = function (href, icon, t, s2, warn) {
+      return '<a class="neg-row" href="#' + href + '"><span class="pi' + (warn ? ' warn' : '') + '">' + ic(icon, 18) + '</span><span class="grow"><span class="b" style="display:block">' + t + '</span><span class="small muted clamp2">' + s2 + '</span></span>' + ic('right', 18) + '</a>';
+    };
+    var own = r.img && !PHOTOS.some(function (p) { return p[1] === r.img; });
+    var hoy = r.horario ? r.horario[new Date().getDay()] : [abreDe(r), cierraDe(r)];
+    return '<div class="screen has-tabs">' + restHeader(r) +
+      '<a class="neg-hero mt16" href="#/r/' + esc(r.id) + '">' + cover(r, '', 'position:absolute;inset:0;width:100%;height:100%', 900) + '<div class="cover-fade"></div>' +
+        '<div class="cover-txt"><div class="xs" style="opacity:.85">Así te ven los clientes · toca para ver</div><div class="t-h2" style="color:#fff">' + esc(r.name) + '</div><div class="xs" style="opacity:.9">' + esc(r.sub || '') + '</div></div></a>' +
+      '<div class="neg-h">Tu ' + (shop ? 'tienda' : 'restaurante') + '</div><div class="card neg-list">' +
+        row('/rest/negocio/fotos', 'camera', 'Fotos y logo', own ? 'Foto de portada' + (r.logo ? ' y logo' : ' · falta el logo') : 'Usas una foto de ejemplo: sube una tuya', !own) +
+        row('/rest/negocio/datos', 'store', 'Datos ' + (shop ? 'de la tienda' : 'del restaurante'), esc([r.address, r.phone ? 'WhatsApp ' + phoneFmt(r.phone) : ''].filter(Boolean).join(' · ') || 'Nombre, dirección, WhatsApp, Nequi')) +
+        row('/rest/negocio/domicilios', 'bike', 'Domicilios', 'Hasta ' + String(r.radius || 3).replace('.', ',') + ' km · ' + (r.fee ? fmt(r.fee) : 'domicilio gratis') + (shop || !r.min ? '' : ' · mínimo ' + fmt(r.min)) + ' · ' + esc(r.eta || '') + (z ? ' · ' + z + (z === 1 ? ' barrio' : ' barrios') + ' con otro precio' : ''), !hasLoc(r)) +
+        row('/rest/negocio/horario', 'clock', 'Horarios y días cerrados', (hoy ? 'Hoy ' + hmTxt(hoy[0]) + ' a ' + hmTxt(hoy[1]) : 'Hoy no abres') + (cd ? ' · ' + cd + (cd === 1 ? ' día cerrado' : ' días cerrados') : '')) +
+        (shop || !(r.gemOk || !ONLINE) ? '' : row('/rest/negocio/promocion', 'gift', 'Promoción', promoOn(r) ? '<b style="color:var(--green)">Activa:</b> ' + esc(promoTxt(r)) : 'Ninguna. Atrae clientes nuevos con un descuento')) +
+      '</div>' +
+      (esStaff() ? '' : '<div class="neg-h">Más</div><div class="card neg-list">' +
+        row('/rest/qr', 'qr', 'Mi código QR', 'Para tus mesas, tus bolsas y WhatsApp') +
+        row('/rest/equipo', 'users', 'Tu equipo', 'Empleados con su propia clave') +
+        row('/rest/resenas', 'star', 'Reseñas', 'Lo que dicen tus clientes') + '</div>') +
+      '</div>' + tabs('rest', 'negocio');
+  }
+  function scrRestMenu(part, sub) {
     var r = R(S.restId);
     var f = ui.rm && ui.rm.id === r.id ? ui.rm : (ui.rm = { id: r.id, kind: r.kind || 'restaurante', name: r.name, sub: r.sub, address: r.address, phone: r.phone, nequi: r.nequi, fee: r.fee, min: r.min, eta: r.eta, etaA: etaParts(r.eta)[0], etaB: etaParts(r.eta)[1], img: r.img, logo: r.logo || '', cats: r.cats.slice(), lat: r.lat, lng: r.lng, radius: r.radius || 3, abre: abreDe(r), cierra: cierraDe(r), hor: horOn() ? horDe(r) : undefined });
     var shop = isShop(f), k = kindOf(f), word = shop ? 'tienda' : 'restaurante';
     var dirty = rmDirty(r, f), made = madeRest(r);
-    var h = '<div class="screen has-tabs has-cta">' + restHeader(r) +
-      (made ? '' : '<div class="note green mt16 row" style="gap:10px;align-items:flex-start">' + ic('store', 18) + '<span>Llena los datos de tu ' + word + (shop ? '' : ', agrega tu menú') + ' y al final toca <b>Crear mi negocio</b>. Puedes guardar en cualquier momento con el botón verde de abajo.</span></div>') +
-      rmNav(shop) +
-      // cover photo, as customers see it
-      '<div class="cover mt16" id="rmFotos">' + cover(f, '', 'position:absolute;inset:0;width:100%;height:100%', 900) + '<div class="cover-fade"></div>' +
+    var cIntro = (made ? '' : '<div class="note green mt16 row" style="gap:10px;align-items:flex-start">' + ic('store', 18) + '<span>Llena los datos de tu ' + word + (shop ? '' : ', agrega tu menú') + ' y al final toca <b>Crear mi negocio</b>. Puedes guardar en cualquier momento con el botón verde de abajo.</span></div>') +
+      rmNav(shop) + '';
+    var cFotos = '<div class="cover mt16" id="rmFotos">' + cover(f, '', 'position:absolute;inset:0;width:100%;height:100%', 900) + '<div class="cover-fade"></div>' +
       '<div class="cover-txt"><div class="xs" style="opacity:.85">Así te ven los clientes</div><div class="t-h2" style="color:#fff">' + esc(f.name || r.name) + '</div></div></div>' +
       '<div class="label mt12">Foto de portada' + (shop ? ' <span class="muted" style="font-weight:500">(opcional: tu local o tus productos)</span>' : '') + '</div>' + photoPick(f.img, 'rmImg', 'rest', true) + (f.img ? '<button class="btn btn-ghost btn-sm mt8" data-a="rmImg" data-v="">' + ic('x', 14) + (PHOTOS.some(function (p) { return p[1] === f.img; }) ? 'Quitar la foto de ejemplo' : 'Quitar portada') + '</button>' : '') + '<div class="xs muted mt4">La foto grande arriba de tu página. Sube una foto real de tu comida o de tu local. Sin foto mostramos tu logo o un dibujo de tu tipo de negocio.</div>' +
       '<div class="logo-up mt16"><label class="logo-circle">' + (f.logo ? photo(f.logo, '', 'width:100%;height:100%', 200) : ic(ui.upBusy === 'logo' ? 'refresh' : 'camera', 22)) + '<input type="file" accept="image/*" data-file="logoImg"></label>' +
         '<div class="grow"><div class="b">Logo</div><div class="xs muted">Sale redondo al lado de tu nombre. Cuadrado, con fondo claro.</div>' +
         '<div class="row mt8" style="gap:8px"><label class="btn btn-soft btn-sm" style="position:relative;overflow:hidden">' + ic('camera', 15) + (f.logo ? ' Cambiar logo' : ' Subir logo') + '<input type="file" accept="image/*" data-file="logoImg" style="position:absolute;inset:0;opacity:0"></label>' +
-        (f.logo ? '<button class="btn btn-ghost btn-sm" data-a="rmLogoDel">Quitar</button>' : '') + '</div></div></div>' +
-      // details first: name, address + map
-      '<h2 class="t-h2 mt24" id="rmDatos">Datos ' + (shop ? 'de la tienda' : 'del restaurante') + '</h2><div class="card mt12">' +
+        (f.logo ? '<button class="btn btn-ghost btn-sm" data-a="rmLogoDel">Quitar</button>' : '') + '</div></div></div>' + '';
+    var cDatos = '<h2 class="t-h2 mt24" id="rmDatos">Datos ' + (shop ? 'de la tienda' : 'del restaurante') + '</h2><div class="card mt12">' +
       '<div class="label">Tipo de negocio</div><div class="chips" style="margin-bottom:14px">' + pickKinds(k.id).map(function (x) { return '<button class="chip sm' + (x.id === k.id ? ' on' : '') + '" data-a="rmSet" data-k="kind" data-v="' + x.id + '">' + ic(x.icon, 14) + x.t + '</button>'; }).join('') + '</div>' +
       '<div class="field"><label class="label" for="rm1">Nombre</label><input class="input" id="rm1" data-m="ui.rm.name" data-dirty="1" value="' + esc(f.name) + '"></div>' +
       '<div class="field"><label class="label" for="rm2">Qué vendes (corto)</label><input class="input" id="rm2" data-m="ui.rm.sub" data-dirty="1" value="' + esc(f.sub) + '" placeholder="' + esc(k.sub) + '"></div>' +
@@ -3621,10 +3642,9 @@
           '<div class="xs muted mt8">Estilo de tu cocina (opcional):</div>'; })() + '<div class="chips mt4">' + Object.keys(CAT_STYLE).filter(function (c) { return autoCats(r.dishes).indexOf(c) < 0; }).map(function (c) { return '<button class="chip sm' + (f.cats.indexOf(c) >= 0 ? ' on' : '') + '" data-a="rmCat" data-v="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') +
         ownCats(f).map(function (c) { return '<button class="chip sm on" data-a="rmCat" data-v="' + esc(c) + '" aria-label="Quitar ' + esc(c) + '">' + esc(c) + ' ' + ic('x', 12) + '</button>'; }).join('') + '</div>' +
         (ownCats(f).length < 3 ? '<div class="row mt8" style="gap:8px"><input class="input grow" id="rmCatNew" data-m="ui.rm.catNew" data-enter="rmCatAdd" maxlength="20" value="' + esc(f.catNew || '') + '" placeholder="Otra, ej.: Mariscos"><button class="btn btn-ghost btn-sm" data-a="rmCatAdd">Agregar</button></div>' : '')) +
-      '</div>' +
-      (shop ? '<h2 class="t-h2 mt24">Cómo te piden</h2><div class="card mt12"><div class="row top" style="gap:12px"><span class="pi">' + ic('list', 18) + '</span><div class="grow small">Tus clientes <b>escriben su lista</b> o te mandan <b>una foto</b>' + (k.id === 'drogueria' ? ' (por ejemplo de la fórmula)' : '') + '. Tú pones el precio al aceptar y el cliente lo ve en su app. No necesitas subir productos.</div></div></div>' : '') +
-      // dishes, grouped by category
-      (shop ? '' : '<div class="row between mt24" id="rmMenu"><h2 class="t-h2">Tu menú</h2><span class="small muted">' + r.dishes.length + ' platos</span></div>' + dishMeter(r) + (made && r.dishes.length >= 8 ? '' : menuFotoCard(r)) +
+      '</div>' + '';
+    var cComo = (shop ? '<h2 class="t-h2 mt24">Cómo te piden</h2><div class="card mt12"><div class="row top" style="gap:12px"><span class="pi">' + ic('list', 18) + '</span><div class="grow small">Tus clientes <b>escriben su lista</b> o te mandan <b>una foto</b>' + (k.id === 'drogueria' ? ' (por ejemplo de la fórmula)' : '') + '. Tú pones el precio al aceptar y el cliente lo ve en su app. No necesitas subir productos.</div></div></div>' : '') + '';
+    var cMenu = (shop ? '' : '<div class="row between mt24" id="rmMenu"><h2 class="t-h2">Tu menú</h2><span class="small muted">' + r.dishes.length + ' platos</span></div>' + dishMeter(r) + (made && r.dishes.length >= 8 ? '' : menuFotoCard(r)) +
       (r.dishes.length ? allSecs(r.dishes).map(function (sx) {
         var list = r.dishes.filter(function (d) { return secOf(d) === sx; }); if (!list.length) return '';
         return '<div class="menu-sec-h">' + esc(secTxt(sx)) + ' <span class="muted">' + list.length + '</span></div><div class="card" style="padding:4px 14px">' + list.map(function (d) {
@@ -3633,29 +3653,36 @@
             '<button class="icon-btn" style="width:40px;height:40px;box-shadow:none;background:var(--track)" data-a="dishDel" data-v="' + esc(d.id) + '" aria-label="Quitar">' + ic('x', 18) + '</button></div>';
         }).join('') + '</div>';
       }).join('') : '<div class="card mt12"><div class="empty" style="padding:22px 8px"><div class="ic">' + ic('fire', 24) + '</div>Aún no hay platos. Agrega el primero: con foto y precio se vende más.</div></div>') +
-      '<button class="dashed-btn mt12" data-a="dishForm">' + ic('plus', 18) + ' Agregar un plato</button>') +
-      // delivery: typed by hand, with quick picks
-      '<h2 class="t-h2 mt24" id="rmDom">Domicilios</h2><div class="card mt12">' +
+      '<button class="dashed-btn mt12" data-a="dishForm">' + ic('plus', 18) + ' Agregar un plato</button>') + '';
+    var cDom = '<h2 class="t-h2 mt24" id="rmDom">Domicilios</h2><div class="card mt12">' +
       numField('rmR', 'radius', '¿Hasta dónde entregas?', f.radius, 'km', '', [2, 3, 5, 8], function (v) { return v + ' km'; }, 'Desde tu ' + word + ' en línea recta. Más lejos no te pueden pedir.') +
       numField('rmF', 'fee', 'Precio del domicilio', f.fee, '', '$', [0, 2000, 3000, 4000, 5000], function (v) { return v ? fmt(v) : 'Gratis'; }, '0 = domicilio gratis.') +
       (shop ? '' : numField('rmM', 'min', 'Pedido mínimo', f.min, '', '$', [0, 10000, 15000, 20000], function (v) { return v ? fmt(v) : 'Sin mínimo'; }, '0 = sin mínimo.')) +
       '<div class="field" style="margin-bottom:0"><div class="label">Tiempo de entrega</div><div class="row" style="gap:8px;align-items:center">' +
       '<div class="input-ic num-in grow"><span class="pre">de</span><input class="input" id="rmEa" data-m="ui.rm.etaA" data-dirty="1" inputmode="numeric" value="' + esc(f.etaA) + '" aria-label="Mínimo de minutos"></div>' +
       '<div class="input-ic num-in grow"><span class="pre">a</span><input class="input" id="rmEb" data-m="ui.rm.etaB" data-dirty="1" inputmode="numeric" value="' + esc(f.etaB) + '" aria-label="Máximo de minutos"><span class="unit">min</span></div></div>' +
-      '<div class="chips mt8">' + [[20, 30], [30, 40], [40, 60]].map(function (v) { return '<button class="chip sm' + (+f.etaA === v[0] && +f.etaB === v[1] ? ' on' : '') + '" data-a="rmEta" data-v="' + v[0] + '-' + v[1] + '">' + v[0] + '–' + v[1] + ' min</button>'; }).join('') + '</div></div></div>' +
-      (r.gemOk || !ONLINE ? zonasCard(r, word) + (shop ? '' : promoCard(r)) : '') +
-      // opening hours: per weekday (012) or one range for every day (009)
-      (horOn() ? horEditor(f) : progOn() ? '<h2 class="t-h2 mt24" id="rmHor">Horarios</h2><div class="card mt12"><div class="row" style="gap:10px">' +
+      '<div class="chips mt8">' + [[20, 30], [30, 40], [40, 60]].map(function (v) { return '<button class="chip sm' + (+f.etaA === v[0] && +f.etaB === v[1] ? ' on' : '') + '" data-a="rmEta" data-v="' + v[0] + '-' + v[1] + '">' + v[0] + '–' + v[1] + ' min</button>'; }).join('') + '</div></div></div>' + '';
+    var cZonas = r.gemOk || !ONLINE ? zonasCard(r, word) : '';
+    var cPromo = (r.gemOk || !ONLINE) && !shop ? promoCard(r) : '';
+    var cHor = (horOn() ? horEditor(f) : progOn() ? '<h2 class="t-h2 mt24" id="rmHor">Horarios</h2><div class="card mt12"><div class="row" style="gap:10px">' +
       '<div class="grow"><label class="label" for="rmAb">Abre</label>' + hourSelect('rmAb', 'ui.rm.abre', f.abre, 5 * 60, 14 * 60) + '</div>' +
       '<div class="grow"><label class="label" for="rmCi">Cierra</label>' + hourSelect('rmCi', 'ui.rm.cierra', f.cierra, 12 * 60, 23 * 60 + 30) + '</div></div>' +
-      '<div class="xs muted mt8">Los clientes pueden <b>programar pedidos</b> para hoy o mañana dentro de este horario, también cuando estás cerrado. Tú los aceptas igual que los demás.</div></div>' : '') +
-      (r.gemOk || !ONLINE ? cerradoCard(r) : '') +
-      // finish: create the business (first time) or just save
-      (made ? '' : '<div class="card mt24 crear-card"><div class="t-h3">¿Listo?</div><div class="small muted mt4">Guardamos todo y abrimos tu ' + word + ' en Pido y Ido. Desde ahí ya te llegan pedidos.</div>' +
-        '<button class="btn btn-primary btn-xl btn-block mt12" data-a="crearNegocio"' + (ui.busy ? ' disabled' : '') + '>' + ic('store', 20) + ' Crear mi negocio</button></div>') +
-      '</div>' +
-      '<div class="cta-wrap above-tabs save-bar show" id="saveBar">' + saveBtn(dirty) + '</div>' + tabs('rest', 'menu');
-    return h;
+      '<div class="xs muted mt8">Los clientes pueden <b>programar pedidos</b> para hoy o mañana dentro de este horario, también cuando estás cerrado. Tú los aceptas igual que los demás.</div></div>' : '') + '';
+    var cCer = (r.gemOk || !ONLINE ? cerradoCard(r) : '') + '';
+    var cFin = (made ? '' : '<div class="card mt24 crear-card"><div class="t-h3">¿Listo?</div><div class="small muted mt4">Guardamos todo y abrimos tu ' + word + ' en Pido y Ido. Desde ahí ya te llegan pedidos.</div>' +
+        '<button class="btn btn-primary btn-xl btn-block mt12" data-a="crearNegocio"' + (ui.busy ? ' disabled' : '') + '>' + ic('store', 20) + ' Crear mi negocio</button></div>') + '';
+    var bar = '<div class="cta-wrap above-tabs save-bar show" id="saveBar">' + saveBtn(dirty) + '</div>';
+    // Negocio ya creado: «Menú» = solo los platos; lo demás vive en «Mi negocio», una página por tema.
+    if (made && part === 'menu' && !shop) return '<div class="screen has-tabs">' + restHeader(r) + cMenu + '</div>' + tabs('rest', 'menu');
+    if (made && part) {
+      if (!sub) return scrNegocioHub(r, f, shop);
+      var P = { fotos: ['Fotos y logo', cFotos, 1], datos: [shop ? 'Datos de la tienda' : 'Datos del restaurante', cDatos + (shop ? cComo : ''), 1], domicilios: ['Domicilios', cDom + cZonas, 1],
+        promocion: ['Promoción', cPromo, 0], horario: ['Horarios y días cerrados', cHor + cCer, 1] }[sub];
+      if (!P) return scrNegocioHub(r, f, shop);
+      return '<div class="screen has-tabs' + (P[2] ? ' has-cta' : '') + ' neg-sub">' + topbar(P[0], '/rest/negocio', esc(r.name)) + P[1].replace(/^<h2 class="t-h2 mt24"[^>]*>[^<]*<\/h2>/, '') + '</div>' +
+        (P[2] ? bar : '') + tabs('rest', 'negocio');
+    }
+    return '<div class="screen has-tabs has-cta">' + restHeader(r) + cIntro + cFotos + cDatos + cComo + cMenu + cDom + cZonas + cPromo + cHor + cCer + cFin + '</div>' + bar + tabs('rest', 'menu');
   }
   // Enlace del domiciliario: #/entrega/<id>-<clave>. Paso 1 "Ya lo recogí", paso 2 "Entregado" con el código del cliente.
   function scrEntrega(ref) {
@@ -3812,8 +3839,8 @@
         if (ONLINE && !ui.synced && !S.restId) return scrLoading('Panel del restaurante');
         if (ONLINE && !CLOUD.restUid() && ui.synced) return scrRestLogin();
         if (ONLINE && !S.restId) return scrRestRegistro();
-        if (esStaff() && ['menu', 'facturacion', 'mes', 'equipo', 'qr'].indexOf(p[1]) >= 0) return scrRest(rt.query);
-        if (p[1] === 'menu') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } return scrRestMenu(); }
+        if (esStaff() && ['menu', 'negocio', 'facturacion', 'mes', 'equipo', 'qr'].indexOf(p[1]) >= 0) return scrRest(rt.query);
+        if (p[1] === 'menu' || p[1] === 'negocio') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } if (p[1] === 'menu' && isShop(R(S.restId)) && madeRest(R(S.restId))) { try { history.replaceState(null, '', '#/rest/negocio'); } catch (e) {} return scrRestMenu('negocio'); } return scrRestMenu(p[1], p[2]); }
         if (p[1] === 'resenas') return scrRestResenas();
         if (p[1] === 'cifras') return scrRestCifras(rt.query);
         if (p[1] === 'equipo') return scrRestEquipo();
@@ -3843,10 +3870,8 @@
     var active = document.activeElement && document.activeElement.id;
     document.getElementById('app').innerHTML = view(rt);
     document.getElementById('app').classList.toggle('alert-on', !!document.getElementById('newAlert'));
-    if (rt.parts[0] === 'rest' && rt.parts[1] === 'menu' && ui.rm && !ui.busy && R(S.restId) && rmDirty(R(S.restId), ui.rm)) autoSave();
+    if (rt.parts[0] === 'rest' && (rt.parts[1] === 'menu' || rt.parts[1] === 'negocio') && ui.rm && !ui.busy && R(S.restId) && rmDirty(R(S.restId), ui.rm)) autoSave();
     if (same) window.scrollTo(0, y); else { window.scrollTo(0, 0); sheet(null); }
-    // Tab «Menú» abre en los platos (no en la portada) cuando el negocio ya está creado.
-    if (!same && rt.parts[0] === 'rest' && rt.parts[1] === 'menu' && document.getElementById('rmMenu') && madeRest(R(S.restId))) rmJumpTo('rmMenu');
     ui.lastRoute = key;
     if (ONLINE) keepAwake(rt.parts[0] === 'rest' && !!S.restId);
     if (!same && rt.parts[0] === 'r' && rt.query.cat && catRe(rt.query.cat)) jumpToCat(R(rt.parts[1]), rt.query.cat);
@@ -5083,7 +5108,7 @@
       var r = R(S.restId);
       var row = function (href, a, icon, t, s2, red) { return (href ? '<a class="acct-row" href="' + href + '">' : '<button class="acct-row" data-a="' + a + '">') + '<span class="pi"' + (red ? ' style="background:#FDECEA;color:#A1291B"' : '') + '>' + ic(icon, 18) + '</span><span class="grow"><span class="b" style="display:block' + (red ? ';color:#A1291B' : '') + '">' + t + '</span>' + (s2 ? '<span class="xs muted">' + s2 + '</span>' : '') + '</span>' + (href ? '</a>' : '</button>'); };
       sheet('<div class="row" style="gap:12px">' + cover(r, 'thumb s44') + '<div class="grow"><div class="t-h2">' + esc(r.name) + '</div><div class="small muted">' + (ONLINE ? 'Entraste con el WhatsApp ' + phoneFmt(r.phone) : 'Demo') + '</div></div></div><div class="mt16">' +
-        (esStaff() ? '' : ONLINE ? row('#/rest/menu', '', 'store', isShop(r) ? 'Editar mi tienda' : 'Editar menú y datos', 'Nombre, dirección, domicilios, horario') : row('', 'pickRestList', 'swap', 'Ver otro negocio de la demo', '')) +
+        (esStaff() ? '' : ONLINE ? row(madeRest(r) ? '#/rest/negocio' : '#/rest/menu', '', 'store', isShop(r) ? 'Mi tienda' : 'Mi negocio', 'Fotos, datos, domicilios, horario, promoción') : row('', 'pickRestList', 'swap', 'Ver otro negocio de la demo', '')) +
         (esStaff() ? '' : row('#/rest/qr', '', 'qr', 'Mi código QR', 'Para sus mesas, sus bolsas y WhatsApp') +
         row('#/rest/equipo', '', 'users', 'Tu equipo', 'Empleados con su propia clave') +
         row('#/rest/facturacion', '', 'wallet', 'Facturación', 'Tus facturas y cómo pagarlas')) +

@@ -899,3 +899,14 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .hoja .bar{position:absolute;left:0;right:0;bottom:0;height:2.5mm;background:var(--orange)}
 @media (max-width:600px){.hoja{--hz:.68;margin-top:12px}}
 @media print{@page{size:A5;margin:0}body{background:#fff}#app{box-shadow:none;max-width:none}.no-print,.tabbar,#toast{display:none!important}.hoja-wrap{background:#fff;padding:0;min-height:0}.hoja{margin:0;box-shadow:none;zoom:1;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+/* Mi negocio: resumen por tema (2026-12-10) */
+.neg-hero{display:block;position:relative;height:132px;border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+.neg-h{font:700 13px/1 Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:24px 4px 10px}
+.neg-list{padding:2px 14px}
+.neg-row{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--divider);color:inherit}
+.neg-row:last-child{border-bottom:0}
+.neg-row > svg{color:var(--muted);flex:none}
+.pi.warn{background:#FDEFE6;color:var(--cta)}
+.neg-sub .topbar{margin-bottom:4px}
+.list-row .row.mt4{flex-wrap:wrap;row-gap:6px}
+.list-row .sec-pill{white-space:nowrap}
