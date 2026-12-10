@@ -365,6 +365,15 @@
   async function voteBiz(slug) { await ensureCust(); return check(await cust.rpc('vote_pronto', { p_slug: slug })); }
   async function suggestBiz(x) { await ensureCust(); return check(await cust.rpc('suggest_biz', { p_slug: x.slug, p_name: x.name, p_kind: x.kind, p_town: x.town, p_note: x.note || '' })); }
   async function bizExtra() { await ensureCust(); return check(await cust.rpc('pronto_extra')) || []; }
+  // 030-pidelo-alcalde.sql
+  async function logInvite(slug, town, via) { await ensureCust(); return check(await cust.rpc('log_invite', { p_slug: slug, p_town: town || '', p_via: via })); }
+  async function setVecino(nombre, oculto) { await ensureCust(); return check(await cust.rpc('set_vecino', { p_nombre: nombre || '', p_oculto: !!oculto })); }
+  async function prontoLink(slug) { if (!restUid) return; return check(await rest.rpc('rest_pronto_link', { p_slug: slug })); }
+  async function prontoMeta() { await ensureCust(); return check(await cust.rpc('pronto_meta')); }
+  async function alcaldeRanking(town, mes) { await ensureCust(); return check(await cust.rpc('alcalde_ranking', { p_town: town, p_mes: mes || null })) || []; }
+  async function adminPronto(key) { await ensureCust(); return check(await cust.rpc('admin_pronto', { p_key: key })); }
+  async function adminProntoSet(key, slug, inv, restId, sug) { await ensureCust(); return check(await cust.rpc('admin_pronto_set', { p_key: key, p_slug: slug, p_invitado: inv, p_rest: restId, p_sug: sug })); }
+  async function adminSetReto(key, at, meta, premio) { await ensureCust(); return check(await cust.rpc('admin_set_reto', { p_key: key, p_invite_at: at, p_meta: meta, p_premio: premio })); }
   async function bizCounts() { await ensureCust(); return check(await cust.rpc('pronto_counts')) || []; }
   // Resumen del mes del negocio (supabase/010-resumen-mes.sql). ym = 'AAAA-MM'.
   // Facturación (020-facturacion.sql): pagos que el negocio avisó, y «Ya pagué».
@@ -396,7 +405,7 @@
     deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
     restLogin: restLogin, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone,
     addMyRider: addMyRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
-    saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, suggestBiz: suggestBiz, bizExtra: bizExtra,
+    saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
     newRecoveryCode: newRecoveryCode, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
