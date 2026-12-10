@@ -4,6 +4,10 @@
   var BASE = ((document.currentScript && document.currentScript.src) || '').replace(/app\.js[^/]*$/, '');
   var CLOUD = window.PYI_CLOUD || null;
   var ONLINE = !!CLOUD;
+  // Dentro de la app de iPhone/Android (native.js). Los enlaces que se comparten siempre van a pidoyido.co.
+  var NATIVE = window.PYI_NATIVE || null;
+  var WEB = NATIVE ? 'https://pidoyido.co/' : '';
+  function webBase() { return WEB || location.href.split('#')[0].split('?')[0]; }
 
   // ---------- Helpers ----------
   var PX = function (id, w) { return 'https://images.pexels.com/photos/' + id + '/pexels-photo-' + id + '.jpeg?auto=compress&cs=tinysrgb&w=' + (w || 500); };
@@ -1061,8 +1065,8 @@
   }
   function personas(n) { return n === 1 ? '1 persona' : n + ' personas'; }
   function prontoById(id) { var a = allPronto(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
-  function joinLink(p) { return BASE + 'live/#/rest/registro' + (p && p.id ? '?n=' + encodeURIComponent(p.id) : ''); }
-  function pageLink(p) { return BASE + 'live/#/negocio/' + p.id; }
+  function joinLink(p) { return (WEB || BASE) + 'live/#/rest/registro' + (p && p.id ? '?n=' + encodeURIComponent(p.id) : ''); }
+  function pageLink(p) { return (WEB || BASE) + 'live/#/negocio/' + p.id; }
   function inviteText(p) {
     var n = voteN(p) + (myV[p.id] ? 0 : 1);
     return '¡Hola! Me gustaría pedirles a domicilio por Pido y Ido, la app de domicilios de ' + p.town + '.' +
@@ -1162,7 +1166,7 @@
     S.vecino = { nombre: String(nombre || '').trim().slice(0, 30), oculto: !!oculto, set: !quiet || (S.vecino && S.vecino.set) }; save();
     if (ONLINE) CLOUD.setVecino(S.vecino.nombre, S.vecino.oculto).catch(function () {});
   }
-  function shareLink(p) { return BASE + 'live/?negocio=' + encodeURIComponent(p.id); }
+  function shareLink(p) { return (WEB || BASE) + 'live/?negocio=' + encodeURIComponent(p.id); }
   function friendsText(p) {
     var n = voteN(p);
     return '¿Te gusta ' + p.name + '? Todavía no está en Pido y Ido.' + (n > 1 ? ' Ya somos ' + n + ' vecinos pidiéndolo.' : '') + ' Entra y pídelo tú también, así se une más rápido: ' + shareLink(p);
@@ -1221,7 +1225,7 @@
       g.fillStyle = '#fff'; rr(138, 1620, 110, 110, 28); g.fill();
       g.strokeStyle = '#1F4D3A'; g.lineWidth = 12; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(172, 1705); g.lineTo(172, 1645); g.lineTo(195, 1645); g.arc(195, 1664, 19, -Math.PI / 2, Math.PI / 2); g.lineTo(172, 1683); g.stroke();
       g.fillStyle = '#FF6B2C'; g.beginPath(); g.arc(214, 1700, 9, 0, 7); g.fill();
-      g.fillStyle = '#fff'; g.font = '700 44px Poppins, sans-serif'; g.fillText(BASE.replace(/^https?:\/\//, '').replace(/\/$/, '') || 'pidoyido.co', 280, 1668);
+      g.fillStyle = '#fff'; g.font = '700 44px Poppins, sans-serif'; g.fillText((WEB || BASE).replace(/^https?:\/\//, '').replace(/\/$/, '') || 'pidoyido.co', 280, 1668);
       g.fillStyle = '#CFE6DA'; g.font = '400 34px Inter, sans-serif'; g.fillText('Búscalo en la app y pídelo tú también', 280, 1720);
       c.toBlob(function (b) { cb(b); }, 'image/png');
     }
@@ -1775,7 +1779,7 @@
   }
   function installCard() {
     var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    if (standalone) return '';
+    if (standalone || NATIVE) return '';
     var env = installEnv(), body;
     var installed = false; try { installed = localStorage.getItem('pyi-installed') === '1'; } catch (e) {}
     if (ui.installEvt) body = '<div class="small muted mt4">Queda en tu pantalla de inicio, como cualquier app.</div><button class="btn btn-green btn-sm mt8" data-a="install">Instalar Pido y Ido</button>';
@@ -2059,9 +2063,9 @@
       h += sec('Quién trata tus datos', 'Responsable: ' + quien + '. Contacto para todo lo relacionado con tus datos: ' + contacto + '. Esta política cumple la Ley 1581 de 2012 y el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015).') +
         sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones, reseñas y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código de WhatsApp vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, número de Nequi y sus domiciliarios (nombre y celular).<br><b>Domiciliarios en la bolsa:</b> lo que tú publicas (nombre, celular, barrio, vehículo, horario y, si quieres, foto de tu licencia y del SOAT).') +
         sec('Para qué los usamos', 'Solo para: (1) que el negocio reciba, prepare y entregue tu pedido; (2) mostrarte el estado del pedido y tu historial; (3) el premio de cliente fiel, cuando esté activo; (4) atender reclamos; (5) calcular la comisión de los negocios, si la hay; (6) evitar fraudes y pedidos falsos: Pido y Ido revisa el historial de pedidos de cada número (entregados, cancelados, sin pagar y reclamos) y puede bloquear un número que abusa; (7) mandarte por WhatsApp el código para confirmar tu número; (8) mandarte avisos del estado de tu pedido. No vendemos tus datos ni te enviamos publicidad sin tu permiso.') +
-        sec('Quién más los ve', 'El negocio al que le pides ve tu nombre, celular, dirección y pedido. Para cuidarse de pedidos falsos, el negocio también ve si tu número tiene pedidos sin pagar o sin recibir en Pido y Ido (solo cuántos, no en qué negocio). El domiciliario que el negocio elige ve tu nombre, dirección y el valor a cobrar. Tu reseña sale en la app con tu primer nombre. Los negocios que buscan domiciliarios ven el perfil de la bolsa. Cada negocio responde por usar los datos que recibe solo para tu pedido.<br>Los datos se guardan con proveedores de tecnología (Supabase, servidores en la Unión Europea; Meta/WhatsApp, que recibe tu número para mandarte el código; y GitHub para la página), que solo los guardan por encargo nuestro. Al aceptar, autorizas esa transmisión internacional.') +
+        sec('Quién más los ve', 'El negocio al que le pides ve tu nombre, celular, dirección y pedido. Para cuidarse de pedidos falsos, el negocio también ve si tu número tiene pedidos sin pagar o sin recibir en Pido y Ido (solo cuántos, no en qué negocio). El domiciliario que el negocio elige ve tu nombre, dirección y el valor a cobrar. Tu reseña sale en la app con tu primer nombre. Los negocios que buscan domiciliarios ven el perfil de la bolsa. Cada negocio responde por usar los datos que recibe solo para tu pedido.<br>Los datos se guardan con proveedores de tecnología (Supabase, servidores en la Unión Europea; Meta/WhatsApp, que recibe tu número para mandarte el código; Google Firebase, que entrega los avisos de la app de iPhone y Android; y GitHub para la página), que solo los guardan por encargo nuestro. Al aceptar, autorizas esa transmisión internacional.') +
         sec('En tu celular', 'La app guarda en tu celular tu carrito, tu sesión y tus preferencias, para que no tengas que escribirlas otra vez. No usamos cookies de publicidad ni de rastreo. Si nos das permiso de <b>ubicación</b>, la usamos solo para marcar tu dirección en el mapa. Si activas los <b>avisos</b>, guardamos un código de tu celular para mandarte avisos de tus pedidos; los apagas cuando quieras en la configuración del celular.') +
-        sec('Tus derechos', 'Puedes conocer, actualizar, corregir y pedir que borremos tus datos o tu cuenta, saber cómo los usamos, revocar tu autorización y quejarte ante la Superintendencia de Industria y Comercio (SIC). Escríbenos por ' + contacto + '. Respondemos consultas en máximo 10 días hábiles y reclamos en máximo 15 días hábiles. Si pides borrar tu cuenta, la borramos en ese plazo, salvo lo que la ley nos obliga a guardar (por ejemplo, registros contables).') +
+        sec('Tus derechos', 'Puedes eliminar tu cuenta tú mismo en <b>Perfil &gt; Eliminar mi cuenta</b> (negocios: menú de la cuenta &gt; Eliminar mi cuenta). También puedes conocer, actualizar, corregir y pedir que borremos tus datos o tu cuenta, saber cómo los usamos, revocar tu autorización y quejarte ante la Superintendencia de Industria y Comercio (SIC). Escríbenos por ' + contacto + '. Respondemos consultas en máximo 10 días hábiles y reclamos en máximo 15 días hábiles. Si pides borrar tu cuenta, la borramos en ese plazo, salvo lo que la ley nos obliga a guardar (por ejemplo, registros contables).') +
         sec('Seguridad', 'Cuidamos tus datos con acceso con clave, conexión cifrada y permisos para que cada quien vea solo lo suyo. Si algo falla y afecta tus datos, te avisamos y le avisamos a la SIC como pide la ley.') +
         sec('Cuánto tiempo', 'Mientras uses la app y hasta 5 años después del último pedido, por obligaciones contables y para atender reclamos. Después los borramos. La app no está dirigida a menores de 18 años.') +
         vigente('10 de diciembre de 2026');
@@ -2089,7 +2093,7 @@
         sec('Comisión', 'Los primeros 3 meses Pido y Ido no cobra comisión. Después, si hace falta una comisión, la acordamos antes contigo: no se cobra nada sin ese acuerdo y te avisamos con al menos 30 días. La comisión nunca se cobra sobre el domicilio, se paga fuera de la app y lleva IVA cuando la ley lo pide; te mandamos la factura. Puedes ver tus cifras en la pestaña Facturación.') +
         sec('Datos de tus clientes', 'Recibes el nombre, el celular y la dirección de tus clientes solo para preparar y entregar sus pedidos y atender sus reclamos. No los uses para publicidad sin su permiso (Ley 1581 de 2012 y Ley 2300 de 2023), no los vendas ni se los pases a otros, y cuídalos. Tú respondes por el uso que les des.') +
         sec('Reseñas', 'Los clientes pueden calificar tus pedidos. Puedes contestar con respeto. No puedes borrar reseñas; si una es falsa u ofensiva, escríbenos y la revisamos.') +
-        sec('Salir o pausar', 'Puedes pausar tu negocio en la app, o pedirnos que lo borremos, cuando quieras. Pido y Ido puede ocultar un negocio con datos falsos, quejas repetidas, fraude o que no cumpla estos términos; salvo en casos graves, te avisamos antes y te escuchamos.') +
+        sec('Salir o pausar', 'Puedes pausar tu negocio en la app cuando quieras, o sacarlo de Pido y Ido tú mismo en el menú de la cuenta &gt; <b>Eliminar mi cuenta</b>. Pido y Ido puede ocultar un negocio con datos falsos, quejas repetidas, fraude o que no cumpla estos términos; salvo en casos graves, te avisamos antes y te escuchamos.') +
         sec('Responsabilidad', 'Hacemos todo lo posible para que la app funcione bien, pero no garantizamos un número de pedidos ni que nunca falle. Si un cliente o una autoridad le reclama a Pido y Ido por tus productos o tu servicio, tú respondes por ello.') +
         cierre + vigente('10 de diciembre de 2026');
     } else {
@@ -2757,6 +2761,7 @@
       '<a class="menu-row" href="#/"><span class="mi">' + ic('swap', 20) + '</span><span class="grow">Cambiar de rol</span>' + ic('right', 18) + '</a>' +
       '<a class="menu-row" href="#/legal/privacidad"><span class="mi">' + ic('lock', 20) + '</span><span class="grow">Tus datos y privacidad</span>' + ic('right', 18) + '</a>' +
       '<a class="menu-row" href="#/legal/terminos"><span class="mi">' + ic('receipt', 20) + '</span><span class="grow">Términos de uso</span>' + ic('right', 18) + '</a>' +
+      (ONLINE ? '<button class="menu-row" data-a="cuentaAsk"><span class="mi" style="background:#FDE8E6;color:#A1291B">' + ic('x', 20) + '</span><span class="grow">Eliminar mi cuenta</span>' + ic('right', 18) + '</button>' : '') +
       (ONLINE ? '' : '<button class="menu-row" data-a="resetAsk"><span class="mi" style="background:#FDE8E6;color:#A1291B">' + ic('refresh', 20) + '</span><span class="grow">Reiniciar datos de demo</span></button>') + '</div>' +
       installCard() + '<div class="xs muted center mt16">Pido y Ido · ' + (ONLINE ? 'Villanueva, Casanare' : 'prototipo de demostración') + '</div></div>' + tabs('cliente', 'perfil');
   }
@@ -2800,7 +2805,7 @@
       '<button class="btn btn-green btn-sm mt8" data-a="recoveryNew">Ver mi código</button></div></div>';
   }
   function notifCard() {
-    if (pushOk() && Notification.permission === 'granted' && S.pushOn !== S.restId) return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos con la app cerrada</div><div class="xs muted mt4">Te suena el celular con cada pedido nuevo, aunque Pido y Ido esté cerrado.' + (/iPhone|iPad/.test(navigator.userAgent) ? ' En iPhone funciona si agregaste Pido y Ido a tu pantalla de inicio.' : '') + '</div><button class="btn btn-green btn-sm mt8" data-a="pushOn">Activar</button></div></div>';
+    if (pushOk() && Notification.permission === 'granted' && S.pushOn !== S.restId) return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos con la app cerrada</div><div class="xs muted mt4">Te suena el celular con cada pedido nuevo, aunque Pido y Ido esté cerrado.' + (/iPhone|iPad/.test(navigator.userAgent) && !NATIVE ? ' En iPhone funciona si agregaste Pido y Ido a tu pantalla de inicio.' : '') + '</div><button class="btn btn-green btn-sm mt8" data-a="pushOn">Activar</button></div></div>';
     if (!ONLINE || !('Notification' in window) || Notification.permission !== 'default') return '';
     return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Activa los avisos de pedidos</div>' +
       '<div class="xs muted mt4">' + (pushOk() ? 'Te suena el celular con cada pedido nuevo, aunque Pido y Ido esté cerrado.' : 'Así te sale un aviso con sonido aunque estés en otra app. Deja Pido y Ido abierto en el celular o la tablet del negocio.') + '</div>' +
@@ -3204,7 +3209,7 @@
       (o.geo ? 'Mapa: ' + mapsLink(o.geo) + '\n' : '') +
       'Cliente: ' + o.customer.name + ' · ' + phoneFmt(o.customer.phone) + '\n' +
       cash + '\n' +
-      (ONLINE ? 'Tu enlace: toca *Acepto* (o *No puedo*), después *Ya lo recogí* al salir y *Entregado* con el código de 4 números del cliente: ' + location.href.split('#')[0] + '#/entrega/' + o.dbId + (o.riderKey ? '-' + o.riderKey : '')
+      (ONLINE ? 'Tu enlace: toca *Acepto* (o *No puedo*), después *Ya lo recogí* al salir y *Entregado* con el código de 4 números del cliente: ' + webBase() + '#/entrega/' + o.dbId + (o.riderKey ? '-' + o.riderKey : '')
         : 'Responde *RECOGIDO* al salir. Al entregar, pide el código de 4 números y responde: ENTREGADO + código');
   }
   function scrMisRiders() {
@@ -3304,7 +3309,7 @@
   function riderSavedSheet(rd) {
     var r = R(S.restId), name = r ? r.name : 'mi negocio';
     var txt = rd.board ? bolsaTxt(rd, r) : 'Hola ' + first(rd.name) + ', te guardé como domiciliario de ' + name + ' en Pido y Ido. Cuando tenga un pedido para ti te escribo por aquí, con un enlace para marcar Recogido y Entregado.' +
-      ' Si quieres que más negocios te encuentren, publica tu perfil gratis en la bolsa: ' + location.href.split('#')[0] + '#/dom/perfil';
+      ' Si quieres que más negocios te encuentren, publica tu perfil gratis en la bolsa: ' + webBase() + '#/dom/perfil';
     sheet('<div class="center"><span class="pi" style="margin:0 auto;width:52px;height:52px;border-radius:16px">' + ic('check', 26, { sw: 3 }) + '</span>' +
       '<div class="t-h2 mt12">' + esc(first(rd.name)) + ' está en tu lista</div><div class="small muted mt4">Avísale por WhatsApp para que sepa que ya trabaja contigo.' + (rd.board ? ' También lo ve en la app, en «Negocios que te guardaron».' : '') + '</div></div>' +
       '<div class="wa-preview mt16">' + esc(txt) + '</div>' +
@@ -3700,7 +3705,7 @@
 
   // ---------- Promoter ----------
   function promoLink(restId) {
-    var base = location.href.split('#')[0];
+    var base = webBase();
     return base + '#/r/' + restId + '?p=' + S.promo.slug;
   }
   function scrPromo() {
@@ -3895,7 +3900,7 @@
 
   // ---------- Mi código QR (restaurante) ----------
   // Cada negocio tiene su propio QR que abre directo su menú (#/r/<id>). src= dice de qué material vino el pedido.
-  function restLink(r, src) { return location.origin + location.pathname + '#/r/' + r.id + (src ? '?src=' + src : ''); }
+  function restLink(r, src) { return webBase() + '#/r/' + r.id + (src ? '?src=' + src : ''); }
   var RQ_KINDS = {
     mesa: { t: 'Habladero para las mesas', s: 'Tamaño A6 (10,5 × 14,8 cm). Para un portahabladores de acrílico.', icon: 'store' },
     pedido: { t: 'Tarjeta para cada pedido', s: '10,5 × 7,4 cm. Métala en la bolsa de cada domicilio que ya hace.', icon: 'receipt' },
@@ -3974,7 +3979,7 @@
         x.fillStyle = '#fff'; x.fillText('¿Le gustó?', 90, 290); x.fillStyle = O; x.fillText('La próxima,', 90, 382); x.fillStyle = '#fff'; x.fillText('pídalo aquí.', 90, 474);
         font('500', 34, 'i'); x.fillStyle = '#DCE8E1';
         wrap(r.name + ' a domicilio, desde su celular. Pague al recibir.', 600).slice(0, 3).forEach(function (l, i) { x.fillText(l, 90, 580 + i * 46); });
-        font('600', 38); x.fillStyle = O; x.fillText(location.host || 'pidoyido.co', 90, H - 80);
+        font('600', 38); x.fillStyle = O; x.fillText(NATIVE ? 'pidoyido.co' : (location.host || 'pidoyido.co'), 90, H - 80);
         x.fillStyle = '#fff'; rr(W - 90 - 430, 140, 430, 430, 30); x.fill();
         qr(restLink(r, 'pedido'), W - 90 - 430 + 25, 165, 380);
         x.textAlign = 'center'; font('600', 34); x.fillStyle = O; x.fillText('Escanee y pida', W - 90 - 215, 640);
@@ -4230,7 +4235,7 @@
     if (navigator.share) { navigator.share({ title: title, text: text, url: url }).catch(function () {}); return; }
     window.open(waLink('', text + (url ? ' ' + url : '')), '_blank', 'noopener');
   }
-  function appUrl(path) { return location.origin + location.pathname + (path ? '#' + path : ''); }
+  function appUrl(path) { return webBase() + (path ? '#' + path : ''); }
 
   // ---------- Reseñas ----------
   function reviewsOf(rid) {
@@ -4479,10 +4484,12 @@
 
   // ---------- Avisos push (pedido nuevo aunque la app esté cerrada) ----------
   function vapidKey() { return (window.PYI_CONFIG || {}).vapidPublic || S.vapid || ''; }
-  function pushOk() { return ONLINE && (window.PYI_CONFIG || {}).avisosPush !== false && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+  function pushOk() { if (NATIVE) return ONLINE && NATIVE.push; return ONLINE && (window.PYI_CONFIG || {}).avisosPush !== false && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
   function b64u(s) { var p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
   function pushSubscribe(quiet) {
     if (!pushOk() || Notification.permission !== 'granted' || !CLOUD.restUid()) return Promise.resolve(false);
+    if (NATIVE) return NATIVE.getToken().then(function (t) { if (!t) throw new Error('no_token'); return CLOUD.pushNative(t, NATIVE.platform, true); }).then(function () { S.pushOn = S.restId; save(); if (!quiet) toast('Listo: te avisamos aunque la app esté cerrada'); return true; },
+      function (e) { console.warn('push', e); if (!quiet) toast('No se pudieron activar los avisos en este celular'); return false; });
     return (vapidKey() ? Promise.resolve(vapidKey()) : CLOUD.pushKey().then(function (k) { if (!k) throw new Error('no_key'); S.vapid = k; save(); return k; })).then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
       return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(vapidKey()) }); });
     }).then(function (sub) { return CLOUD.pushSave(sub.toJSON()); }).then(function () { S.pushOn = S.restId; save(); if (!quiet) toast('Listo: te avisamos aunque la app esté cerrada'); return true; },
@@ -4758,7 +4765,7 @@
     legalOk: function () { S.legalOk = Date.now(); ui.legalErr = false; save(); render(); },
     regLegal: function () { ui.reg = ui.reg || {}; ui.reg.legal = !ui.reg.legal; if (ui.regErr) ui.regErr.legal = 0; render(); },
     notifOn: function () {
-      try { Notification.requestPermission().then(function (p) { render(); if (p === 'granted' && pushOk()) { pushSubscribe(false); return; } toast(p === 'granted' ? 'Listo: te avisamos cada pedido nuevo' : 'Sin avisos. Puedes activarlos en los ajustes del navegador.'); }); } catch (e) {}
+      try { Notification.requestPermission().then(function (p) { render(); if (p === 'granted' && pushOk()) { pushSubscribe(false); return; } toast(p === 'granted' ? 'Listo: te avisamos cada pedido nuevo' : NATIVE ? 'Sin avisos. Puedes activarlos en Ajustes > Pido y Ido > Notificaciones.' : 'Sin avisos. Puedes activarlos en los ajustes del navegador.'); }); } catch (e) {}
     },
     reviewInfo: function () {
       var sup = supportWa();
@@ -4976,7 +4983,7 @@
         if (o.mode === 'dom' && o.customer.address) addrSave(o.customer.address, (addrList().filter(function (a) { return a.address === o.customer.address; })[0] || {}).label || (addrList().some(function (a) { return a.label === 'Casa'; }) ? 'Otra' : 'Casa'), o.geo);
         S.orders.unshift(o); ui.again = null; S.co.codigo = '';
         S.cart = { restId: null, items: {}, mode: 'dom' }; S.co.note = ''; S.co.cash = 'exact'; S.co.bills = {}; S.co.later = false; S.co.when = null; S.co.day = 0; if (!ONLINE) S.co.geo = null;
-        save(); go('/pedido/' + o.id); celebrate(o, 'placed');
+        save(); go('/pedido/' + o.id); celebrate(o, 'placed'); custPush(true);
       };
       if (!ONLINE) return finish();
       if (ui.busy) return;
@@ -5023,6 +5030,27 @@
     addrDel: function (el) { var l = addrList(); l.splice(+el.dataset.v, 1); S.addrs = l; save(); sheet(addrSheet()); },
     addrLbl: function (el) { ui.addrLbl = el.dataset.v; var v = document.getElementById('addrS'), keep = v ? v.value : ''; sheet(addrSheet()); var n = document.getElementById('addrS'); if (n) n.value = keep; },
     saveProfile: function () { save(); render(); toast('Datos guardados'); },
+    // Eliminar mi cuenta (lo piden Apple y Google; también Ley 1581). 030-app-movil.sql
+    cuentaAsk: function () {
+      sheet('<div class="t-h2">¿Eliminar tu cuenta?</div><div class="muted mt8">Borramos tu nombre, celular, direcciones y el punto del mapa de tus pedidos, tus premios y tus avisos. Esto no se puede deshacer.</div>' +
+        '<div class="xs muted mt8">Los negocios guardan solo el valor de los pedidos ya entregados, para sus cuentas.</div>' +
+        '<button class="btn btn-primary btn-block mt16" style="background:#A1291B" data-a="cuentaDel">Sí, eliminar mi cuenta</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>');
+    },
+    cuentaAskRest: function () {
+      sheet('<div class="t-h2">¿Eliminar la cuenta de tu negocio?</div><div class="muted mt8">Tu negocio deja de salir en Pido y Ido de inmediato y ya no recibe pedidos. Borramos tus datos de contacto y Pido y Ido termina de borrar la cuenta en máximo 15 días hábiles.</div>' +
+        '<div class="xs muted mt8">Las facturas y pedidos se guardan el tiempo que exige la ley (ver Privacidad).</div>' +
+        '<button class="btn btn-primary btn-block mt16" style="background:#A1291B" data-a="cuentaDel" data-v="rest">Sí, eliminar mi negocio</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>');
+    },
+    cuentaDel: function (el) {
+      if (ui.busy) return; ui.busy = true;
+      var asRest = el && el.dataset && el.dataset.v === 'rest';
+      CLOUD.cuentaEliminar(asRest).then(function (r) {
+        ui.busy = false;
+        if (r === 'abiertos') { sheet(null); toast('Tienes un pedido en curso. Espera a que termine y vuelve a intentarlo.'); return; }
+        try { localStorage.removeItem(KEY); } catch (e) {}
+        sheet('<div class="t-h2">Listo</div><div class="muted mt8">' + (r === 'negocio' ? 'Tu negocio ya no sale en Pido y Ido. Terminamos de borrar la cuenta en máximo 15 días hábiles.' : 'Eliminamos tu cuenta y tus datos.') + '</div><button class="btn btn-primary btn-block mt16" onclick="location.hash=\'#/\';location.reload()">Cerrar</button>');
+      }, function () { ui.busy = false; toast('No se pudo eliminar. Revisa tu internet e inténtalo otra vez.'); });
+    },
     resetAsk: function () {
       sheet('<div class="t-h2">¿Reiniciar la demo?</div><div class="muted mt8">Se borran los pedidos, domiciliarios y cambios que hiciste en este celular, y vuelven los datos de ejemplo.</div><button class="btn btn-primary btn-block mt16" data-a="reset">Sí, reiniciar</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>');
     },
@@ -5048,7 +5076,7 @@
       e.userChoice.then(function (c) { if (c && c.outcome === 'accepted') { try { localStorage.setItem('pyi-installed', '1'); } catch (x) {} toast('¡Listo! Pido y Ido queda en tu pantalla de inicio.'); } safeRender(); }, function () { safeRender(); });
     },
     installOpen: function () { location.href = 'intent://' + location.host + location.pathname + location.search + location.hash + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end'; },
-    installCopy: function () { copyTxt(location.origin + location.pathname, 'Enlace copiado'); },
+    installCopy: function () { copyTxt(webBase(), 'Enlace copiado'); },
     // restaurant
     // Menú de la cuenta (botón arriba a la derecha): datos, cambiar de rol y cerrar sesión.
     restAcct: function () {
@@ -5062,7 +5090,8 @@
         row('#/rest/cifras', '', 'chart', 'Tus cifras', 'Lo más pedido, horas y clientes que vuelven') +
         row('#/rest/resenas', '', 'star', 'Reseñas', 'Lo que dicen tus clientes; respóndeles') +
         row('', 'restRole', 'users', 'Usar la app como cliente o domiciliario', 'Vuelve al inicio sin cerrar sesión') +
-        (ONLINE ? row('', 'restLogout', 'logout', 'Cerrar sesión', 'Para entrar otra vez necesitas tu WhatsApp y tu clave', true) : '') + '</div>');
+        (ONLINE ? row('', 'restLogout', 'logout', 'Cerrar sesión', 'Para entrar otra vez necesitas tu WhatsApp y tu clave', true) : '') +
+        (ONLINE && !esStaff() ? row('', 'cuentaAskRest', 'x', 'Eliminar mi cuenta', 'Tu negocio sale de Pido y Ido', true) : '') + '</div>');
     },
     factVer: function (el) {
       var r = R(S.restId), f = factOf(r, el.dataset.v, factPagos()); if (!f) return;
@@ -6026,6 +6055,20 @@
         x.restore(); });
       if (t - t0 < 3600) requestAnimationFrame(tick); else c.remove();
     })(t0);
+  }
+  // App de iPhone/Android: avisos al cliente cuando cambia su pedido (aceptado, en camino…).
+  function custPush(ask) {
+    if (!NATIVE || !NATIVE.push || !ONLINE) return;
+    var p = Notification.permission;
+    if (p === 'denied' || (p !== 'granted' && !ask)) return;
+    (p === 'granted' ? Promise.resolve(p) : Notification.requestPermission()).then(function (q) {
+      if (q !== 'granted') return;
+      return NATIVE.getToken().then(function (t) { if (t && S.custPushTok !== t) return CLOUD.pushNative(t, NATIVE.platform, false).then(function () { S.custPushTok = t; save(); }); });
+    }).catch(function () {});
+  }
+  if (NATIVE) {
+    setTimeout(function () { custPush(false); }, 2500);
+    window.addEventListener('pyi-push', function () { if (ONLINE) sync(); });
   }
   function celebrate(o, kind) {
     var r = R(o.restId), fifth = kind === 'placed' && o.discount > 0, cash = o.pay === 'ef';
