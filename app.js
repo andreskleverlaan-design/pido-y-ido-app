@@ -79,6 +79,13 @@
 
   // ---------- Icons (Lucide style) ----------
   var ICO = {
+    crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/><path d="M5 19h14"/>',
+    trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+    fb: '<path d="M15 3h-2.5A3.5 3.5 0 0 0 9 6.5V9H7v3h2v9h3v-9h2.5l.5-3h-3V6.8c0-.5.3-.8.8-.8H15z"/>',
+    ig: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/>',
+    wa: '<path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.3-1.8-1-1 .8a4 4 0 0 1-2.4-2.4l.8-1-1-1.8z"/>',
+    printer: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
@@ -1022,7 +1029,7 @@
   // the ones not (yet) in the app as a real business
   function sameBiz(a, b) { var n = normName(a), h = normName(b); return !!n && !!h && (h === n || (n.length > 4 && h.indexOf(n) >= 0) || (h.length > 4 && n.indexOf(h) >= 0)); }
   // the real business in the app that matches a "pronto" entry (once it joined)
-  function joinedAs(p) { for (var i = 0; i < RESTAURANTS.length; i++) if (townOf(RESTAURANTS[i]) === p.town && sameBiz(p.name, RESTAURANTS[i].name)) return RESTAURANTS[i]; return null; }
+  function joinedAs(p) { var lk = META.links[p.id] && R(META.links[p.id]); if (lk && lk.id) return lk; for (var i = 0; i < RESTAURANTS.length; i++) if (townOf(RESTAURANTS[i]) === p.town && sameBiz(p.name, RESTAURANTS[i].name)) return RESTAURANTS[i]; return null; }
   function pronto() { return allPronto().filter(function (p) { return !joinedAs(p); }); }
   function prontoHere() { var t = myTown(); return pronto().filter(function (p) { return p.town === t; }); }
   // ---------- "X personas lo piden" ----------
@@ -1034,6 +1041,7 @@
   function demoBase(p) { var h = 0; for (var i = 0; i < p.id.length; i++) h = (h * 31 + p.id.charCodeAt(i)) % 997; return 3 + h % 38; }
   function voteN(p) { return ONLINE ? (votes.n[p.id] || 0) : (p.extra ? 0 : demoBase(p)) + (myV[p.id] ? 1 : 0); }
   function loadVotes() {
+    loadMeta();
     if (!ONLINE || votes.busy || now() - votes.at < 60000) return;
     votes.busy = true; votes.at = now();
     CLOUD.bizExtra().then(function (rows) { EXTRA = rows.map(extraFrom); safeRender(); }, function () {});
@@ -1053,19 +1061,19 @@
   }
   function personas(n) { return n === 1 ? '1 persona' : n + ' personas'; }
   function prontoById(id) { var a = allPronto(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
-  function joinLink() { return BASE + 'live/#/rest/registro'; }
+  function joinLink(p) { return BASE + 'live/#/rest/registro' + (p && p.id ? '?n=' + encodeURIComponent(p.id) : ''); }
   function pageLink(p) { return BASE + 'live/#/negocio/' + p.id; }
   function inviteText(p) {
     var n = voteN(p) + (myV[p.id] ? 0 : 1);
     return '¡Hola! Me gustaría pedirles a domicilio por Pido y Ido, la app de domicilios de ' + p.town + '.' +
       (votes.ok && n > 1 ? ' Ya somos ' + n + ' personas que lo pedimos, miren: ' + pageLink(p) + ' .' : '') +
-      ' ¿Se animan a inscribirse? Es gratis y les llegan pedidos de todo el municipio: ' + joinLink();
+      ' ¿Se animan a inscribirse? Es gratis y les llegan pedidos de todo el municipio: ' + joinLink(p);
   }
   function inviteHref(p) { return 'https://wa.me/?text=' + encodeURIComponent(inviteText(p)); }
   function prontoRow(p) {
     return '<div class="pr-row"><a class="pr-main" href="#/negocio/' + p.id + '">' + cover({ kind: p.kind }, 'thumb s44 pr-ph') +
       '<div class="grow"><div class="b ellipsis">' + esc(p.name) + '</div><div class="small muted ellipsis">' + esc(p.sub) + (p.town !== myTown() ? ' · ' + esc(p.town) : '') + (votes.ok && voteN(p) ? ' · <span class="pr-n">' + voteN(p) + ' lo piden</span>' : '') + '</div></div></a>' +
-      '<a class="pr-inv" data-vote="' + p.id + '" target="_blank" rel="noopener" href="' + inviteHref(p) + '" aria-label="Invitar a ' + esc(p.name) + ' por WhatsApp">' + ic('send', 15, { sw: 2.2 }) + 'Invitar</a></div>';
+      '<button class="pr-inv' + (myV[p.id] ? '' : ' hot') + '" data-a="pidelo" data-v="' + p.id + '" aria-label="Pedir que ' + esc(p.name) + ' se una">' + (myV[p.id] ? ic('send', 15, { sw: 2.2 }) + 'Invitar' : ic('heart', 15, { sw: 2.4 }) + '¡Pídelo!') + '</button></div>';
   }
   function sugLink(q) { return '<a class="pr-suggest mt16" href="#/sugerir?n=' + encodeURIComponent(String(q || '').trim()) + '">' + ic('plus', 18, { sw: 2.4 }) + '<span><b>¿No encuentras un negocio?</b> Sugiérelo y lo agregamos a “Pronto en Pido y Ido”.</span></a>'; }
   // Customer suggests a business that is not in the list yet. Online it appears after approval (or 3 different people).
@@ -1095,10 +1103,10 @@
     loadVotes();
     var k = kindOf(p), shop = isShop(p), word = shop ? 'negocio' : 'restaurante', n = voteN(p), me = !!myV[p.id];
     var alt = shown().filter(function (r) { return isShop(r) ? r.kind === p.kind : !shop && (!p.cats.length || catsOf(r).some(function (c) { return p.cats.indexOf(c) >= 0; })); }).slice(0, 3);
-    var share = 'https://wa.me/?text=' + encodeURIComponent('¿Te gusta ' + p.name + '? Todavía no está en Pido y Ido. Entra aquí y pídele que se una, así le podemos pedir a domicilio: ' + pageLink(p));
+    var share = 'https://wa.me/?text=' + encodeURIComponent(friendsText(p));
     var h = '<div class="screen flush"><div class="hero pr-hero">' + cover({ kind: p.kind }, '', 'height:200px;width:100%') +
       '<a class="icon-btn back" href="#/inicio" aria-label="Volver">' + ic('back', 22) + '</a>' +
-      '<a class="icon-btn fav" data-vote="' + p.id + '" target="_blank" rel="noopener" href="' + share + '" aria-label="Compartir esta página">' + ic('share', 20) + '</a></div>' +
+      '<a class="icon-btn fav" data-inv="' + p.id + '" data-via="wa" target="_blank" rel="noopener" href="' + share + '" aria-label="Compartir esta página">' + ic('share', 20) + '</a></div>' +
       '<div class="card raised info-card"><span class="pr-tag">' + ic('clock', 13, { sw: 2.4 }) + 'Aún no está en Pido y Ido</span>' +
       '<h1 class="t-title mt8" style="font-size:24px">' + esc(p.name) + '</h1><div class="small muted mt4">' + ic(k.icon, 14) + ' ' + esc(p.sub) + ' · ' + esc(p.town) + '</div>' +
       '<div class="note grey mt12">Por ahora no le puedes pedir aquí. Cuando se una, vas a ver su ' + (shop ? 'catálogo' : 'menú') + ' en esta misma página.</div></div>' +
@@ -1106,16 +1114,16 @@
       '<div class="card mt20 pr-demand">' + (votes.ok ? (n ? '<div class="pr-big">' + n + '</div><div class="b mt4" style="font-size:16px">' + (n === 1 ? 'persona ya pidió' : 'personas ya pidieron') + ' que ' + esc(p.name) + ' se una a Pido y Ido</div>' :
         '<div class="b" style="font-size:16px">Sé la primera persona en pedir que ' + esc(p.name) + ' se una</div>') : '<div class="b" style="font-size:16px">¿Quieres pedirle a domicilio a ' + esc(p.name) + '?</div>') +
         (me ? '<div class="pr-done mt12">' + ic('check', 18, { sw: 2.6 }) + (n > 1 ? 'Tú y ' + personas(n - 1) + ' más lo están pidiendo' : 'Ya lo pediste') + '</div>' :
-          '<button class="btn btn-primary btn-block mt12" data-a="vote" data-v="' + p.id + '">' + ic('heart', 18, { sw: 2.4 }) + ' Yo también quiero pedir aquí</button>') +
+          '<button class="btn btn-primary btn-block btn-xl mt12" data-a="pidelo" data-v="' + p.id + '">' + ic('heart', 18, { sw: 2.4 }) + ' ¡Pídelo!</button>') +
         '<div class="xs muted mt8">Se cuenta una vez por celular. ' + (shop ? 'El negocio' : 'El restaurante') + ' ve este número cuando abre esta página.</div></div>' +
       '<div class="pr-ask mt16"><span class="pr-ask-ic">' + ic('heart', 20, { sw: 2.2 }) + '</span><span><b>¿Te gusta este ' + word + '?</b> Pídele que se una a Pido y Ido. Así le puedes pedir a domicilio desde tu celular, y pagas al recibir.</span></div>' +
       '<div class="t-h2 mt24">¿Cómo puedes ayudar?</div>' +
       '<div class="card mt12 pr-help">' +
         '<div class="pr-step"><span class="n">1</span><div class="grow"><div class="b">Invítalo por WhatsApp</div><div class="small muted">Le mandas un mensaje listo con el enlace para inscribirse gratis.</div></div></div>' +
-        '<a class="btn btn-' + (me ? 'primary' : 'outline') + ' btn-block mt8" data-vote="' + p.id + '" target="_blank" rel="noopener" href="' + inviteHref(p) + '">' + ic('send', 18) + ' Invitar por WhatsApp</a>' +
+        '<a class="btn btn-' + (me ? 'primary' : 'outline') + ' btn-block mt8" data-inv="' + p.id + '" data-via="wa_negocio" target="_blank" rel="noopener" href="' + inviteHref(p) + '">' + ic('send', 18) + ' Invitar por WhatsApp</a>' +
         '<div class="pr-step mt16"><span class="n">2</span><div class="grow"><div class="b">Díselo cuando vayas</div><div class="small muted">“¿Ya están en Pido y Ido? Me gustaría pedirles a domicilio.”</div></div></div>' +
         '<div class="pr-step mt16"><span class="n">3</span><div class="grow"><div class="b">Comparte esta página</div><div class="small muted">Entre más vecinos lo pidan, más rápido se une.</div></div></div>' +
-        '<a class="btn btn-outline btn-block mt8" data-vote="' + p.id + '" target="_blank" rel="noopener" href="' + share + '">' + ic('share', 18) + ' Compartir con vecinos</a>' +
+        '<button class="btn btn-outline btn-block mt8" data-a="pidelo" data-v="' + p.id + '">' + ic('share', 18) + ' Compartir en WhatsApp, Facebook o Instagram</button>' +
       '</div>' +
       (alt.length ? '<div class="t-h2 mt24">Mientras tanto, pide en</div><div class="card mt12" style="padding:4px 14px">' + alt.map(function (r) {
         return '<a class="list-row" href="#/r/' + r.id + '">' + cover(r, 'thumb') + '<div class="grow"><div class="b">' + esc(r.name) + '</div><div class="small muted">' + esc(r.sub || kindOf(r).t) + ' · ' + r.eta + '</div></div>' + ic('right', 18) + '</a>';
@@ -1126,6 +1134,271 @@
       '</div></div>';
     return h;
   }
+  // ---------- ¡Pídelo!, invitaciones, Reto y Alcalde (030-pidelo-alcalde.sql) ----------
+  // META: ajustes del admin (meta del Reto, premio, desde cuántos votos se invita) + negocios «Pronto» que ya se unieron.
+  var META = { invite_at: 25, reto_meta: 30, reto_premio: 'domicilio gratis una semana', links: {}, at: 0, busy: false };
+  function loadMeta() {
+    if (!ONLINE || META.busy || now() - META.at < 120000) return;
+    META.busy = true; META.at = now();
+    CLOUD.prontoMeta().then(function (m) { META.busy = false; if (m) { Object.assign(META, m); META.links = m.links || {}; safeRender(); } }, function () { META.busy = false; });
+  }
+  // Invitaciones que hice desde este celular: { slug: { via: [...], at, town } }
+  var IK = 'pyi-inv', myInv = {};
+  try { myInv = JSON.parse(localStorage.getItem(IK) || '{}') || {}; } catch (e) { myInv = {}; }
+  function logInvite(id, via) {
+    var p = prontoById(id); if (!p) return;
+    vote(id);
+    var x = myInv[id] || (myInv[id] = { via: [], at: now(), town: p.town });
+    if (x.via.indexOf(via) < 0) x.via.push(via);
+    try { localStorage.setItem(IK, JSON.stringify(myInv)); } catch (e) {}
+    if (ONLINE) CLOUD.logInvite(id, p.town, via).catch(function () {});
+    if (!S.vecino || !S.vecino.set) setVecino(S.user.name ? nombreCorto(S.user.name) : '', false, true);
+  }
+  function invN() { return Object.keys(myInv).length; }
+  function invHere(t) { return Object.keys(myInv).filter(function (k) { return (myInv[k].town || 'Villanueva') === t; }).length; }
+  // «Luz Marina Rojas» → «Luz R.»
+  function nombreCorto(n) { var w = String(n || '').trim().split(/\s+/).filter(Boolean); if (!w.length) return ''; return w[0].slice(0, 20) + (w.length > 1 ? ' ' + w[w.length - 1][0].toUpperCase() + '.' : ''); }
+  function setVecino(nombre, oculto, quiet) {
+    S.vecino = { nombre: String(nombre || '').trim().slice(0, 30), oculto: !!oculto, set: !quiet || (S.vecino && S.vecino.set) }; save();
+    if (ONLINE) CLOUD.setVecino(S.vecino.nombre, S.vecino.oculto).catch(function () {});
+  }
+  function shareLink(p) { return BASE + 'live/?negocio=' + encodeURIComponent(p.id); }
+  function friendsText(p) {
+    var n = voteN(p);
+    return '¿Te gusta ' + p.name + '? Todavía no está en Pido y Ido.' + (n > 1 ? ' Ya somos ' + n + ' vecinos pidiéndolo.' : '') + ' Entra y pídelo tú también, así se une más rápido: ' + shareLink(p);
+  }
+  // Botón «¡Pídelo!»: cuenta el voto y abre las formas de contarlo.
+  function pideloSheet(id) {
+    var p = prontoById(id); if (!p) return;
+    var was = !!myV[id]; vote(id);
+    var n = voteN(p) + (ONLINE && !was && !votes.n[id] ? 1 : 0);
+    var ig = 'linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)';
+    function row(href, via, bg, icon, t, s, act) {
+      return (act ? '<button class="sh-row" data-a="' + act + '" data-v="' + p.id + '">' : '<a class="sh-row" target="_blank" rel="noopener" href="' + href + '" data-inv="' + p.id + '" data-via="' + via + '">') +
+        '<span class="sh-ic" style="background:' + bg + '">' + icon + '</span><span class="grow"><span class="b" style="display:block">' + t + '</span><span class="small muted">' + s + '</span></span>' + ic('right', 18) + (act ? '</button>' : '</a>');
+    }
+    sheet('<div class="center"><div class="ok-big">' + ic('check', 28, { sw: 2.8 }) + '</div><div class="t-h2 mt8">' + (was ? 'Ya lo estás pidiendo' : '¡Listo, tu voto cuenta!') + '</div>' +
+      '<div class="muted mt4">' + (votes.ok && n > 1 ? 'Ya son <b style="color:var(--text)">' + n + ' vecinos</b> pidiendo ' + esc(p.name) + '.' : 'Eres de los primeros en pedir ' + esc(p.name) + '.') + '</div></div>' +
+      '<div class="t-h3 mt16">Ahora díselo al negocio</div>' +
+      '<div class="wa-wrap mt8"><div class="bubble2">' + esc(inviteText(p)) + '</div></div>' +
+      '<div class="card mt12 sh-list">' +
+        row(inviteHref(p), 'wa_negocio', '#25D366', ic('wa', 22), 'Mandar al negocio por WhatsApp', 'Eliges el chat del negocio y el mensaje va listo') +
+        row('https://wa.me/?text=' + encodeURIComponent(friendsText(p)), 'wa', 'var(--green)', ic('users', 21), 'Contarle a tus amigos', 'Por WhatsApp o en tu estado') +
+        row('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(shareLink(p)), 'fb', '#1877F2', ic('fb', 21), 'Publicar en Facebook', 'En tu muro o en el grupo del municipio') +
+        row('', 'ig', ig, ic('ig', 21), 'Historia de Instagram', 'Te damos la imagen lista, solo la subes', 'igStory') +
+        row('', 'link', 'var(--input);color:var(--text)', ic('link', 20), 'Copiar enlace', esc(shareLink(p).replace(/^https?:\/\//, '')), 'copyPronto') +
+      '</div>' +
+      '<div class="pts mt12"><span class="cr">' + ic('crown', 18, { sw: 2.4 }) + '</span><span>Si ' + esc(p.name) + ' se une con tu invitación, sumas <b>1 punto</b> para ser <b>Alcalde de ' + esc(p.town) + '</b>. <button class="link b" data-a="goSheet" data-v="/alcalde">Ver ranking</button></span></div>');
+  }
+  // Imagen para la historia de Instagram (1080×1920), hecha en el celular.
+  function storyImage(p, cb) {
+    var c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
+    var g = c.getContext('2d'), n = voteN(p);
+    function wrap(txt, x, y, maxW, lh, parts) {
+      // parts: [[texto, color]] en una sola línea lógica, con salto de línea por palabras
+      var words = []; parts.forEach(function (q) { q[0].split(' ').forEach(function (w) { if (w) words.push([w, q[1]]); }); });
+      var line = [], lw = 0, sp = g.measureText(' ').width;
+      function flush() { var cx = x; line.forEach(function (w) { g.fillStyle = w[1]; g.fillText(w[0], cx, y); cx += g.measureText(w[0]).width + sp; }); y += lh; line = []; lw = 0; }
+      words.forEach(function (w) { var ww = g.measureText(w[0]).width; if (line.length && lw + ww > maxW) flush(); line.push(w); lw += ww + sp; });
+      if (line.length) flush(); return y;
+    }
+    function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+    function draw(img) {
+      g.fillStyle = '#FF6B2C'; g.fillRect(0, 0, 1080, 1920);
+      g.fillStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.arc(980, 150, 350, 0, 7); g.fill(); g.beginPath(); g.arc(50, 1450, 250, 0, 7); g.fill();
+      g.font = '700 34px Inter, sans-serif'; var kt = p.town + ' · Pido y Ido', kw = g.measureText(kt).width + 60;
+      g.fillStyle = '#1F4D3A'; rr(90, 150, kw, 68, 34); g.fill(); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(kt, 120, 185); g.textBaseline = 'alphabetic';
+      g.font = '800 92px Poppins, sans-serif';
+      var y = wrap('', 90, 360, 900, 104, [['Yo quiero pedirle a', '#fff'], [p.name, '#1F4D3A'], ['a domicilio', '#fff']]);
+      var cy = Math.max(y + 60, 700);
+      g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.18)'; g.shadowBlur = 50; g.shadowOffsetY = 20; rr(90, cy, 900, 440, 48); g.fill(); g.shadowColor = 'transparent';
+      g.fillStyle = '#FF6B2C'; g.font = '800 200px Poppins, sans-serif'; g.fillText(String(n > 0 ? n : 1), 150, cy + 220);
+      g.fillStyle = '#1A1A1A'; g.font = '700 52px Poppins, sans-serif'; g.fillText(n > 1 ? 'vecinos ya lo piden' : 'vecino ya lo pide', 150, cy + 310);
+      g.fillStyle = '#6B6B6B'; g.font = '400 34px Inter, sans-serif'; g.fillText('¿Tú también? Entra y pídelo en un toque.', 150, cy + 380);
+      if (img) { g.fillStyle = '#FFE9DE'; g.beginPath(); g.arc(800, 1460, 200, 0, 7); g.fill(); g.drawImage(img, 610, 1260, 400, 351); }
+      g.save(); g.translate(130, 1400); g.rotate(-0.08); g.fillStyle = '#FFC83D'; rr(0, 0, 480, 96, 24); g.fill(); g.fillStyle = '#1F4D3A'; g.font = '800 42px Poppins, sans-serif'; g.fillText('¡Únete, ' + (p.name.length > 14 ? 'por favor' : p.name) + '!', 30, 64); g.restore();
+      g.fillStyle = '#1F4D3A'; rr(90, 1580, 900, 190, 40); g.fill();
+      g.fillStyle = '#fff'; rr(138, 1620, 110, 110, 28); g.fill();
+      g.strokeStyle = '#1F4D3A'; g.lineWidth = 12; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(172, 1705); g.lineTo(172, 1645); g.lineTo(195, 1645); g.arc(195, 1664, 19, -Math.PI / 2, Math.PI / 2); g.lineTo(172, 1683); g.stroke();
+      g.fillStyle = '#FF6B2C'; g.beginPath(); g.arc(214, 1700, 9, 0, 7); g.fill();
+      g.fillStyle = '#fff'; g.font = '700 44px Poppins, sans-serif'; g.fillText(BASE.replace(/^https?:\/\//, '').replace(/\/$/, '') || 'pidoyido.co', 280, 1668);
+      g.fillStyle = '#CFE6DA'; g.font = '400 34px Inter, sans-serif'; g.fillText('Búscalo en la app y pídelo tú también', 280, 1720);
+      c.toBlob(function (b) { cb(b); }, 'image/png');
+    }
+    var go2 = function () { var img = new Image(); img.onload = function () { draw(img); }; img.onerror = function () { draw(null); }; img.src = BASE + 'img/pido.svg'; };
+    if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('800 92px Poppins'), document.fonts.load('400 34px Inter')]).then(go2, go2); else go2();
+  }
+  function shareStory(p) {
+    toast('Preparando tu imagen…');
+    storyImage(p, function (blob) {
+      if (!blob) { toast('No se pudo hacer la imagen.'); return; }
+      var name = 'pido-y-ido-' + p.id + '.png', file = null;
+      try { file = new File([blob], name, { type: 'image/png' }); } catch (e) {}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: p.name }).catch(function () {}); return; }
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      toast('Imagen guardada. Súbela a tu historia de Instagram.');
+    });
+  }
+
+  // ---------- Reto del municipio (tarjeta en Inicio) ----------
+  function retoCard(t) {
+    loadMeta(); loadRank(t, mesKey());
+    var n = shownHere().filter(function (r) { return !isShop(r); }).length, meta = +META.reto_meta || 30;
+    if (n >= meta) return '';
+    var al = alcaldeDe(t), pct = Math.max(4, Math.round(n / meta * 100));
+    return '<div class="rt mt16"><div class="k">' + ic('trophy', 14, { sw: 2.4 }) + ' Reto ' + esc(t) + '</div>' +
+      '<h3>' + esc(t) + ' tiene ' + n + ' restaurante' + (n === 1 ? '' : 's') + ' en Pido y Ido. ¡Llevémoslo a ' + meta + '!</h3>' +
+      '<div class="tr"><i style="width:' + pct + '%"></i></div><div class="lb"><span><b style="color:#fff">' + n + '</b> de ' + meta + '</span><span>Faltan ' + (meta - n) + '</span></div>' +
+      (META.reto_premio ? '<div class="small mt8" style="color:rgba(255,255,255,.85);line-height:1.4">Al llegar a ' + meta + ', los restaurantes aliados dan <b style="color:#fff">' + esc(META.reto_premio) + '</b>.</div>' : '') +
+      '<div class="act"><a class="b1" href="#/buscar?pide=1">' + ic('heart', 17, { sw: 2.4 }) + ' Pide tu restaurante</a><a class="b2" href="#/alcalde">' + ic('crown', 16) + ' Ranking</a></div>' +
+      (al ? '<a class="mayor" href="#/alcalde"><span class="cr">' + ic('crown', 16, { sw: 2.4 }) + '</span><span class="grow">Alcalde: <b>' + esc(al.nombre || 'Tú') + '</b> · trajo ' + al.pts + ' negocio' + (al.pts === 1 ? '' : 's') + '</span>' + ic('right', 16) + '</a>' : '') + '</div>';
+  }
+
+  // ---------- Alcalde ----------
+  var RANK = {};
+  function mesKey() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+  function demoRank(t, mes) {
+    var base = [['Carlos P.', 6, 14], ['Luz M.', 5, 11], ['Yeison R.', 3, 9], ['Daniela G.', 2, 5], ['Wilmer T.', 1, 6], ['Karen S.', 0, 4], ['Jhon F.', 0, 3]];
+    if (!mes) base = base.map(function (x) { return [x[0], x[1] + 3, x[2] + 7]; });
+    if (t !== 'Villanueva') base = base.slice(0, 3).map(function (x) { return [x[0], Math.max(0, x[1] - 4), x[2] - 6]; });
+    var rows = base.map(function (x) { return { nombre: x[0], pts: x[1], invites: x[2], mine: false }; });
+    var me = { nombre: S.vecino && S.vecino.nombre || nombreCorto(S.user.name) || null, pts: 0, invites: invHere(t), mine: true, oculto: S.vecino && S.vecino.oculto };
+    if (me.invites) rows.push(me);
+    rows.sort(function (a, b) { return b.pts - a.pts || b.invites - a.invites; });
+    rows.forEach(function (r, i) { r.pos = i + 1; });
+    return rows;
+  }
+  function loadRank(t, mes) {
+    var k = t + '|' + (mes || ''), R0 = RANK[k];
+    if (!ONLINE) { RANK[k] = { rows: demoRank(t, mes), at: now() }; return; }
+    if (R0 && (R0.busy || now() - R0.at < 60000)) return;
+    RANK[k] = { rows: R0 ? R0.rows : null, at: now(), busy: true };
+    CLOUD.alcaldeRanking(t, mes || null).then(function (rows) { RANK[k] = { rows: rows || [], at: now() }; safeRender(); }, function () { RANK[k] = { rows: (R0 && R0.rows) || [], at: now(), err: true }; safeRender(); });
+  }
+  function alcaldeDe(t) { var r = RANK[t + '|' + mesKey()]; r = r && r.rows && r.rows[0]; return r && r.pts > 0 ? r : null; }
+  function scrAlcalde() {
+    var t = myTown(), mes = ui.rankAll ? null : mesKey();
+    loadRank(t, mes); loadRank(t, mesKey());
+    var R1 = RANK[t + '|' + (mes || '')], rows = R1 && R1.rows, al = alcaldeDe(t), me = rows && rows.filter(function (r) { return r.mine; })[0];
+    var mesTxt = new Date().toLocaleDateString('es-CO', { month: 'long' }), COLS = ['#FF6B2C', '#1F4D3A', '#16B394', '#C9521F', '#7A5AF8', '#E0A100'];
+    var fin = new Date(); fin = new Date(fin.getFullYear(), fin.getMonth() + 1, 0).toLocaleDateString('es-CO', { day: 'numeric', month: 'long' });
+    var h = '<div class="screen has-tabs">' + topbar('Alcalde de ' + esc(t), '/perfil', 'Pido y Ido');
+    h += al ? '<div class="al-hero"><div class="small" style="color:#BFE3D2;font-weight:600">Alcalde de ' + mesTxt + '</div>' +
+        '<div class="al-av"><span class="c">' + ic('crown', 30, { fill: 1, sw: 1.5 }) + '</span>' + esc(initials(al.nombre || S.user.name || '?')) + '</div>' +
+        '<div class="t-h2 mt8" style="color:#fff">' + esc(al.mine ? (al.nombre || 'Tú') + ' (tú)' : al.nombre) + '</div><div class="al-sash">' + ic('crown', 11, { sw: 2.6 }) + ' Alcalde de ' + esc(t) + '</div>' +
+        '<div class="small mt12" style="color:rgba(255,255,255,.88)">Trajo <b style="color:#fff">' + al.pts + ' negocio' + (al.pts === 1 ? '' : 's') + '</b> a Pido y Ido este mes</div></div>'
+      : '<div class="al-hero"><div class="al-av" style="background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35)"><span class="c">' + ic('crown', 30, { fill: 1, sw: 1.5 }) + '</span>?</div>' +
+        '<div class="t-h2 mt12" style="color:#fff">' + esc(t) + ' todavía no tiene Alcalde este mes</div><div class="small mt8" style="color:rgba(255,255,255,.88)">El primero que traiga un negocio a Pido y Ido se lleva la corona.</div>' +
+        '<a class="btn btn-primary btn-block mt16" href="#/buscar?pide=1">' + ic('heart', 17, { sw: 2.4 }) + ' Pide tu restaurante</a></div>';
+    h += '<div class="tabs2 mt16"><button class="' + (ui.rankAll ? '' : 'on') + '" data-a="rankAll" data-v="">Este mes</button><button class="' + (ui.rankAll ? 'on' : '') + '" data-a="rankAll" data-v="1">Siempre</button></div>';
+    if (!rows) h += '<div class="empty">Cargando…</div>';
+    else if (!rows.length) h += '<div class="card mt12 center" style="padding:20px"><div class="b">Todavía nadie ha invitado negocios' + (ui.rankAll ? '' : ' este mes') + '.</div><div class="small muted mt4">¡Sé el primero en el ranking!</div></div>';
+    else h += '<div class="card mt12" style="padding:2px 14px">' + rows.map(function (r, i) {
+      var nm = r.mine ? 'Tú' + (r.nombre ? ' · ' + r.nombre : '') : r.nombre || 'Vecino';
+      return '<div class="rk' + (r.mine ? ' me' : '') + '"><span class="p">' + (r.pos === 1 && r.pts > 0 ? '<span style="color:#E0A100">' + ic('crown', 18, { sw: 2.4 }) + '</span>' : r.pos) + '</span><span class="av" style="background:' + COLS[i % COLS.length] + '">' + esc(initials(r.nombre || (r.mine ? S.user.name : '') || 'V')) + '</span>' +
+        '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(nm) + '</div><div class="xs muted">' + r.invites + ' negocio' + (r.invites === 1 ? '' : 's') + ' invitado' + (r.invites === 1 ? '' : 's') + '</div></div><div><div class="sc2">' + r.pts + '</div><div class="xs muted" style="text-align:right">se unieron</div></div></div>';
+    }).join('') + '</div>';
+    if (rows && rows.length && !ui.rankAll) {
+      var top = rows[0];
+      h += '<div class="note grey mt8" style="font-size:12px">' + (me && me.pos === 1 && me.pts > 0 ? '¡Vas de primero! El mes cierra el ' + fin + '.' : me ? 'Te ' + (top.pts - me.pts + 1 === 1 ? 'falta 1 negocio' : 'faltan ' + (top.pts - me.pts + 1) + ' negocios') + ' para pasar al primer puesto. El mes cierra el ' + fin + '.' : 'Invita un negocio para entrar al ranking. El mes cierra el ' + fin + '.') + '</div>';
+    }
+    var vn = S.vecino || {};
+    h += '<div class="card mt16"><div class="b">Así sales en el ranking</div><div class="row mt8" style="gap:8px"><input class="input grow" data-m="ui.vecNombre" value="' + esc(ui.vecNombre != null ? ui.vecNombre : (vn.nombre || nombreCorto(S.user.name))) + '" maxlength="30" placeholder="Ej.: Luz R."><button class="btn btn-green btn-sm" data-a="vecSave">Guardar</button></div>' +
+      '<button class="row mt12" style="gap:10px;width:100%;text-align:left" data-a="vecHide"><span class="grow small">No mostrar mi nombre en el ranking</span><span class="tg' + (vn.oculto ? ' on' : '') + '"><i></i></span></button>' +
+      '<div class="xs muted mt8">Solo tu nombre y la inicial del apellido. Nunca tu número.</div></div>';
+    h += '<div class="t-h2 mt24">Cómo ser Alcalde</div><div class="card mt12 how3">' +
+      '<div class="s" style="margin-top:0"><span class="n">1</span><div><div class="b">Pide e invita negocios</div><div class="small muted">Con «¡Pídelo!» los invitas por WhatsApp, Facebook o Instagram.</div></div></div>' +
+      '<div class="s"><span class="n">2</span><div><div class="b">Se une y recibe su primer pedido</div><div class="small muted">Ahí sumas 1 punto. Es para quien lo invitó primero.</div></div></div>' +
+      '<div class="s"><span class="n">3</span><div><div class="b">El que más sume en el mes, gana</div><div class="small muted">Cada mes hay Alcalde nuevo en cada municipio.</div></div></div></div>';
+    h += '<div class="t-h2 mt24">Lo que gana el Alcalde</div><div class="card mt12" style="padding:4px 14px">' +
+      '<div class="prize"><span class="pi2">' + ic('crown', 20) + '</span><div><div class="b">Corona de Alcalde en la app</div><div class="small muted">En el ranking y en el Reto de tu municipio, todo el mes</div></div></div>' +
+      '<div class="prize"><span class="pi2">' + ic('ig', 20) + '</span><div><div class="b">Mención en @pidoyido</div><div class="small muted">Si quieres, con foto</div></div></div>' +
+      '<div class="prize"><span class="pi2">' + ic('gift', 20) + '</span><div><div class="b">Un almuerzo invitado</div><div class="small muted">Lo regala un restaurante aliado del municipio</div></div></div></div>' +
+      '<div class="xs muted mt12 center" style="line-height:1.5;padding:0 8px">Los premios no son dinero. Te escribimos por WhatsApp si ganas.</div>';
+    return h + '</div>' + tabs('cliente', 'perfil');
+  }
+
+  // ---------- Hoja para llevar al negocio (A5, para imprimir) ----------
+  function scrHoja(id) {
+    var p = prontoById(id), q = parse().query; loadVotes();
+    if (!p && q.n) p = { id: id, name: q.n, town: q.t || 'Villanueva', kind: 'restaurante', sub: '', cats: [], extra: true };
+    if (!p) return '<div class="screen">' + topbar('Hoja', '/inicio') + '<div class="empty">No encontramos este negocio.</div></div>';
+    var n = voteN(p), hoy = new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+    setTimeout(function () { var q = document.getElementById('hojaQr'); if (q && !q.firstChild && window.qrcode) try { var qr = qrcode(0, 'M'); qr.addData(joinLink(p)); qr.make(); q.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0 }); } catch (e) {} }, 0);
+    return '<div class="hoja-wrap"><div class="hoja-bar no-print"><a class="icon-btn" href="javascript:history.back()" aria-label="Volver">' + ic('back', 22) + '</a><span class="grow b ellipsis">Hoja para ' + esc(p.name) + '</span><button class="btn btn-primary btn-sm" data-a="printHoja">' + ic('printer', 16) + ' Imprimir o PDF</button></div>' +
+      '<div class="hoja"><div class="hd"><div class="k">Para: ' + esc(p.name) + '</div><h1>Tus clientes de ' + esc(p.town) + ' te quieren en Pido y Ido</h1></div>' +
+      '<div class="big"><div class="n">' + n + '</div><div><div class="t">' + (n === 1 ? 'vecino ya pidió' : 'vecinos ya pidieron') + ' en la app que te unas</div><div class="s">Contados en Pido y Ido hasta el ' + hoy + '. Una vez por celular.</div></div></div>' +
+      '<div class="ben"><h2>¿Por qué unirte?</h2>' + ['<b>3 meses sin comisión.</b> Sin contrato.', 'Pedidos de todo el municipio, directo a tu WhatsApp.', 'Trabajas con <b>tus propios domiciliarios</b>.', 'Efectivo al recibir, o Nequi y Daviplata al pedir.', 'Te inscribes en 10 minutos.'].map(function (x) { return '<div><i>' + ic('check', 12, { sw: 3 }) + '</i><span>' + x + '</span></div>'; }).join('') + '</div>' +
+      '<div class="qr"><div id="hojaQr"></div><b>Inscríbete gratis</b><span>Escanea con la cámara</span></div>' +
+      '<img class="masc" src="' + BASE + 'img/pido-y-ido-rug.svg" alt="">' +
+      '<div class="ft"><b>pidoyido.co</b><span>Pido y Ido · domicilios de ' + esc(p.town) + '</span></div><div class="bar"></div></div></div>';
+  }
+
+  // ---------- «¡Ya se unió!»: aviso a quien lo pidió (una vez por negocio) ----------
+  function joinedCheck() {
+    if (document.querySelector('.sheet-bg') || document.querySelector('.celebrate')) return;
+    S.unidos = S.unidos || {};
+    var ids = Object.keys(myV).filter(function (id) { return myV[id] && !S.unidos[id]; });
+    for (var i = 0; i < ids.length; i++) {
+      var p = prontoById(ids[i]), r = p && joinedAs(p);
+      if (!r || shown().indexOf(r) < 0) continue;
+      S.unidos[ids[i]] = now(); save();
+      var n = voteN(p), mine = !!myInv[ids[i]];
+      sheet('<div class="cel2"><div class="logo-c">' + (r.logo ? photo(r.logo, '', 'width:100%;height:100%;border-radius:22px', 200) : ic(kindOf(r).icon || 'store', 40, { sw: 1.8 })) + '</div>' +
+        '<div class="t-h2 mt12">¡' + esc(r.name) + ' ya está en Pido y Ido!</div>' +
+        '<div class="muted mt8" style="line-height:1.45">Se unió gracias a ti' + (n > 1 ? ' y a ' + (n - 1) + ' vecino' + (n === 2 ? '' : 's') + ' más' : '') + '. Ya le puedes pedir a domicilio.</div>' +
+        (mine ? '<div class="plus1">' + ic('crown', 18, { sw: 2.4 }) + ' Si lo invitaste primero, sumas 1 punto con su primer pedido</div>' : '') +
+        '<button class="btn btn-primary btn-block btn-xl mt16" data-a="goSheet" data-v="/r/' + r.id + '">Ver el menú</button>' +
+        '<button class="btn btn-ghost btn-block mt8" data-a="shareRest" data-r="' + r.id + '">' + ic('share', 17) + ' Contarlo a mis amigos</button></div>');
+      setTimeout(confetti, 150);
+      return;
+    }
+  }
+
+  // ---------- Admin: «Lo piden los vecinos» ----------
+  function admPiden(A2) {
+    if (!A2.pid && !A2.pidLoading) {
+      A2.pidLoading = true;
+      CLOUD.adminPronto(A2.key).then(function (d) { A2.pidLoading = false; A2.pid = d || { rows: [] }; A2.pidErr = ''; render(); },
+        function (e) { A2.pidLoading = false; A2.pid = { rows: [] }; A2.pidErr = /function|schema|does not exist/i.test(String(e && e.message)) ? 'Falta correr el paso 030 en Supabase.' : errTxt(e); render(); });
+    }
+    if (!A2.pid) return '<div class="empty">Cargando…</div>';
+    var st = A2.pid.settings || META, at = +st.invite_at || 25, f = A2.pidF || 'mas';
+    var rows = (A2.pid.rows || []).map(function (x) {
+      var p = prontoById(x.slug), s = x.sug || {}, linked = x.rest_id && R(x.rest_id);
+      var name = (p && p.name) || s.name || x.slug, town = (p && p.town) || s.town || x.town || 'Villanueva';
+      var match = !x.rest_id && RESTAURANTS.filter(function (r) { return townOf(r) === town && sameBiz(name, r.name); })[0];
+      var stt = x.rest_id ? 'unido' : s.status === 'nuevo' && !p ? 'nueva' : x.invitado_at ? 'inv' : x.votes >= at ? 'listo' : 'falta';
+      return { x: x, p: p, s: s, name: name, town: town, sub: (p && p.sub) || (s.kind ? kindOf({ kind: s.kind }).t : ''), linked: linked, match: match, st: stt };
+    }).sort(function (a, b) { return b.x.votes - a.x.votes; });
+    var listos = rows.filter(function (r) { return r.st === 'listo'; }), nuevas = rows.filter(function (r) { return r.st === 'nueva'; }), unidos = rows.filter(function (r) { return r.st === 'unido'; });
+    var tot = rows.reduce(function (s, r) { return s + (+r.x.votes || 0); }, 0);
+    var show = f === 'inv' ? rows.filter(function (r) { return r.st === 'listo' || r.st === 'falta'; }) : f === 'new' ? nuevas : f === 'uni' ? unidos : rows;
+    var h = (A2.pidErr ? '<div class="note red mt12">' + esc(A2.pidErr) + '</div>' : '') +
+      '<div class="kpi mt12"><div><b>' + tot + '</b><span>votos en total</span></div><div><b>' + rows.length + '</b><span>negocios pedidos</span></div><div><b>' + unidos.length + '</b><span>ya se unieron</span></div></div>' +
+      (listos.length ? '<div class="note amber mt12"><b>' + listos.length + ' negocio' + (listos.length === 1 ? '' : 's') + ' ya ' + (listos.length === 1 ? 'tiene' : 'tienen') + ' ' + at + ' votos o más.</b> Mándales la invitación con el botón de WhatsApp o llévales la hoja.</div>' : '') +
+      '<div class="card mt12"><div class="b">Invitar al llegar a</div><div class="row mt8" style="gap:8px"><input class="input" style="width:90px" inputmode="numeric" data-m="ui.admin.pidAt" value="' + esc(A2.pidAt != null ? A2.pidAt : at) + '"><span class="small muted grow">votos. Cuando WhatsApp Business esté listo, la invitación sale sola; por ahora te avisamos aquí.</span></div>' +
+      '<div class="b mt12">Reto del municipio</div><div class="row mt8" style="gap:8px"><span class="small muted">Meta</span><input class="input" style="width:80px" inputmode="numeric" data-m="ui.admin.pidMeta" value="' + esc(A2.pidMeta != null ? A2.pidMeta : (st.reto_meta || 30)) + '"><span class="small muted">restaurantes</span></div>' +
+      '<label class="label mt8" for="rp">Premio al llegar a la meta</label><input class="input" id="rp" maxlength="80" data-m="ui.admin.pidPremio" value="' + esc(A2.pidPremio != null ? A2.pidPremio : (st.reto_premio || '')) + '" placeholder="domicilio gratis una semana">' +
+      '<button class="btn btn-green btn-sm btn-block mt12" data-a="admRetoSave">Guardar</button></div>' +
+      '<div class="fch mt16">' + [['mas', 'Más pedidos'], ['inv', 'Por invitar'], ['new', 'Nuevas · ' + nuevas.length], ['uni', 'Se unieron']].map(function (c) { return '<button class="' + (f === c[0] ? 'on' : '') + '" data-a="admPidF" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>';
+    if (!show.length) return h + '<div class="empty">' + (f === 'new' ? 'No hay sugerencias nuevas.' : 'Todavía nada aquí.') + '</div>';
+    var max = Math.max.apply(null, show.map(function (r) { return +r.x.votes || 0; }).concat([1]));
+    return h + '<div class="card mt12" style="padding:2px 14px">' + show.map(function (r) {
+      var x = r.x, badge = { unido: ['g', ic('check', 11, { sw: 3 }) + ' Se unió' + (r.linked ? ': ' + esc(r.linked.name) : '')], nueva: ['o', 'Sugerencia nueva' + (r.s.n > 1 ? ' · ' + r.s.n + ' personas' : '')], inv: ['g', 'Invitación enviada · ' + new Date(x.invitado_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })], listo: ['o', '¡Listo para invitar!'], falta: ['y', 'Faltan ' + (at - x.votes) + ' para invitar'] }[r.st];
+      var p = r.p || { id: x.slug, name: r.name, town: r.town, kind: r.s.kind || 'restaurante', sub: r.sub, cats: [] };
+      return '<div class="adm-row"><div class="vn">' + x.votes + '</div><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.name) + '</div><div class="xs muted" style="margin-top:2px">' + esc([r.sub, r.town].filter(Boolean).join(' · ')) + (x.invites ? ' · ' + x.invites + ' invitaciones' : '') + '</div>' +
+        '<div style="margin-top:5px"><span class="st ' + badge[0] + '">' + badge[1] + '</span></div>' +
+        (r.s.note && r.st === 'nueva' ? '<div class="xs muted mt4">«' + esc(r.s.note) + '»</div>' : '') +
+        '<div class="mbar"><i style="width:' + Math.round((+x.votes || 0) / max * 100) + '%"></i></div>' +
+        (r.st === 'nueva' ? '<div class="row mt8" style="gap:8px"><button class="btn btn-green btn-xs" data-a="admPidSet" data-v="' + esc(x.slug) + '" data-k="sug" data-x="aprobado">Mostrar en la app</button><button class="btn btn-ghost btn-xs" data-a="admPidSet" data-v="' + esc(x.slug) + '" data-k="sug" data-x="rechazado">Rechazar</button></div>' : '') +
+        (r.match ? '<div class="row mt8" style="gap:8px"><span class="xs grow">¿Es <b>' + esc(r.match.name) + '</b>?</span><button class="btn btn-outline btn-xs" data-a="admPidSet" data-v="' + esc(x.slug) + '" data-k="rest" data-x="' + esc(r.match.id) + '">Sí, se unió</button></div>' : '') +
+        (r.st === 'unido' ? '<button class="link xs mt4" data-a="admPidSet" data-v="' + esc(x.slug) + '" data-k="rest" data-x="">Quitar unión</button>' : '') +
+        '</div>' + (r.st === 'unido' || r.st === 'nueva' ? '' : '<a class="sq" target="_blank" rel="noopener" href="#/hoja/' + esc(x.slug) + '?n=' + encodeURIComponent(r.name) + '&t=' + encodeURIComponent(r.town) + '" title="Hoja para imprimir">' + ic('printer', 17) + '</a>' +
+        '<a class="sq" style="color:#1a9e52" target="_blank" rel="noopener" href="' + 'https://wa.me/?text=' + encodeURIComponent(inviteText(p)) + '" data-adminv="' + esc(x.slug) + '" title="Invitar por WhatsApp">' + ic('wa', 18) + '</a>') + '</div>';
+    }).join('') + '</div><div class="xs muted mt12 center">' + ic('printer', 12) + ' Hoja para llevar al negocio · ' + ic('wa', 12) + ' Invitación lista (al tocarla queda marcada como enviada)</div>';
+  }
+
   // ---------- Towns ----------
   // A town is "Activo" as soon as it has one business customers can order from (menu, or shop on the map);
   // until then it shows "Pronto" businesses only (invite + suggest). Businesses without a town are in Villanueva.
@@ -1165,7 +1438,7 @@
     var t = myTown(), pr = prontoHere(), prShops = pr.filter(isShop), tiendas = prShops.length && ui.home === 'tiendas';
     var h = '<div class="screen has-tabs"><div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="goPueblo"><div class="xs muted">Tu municipio</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + esc(t) + '</span><span class="town-soon sm">Pronto</span>' + ic('down', 16) + '</div></button></div>' +
       '<div class="card mt16 town-soon-card"><div class="t-h2">Pido y Ido llega pronto a ' + esc(t) + '</div><div class="muted mt8" style="line-height:1.45">Todavía no puedes pedir aquí. Mira qué negocios de ' + esc(t) + ' queremos sumar, y pídeles que se unan: entre más vecinos lo pidan, más rápido llegamos.</div>' +
-      '<a class="btn btn-outline btn-block mt12" href="#/rest/registro">¿Tienes un negocio en ' + esc(t) + '? Inscríbete gratis</a></div>' +
+      '<a class="btn btn-outline btn-block mt12" href="#/rest/registro">¿Tienes un negocio en ' + esc(t) + '? Inscríbete gratis</a></div>' + retoCard(t) +
       (prShops.length && prShops.length < pr.length ? '<div class="seg home-seg mt16"><button class="' + (tiendas ? '' : 'on') + '" data-a="homeTab" data-v="comida">' + ic('utensils', 17) + 'Comida</button><button class="' + (tiendas ? 'on' : '') + '" data-a="homeTab" data-v="tiendas">' + ic('basket', 17) + 'Tiendas</button></div>' : '');
     var list = prShops.length && prShops.length < pr.length ? pr.filter(function (p) { return isShop(p) === !!tiendas; }) : pr;
     return h + prontoSection(list, tiendas) + '</div>' + tabs('cliente', 'inicio');
@@ -1624,10 +1897,11 @@
         function (e) { A2.loading = false; A2.err = /not_admin/.test(String(e && e.message)) ? 'Este enlace no es válido.' : errTxt(e); render(); });
     }
     var tab = A2.tab || 'neg';
-    var h = '<div class="screen">' + topbar(tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : 'Negocios', '/', 'Pido y Ido · solo para ti');
+    var h = '<div class="screen">' + topbar(tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : 'Negocios', '/', 'Pido y Ido · solo para ti');
     if (A2.err) return h + '<div class="empty">' + esc(A2.err) + '</div></div>';
-    h += '<div class="chips mt4"><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button></div>';
+    h += '<div class="chips mt4"><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button></div>';
     if (tab === 'men') return h + admMenus(A2) + '</div>';
+    if (tab === 'pid') return h + admPiden(A2) + '</div>';
     if (tab === 'pag') {
       if (!A2.pagos && !A2.pagLoading) { A2.pagLoading = true; CLOUD.adminFacturas(key).then(function (l) { A2.pagLoading = false; A2.pagos = l || []; render(); }, function (e) { A2.pagLoading = false; A2.pagos = []; A2.pagErr = errTxt(e); render(); }); }
       if (!A2.pagos) return h + '<div class="empty">Cargando…</div></div>';
@@ -1864,6 +2138,7 @@
     if (!hasTown()) return scrPueblo(true);
     if (ONLINE && !ui.synced) return scrLoading('Pido y Ido');
     if (!isLive(myTown())) return scrInicioPronto();
+    setTimeout(joinedCheck, 700);
     var acts = myActive(), active = acts.length === 1 ? acts[0] : null;
     var here = shownHere(), shops = here.filter(isShop), pr = prontoHere(), prShops = pr.filter(isShop), tiendas = (shops.length || prShops.length) && ui.home === 'tiendas';
     var base = here.filter(function (r) { return isShop(r) === !!tiendas; });
@@ -1875,7 +2150,7 @@
       '<div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="editAddress"><div class="xs muted">Entregar en</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + (S.user.address ? esc(S.user.address.split(',')[0]) + ', ' + esc(myTown()) : esc(myTown()) + ' · Agrega tu dirección') + '</span>' + ic('down', 16) + '</div></button>' +
       '<a class="icon-btn" href="#/confirmar" aria-label="Carrito" style="position:relative">' + ic('bag', 20) + (cartCount() ? '<span style="position:absolute;top:-2px;right:-2px;background:var(--cta);color:#fff;border-radius:999px;min-width:18px;height:18px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">' + cartCount() + '</span>' : '') + '</a></div>' +
       '<h1 class="t-title mt16" style="font-size:25px">' + (S.user.name ? esc(first(S.user.name)) + ', ' + (tiendas ? '¿qué necesitas hoy?' : '¿qué se te antoja hoy?') : (tiendas ? '¿Qué necesitas hoy?' : '¿Qué se te antoja hoy?')) + '</h1>' +
-      '<a class="search mt16" href="#/buscar">' + ic('search', 20) + '<span class="muted">' + (tiendas ? 'Busca droguerías, minimercados…' : 'Busca empanadas, pizza, arepas…') + '</span></a>' +
+      '<a class="search mt16" href="#/buscar">' + ic('search', 20) + '<span class="muted">' + (tiendas ? 'Busca droguerías, minimercados…' : 'Busca empanadas, pizza, arepas…') + '</span></a>' + (tiendas || ui.cat ? '' : retoCard(myTown())) +
       (shops.length || prShops.length ? '<div class="seg home-seg mt16"><button class="' + (tiendas ? '' : 'on') + '" data-a="homeTab" data-v="comida">' + ic('utensils', 17) + 'Comida</button><button class="' + (tiendas ? 'on' : '') + '" data-a="homeTab" data-v="tiendas">' + ic('basket', 17) + 'Tiendas</button></div>' : '');
     if (active) {
       h += '<a class="card mt16 row" href="#/pedido/' + active.id + '" style="border:2px solid var(--green)"><span class="pulse"></span><div class="grow"><div class="b">Pedido #' + active.id + ' · ' + R(active.restId).short + '</div><div class="small muted">' + statusLine(active) + '</div></div>' + ic('right', 20) + '</a>';    } else if (acts.length > 1) {
@@ -1916,12 +2191,32 @@
       });
     });
     var later = pronto().filter(function (p) { return (p.name + ' ' + p.sub + ' ' + p.cats.join(' ')).toLowerCase().indexOf(q) >= 0; });
+    later.sort(function (a, b) { return (a.town === myTown() ? 0 : 1) - (b.town === myTown() ? 0 : 1) || voteN(b) - voteN(a); });
+    if (later.length && !out.length) return '<div class="small muted mt16">No encontramos “' + esc(ui.q) + '” en Pido y Ido todavía.</div>' + pideCard(later[0]) +
+      (later.length > 1 ? '<div class="label" style="margin-top:20px">Otros que aún no están</div><div class="card mt8 pr-list">' + later.slice(1, 8).map(prontoRow).join('') + '</div>' : '') + sugLink(ui.q);
     if (later.length) return (out.length ? '<div class="card mt16" style="padding:4px 14px">' + out.join('') + '</div>' : '<div class="small muted mt16">No encontramos “' + esc(ui.q) + '” en Pido y Ido todavía.</div>') +
       '<div class="label" style="margin-top:20px">Aún no están en Pido y Ido</div><div class="card mt8 pr-list">' + later.slice(0, 8).map(prontoRow).join('') + '</div>' +
       '<div class="small muted mt8">¿Te gusta alguno? Invítalo por WhatsApp: inscribirse es gratis.</div>' + sugLink(ui.q);
     return (out.length ? '<div class="card mt16" style="padding:4px 14px">' + out.join('') + '</div>' : '<div class="empty">No encontramos “' + esc(ui.q) + '”.</div>') + sugLink(ui.q);
   }
+  // Tarjeta grande de un negocio que aún no está: «¡Pídelo!»
+  function pideCard(p) {
+    var n = voteN(p), me = !!myV[p.id], COLS = ['#FF6B2C', '#1F4D3A', '#16B394', '#C9521F'];
+    return '<div class="pide-card mt12"><a class="row" style="gap:12px" href="#/negocio/' + p.id + '">' + cover({ kind: p.kind }, 'thumb s44 pr-ph') +
+      '<div class="grow" style="min-width:0"><div class="b ellipsis" style="font-size:16px">' + esc(p.name) + '</div><div class="small muted ellipsis">' + esc(p.sub) + ' · ' + esc(p.town) + '</div></div><span class="st gr" style="flex:none">Aún no está</span></a>' +
+      (votes.ok && n ? '<div class="row mt12" style="gap:6px"><span class="faces">' + COLS.slice(0, Math.min(4, n)).map(function (c, i) { return '<span style="background:' + c + '">' + 'MJDA'[i] + '</span>'; }).join('') + '</span><span class="small"><b>' + n + ' vecino' + (n === 1 ? '' : 's') + '</b> ya lo ' + (n === 1 ? 'pide' : 'piden') + '</span></div>' : '') +
+      '<button class="btn btn-primary btn-block btn-xl mt12" data-a="pidelo" data-v="' + p.id + '">' + ic(me ? 'send' : 'heart', 18, { sw: 2.4 }) + (me ? ' Invitarlo otra vez' : ' ¡Pídelo!') + '</button>' +
+      '<div class="xs muted center mt8">' + (me ? 'Ya lo pediste. Entre más lo compartas, más rápido se une.' : 'Tu voto cuenta y le contamos al negocio que lo quieren aquí.') + '</div></div>';
+  }
   function scrBuscar() {
+    var qq = parse().query;
+    if (qq.pide && !ui.q) {
+      var top = prontoHere().slice().sort(function (a, b) { return voteN(b) - voteN(a); }), shops = ui.home === 'tiendas';
+      top = top.filter(function (p) { return isShop(p) === shops; }); loadVotes();
+      return '<div class="screen has-tabs">' + topbar('Pide tu ' + (shops ? 'tienda' : 'restaurante'), '/inicio', 'Reto ' + esc(myTown())) + '<label class="search">' + ic('search', 20) + '<input id="q" type="search" placeholder="Busca el negocio que quieres aquí" value="" data-live="q" autocomplete="off"></label><div id="results">' +
+        '<div class="small muted mt12">Los más pedidos en ' + esc(myTown()) + '. Tócalo, pídelo y compártelo: cuando se une, sumas para Alcalde.</div>' +
+        (top.length ? '<div class="card mt12 pr-list">' + top.slice(0, 15).map(prontoRow).join('') + '</div>' : '') + sugLink('') + '</div></div>' + tabs('cliente', 'buscar');
+    }
     return '<div class="screen has-tabs">' + topbar('Buscar') + '<label class="search">' + ic('search', 20) + '<input id="q" type="search" placeholder="Busca empanadas, pizza, arepas…" value="' + esc(ui.q) + '" data-live="q" autocomplete="off"></label><div id="results">' + searchResults() + '</div></div>' + cartBar(true) + tabs('cliente', 'buscar');
   }
   function dishQty(r, d) { if (S.cart.restId !== r.id) return 0; var n = 0; Object.keys(S.cart.items).forEach(function (k) { if (k === d.id || k.indexOf(d.id + '~') === 0) n += S.cart.items[k] || 0; }); return n; }
@@ -2455,6 +2750,7 @@
       '<button class="btn btn-green btn-sm btn-block mt12" data-a="saveProfile">Guardar</button></div>' +
       '<div class="card mt12" style="padding:4px 14px">' +
       '<button class="menu-row" data-a="editAddress"><span class="mi">' + ic('pin', 20) + '</span><span class="grow">Mis direcciones' + (addrList().length ? ' <span class="xs muted">· ' + addrList().length + '</span>' : '') + '</span>' + ic('right', 18) + '</button>' +
+      '<a class="menu-row" href="#/alcalde"><span class="mi" style="background:#FFF1C9;color:#8A6200">' + ic('crown', 20) + '</span><span class="grow">Alcalde de ' + esc(myTown()) + (invN() ? ' <span class="xs muted">· invitaste ' + invN() + '</span>' : '') + '</span>' + ic('right', 18) + '</a>' +
       '<button class="menu-row" data-a="invitarAmigo"><span class="mi">' + ic('share', 20) + '</span><span class="grow">Invita a un amigo a Pido y Ido</span>' + ic('right', 18) + '</button>' +
       '<a class="menu-row" href="#/dom"><span class="mi">' + ic('bike', 20) + '</span><span class="grow">Quiero ser domiciliario</span>' + ic('right', 18) + '</a>' +
       '<a class="menu-row" href="#/rest"><span class="mi">' + ic('store', 20) + '</span><span class="grow">Panel del restaurante</span>' + ic('right', 18) + '</a>' +
@@ -3496,13 +3792,15 @@
       case 'r': return scrMenu(p[1], rt.query);
       case 'negocio': return scrNegocio(p[1]);
       case 'sugerir': return scrSugerir(rt.query);
+      case 'alcalde': return scrAlcalde();
+      case 'hoja': return scrHoja(p[1]);
       case 'pueblo': return scrPueblo(false);
       case 'confirmar': return scrConfirmar();
       case 'pedido': return scrPedido(p[1]);
       case 'calificar': return scrCalificar(p[1]);
       case 'entrega': return ONLINE ? scrEntrega(p[1]) : scrStart();
       case 'rest':
-        if (p[1] === 'registro') return scrRestRegistro();
+        if (p[1] === 'registro') { if (rt.query.n && !(ui.reg && ui.reg.pslug === rt.query.n)) { var pq = prontoById(rt.query.n); ui.reg = pq ? { kind: pq.kind, name: pq.name, phone: '', addr: '', pass: '', town: pq.town, pslug: pq.id } : Object.assign(ui.reg || { name: '', phone: '', addr: '', pass: '' }, { pslug: rt.query.n }); } return scrRestRegistro(); }
         if (ONLINE && p[1] === 'clave') return scrRestClave();
         if (ONLINE && p[1] === 'login') return CLOUD.restUid() ? (setTimeout(function () { go('/rest'); }, 0), scrLoading()) : scrRestLogin();
         if (ONLINE && p[1] === 'bolsa' && !S.restId) return scrBolsa(false);
@@ -5364,9 +5662,26 @@
       }, function () { ui.sugBusy = false; render(); toast('No se pudo enviar. Revisa tu internet.'); });
     },
     vote: function (el) { vote(el.dataset.v); render(); toast('¡Gracias! Ahora invítalo por WhatsApp.'); },
+    pidelo: function (el) { pideloSheet(el.dataset.v); setTimeout(function () { if (!document.querySelector('.sheet-bg')) safeRender(); }, 0); },
+    igStory: function (el) { var p = prontoById(el.dataset.v); if (!p) return; logInvite(p.id, 'ig'); shareStory(p); },
+    copyPronto: function (el) { var p = prontoById(el.dataset.v); if (!p) return; logInvite(p.id, 'link'); copyTxt(friendsText(p), 'Enlace copiado. Pégalo donde quieras.'); },
+    rankAll: function (el) { ui.rankAll = !!el.dataset.v; render(); },
+    vecSave: function () { var n = String(ui.vecNombre != null ? ui.vecNombre : (S.vecino && S.vecino.nombre) || nombreCorto(S.user.name)).trim(); setVecino(n, S.vecino && S.vecino.oculto); ui.vecNombre = null; RANK = {}; render(); toast('Listo. Así sales en el ranking.'); },
+    vecHide: function () { var v = S.vecino || {}; setVecino(v.nombre || nombreCorto(S.user.name), !v.oculto); RANK = {}; render(); toast(S.vecino.oculto ? 'Ya no sales en el ranking.' : 'Vuelves a salir en el ranking.'); },
+    printHoja: function () { window.print(); },
+    goSheet: function (el) { sheet(null); go(el.dataset.v); },
+    admPidF: function (el) { ui.admin.pidF = el.dataset.v; render(); },
+    admRetoSave: function () {
+      var A2 = ui.admin, at = parseInt(A2.pidAt, 10), mt = parseInt(A2.pidMeta, 10);
+      CLOUD.adminSetReto(A2.key, isNaN(at) ? null : at, isNaN(mt) ? null : mt, A2.pidPremio != null ? A2.pidPremio : null).then(function () { A2.pid = null; A2.pidAt = A2.pidMeta = A2.pidPremio = null; META.at = 0; render(); toast('Guardado'); }, function (e) { toast(errTxt(e)); });
+    },
+    admPidSet: function (el) {
+      var A2 = ui.admin, k = el.dataset.k, v = el.dataset.x;
+      CLOUD.adminProntoSet(A2.key, el.dataset.v, null, k === 'rest' ? v : null, k === 'sug' ? v : null).then(function () { A2.pid = null; META.at = 0; votes.at = 0; render(); toast('Listo'); }, function (e) { toast(errTxt(e)); });
+    },
     claim: function (el) {
       var p = prontoById(el.dataset.v); if (!p) return;
-      ui.reg = { kind: p.kind, name: p.name, phone: '', addr: '', pass: '', town: p.town };
+      ui.reg = { kind: p.kind, name: p.name, phone: '', addr: '', pass: '', town: p.town, pslug: p.id };
       go('/rest/registro');
     },
     homeTab: function (el) { ui.home = el.dataset.v; ui.kind = null; ui.cat = null; render(); },
@@ -5496,7 +5811,8 @@
     };
     ui.busy = true; render();
     var res;
-    create(data).catch(withOld).then(function (r) { res = r; return sync(true); }).then(function () {
+    var pslug = f.pslug;
+    create(data).catch(withOld).then(function (r) { res = r; if (pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); return sync(true); }).then(function () {
       ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; S.role = 'rest'; S.seen = S.seen || {}; S.seen.rest = true; save();
       // Ya tenía cuenta y negocio con ese número: entra directo a su panel.
       if (res && res.existing) { go('/rest'); toast('Ya tenías cuenta con este número. Entraste a tu negocio.'); return; }
@@ -5637,6 +5953,8 @@
   });
   document.addEventListener('click', function (ev) {
     var v = ev.target.closest('[data-vote]'); if (v) { vote(v.dataset.vote); setTimeout(safeRender, 400); }
+    var iv = ev.target.closest('[data-inv]'); if (iv) { logInvite(iv.dataset.inv, iv.dataset.via || 'wa'); setTimeout(safeRender, 400); }
+    var av = ev.target.closest('[data-adminv]'); if (av && ui.admin) { CLOUD.adminProntoSet(ui.admin.key, av.dataset.adminv, true, null, null).then(function () { ui.admin.pid = null; safeRender(); }, function () {}); }
   });
   document.addEventListener('input', function (ev) {
     var t = ev.target;
@@ -5767,6 +6085,7 @@
 
   // ---------- Splash + first route ----------
   (function boot() {
+    try { var ng = new URLSearchParams(location.search).get('negocio'); if (ng && /^[a-z0-9-]{2,80}$/.test(ng) && !location.hash.replace(/^#\/?/, '')) history.replaceState(null, '', location.pathname + '#/negocio/' + ng); } catch (e) {}
     var h = location.hash.replace(/^#/, '');
     if ((!h || h === '/') && S.role) location.replace('#' + roleById(S.role).home);
     var sp = document.createElement('div');
