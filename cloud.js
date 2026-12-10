@@ -221,6 +221,21 @@
   // Aviso push al negocio de un pedido nuevo (Edge Function avisos-push). Si falla, el negocio igual lo ve con la app abierta.
   async function pushKey() { await ensureCust(); var r = await cust.functions.invoke('avisos-push', { body: { key: true } }); return r.data && r.data.publicKey; }
   async function avisarPush(dbId) { try { await ensureCust(); await cust.functions.invoke('avisos-push', { body: { id: dbId } }); } catch (e) {} }
+  // App de iPhone/Android (030-app-movil.sql): token de Firebase del celular. Negocio = sesión del negocio; cliente = sesión del cliente.
+  async function pushNative(token, platform, asRest) {
+    if (asRest) { if (!restUid) return 'no'; return check(await rest.rpc('push_native_save', { p_token: token, p_platform: platform })); }
+    await ensureCust(); return check(await cust.rpc('push_native_save', { p_token: token, p_platform: platform }));
+  }
+  // Aviso al cliente cuando cambia el estado de su pedido (solo llega si el cliente tiene la app de la tienda).
+  function avisarCliente(dbId) { try { rest.functions.invoke('avisos-push', { body: { estado: dbId } }).catch(function () {}); } catch (e) {} }
+  // Eliminar mi cuenta (cliente o negocio). Devuelve 'ok', 'negocio' o 'abiertos'.
+  async function cuentaEliminar(asRest) {
+    var c = asRest ? rest : cust;
+    if (!asRest) await ensureCust();
+    var r = check(await c.rpc('cuenta_eliminar'));
+    if (r !== 'abiertos') { try { await c.auth.signOut({ scope: 'local' }); } catch (e) {} if (asRest) { restUid = null; myRest = null; } else { custUid = null; promoSlug = null; } }
+    return r;
+  }
 
   // ---------- delivery code (restaurant or rider link) ----------
   async function deliver(dbId, pin, asRest, key) {
@@ -283,7 +298,7 @@
   async function adminSetNeedPhone(key, on) { await ensureCust(); return check(await cust.rpc('admin_set_need_phone', { p_key: key, p_on: !!on })); }
   async function restLogout() { await rest.auth.signOut(); restUid = null; myRest = null; }
   async function updateRest(fields) { return check(await rest.from('restaurants').update(fields).eq('id', myRest)); }
-  async function updateOrder(dbId, fields) { return check(await rest.from('orders').update(fields).eq('id', dbId)); }
+  async function updateOrder(dbId, fields) { var r = check(await rest.from('orders').update(fields).eq('id', dbId)); if (fields && fields.status) avisarCliente(dbId); return r; }
   // Nequi / Daviplata recibido o no, y cerrar sin entregar (015-cierre.sql).
   async function payOk(dbId, ok) { return check(await rest.rpc('rest_pay_ok', { p_id: dbId, p_ok: !!ok })); }
   async function issueDone(dbId) { return check(await rest.rpc('rest_issue_done', { p_id: dbId })); }
@@ -385,7 +400,7 @@
     newRecoveryCode: newRecoveryCode, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
-    adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, leerCarta: leerCarta, riderMeta: riderMeta, riderEdit: riderEdit, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush,
+    adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, leerCarta: leerCarta, riderMeta: riderMeta, riderEdit: riderEdit, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush, pushNative: pushNative, avisarCliente: avisarCliente, cuentaEliminar: cuentaEliminar,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
 })();
