@@ -5,7 +5,7 @@ Esta carpeta convierte la app web (pidoyido.co, rama `gh-pages`) en una app de l
 - La app trae los archivos de la web adentro (no carga pidoyido.co), así funciona rápido y Apple la acepta mejor.
 - Extras de celular: avisos push de verdad (Firebase) para negocios y clientes, cámara, GPS, y «Eliminar mi cuenta».
 - La parte web de la app está en `native.js` (rama `gh-pages`); en el navegador no hace nada.
-- Base de datos: `supabase/029-app-movil.sql`. Avisos: Edge Function `avisos-push` (necesita el secreto `FCM_SERVICE_ACCOUNT`).
+- Base de datos: `supabase/030-app-movil.sql`. Avisos: Edge Function `avisos-push` (necesita el secreto `FCM_SERVICE_ACCOUNT`).
 
 ## Construir
 
