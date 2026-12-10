@@ -65,7 +65,8 @@ async function fcmSend(tokens: string[], title: string, body: string, url: strin
   if (!tokens.length) return 0;
   const a = await fcmAccount();
   if (!a) return 0;
-  const at = await fcmAccess(a);
+  let at = "";
+  try { at = await fcmAccess(a); } catch (e) { console.error("fcm auth", String(e)); return 0; }
   let sent = 0;
   await Promise.all(tokens.map(async (token) => {
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${a.project_id}/messages:send`, {
