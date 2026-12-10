@@ -68,7 +68,7 @@ jobs:
   # Revisión rápida en cada PR: la app de iPhone compila (simulador, sin firmar, Firebase de mentira).
   ios-check:
     if: ${{ github.event_name == 'pull_request' }}
-    runs-on: macos-26
+    runs-on: macos-latest
     defaults: { run: { working-directory: movil } }
     steps:
       - uses: actions/checkout@v4
@@ -89,7 +89,7 @@ jobs:
 
   ios:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.ios }}
-    runs-on: macos-26
+    runs-on: macos-latest
     defaults: { run: { working-directory: movil } }
     steps:
       - uses: actions/checkout@v4
