@@ -57,13 +57,17 @@ workflows:
           set -euo pipefail
           export APP_STORE_CONNECT_ISSUER_ID="$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')"
           export APP_STORE_CONNECT_KEY_IDENTIFIER="$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')"
-          # Llave del certificado: la de la variable CERTIFICATE_PRIVATE_KEY si existe; si no, una nueva
-          if [ -n "${CERTIFICATE_PRIVATE_KEY:-}" ]; then
-            printf '%s\n' "$CERTIFICATE_PRIVATE_KEY" > "$CM_BUILD_DIR/cert_key"
-          else
-            ssh-keygen -t rsa -b 2048 -m PEM -f "$CM_BUILD_DIR/cert_key" -q -N ""
-          fi
+          # Llave del certificado: una nueva en cada build
+          ssh-keygen -t rsa -b 2048 -m PEM -f "$CM_BUILD_DIR/cert_key" -q -N ""
           keychain initialize
+          # Cada build usa una llave nueva, así que los certificados viejos (de builds anteriores) no sirven
+          # y Apple solo deja tener unos pocos: se revocan. Las apps ya subidas no se ven afectadas.
+          app-store-connect certificates list --type IOS_DISTRIBUTION DISTRIBUTION --json \
+            --private-key "@file:$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8" > "$CM_BUILD_DIR/certs.json"
+          for id in $(python3 -c "import json,sys;print(' '.join(c['id'] for c in json.load(open(sys.argv[1]))))" "$CM_BUILD_DIR/certs.json"); do
+            echo "Revocando certificado viejo $id"
+            app-store-connect certificates delete "$id" --ignore-not-found --private-key "@file:$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8"
+          done
           app-store-connect fetch-signing-files co.pidoyido.app --type IOS_APP_STORE --create \
             --private-key "@file:$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8" \
             --certificate-key "@file:$CM_BUILD_DIR/cert_key"
