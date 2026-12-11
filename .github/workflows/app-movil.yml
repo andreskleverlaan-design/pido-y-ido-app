@@ -1,0 +1,141 @@
+# Pido y Ido: construye la app de Android (Google Play) y de iPhone (App Store) en la nube.
+# Toma la app web que está en vivo (rama gh-pages) y la mete en la app (carpeta movil/).
+# Se lanza a mano: GitHub > Actions > "App móvil" > Run workflow.
+# Secretos (GitHub > Settings > Secrets and variables > Actions); sin ellos ese paso se salta:
+#   GOOGLE_SERVICES_JSON        contenido de google-services.json (Firebase, Android)
+#   ANDROID_KEYSTORE_BASE64     llave de subida de Google Play en base64 + ANDROID_KEYSTORE_PASSWORD
+#   GOOGLE_SERVICE_INFO_PLIST   contenido de GoogleService-Info.plist (Firebase, iPhone)
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8   (App Store Connect, clave de API con rol Admin)
+name: App móvil
+
+on:
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: "También construir y subir la app de iPhone a TestFlight"
+        type: boolean
+        default: true
+      version:
+        description: "Versión que ve la gente (ej. 1.0, 1.1)"
+        type: string
+        default: "1.0"
+  push:
+    branches: [main]
+    paths: ["movil/**", ".github/workflows/app-movil.yml"]
+  pull_request:
+    paths: ["movil/**", ".github/workflows/app-movil.yml"]
+
+env:
+  BUILD_NUMBER: ${{ github.run_number }}
+  VERSION_NAME: ${{ inputs.version || '1.0' }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: movil } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: gh-pages, path: web-src }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: movil/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: WEB_SRC=../web-src npm run www && npx cap sync android
+      - name: Firebase (google-services.json)
+        env: { GSJ: "${{ secrets.GOOGLE_SERVICES_JSON }}" }
+        run: |
+          if [ -n "$GSJ" ]; then printf '%s' "$GSJ" > android/app/google-services.json; else echo "::warning::Sin GOOGLE_SERVICES_JSON, la app funciona pero sin avisos push."; fi
+      - name: App de prueba (APK para instalar en un celular)
+        working-directory: movil/android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with: { name: pido-y-ido-android-prueba, path: movil/android/app/build/outputs/apk/debug/*.apk }
+      - name: App para Google Play (AAB firmado)
+        working-directory: movil/android
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS" ]; then echo "::warning::Sin ANDROID_KEYSTORE_BASE64: no se hace el archivo para Google Play."; exit 0; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks" ./gradlew bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('movil/android/app/build/outputs/bundle/release/*.aab') != '' }}
+        with: { name: pido-y-ido-google-play, path: movil/android/app/build/outputs/bundle/release/*.aab }
+
+  # Revisión rápida en cada PR: la app de iPhone compila (simulador, sin firmar, Firebase de mentira).
+  ios-check:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: macos-latest
+    defaults: { run: { working-directory: movil } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: gh-pages, path: web-src }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: movil/package-lock.json }
+      - run: npm ci
+      - run: WEB_SRC=../web-src npm run www && npx cap sync ios
+      - run: |
+          cat > ios/App/App/GoogleService-Info.plist <<'PL'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>BUNDLE_ID</key><string>co.pidoyido.app</string></dict></plist>
+          PL
+      - working-directory: movil/ios/App
+        run: set -o pipefail; xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
+
+  ios:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.ios }}
+    runs-on: macos-latest
+    defaults: { run: { working-directory: movil } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: gh-pages, path: web-src }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: movil/package-lock.json }
+      - name: Revisar secretos
+        env:
+          PL: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          [ -n "$PL" ] || { echo "::error::Falta el secreto GOOGLE_SERVICE_INFO_PLIST (Firebase)"; exit 1; }
+          [ -n "$TEAM" ] && [ -n "$KID" ] || { echo "::error::Faltan APPLE_TEAM_ID / ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8 (App Store Connect)"; exit 1; }
+      - run: npm ci
+      - run: WEB_SRC=../web-src npm run www && npx cap sync ios
+      - name: Archivos de Firebase y clave de App Store Connect
+        env:
+          PL: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          printf '%s' "$PL" > ios/App/App/GoogleService-Info.plist
+          printf '%s' "$P8" > "$RUNNER_TEMP/AuthKey_$KID.p8"
+      - name: Construir y subir a App Store Connect (TestFlight)
+        working-directory: movil/ios/App
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $RUNNER_TEMP/AuthKey_$KID.p8 -authenticationKeyID $KID -authenticationKeyIssuerID $ISS"
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" MARKETING_VERSION="$VERSION_NAME" $AUTH archive
+          cat > "$RUNNER_TEMP/export.plist" <<PL
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PL
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" $AUTH
