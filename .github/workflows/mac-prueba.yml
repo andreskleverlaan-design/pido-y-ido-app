@@ -1,0 +1,15 @@
+# Prueba temporal: ¿qué tipo de Mac de GitHub se consigue?
+name: Prueba Mac
+on:
+  pull_request:
+    paths: [".github/workflows/mac-prueba.yml"]
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26, macos-latest, macos-15-intel, macos-13]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: sw_vers && xcodebuild -version
