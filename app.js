@@ -98,6 +98,7 @@
     bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>',
     back: '<path d="m15 18-6-6 6-6"/>',
     right: '<path d="m9 18 6-6-6-6"/>',
+    arrow: '<path d="M4 12h16M14 6l6 6-6 6"/>',
     down: '<path d="m6 9 6 6 6-6"/>',
     heart: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -1803,24 +1804,30 @@
     { id: 'rider', icon: 'bike', title: 'Soy domiciliario', sub: 'Ofrece tus servicios a los negocios de tu municipio', cta: 'Crear mi perfil', home: '/dom', first: '/dom/perfil' }
   ];
   function roleById(id) { for (var i = 0; i < ROLES.length; i++) if (ROLES[i].id === id) return ROLES[i]; return ROLES[0]; }
+  // Subtítulo corto de cada opción en la portada (diseño «Minimalismo sofisticado», 2026-12-11).
+  var ROLE_SUB = { cliente: 'Comida, tiendas, droguerías y más, a domicilio.', rest: 'Registra tu negocio y llega a más clientes.', rider: 'Ofrece tus servicios a los negocios de tu municipio.' };
+  // Iconos llenos de la portada (como en el diseño): bolsa, tienda con toldo, moto.
+  var ST_ICO = {
+    cliente: '<svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><path d="M16 17v-3a8 8 0 0 1 16 0v3" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/><path d="M9 17h30l-1.8 21.3A4 4 0 0 1 33.2 42H14.8a4 4 0 0 1-4-3.7z" fill="#fff"/><path d="M18 25a6 6 0 0 0 12 0" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>',
+    rest: '<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 9h32l3 9a5 5 0 0 1-9.5 2 5 5 0 0 1-9.5 0 5 5 0 0 1-9.5 0A5 5 0 0 1 5 18z" fill="#fff"/><path d="M17 9l-2 11M31 9l2 11M24 9v11" stroke="currentColor" stroke-width="2.4"/><path d="M9 24v14a2 2 0 0 0 2 2h26a2 2 0 0 0 2-2V24" fill="none" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/><rect x="19" y="29" width="10" height="11" rx="1.5" fill="#fff"/></svg>',
+    rider: '<svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><circle cx="12" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><circle cx="36" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M17.5 33H29l3-10h-6l-3 5h-9a4 4 0 0 0-4 4" fill="#fff"/><path d="M29 14h4l3.5 13" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 22h10" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>'
+  };
   function scrStart() {
-    // Primera vez: nada marcado, así queda claro que hay que elegir.
-    var sel = ui.rolePick || S.role || '';
-    var cur = sel ? roleById(sel) : null;
-    // Portada de marca: logo grande y el nombre, sin foto.
-    return '<div class="welcome"><div class="welcome-hero brand-hero"><span class="bh-dot d1"></span><span class="bh-dot d2"></span>' +
-      '<div class="bh-masc">' + masc('pido-y-ido', 120) + '</div>' +
-      '<div class="bh-name">Pido <span>y</span> Ido</div><div class="bh-tag">¡Si lo quieres, lo tienes!</div></div>' +
-      '<div class="welcome-pick">Elige una opción para empezar</div>' +
-      '<div class="welcome-roles">' + ROLES.map(function (r) {
-        var on = r.id === sel;
-        return '<button class="role-card rc-' + r.id + (on ? ' on' : '') + '" data-a="rolePick" data-v="' + r.id + '"><span class="ic">' + ic(r.icon, 22, { sw: 1.75 }) + '</span><span class="grow"><span class="rt">' + r.title + '</span><span class="rs">' + r.sub + (r.id === 'promo' ? ' ' + S.promo.pct + '%' : '') + '</span></span><span class="ring"></span></button>';
-      }).join('') + '</div>' +
-      '<div class="welcome-cta"><button class="btn btn-primary btn-block" style="height:58px;font-size:17px;font-weight:600" data-a="roleGo"' + (cur ? '' : ' disabled') + '>' + (cur ? cur.cta : 'Elige una opción') + '</button>' +
-      (ONLINE ? '<a class="welcome-login" href="#/rest/login">¿Tienes negocio? <b>Iniciar sesión</b></a>' +
+    // Portada: logo, titular con Pido e Ido sobre una foto de comida, buscador y las tres opciones (un toque y entras).
+    var cta = ONLINE ? '<a class="st-login" href="#/rest/login">¿Tienes negocio? <b>Iniciar sesión</b></a>' +
       '<div class="xs muted center"><a class="link" href="#/legal/terminos">Términos</a> · <a class="link" href="#/legal/privacidad">Privacidad</a></div>'
-        : '<button class="welcome-login" data-a="login">¿Ya tienes cuenta? <b>Iniciar sesión</b></button>' +
-      '<div class="xs muted center">Prototipo de demostración: los datos quedan solo en este celular.</div>') + '</div></div>';
+      : '<button class="st-login" data-a="login">¿Ya tienes cuenta? <b>Iniciar sesión</b></button>' +
+      '<div class="xs muted center">Prototipo de demostración: los datos quedan solo en este celular.</div>';
+    return '<div class="start">' +
+      '<div class="st-top"><span class="st-brand">' + logo(40) + '<span>Pido <i>y</i> Ido</span></span>' +
+      (ONLINE ? '<a class="st-round" href="#/rest/login" aria-label="Iniciar sesión">' + ic('user', 22) + '</a>' : '<button class="st-round" data-a="login" aria-label="Iniciar sesión">' + ic('user', 22) + '</button>') + '</div>' +
+      '<div class="st-hero"><img class="st-art" src="' + BASE + 'img/portada.jpg?v=1" alt="" aria-hidden="true">' +
+      '<h1>Tu comunidad,<br>más cerca<br>que nunca</h1><p>Pide, vende y recibe lo que necesitas en tu municipio.</p></div>' +
+      '<div class="st-roles">' + ROLES.map(function (r) {
+        return '<button class="st-card sc-' + r.id + '" data-a="startGo" data-v="' + r.id + '"><span class="ic">' + ST_ICO[r.id] + '</span><span class="st-tx"><span class="st-t">' + r.title + '</span><span class="st-s">' + ROLE_SUB[r.id] + '</span></span><span class="go">' + ic('arrow', 24, { sw: 2.4 }) + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="st-foot">' + cta + '</div>' +
+      '</div>';
   }
   function scrRestRegistro() {
     if (ONLINE) return scrRestRegistroLive();
@@ -5081,6 +5088,12 @@
     },
     reset: function () { S = seed(); ui.rate = null; ui.signup = null; ui.choose = {}; save(); sheet(null); go('/'); toast('Demo reiniciada'); },
     rolePick: function (el) { ui.rolePick = el.dataset.v; render(); },
+    // Portada: un toque en la opción entra directo (antes: marcar y luego el botón).
+    startGo: function (el) {
+      var r = roleById(el.dataset.v), firstTime = !(S.seen || {})[r.id];
+      S.role = r.id; S.seen = S.seen || {}; S.seen[r.id] = true; ui.rolePick = null; save();
+      go(el.dataset.to || (firstTime && r.first && !(r.id === 'rider' && S.myProfile) ? r.first : r.home));
+    },
     roleGo: function () {
       if (!ui.rolePick && !S.role) { toast('Elige una opción'); return; }
       var r = roleById(ui.rolePick || S.role), firstTime = !(S.seen || {})[r.id];
