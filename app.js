@@ -183,6 +183,12 @@
     { id: 'ferreteria', t: 'Ferretería', hide: 1, icon: 'wrench', ex: 'Ferretería El Tornillo', sub: 'Herramientas · Eléctricos · Plomería', ph: 'Ej.:\nTubo PVC 1/2" x 3 m\n2 codos de 1/2"\nCinta teflón', hint: 'Si no sabes el nombre, mándale una foto de la pieza.' },
     { id: 'otro', t: 'Otro negocio', icon: 'store', ex: 'Ferretería El Tornillo', sub: 'Ferretería, papelería, floristería…', ph: 'Escribe lo que necesitas, uno por línea.' }
   ];
+  // Fotos para elegir tipo de negocio (2026-12-11, opción 3: foto completa con el nombre encima).
+  var KIND_FOTO = { restaurante: 37024910, polleria: 6210933, carniceria: 6896527, drogueria: 15525818, minimercado: 264537, licorera: 15945604, otro: 30741854 };
+  function kindTile(x, on, action) {
+    var f = KIND_FOTO[x.id] || KIND_FOTO.otro;
+    return '<button class="kind-foto' + (on ? ' on' : '') + '" data-a="' + action + '" data-v="' + x.id + '" aria-pressed="' + on + '"><img src="' + PX(f, 300) + '" alt="" loading="lazy"><span>' + x.t + '</span><i class="kf-ck">' + ic('check', 13, { sw: 3.2 }) + '</i></button>';
+  }
   function kindOf(r) { var k = (r && r.kind) || 'restaurante'; for (var i = 0; i < KINDS.length; i++) if (KINDS[i].id === k) return KINDS[i]; return KINDS[KINDS.length - 1]; }
   // Secciones del menú (platos, adicionales, bebidas…). Platos viejos sin sección se adivinan por el nombre.
   // El orden es el de una carta: entradas, platos fuertes, combos, adicionales, bebidas, postres. 'Platos' se muestra como «Platos fuertes».
@@ -1091,8 +1097,8 @@
     var towns = townsOf(allPronto()); if (towns.indexOf(f.town) < 0 && f.town) towns.push(f.town);
     return '<div class="screen has-cta">' + topbar('Sugerir un negocio', '/inicio', 'Restaurante o tienda que te gustaría ver aquí') +
       '<div class="card"><div class="field"><label class="label" for="sg1">Nombre del negocio</label><input class="input' + (err === 'name' ? ' err' : '') + '" id="sg1" data-m="ui.sug.name" value="' + esc(f.name) + '" maxlength="80" placeholder="Ej.: Asadero Los Compadres" autocomplete="off"></div>' +
-      '<div class="label mt12">¿Qué es?</div><div class="kinds">' + pickKinds().map(function (x) {
-        return '<button class="kind' + (x.id === f.kind ? ' on' : '') + '" data-a="sugKind" data-v="' + x.id + '" aria-pressed="' + (x.id === f.kind) + '"><span class="ki kt-' + x.id + '">' + ic(x.icon, 20, { sw: 1.8 }) + '</span><span>' + x.t + '</span></button>';
+      '<div class="label mt12">¿Qué es?</div><div class="kinds kinds-foto">' + pickKinds().map(function (x) {
+        return kindTile(x, x.id === f.kind, 'sugKind');
       }).join('') + '</div>' +
       '<div class="field mt12"><label class="label" for="sg2">Municipio</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns">' + towns.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist></div>' +
       '<div class="field"><label class="label" for="sg3">Algo más (opcional)</label><textarea class="input" id="sg3" data-m="ui.sug.note" rows="2" maxlength="300" placeholder="Dónde queda, qué venden…">' + esc(f.note) + '</textarea></div></div>' +
@@ -1865,8 +1871,8 @@
     return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu municipio'), '/', 'Negocios', IMG.fresh) +
       '<div class="auth-body">' + steps(shop ? SHOP_STEPS : SETUP_STEPS, 0) +
       '<div class="reg-hint mt12">' + ic('down', 14) + (shop ? 'Dos pasos para registrar tu negocio con Pido y Ido.' : 'Tres pasos para registrar tu negocio con Pido y Ido.') + ' Desliza hacia abajo.</div>' +
-      '<div class="label mt16">1. ¿Qué tipo de negocio tienes?</div><div class="kinds">' + pickKinds(k.id).map(function (x) {
-        return '<button class="kind' + (x.id === k.id ? ' on' : '') + '" data-a="regKind" data-v="' + x.id + '" aria-pressed="' + (x.id === k.id) + '"><span class="ki kt-' + x.id + '">' + ic(x.icon, 20, { sw: 1.8 }) + '</span><span>' + x.t + '</span></button>';
+      '<div class="label mt16">1. ¿Qué tipo de negocio tienes?</div><div class="kinds kinds-foto">' + pickKinds(k.id).map(function (x) {
+        return kindTile(x, x.id === k.id, 'regKind');
       }).join('') + '</div>' +
       // Restaurantes y pollerías: qué tipo de comida (los clientes filtran por esto).
       (shop ? '' : '<div id="rgCats" class="mt16' + (err.cats ? ' cats-err' : '') + '"><div class="label">2. ¿Tu cocina es de algún estilo? <span class="muted" style="font-weight:500">(opcional)</span></div><div class="xs muted mt4">Empanadas, pizza, pollo, jugos y lo demás salen solos de los platos de tu menú.</div><div class="chips mt8">' +
