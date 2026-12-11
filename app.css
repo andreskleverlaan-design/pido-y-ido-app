@@ -911,29 +911,23 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .list-row .row.mt4{flex-wrap:wrap;row-gap:6px}
 .list-row .sec-pill{white-space:nowrap}
 /* Portada «Minimalismo sofisticado» (2026-12-11) */
-.start{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding-bottom:calc(84px + var(--safe-b));background:var(--bg)}
+.start{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding-bottom:var(--safe-b);background:#FBF3EB}
 .st-top{display:flex;align-items:center;justify-content:space-between;padding:calc(18px + var(--safe-t)) 20px 4px}
 .st-brand{display:flex;align-items:center;gap:6px;font-family:var(--head);font-weight:700;font-size:26px;letter-spacing:-.8px;color:var(--green)}
 .st-brand i{font-style:normal;color:var(--orange)}
 .st-round{width:48px;height:48px;border-radius:50%;background:#fff;box-shadow:0 4px 14px rgba(26,26,26,.08);display:flex;align-items:center;justify-content:center;color:var(--green)}
-.st-hero{position:relative;margin:8px 0 0;padding:18px 20px 0}
-.st-photo.ph{position:absolute;right:0;top:0;width:50%;height:300px;border-radius:140px 0 0 0;overflow:hidden;background:linear-gradient(135deg,#F7D9C4,#EDB38F)}
-.st-photo.ph img{width:100%;height:100%;object-fit:cover}
-.st-hero::after{content:'';position:absolute;right:0;top:0;width:50%;height:300px;border-radius:140px 0 0 0;background:linear-gradient(90deg,var(--bg) 0%,rgba(250,248,245,.5) 25%,rgba(250,248,245,0) 55%),linear-gradient(0deg,var(--bg) 0%,rgba(250,248,245,0) 30%);pointer-events:none}
-.st-hero h1{position:relative;z-index:2;font-family:var(--head);font-weight:700;font-size:30px;line-height:1.08;letter-spacing:-1px;color:var(--green)}
-.st-hero p{position:relative;z-index:2;max-width:58%;margin:10px 0 0;font-size:15px;line-height:1.35;color:#3A3A3A}
-.st-masc{position:relative;z-index:3;margin:0 0 -30px 40px;height:140px}
-.st-masc .masc{filter:drop-shadow(0 8px 12px rgba(0,0,0,.18))}
-.st-search{position:relative;z-index:4;display:flex;align-items:center;gap:12px;width:100%;height:58px;padding:0 20px;border-radius:999px;background:#fff;box-shadow:0 8px 24px rgba(26,26,26,.09);font-size:16px;color:#4A4A4A;text-align:left}
-.st-search svg{color:var(--text);flex:none}
-.st-roles{padding:18px 20px 0;display:flex;flex-direction:column;gap:12px}
+.st-hero{position:relative;margin:4px 0 0;aspect-ratio:390/232}
+.st-art{position:absolute;right:0;top:0;width:88%;height:auto;display:block}
+.st-hero h1{position:relative;z-index:2;padding:22px 20px 0;font-family:var(--head);font-weight:700;font-size:28px;line-height:1.06;letter-spacing:-1px;color:#123D2B}
+.st-hero p{position:relative;z-index:2;max-width:60%;margin:8px 0 0 20px;font-size:14px;line-height:1.35;color:#2E2E2E}
+.st-roles{position:relative;z-index:2;padding:0 20px;display:flex;flex-direction:column;gap:12px}
 .st-card{position:relative;overflow:hidden;display:flex;align-items:center;gap:16px;width:100%;padding:16px 16px 16px 14px;border-radius:24px;background:#fff;box-shadow:0 6px 20px rgba(26,26,26,.06);text-align:left;transition:transform .1s}
 .st-card:active{transform:scale(.985)}
 .st-card::after{content:"";position:absolute;right:-40px;bottom:-56px;width:150px;height:76px;border-radius:50%;background:var(--gtint);opacity:.7}
 .st-card.sc-rest::after{background:var(--tint)}
-.st-card .ic{position:relative;z-index:1;width:72px;height:72px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex:none;background:var(--green);color:#fff}
-.st-card.sc-rest .ic{background:var(--orange)}
-.st-card.sc-rider .ic{background:#2C6B4F}
+.st-card .ic{position:relative;z-index:1;width:74px;height:74px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none;background:#174A32;color:#174A32}
+.st-card.sc-rest .ic{background:#FF7A12;color:#FF7A12}
+.st-card.sc-rider .ic{background:#24704B;color:#24704B}
 .st-card .st-tx{flex:1;min-width:0;position:relative;z-index:1}
 .st-card .st-t{display:block;font-family:var(--head);font-weight:700;font-size:19px;letter-spacing:-.3px;color:var(--green)}
 .st-card .st-s{display:block;margin-top:3px;font-size:14px;line-height:1.3;color:#3A3A3A}
@@ -941,8 +935,3 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .st-foot{padding:16px 20px 8px;display:flex;flex-direction:column;align-items:center;gap:4px}
 .st-login{height:40px;font-size:14px;color:var(--muted)}
 .st-login b{color:var(--green);margin-left:4px}
-.start .tabbar{border-radius:26px 26px 0 0}
-.start .tabbar a,.start .tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;color:var(--text);font-weight:500;position:relative}
-.start .tabbar a.on{color:var(--green);font-weight:700}
-.start .tabbar a.on::before{top:10px;width:76px;height:56px;margin-left:-38px;border-radius:18px;background:var(--gtint)}
-.start .tabbar svg,.start .tabbar span{position:relative}

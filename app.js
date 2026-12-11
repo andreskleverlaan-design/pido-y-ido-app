@@ -1805,7 +1805,13 @@
   ];
   function roleById(id) { for (var i = 0; i < ROLES.length; i++) if (ROLES[i].id === id) return ROLES[i]; return ROLES[0]; }
   // Subtítulo corto de cada opción en la portada (diseño «Minimalismo sofisticado», 2026-12-11).
-  var ROLE_SUB = { cliente: 'Comida, tiendas, droguerías y más, a domicilio.', rest: 'Registra tu restaurante o tienda y llega a más clientes.', rider: 'Ofrece tus servicios a los negocios de tu municipio.' };
+  var ROLE_SUB = { cliente: 'Comida, tiendas, droguerías y más, a domicilio.', rest: 'Registra tu negocio y llega a más clientes.', rider: 'Ofrece tus servicios a los negocios de tu municipio.' };
+  // Iconos llenos de la portada (como en el diseño): bolsa, tienda con toldo, moto.
+  var ST_ICO = {
+    cliente: '<svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><path d="M16 17v-3a8 8 0 0 1 16 0v3" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/><path d="M9 17h30l-1.8 21.3A4 4 0 0 1 33.2 42H14.8a4 4 0 0 1-4-3.7z" fill="#fff"/><path d="M18 25a6 6 0 0 0 12 0" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>',
+    rest: '<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 9h32l3 9a5 5 0 0 1-9.5 2 5 5 0 0 1-9.5 0 5 5 0 0 1-9.5 0A5 5 0 0 1 5 18z" fill="#fff"/><path d="M17 9l-2 11M31 9l2 11M24 9v11" stroke="currentColor" stroke-width="2.4"/><path d="M9 24v14a2 2 0 0 0 2 2h26a2 2 0 0 0 2-2V24" fill="none" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/><rect x="19" y="29" width="10" height="11" rx="1.5" fill="#fff"/></svg>',
+    rider: '<svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><circle cx="12" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><circle cx="36" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M17.5 33H29l3-10h-6l-3 5h-9a4 4 0 0 0-4 4" fill="#fff"/><path d="M29 14h4l3.5 13" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 22h10" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>'
+  };
   function scrStart() {
     // Portada: logo, titular con Pido e Ido sobre una foto de comida, buscador y las tres opciones (un toque y entras).
     var cta = ONLINE ? '<a class="st-login" href="#/rest/login">¿Tienes negocio? <b>Iniciar sesión</b></a>' +
@@ -1815,17 +1821,13 @@
     return '<div class="start">' +
       '<div class="st-top"><span class="st-brand">' + logo(40) + '<span>Pido <i>y</i> Ido</span></span>' +
       (ONLINE ? '<a class="st-round" href="#/rest/login" aria-label="Iniciar sesión">' + ic('user', 22) + '</a>' : '<button class="st-round" data-a="login" aria-label="Iniciar sesión">' + ic('user', 22) + '</button>') + '</div>' +
-      '<div class="st-hero">' + photo(IMG.burger, 'st-photo', '', 600) +
-      '<h1>Tu comunidad,<br>más cerca<br>que nunca</h1><p>Pide, vende y recibe lo que necesitas en tu municipio.</p>' +
-      '<div class="st-masc">' + masc('pido-y-ido', 140) + '</div>' +
-      '<button class="st-search" data-a="startGo" data-v="cliente" data-to="/buscar">' + ic('search', 20) + '<span>¿Qué estás buscando hoy?</span></button></div>' +
+      '<div class="st-hero"><img class="st-art" src="' + BASE + 'img/portada.jpg?v=1" alt="" aria-hidden="true">' +
+      '<h1>Tu comunidad,<br>más cerca<br>que nunca</h1><p>Pide, vende y recibe lo que necesitas en tu municipio.</p></div>' +
       '<div class="st-roles">' + ROLES.map(function (r) {
-        return '<button class="st-card sc-' + r.id + '" data-a="startGo" data-v="' + r.id + '"><span class="ic">' + ic(r.icon, 32, { sw: 1.8 }) + '</span><span class="st-tx"><span class="st-t">' + r.title + '</span><span class="st-s">' + ROLE_SUB[r.id] + '</span></span><span class="go">' + ic('arrow', 24, { sw: 2.4 }) + '</span></button>';
+        return '<button class="st-card sc-' + r.id + '" data-a="startGo" data-v="' + r.id + '"><span class="ic">' + ST_ICO[r.id] + '</span><span class="st-tx"><span class="st-t">' + r.title + '</span><span class="st-s">' + ROLE_SUB[r.id] + '</span></span><span class="go">' + ic('arrow', 24, { sw: 2.4 }) + '</span></button>';
       }).join('') + '</div>' +
       '<div class="st-foot">' + cta + '</div>' +
-      '<nav class="tabbar">' + [['home', 'Inicio', ''], ['search', 'Buscar', '/buscar'], ['receipt', 'Pedidos', '/pedidos'], ['user', 'Perfil', '/perfil']].map(function (t, i) {
-        return i ? '<button data-a="startGo" data-v="cliente" data-to="' + t[2] + '">' + ic(t[0], 24, { sw: 2 }) + '<span>' + t[1] + '</span></button>' : '<a href="#/" class="on">' + ic(t[0], 24, { sw: 2.4 }) + '<span>' + t[1] + '</span></a>';
-      }).join('') + '</nav></div>';
+      '</div>';
   }
   function scrRestRegistro() {
     if (ONLINE) return scrRestRegistroLive();
