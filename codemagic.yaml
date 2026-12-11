@@ -28,11 +28,13 @@ workflows:
       - name: Instalar y copiar la web a la app
         working_directory: movil
         script: |
+          set -euo pipefail
           npm ci
           WEB_SRC=../web-src npm run www
           npx cap sync ios
       - name: Archivos de Firebase y clave de App Store Connect
         script: |
+          set -euo pipefail
           # Acepta el archivo subido (Codemagic lo guarda en base64) o el texto pegado
           dec() { case "$1" in "-----BEGIN"*|"<?xml"*|"<plist"*) printf '%s\n' "$1" ;; *) printf '%s' "$1" | base64 --decode ;; esac; }
           dec "$GOOGLE_SERVICE_INFO_PLIST" > movil/ios/App/App/GoogleService-Info.plist
@@ -42,6 +44,7 @@ workflows:
       - name: Construir y subir a App Store Connect (TestFlight)
         working_directory: movil/ios/App
         script: |
+          set -euo pipefail
           BUILD=$((100 + ${BUILD_NUMBER:-0}))
           AUTH="-allowProvisioningUpdates -authenticationKeyPath $CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
