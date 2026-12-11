@@ -41,28 +41,50 @@ workflows:
           dec "$ASC_KEY_P8" > "$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8"
           grep -q "BEGIN PRIVATE KEY" "$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8" || { echo "ASC_KEY_P8 no parece un archivo .p8"; exit 1; }
           grep -q "GOOGLE_APP_ID" movil/ios/App/App/GoogleService-Info.plist || { echo "GOOGLE_SERVICE_INFO_PLIST no parece el plist de Firebase"; exit 1; }
-      - name: Construir y subir a App Store Connect (TestFlight)
-        working_directory: movil/ios/App
+      - name: Comprobar la clave de App Store Connect
+        script: |
+          set -euo pipefail
+          export APP_STORE_CONNECT_ISSUER_ID="$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')"
+          export APP_STORE_CONNECT_KEY_IDENTIFIER="$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')"
+          echo "Key ID: $APP_STORE_CONNECT_KEY_IDENTIFIER (${#APP_STORE_CONNECT_KEY_IDENTIFIER} letras, deben ser 10)"
+          echo "Issuer ID: ${#APP_STORE_CONNECT_ISSUER_ID} letras (deben ser 36)"
+          echo "Archivo .p8: $(wc -l < "$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8") lineas"
+          app-store-connect apps list --bundle-id-identifier co.pidoyido.app \
+            --private-key "@file:$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8" \
+            || { echo "Apple no acepta la clave: revisa ASC_KEY_ID, ASC_ISSUER_ID y ASC_KEY_P8"; exit 1; }
+      - name: Certificado y perfil de Apple
+        script: |
+          set -euo pipefail
+          export APP_STORE_CONNECT_ISSUER_ID="$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')"
+          export APP_STORE_CONNECT_KEY_IDENTIFIER="$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')"
+          # Llave del certificado: la de la variable CERTIFICATE_PRIVATE_KEY si existe; si no, una nueva
+          if [ -n "${CERTIFICATE_PRIVATE_KEY:-}" ]; then
+            printf '%s\n' "$CERTIFICATE_PRIVATE_KEY" > "$CM_BUILD_DIR/cert_key"
+          else
+            ssh-keygen -t rsa -b 2048 -m PEM -f "$CM_BUILD_DIR/cert_key" -q -N ""
+          fi
+          keychain initialize
+          app-store-connect fetch-signing-files co.pidoyido.app --type IOS_APP_STORE --create \
+            --private-key "@file:$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8" \
+            --certificate-key "@file:$CM_BUILD_DIR/cert_key"
+          keychain add-certificates
+          xcode-project use-profiles --project movil/ios/App/App.xcodeproj
+      - name: Construir la app (.ipa)
         script: |
           set -euo pipefail
           BUILD=$((100 + ${BUILD_NUMBER:-0}))
-          AUTH="-allowProvisioningUpdates -authenticationKeyPath $CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
-          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath "$CM_BUILD_DIR/App.xcarchive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
-            CURRENT_PROJECT_VERSION="$BUILD" MARKETING_VERSION="$VERSION_NAME" $AUTH archive
-          cat > "$CM_BUILD_DIR/export.plist" <<PL
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>teamID</key><string>$APPLE_TEAM_ID</string>
-            <key>signingStyle</key><string>automatic</string>
-            <key>manageAppVersionAndBuildNumber</key><false/>
-          </dict></plist>
-          PL
-          xcodebuild -exportArchive -archivePath "$CM_BUILD_DIR/App.xcarchive" -exportOptionsPlist "$CM_BUILD_DIR/export.plist" \
-            -exportPath "$CM_BUILD_DIR/export" $AUTH
-          echo "Listo: build $BUILD subido. En unos 10-30 minutos aparece en App Store Connect > TestFlight."
+          PBX=movil/ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' -E "s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = $BUILD;/; s/MARKETING_VERSION = [0-9.]+;/MARKETING_VERSION = $VERSION_NAME;/" "$PBX"
+          xcode-project build-ipa --project movil/ios/App/App.xcodeproj --scheme App
+          ls -la build/ios/ipa/
+      - name: Subir a App Store Connect (TestFlight)
+        script: |
+          set -euo pipefail
+          export APP_STORE_CONNECT_ISSUER_ID="$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')"
+          export APP_STORE_CONNECT_KEY_IDENTIFIER="$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')"
+          app-store-connect publish --path "build/ios/ipa/*.ipa" \
+            --private-key "@file:$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8"
+          echo "Listo: subido. En unos 10-30 minutos aparece en App Store Connect > TestFlight."
     artifacts:
+      - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
