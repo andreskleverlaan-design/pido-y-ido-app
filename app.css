@@ -407,6 +407,10 @@ textarea.input{min-height:76px;line-height:1.4}
 .kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
 .kind{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px 10px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--border2);font-size:13px;font-weight:600;text-align:center;line-height:1.2}
 .kind .ki{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.kind .ki[class*="ka-"]{width:48px;height:48px;border-radius:14px;box-shadow:0 3px 8px rgba(26,26,26,.10)}
+.kind .ki.ka-otro{background:#6E6258;color:#6E6258}.kind .ki.ka-restaurante{background:#F2711C;color:#F2711C}.kind .ki.ka-polleria{background:#E9A21B;color:#E9A21B}.kind .ki.ka-carniceria{background:#C8423A;color:#C8423A}
+.kind .ki.ka-drogueria{background:#2E8B62;color:#2E8B62}.kind .ki.ka-minimercado{background:#1F4D3A;color:#1F4D3A}.kind .ki.ka-licorera{background:#5B4A9A;color:#5B4A9A}
+.kind .ki.ka-floristeria{background:#C2456E;color:#C2456E}.kind .ki.ka-ferreteria{background:#2F5F8F;color:#2F5F8F}
 .kind.on{box-shadow:inset 0 0 0 2px var(--green);background:var(--gsoft)}
 .home-seg button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .wish-in{min-height:150px;line-height:1.5;font-size:16px}
