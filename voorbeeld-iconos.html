@@ -29,7 +29,7 @@ h2{font:700 20px Poppins,Inter,sans-serif;color:#1F4D3A;margin:30px 0 4px}h2:fir
 <div class="sheet" id="s"></div>
 <script>
 var PX=function(id,w){return 'https://images.pexels.com/photos/'+id+'/pexels-photo-'+id+'.jpeg?auto=compress&cs=tinysrgb&w='+(w||300)};
-var K=[['Restaurante',29450678],['Pollería',6163330],['Carnicería',618773],['Droguería',15525818],['Mercado',7363077],['Licorera',15945604],['Otro negocio',30741854]];
+var K=[['Restaurante',37024910],['Pollería',6210933],['Carnicería',6896527],['Droguería',15525818],['Mercado',264537],['Licorera',15945604],['Otro negocio',30741854]];
 function grid(v){return '<div class="g '+v+'">'+K.map(function(k,i){return '<button class="t'+(i===0?' on':'')+'" onclick="pick(this)"><img src="'+PX(k[1])+'" alt=""><span>'+k[0]+'</span><i class="ck">✓</i></button>'}).join('')+'</div>'}
 function pick(b){[].forEach.call(b.parentNode.children,function(x){x.classList.toggle('on',x===b)})}
 document.getElementById('s').innerHTML=
