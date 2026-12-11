@@ -1,0 +1,65 @@
+# Pido y Ido: construye la app de iPhone en un Mac de Codemagic (codemagic.io) y la sube a TestFlight.
+# Se lanza a mano en Codemagic: app pido-y-ido-app > Start new build > workflow "iPhone a TestFlight".
+# Grupo de variables "apple" (Codemagic > app > Environment variables, marcar Secret):
+#   APPLE_TEAM_ID              Team ID de Apple (10 letras/números)
+#   ASC_KEY_ID, ASC_ISSUER_ID  de la clave de API de App Store Connect (rol Admin)
+#   ASC_KEY_P8                 el archivo AuthKey_XXXX.p8 (subir con "Select file" o pegar el texto)
+#   GOOGLE_SERVICE_INFO_PLIST  el archivo GoogleService-Info.plist de Firebase (subir o pegar)
+workflows:
+  ios-testflight:
+    name: iPhone a TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      groups: [apple]
+      xcode: latest
+      node: latest
+      vars:
+        VERSION_NAME: "1.0"
+    scripts:
+      - name: Revisar variables
+        script: |
+          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 GOOGLE_SERVICE_INFO_PLIST; do
+            [ -n "${!v}" ] || { echo "Falta la variable $v en el grupo 'apple'"; exit 1; }
+          done
+          node -v
+      - name: App web en vivo (rama gh-pages)
+        script: git clone --depth 1 -b gh-pages "https://github.com/andreskleverlaan-design/pido-y-ido-app.git" "$CM_BUILD_DIR/web-src"
+      - name: Instalar y copiar la web a la app
+        working_directory: movil
+        script: |
+          npm ci
+          WEB_SRC=../web-src npm run www
+          npx cap sync ios
+      - name: Archivos de Firebase y clave de App Store Connect
+        script: |
+          # Acepta el archivo subido (Codemagic lo guarda en base64) o el texto pegado
+          dec() { case "$1" in "-----BEGIN"*|"<?xml"*|"<plist"*) printf '%s\n' "$1" ;; *) printf '%s' "$1" | base64 --decode ;; esac; }
+          dec "$GOOGLE_SERVICE_INFO_PLIST" > movil/ios/App/App/GoogleService-Info.plist
+          dec "$ASC_KEY_P8" > "$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8"
+          grep -q "BEGIN PRIVATE KEY" "$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8" || { echo "ASC_KEY_P8 no parece un archivo .p8"; exit 1; }
+          grep -q "GOOGLE_APP_ID" movil/ios/App/App/GoogleService-Info.plist || { echo "GOOGLE_SERVICE_INFO_PLIST no parece el plist de Firebase"; exit 1; }
+      - name: Construir y subir a App Store Connect (TestFlight)
+        working_directory: movil/ios/App
+        script: |
+          BUILD=$((100 + ${BUILD_NUMBER:-0}))
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8 -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/App.xcarchive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="$BUILD" MARKETING_VERSION="$VERSION_NAME" $AUTH archive
+          cat > "$CM_BUILD_DIR/export.plist" <<PL
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PL
+          xcodebuild -exportArchive -archivePath "$CM_BUILD_DIR/App.xcarchive" -exportOptionsPlist "$CM_BUILD_DIR/export.plist" \
+            -exportPath "$CM_BUILD_DIR/export" $AUTH
+          echo "Listo: build $BUILD subido. En unos 10-30 minutos aparece en App Store Connect > TestFlight."
+    artifacts:
+      - /tmp/xcodebuild_logs/*.log
