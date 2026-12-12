@@ -6399,7 +6399,7 @@
   }, RING_S * 1000);
   // Sonido propio de Pido y Ido (feedback 12-12: más fuerte y distinto). kind: 'nuevo' (pedido nuevo), 'si' (domiciliario aceptó), 'no' (no puede), 'ok'.
   // El volumen del sistema del celular no se puede subir desde una app; aquí suena al máximo que permite.
-  var TONOS = { nuevo: [[784, 0], [988, 0.16], [1175, 0.32], [1568, 0.5], [784, 0.9], [988, 1.06], [1175, 1.22], [1568, 1.4]], si: [[880, 0], [1320, 0.14]], no: [[660, 0], [440, 0.2], [330, 0.4]], ok: [[1047, 0], [1319, 0.12], [1568, 0.24]] };
+  var TONOS = { pre: [[1175, 0], [1568, 0.12]], nuevo: [[784, 0], [988, 0.16], [1175, 0.32], [1568, 0.5], [784, 0.9], [988, 1.06], [1175, 1.22], [1568, 1.4]], si: [[880, 0], [1320, 0.14]], no: [[660, 0], [440, 0.2], [330, 0.4]], ok: [[1047, 0], [1319, 0.12], [1568, 0.24]] };
   function audioCtx() {
     var A2 = window.AudioContext || window.webkitAudioContext; if (!A2) return null;
     var c = beep.c || (beep.c = new A2());
@@ -6408,7 +6408,42 @@
   }
   // iPhone: el sonido solo se desbloquea con un toque del usuario.
   document.addEventListener('pointerdown', function () { try { audioCtx(); } catch (e) {} }, { capture: true, passive: true });
+  // Voz «¡Pido!» con cada pedido nuevo (persona, 12-12: voz de mujer). Si config.js tiene sonidoPedido (un archivo grabado), suena ese;
+  // si no, la voz en español del propio celular, eligiendo una voz de mujer cuando el celular la tiene.
+  var VOCES_MUJER = /paulina|m[oó]nica|helena|laura|lucia|luc[ií]a|elvira|sabina|marisol|dalia|salom[eé]|camila|paloma|esperanza|female|mujer|femenin|google espa/i;
+  function vozMujer() {
+    var vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [], es = vs.filter(function (v) { return /^es/i.test(v.lang); });
+    var pref = function (l) { return l.filter(function (v) { return VOCES_MUJER.test(v.name); })[0]; };
+    return pref(es.filter(function (v) { return /CO|MX|US|419/i.test(v.lang); })) || pref(es) || es.filter(function (v) { return /CO|MX|419|US/i.test(v.lang); })[0] || es[0] || null;
+  }
+  var pidoAudio = null;
+  function sayPido() {
+    try {
+      var f = (window.PYI_CONFIG || {}).sonidoPedido;
+      if (f) { pidoAudio = pidoAudio || new Audio(f); pidoAudio.volume = 1; pidoAudio.currentTime = 0; var pr = pidoAudio.play(); if (pr && pr.catch) pr.catch(function () {}); return true; }
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
+      var u = new SpeechSynthesisUtterance('¡Pido!'), v = vozMujer();
+      if (v) u.voice = v; u.lang = v ? v.lang : 'es-CO'; u.volume = 1; u.rate = 1; u.pitch = 1.25;
+      speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
+    } catch (e) { return false; }
+  }
+  // iPhone/Android: la voz y el sonido solo se desbloquean con un primer toque.
+  document.addEventListener('pointerdown', function voz1() {
+    document.removeEventListener('pointerdown', voz1, true);
+    try { if (window.speechSynthesis && window.SpeechSynthesisUtterance) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); speechSynthesis.getVoices(); } } catch (e) {}
+    try { var f = (window.PYI_CONFIG || {}).sonidoPedido; if (f) { pidoAudio = new Audio(f); pidoAudio.muted = true; var pr = pidoAudio.play(); if (pr && pr.then) pr.then(function () { pidoAudio.pause(); pidoAudio.muted = false; }, function () { pidoAudio.muted = false; }); } } catch (e) {}
+  }, true);
   function beep(kind) {
+    if (!kind || kind === 'nuevo') {
+      // Pedido nuevo: tono corto y después «¡Pido!» dos veces.
+      beepTono('pre');
+      setTimeout(function () { if (sayPido()) setTimeout(sayPido, 1400); else beepTono('nuevo'); }, 450);
+      try { navigator.vibrate && navigator.vibrate([400, 150, 400, 150, 400]); } catch (e) {}
+      return;
+    }
+    beepTono(kind);
+  }
+  function beepTono(kind) {
     try {
       var c = audioCtx(); if (!c) return;
       var comp = c.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 12; comp.connect(c.destination);
@@ -6421,7 +6456,7 @@
         });
       });
     } catch (e) {}
-    try { navigator.vibrate && navigator.vibrate(kind === 'si' || kind === 'ok' ? [200] : [400, 150, 400, 150, 400]); } catch (e) {}
+    if (kind !== 'pre' && kind !== 'nuevo') try { navigator.vibrate && navigator.vibrate(kind === 'si' || kind === 'ok' ? [200] : [400, 150, 400]); } catch (e) {}
   }
   // Aviso grande de color arriba (domiciliario aceptó / no puede). Se cierra solo o con un toque.
   function bigAlert(text, sub, kind) {
