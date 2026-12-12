@@ -2928,8 +2928,8 @@
     if (!list.length) {
       var emptyTxt = { nuevos: 'No hay pedidos nuevos. Cuando llegue uno, aparece aquí' + (waOn() ? ' (y Pido y Ido te avisa por WhatsApp).' : '.'), preparando: 'Nada en preparación.', camino: 'Ningún pedido en camino.', hechos: 'Todavía no hay pedidos terminados.' }[ui.rtab];
       h += '<div class="empty"><div class="ic">' + ic('receipt', 26) + '</div>' + emptyTxt + '</div>';
-      if (ui.rtab === 'nuevos' && ONLINE) h += '<div class="note grey center">Deja esta pantalla abierta: suena cuando llega un pedido.</div>';
-      if (ui.rtab === 'nuevos' && !ONLINE) h += '<div class="demo-bar"><b>Modo demo</b>Haz un pedido como cliente y vuelve aquí para aceptarlo.<a class="btn btn-outline btn-block mt8" href="#/r/' + r.id + '">Pedir como cliente</a></div>';
+      if (ui.rtab === 'nuevos' && ONLINE) h += '<div class="note grey center">Deja esta pantalla abierta: suena cuando llega un pedido. <button class="link b" data-a="probarSonido">' + ic('bell', 13) + ' Probar sonido</button></div>';
+      if (ui.rtab === 'nuevos' && !ONLINE) h += '<div class="demo-bar"><b>Modo demo</b>Haz un pedido como cliente y vuelve aquí para aceptarlo.<a class="btn btn-outline btn-block mt8" href="#/r/' + r.id + '">Pedir como cliente</a><button class="link b mt8" data-a="probarSonido">' + ic('bell', 13) + ' Probar sonido</button></div>';
     }
     h += list.map(function (o) { return restOrderCard(o); }).join('');
     return h + '</div></div>' + tabs('rest', 'pedidos');
@@ -5134,6 +5134,7 @@
     notifOn: function () {
       try { Notification.requestPermission().then(function (p) { render(); if (p === 'granted' && pushOk()) { pushSubscribe(false); return; } if (p === 'granted') toast('Listo: te avisamos cada pedido nuevo'); else pushFail(new Error('denied')); }); } catch (e) {}
     },
+    probarSonido: function () { beep('nuevo'); toast('Así suena un pedido nuevo. Sube el volumen del celular.'); },
     setupHide: function (el) { (S.setupHide = S.setupHide || {})[el.dataset.v] = 1; save(); render(); },
     aprobOk: function (el) { if (S.aprobNuevo) delete S.aprobNuevo[el.dataset.v]; save(); render(); },
     reviewInfo: function () {
@@ -5472,6 +5473,7 @@
         (esStaff() ? '' : row('#/rest/facturacion', '', 'wallet', 'Facturación', 'Tu plan, tus facturas y cómo pagarlas')) +
         hd('Ayuda') +
         (supportWa() ? row(waLink(supportWa(), 'Hola Pido y Ido, necesito ayuda con mi negocio ' + (r.name || '')) + '" target="_blank" rel="noopener', '', 'msg', 'Escríbenos por WhatsApp', 'Dudas, errores o cambios que no puedes hacer tú') : '') +
+        row('', 'probarSonido', 'bell', 'Probar el sonido de pedidos', 'Escucha el «¡Pido!» de un pedido nuevo') +
         row('#/legal/negocios', '', 'receipt', 'Términos para negocios', 'Comisión, pagos y reglas') +
         hd('Sesión') +
         row('', 'restRole', 'swap', 'Usar la app como cliente o domiciliario', 'Vuelve al inicio sin cerrar sesión') +
@@ -6416,28 +6418,43 @@
     var pref = function (l) { return l.filter(function (v) { return VOCES_MUJER.test(v.name); })[0]; };
     return pref(es.filter(function (v) { return /CO|MX|US|419/i.test(v.lang); })) || pref(es) || es.filter(function (v) { return /CO|MX|419|US/i.test(v.lang); })[0] || es[0] || null;
   }
-  var pidoAudio = null;
+  // «¡Pido!»: archivo grabado (img/pido.mp3, voz de mujer) que suena por el mismo canal que el tono (Web Audio),
+  // así funciona igual en iPhone y Android una vez desbloqueado con el primer toque. Sin archivo: la voz del celular.
+  var pidoBuf = null, pidoCarga = null;
+  function pidoUrl() { var f = (window.PYI_CONFIG || {}).sonidoPedido; return f === '' ? '' : f || BASE + 'img/pido.mp3'; }
+  function cargaPido() {
+    var c = audioCtx(), u = pidoUrl(); if (!c || !u || pidoBuf || pidoCarga) return;
+    pidoCarga = fetch(u).then(function (r) { if (!r.ok) throw new Error('pido'); return r.arrayBuffer(); })
+      .then(function (ab) { return new Promise(function (ok, ko) { var pr = c.decodeAudioData(ab, ok, ko); if (pr && pr.then) pr.then(ok, ko); }); })
+      .then(function (b) { pidoBuf = b; }, function () { pidoCarga = null; });
+  }
   function sayPido() {
     try {
-      var f = (window.PYI_CONFIG || {}).sonidoPedido;
-      if (f) { pidoAudio = pidoAudio || new Audio(f); pidoAudio.volume = 1; pidoAudio.currentTime = 0; var pr = pidoAudio.play(); if (pr && pr.catch) pr.catch(function () {}); return true; }
-      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
+      var c = audioCtx();
+      if (c && pidoBuf) {
+        var src = c.createBufferSource(), g = c.createGain(); src.buffer = pidoBuf; g.gain.value = 1.6;
+        var comp = c.createDynamicsCompressor(); comp.threshold.value = -8; comp.ratio.value = 10;
+        src.connect(g); g.connect(comp); comp.connect(c.destination); src.start(); return true;
+      }
+      cargaPido();
+      if (pidoUrl() || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
       var u = new SpeechSynthesisUtterance('¡Pido!'), v = vozMujer();
-      if (v) u.voice = v; u.lang = v ? v.lang : 'es-CO'; u.volume = 1; u.rate = 1; u.pitch = 1.25;
+      if (v) u.voice = v; u.lang = v ? v.lang : 'es-CO'; u.volume = 1; u.pitch = 1.25;
       speechSynthesis.cancel(); speechSynthesis.speak(u); return true;
     } catch (e) { return false; }
   }
-  // iPhone/Android: la voz y el sonido solo se desbloquean con un primer toque.
+  // iPhone/Android: el sonido solo se desbloquea con un primer toque; ahí mismo cargamos «¡Pido!».
   document.addEventListener('pointerdown', function voz1() {
     document.removeEventListener('pointerdown', voz1, true);
-    try { if (window.speechSynthesis && window.SpeechSynthesisUtterance) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); speechSynthesis.getVoices(); } } catch (e) {}
-    try { var f = (window.PYI_CONFIG || {}).sonidoPedido; if (f) { pidoAudio = new Audio(f); pidoAudio.muted = true; var pr = pidoAudio.play(); if (pr && pr.then) pr.then(function () { pidoAudio.pause(); pidoAudio.muted = false; }, function () { pidoAudio.muted = false; }); } } catch (e) {}
+    try { audioCtx(); cargaPido(); } catch (e) {}
+    try { if (!pidoUrl() && window.speechSynthesis && window.SpeechSynthesisUtterance) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
   }, true);
+  setTimeout(function () { try { cargaPido(); } catch (e) {} }, 1500);
   function beep(kind) {
     if (!kind || kind === 'nuevo') {
       // Pedido nuevo: tono corto y después «¡Pido!» dos veces.
       beepTono('pre');
-      setTimeout(function () { if (sayPido()) setTimeout(sayPido, 1400); else beepTono('nuevo'); }, 450);
+      setTimeout(function () { if (sayPido()) setTimeout(sayPido, 1100); else beepTono('nuevo'); }, 350);
       try { navigator.vibrate && navigator.vibrate([400, 150, 400, 150, 400]); } catch (e) {}
       return;
     }
