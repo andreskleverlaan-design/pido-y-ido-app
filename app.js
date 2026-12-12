@@ -1969,7 +1969,9 @@
   // ---------- Cuenta del cliente: número confirmado con código por WhatsApp (019-cuenta-whatsapp.sql) ----------
   // Se activa con loginWhatsapp: true en config.js, cuando el número de Pido y Ido en WhatsApp esté listo.
   // Cuenta obligatoria con código (2026-12-12): codigoCliente 'sms' (Twilio, en Supabase Auth) o 'whatsapp' (Meta). Vacío = apagado.
-  function codCanal() { var c = window.PYI_CONFIG || {}; return c.codigoCliente === 'sms' ? 'sms' : c.codigoCliente === 'whatsapp' || c.loginWhatsapp ? 'whatsapp' : ''; }
+  // Prueba en un solo celular antes de encenderlo para todos: abrir la app con ?probarcodigo=sms (y ?probarcodigo=no para quitarlo).
+  try { var _pc = (location.search.match(/[?&]probarcodigo=(\w+)/) || [])[1]; if (_pc) { if (_pc === 'no') localStorage.removeItem('pyi-probar-codigo'); else localStorage.setItem('pyi-probar-codigo', _pc); } } catch (e) {}
+  function codCanal() { var c = window.PYI_CONFIG || {}, t = ''; try { t = localStorage.getItem('pyi-probar-codigo') || ''; } catch (e) {} if (t === 'sms' || t === 'whatsapp') return t; return c.codigoCliente === 'sms' ? 'sms' : c.codigoCliente === 'whatsapp' || c.loginWhatsapp ? 'whatsapp' : ''; }
   function canalTxt() { return codCanal() === 'sms' ? 'SMS' : 'WhatsApp'; }
   function loginOn() { return ONLINE && !!codCanal(); }
   function needLogin() { return loginOn() && !S.custPhone; }
