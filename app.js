@@ -308,7 +308,7 @@
   }
   var RESTAURANTS = [
     { id: 'llanero', name: 'Asadero El Llanero', short: 'El Llanero', img: IMG.asado, rating: 4.7, count: 86, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 0,
-      cats: ['Asados', 'Empanadas', 'Arepas', 'Jugos'], sub: 'Carne a la llanera · Pollo asado', address: 'Calle 10 # 8-24, El Centro', phone: '3100000001', nequi: '310 000 0001', promo: { tipo: 'pct', valor: 10, min: 30000 },
+      cats: ['Asados', 'Empanadas', 'Arepas', 'Jugos'], sub: 'Carne a la llanera · Pollo asado', address: 'Calle 10 # 8-24, El Centro', phone: '3100000001', nequi: '310 000 0001', davi: '311 000 0001', pagos: ['nequi', 'davi'], promo: { tipo: 'pct', valor: 10, min: 30000 },
       dishes: [
         { id: 'carne', name: 'Carne a la llanera', desc: '300 g a la brasa, yuca, papa y ají', price: 28000, img: IMG.carne, top: true, opts: [{ t: 'Término', ch: [{ n: 'Término medio', p: 0 }, { n: 'Tres cuartos', p: 0 }, { n: 'Bien asada', p: 0 }] }, { t: 'Acompañante', ch: [{ n: 'Yuca', p: 0 }, { n: 'Papa salada', p: 0 }, { n: 'Arroz', p: 0 }] }] },
         { id: 'pollo', name: 'Medio pollo asado', desc: 'Con arepa, papa salada y guacamole', price: 22000, img: IMG.pollo },
@@ -317,7 +317,7 @@
         { id: 'jugo', name: 'Jugo de maracuyá', desc: 'En agua o en leche, 16 oz', price: 5000, img: IMG.jugo }
       ] },
     { id: 'plaza', name: 'Pizzería La Plaza', short: 'La Plaza', img: IMG.pizza2, rating: 4.6, count: 112, eta: '30–40 min', pickup: '20 min', min: 20000, fee: 3000,
-      cats: ['Pizza', 'Hamburguesas', 'Jugos'], sub: 'Pizza · Lasaña · Hamburguesas', address: 'Carrera 9 # 11-05, Parque principal', phone: '3100000002', nequi: '310 000 0002', zonas: [{ n: 'El Centro', fee: 2000 }, { n: 'Barrio Nuevo', fee: 3000 }, { n: 'La Esperanza', fee: 4000 }],
+      cats: ['Pizza', 'Hamburguesas', 'Jugos'], sub: 'Pizza · Lasaña · Hamburguesas', address: 'Carrera 9 # 11-05, Parque principal', phone: '3100000002', nequi: '310 000 0002', pagos: ['nequi'], zonas: [{ n: 'El Centro', fee: 2000 }, { n: 'Barrio Nuevo', fee: 3000 }, { n: 'La Esperanza', fee: 4000 }],
       dishes: [
         { id: 'pcarnes', name: 'Pizza de carnes mediana', desc: '8 porciones: jamón, salami, pollo y tocineta', price: 32000, img: IMG.pizza, top: true },
         { id: 'phawa', name: 'Pizza hawaiana personal', desc: 'Jamón, piña y mucho queso', price: 16000, img: IMG.pizza2 },
@@ -1768,10 +1768,13 @@
   function isFav(id) { return !!(S.favs && S.favs[id]); }
   function favBtn(r) { var on = isFav(r.id); return '<button class="icon-btn fav' + (on ? ' on' : '') + '" data-a="fav" data-id="' + esc(r.id) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Quitar de favoritos' : 'Guardar en favoritos') + '">' + ic('heart', 20, { fill: on }) + '</button>'; }
   function waOn() { return !ONLINE || !!(window.PYI_CONFIG || {}).whatsappAvisos; }
+  // 035-daviplata.sql: medios por transferencia que acepta el negocio (sin dato = Nequi y Daviplata, mismo número, como antes).
+  function payOpts(r) { return Array.isArray(r.pagos) ? ['nequi', 'davi'].filter(function (m) { return r.pagos.indexOf(m) >= 0; }) : ['nequi', 'davi']; }
+  function payNum(r, m) { return m === 'davi' ? (Array.isArray(r.pagos) ? r.davi || r.nequi : r.nequi) : r.nequi; }
   // Nequi del negocio para este pedido (online: solo después de que aceptan) y su teléfono si lo lleva el mismo negocio.
   function contactFor(o) {
     var r = R(o.restId);
-    if (!ONLINE) return { nequi: r.nequi, phone: r.phone };
+    if (!ONLINE) return { nequi: o.pay === 'davi' ? payNum(r, 'davi') : r.nequi, phone: r.phone };
     ui.ct = ui.ct || {};
     var k = o.dbId + ':' + o.status + ':' + (o.riderId || '');
     if (!(k in ui.ct)) {
@@ -1781,7 +1784,7 @@
       } else ui.ct[k] = {};
     }
     var c = ui.ct[k] || {};
-    return { nequi: c.nequi || r.nequi || '', phone: c.phone || r.phone || '', loading: ui.ct[k] === null };
+    return { nequi: c.nequi || (o.pay === 'davi' ? payNum(r, 'davi') : r.nequi) || '', phone: c.phone || r.phone || '', loading: ui.ct[k] === null };
   }
   function itemsTxt(o) { if (o.wish) return o.wish === '(Ver la foto)' ? 'Lista en foto' : String(o.wish).replace(/\s*\n+\s*/g, ', ') + (o.wishImg ? ' + foto' : ''); return o.items.map(function (i) { return i.qty + '× ' + i.name; }).join(', '); }
 
@@ -2092,7 +2095,7 @@
       '<div class="chips scroll mt4">' + tabsL.map(function (t) { return '<a class="chip' + (t[0] === which ? ' on' : '') + '" href="#/legal/' + t[0] + '">' + t[1] + '</a>'; }).join('') + '</div>';
     if (which === 'privacidad') {
       h += sec('Quién trata tus datos', 'Responsable: ' + quien + '. Contacto para todo lo relacionado con tus datos: ' + contacto + '. Esta política cumple la Ley 1581 de 2012 y el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015).') +
-        sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones, reseñas y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código de WhatsApp vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, número de Nequi y sus domiciliarios (nombre y celular).<br><b>Domiciliarios:</b> lo que tú publicas (nombre, celular, barrio, vehículo, si trabajas tiempo completo o por horas, tu horario, tu foto y la foto de tus documentos: licencia y SOAT, o cédula), los negocios que te guardaron o que marcaron que vieron tus documentos, y los avisos a los que dijiste «Me interesa». Tu foto y tus documentos están en una carpeta privada: solo los ven los negocios, nunca otros domiciliarios ni clientes. Si borras tu perfil, borramos también las fotos.') +
+        sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones, reseñas y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código de WhatsApp vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, números de Nequi y Daviplata y sus domiciliarios (nombre y celular).<br><b>Domiciliarios:</b> lo que tú publicas (nombre, celular, barrio, vehículo, si trabajas tiempo completo o por horas, tu horario, tu foto y la foto de tus documentos: licencia y SOAT, o cédula), los negocios que te guardaron o que marcaron que vieron tus documentos, y los avisos a los que dijiste «Me interesa». Tu foto y tus documentos están en una carpeta privada: solo los ven los negocios, nunca otros domiciliarios ni clientes. Si borras tu perfil, borramos también las fotos.') +
         sec('Para qué los usamos', 'Solo para: (1) que el negocio reciba, prepare y entregue tu pedido; (2) mostrarte el estado del pedido y tu historial; (3) el premio de cliente fiel, cuando esté activo; (4) atender reclamos; (5) calcular la comisión de los negocios, si la hay; (6) evitar fraudes y pedidos falsos: Pido y Ido revisa el historial de pedidos de cada número (entregados, cancelados, sin pagar y reclamos) y puede bloquear un número que abusa; (7) mandarte por WhatsApp el código para confirmar tu número; (8) mandarte avisos del estado de tu pedido. No vendemos tus datos ni te enviamos publicidad sin tu permiso.') +
         sec('Quién más los ve', 'El negocio al que le pides ve tu nombre, celular, dirección y pedido. Para cuidarse de pedidos falsos, el negocio también ve si tu número tiene pedidos sin pagar o sin recibir en Pido y Ido (solo cuántos, no en qué negocio). El domiciliario que el negocio elige ve tu nombre, dirección y el valor a cobrar. Tu reseña sale en la app con tu primer nombre. Solo los negocios ven el perfil de la bolsa; otros domiciliarios y los clientes no. Cada negocio responde por usar los datos que recibe solo para tu pedido.<br>Los datos se guardan con proveedores de tecnología (Supabase, servidores en la Unión Europea; Meta/WhatsApp, que recibe tu número para mandarte el código; Google Firebase, que entrega los avisos de la app de iPhone y Android; y GitHub para la página), que solo los guardan por encargo nuestro. Al aceptar, autorizas esa transmisión internacional.') +
         sec('En tu celular', 'La app guarda en tu celular tu carrito, tu sesión y tus preferencias, para que no tengas que escribirlas otra vez. No usamos cookies de publicidad ni de rastreo. Si nos das permiso de <b>ubicación</b>, la usamos solo para marcar tu dirección en el mapa. Si activas los <b>avisos</b>, guardamos un código de tu celular para mandarte avisos de tus pedidos; los apagas cuando quieras en la configuración del celular.') +
@@ -2563,8 +2566,9 @@
         '<label class="label mt12" for="note">' + (shop ? 'Nota para la tienda' : 'Nota para la cocina') + '</label><input class="input" id="note" data-m="co.note" value="' + esc(co.note) + '" placeholder="' + (shop ? 'Ej.: paso a las 5 p. m.' : 'Ej.: sin cebolla') + '"></div>';
     }
     h += whenCard(r);
+    if (co.pay !== 'ef' && payOpts(r).indexOf(co.pay) < 0) co.pay = 'ef';
     h += '<div class="card mt12"><div class="t-h3" style="margin-bottom:12px">¿Cómo pagas?</div>' +
-      [['ef', 'Efectivo', 'Pagas al recibir'], ['nequi', 'Nequi', 'Transfieres y nos avisas aquí'], ['davi', 'Daviplata', 'Transfieres y nos avisas aquí']].map(function (p) {
+      [['ef', 'Efectivo', 'Pagas al recibir'], ['nequi', 'Nequi', 'Transfieres y nos avisas aquí'], ['davi', 'Daviplata', 'Transfieres y nos avisas aquí']].filter(function (p) { return p[0] === 'ef' || payOpts(r).indexOf(p[0]) >= 0; }).map(function (p) {
         var on = co.pay === p[0];
         var subt = p[0] === 'ef' && on ? (co.cash === 'bills' && billsSum() ? 'Pagas con ' + billsTxt(co.bills) + (!shop && cashVal > total ? ' · cambio ' + fmt(cashVal - total) : '') : 'Pago exacto') : p[2];
         return '<button class="radio-row' + (on ? ' on' : '') + '" data-a="pay" data-v="' + p[0] + '"><span class="ring"></span><span class="grow"><span class="b" style="display:block">' + p[1] + '</span><span class="small muted">' + subt + '</span></span></button>';
@@ -3770,11 +3774,11 @@
     if (kind === 'dish') { var il = document.getElementById('dIlus'); if (il && ui.dish) ui.dish.ilus = il.checked; var w = document.getElementById('dishPh'); if (w) w.innerHTML = dishPick(); }
     else render();
   }
-  var RM_KEYS = ['name', 'sub', 'address', 'phone', 'nequi', 'fee', 'min', 'eta', 'img', 'logo', 'cats', 'lat', 'lng', 'radius', 'kind', 'abre', 'cierra', 'hor'];
+  var RM_KEYS = ['name', 'sub', 'address', 'phone', 'nequi', 'davi', 'fee', 'min', 'eta', 'img', 'logo', 'cats', 'lat', 'lng', 'radius', 'kind', 'abre', 'cierra', 'hor'];
   // Horario por día solo cuando la base de datos ya tiene el paso 012-horario.sql.
   function horOn() { return !ONLINE || RESTAURANTS.some(function (r) { return r.horOk; }); }
   function horDe(r) { return r.hor !== undefined ? r.hor : r.horario ? JSON.parse(JSON.stringify(r.horario)) : DIAS.map(function () { return [abreDe(r), cierraDe(r)]; }); }
-  function rmVal(r, k) { var v = k === 'radius' ? +(r.radius || 3) : k === 'fee' || k === 'min' ? +(r[k] || 0) : k === 'eta' ? etaOf(r) : k === 'kind' ? (r.kind || 'restaurante') : k === 'abre' ? abreDe(r) : k === 'cierra' ? cierraDe(r) : k === 'hor' ? (horOn() ? horDe(r) : '') : r[k]; return JSON.stringify(v == null ? '' : v); }
+  function rmVal(r, k) { var v = k === 'radius' ? +(r.radius || 3) : k === 'fee' || k === 'min' ? +(r[k] || 0) : k === 'eta' ? etaOf(r) : k === 'kind' ? (r.kind || 'restaurante') : k === 'abre' ? abreDe(r) : k === 'cierra' ? cierraDe(r) : k === 'hor' ? (horOn() ? horDe(r) : '') : k === 'davi' ? payNum(r, 'davi') : r[k]; return JSON.stringify(v == null ? '' : v); }
   function madeRest(r) { return !ONLINE || !!r.open || !!(S.made && S.made[r.id]) || S.orders.some(function (o) { return o.restId === r.id; }); }
   // Revisa y guarda los datos del negocio. then() corre al guardar bien.
   // Revisa y guarda los datos del negocio. then() corre al guardar bien. auto = guardado automático (sin avisos).
@@ -3800,6 +3804,8 @@
       if (f.abre !== abreDe(R(S.restId)) || f.cierra !== cierraDe(R(S.restId))) { fields.abre = f.abre; fields.cierra = f.cierra; }
     }
     if (hasLoc(f)) { fields.lat = f.lat; fields.lng = f.lng; }
+    // 035-daviplata.sql: Daviplata aparte; el cliente solo ve los medios con número.
+    if (!ONLINE || R(S.restId).pagosOk) { fields.davi = String(f.davi || '').trim(); fields.pagos = [fields.nequi ? 'nequi' : '', fields.davi ? 'davi' : ''].filter(Boolean); }
     if ((f.kind || 'restaurante') !== (R(S.restId).kind || 'restaurante')) fields.kind = f.kind;
     if ((f.logo || '') !== (R(S.restId).logo || '')) fields.logo = f.logo || '';
     ui.busy = true; ui.autoMsg = '';
@@ -3955,7 +3961,7 @@
   }
   function scrRestMenu(part, sub) {
     var r = R(S.restId);
-    var f = ui.rm && ui.rm.id === r.id ? ui.rm : (ui.rm = { id: r.id, kind: r.kind || 'restaurante', name: r.name, sub: r.sub, address: r.address, phone: r.phone, nequi: r.nequi, fee: r.fee, min: r.min, eta: r.eta, etaA: etaParts(r.eta)[0], etaB: etaParts(r.eta)[1], img: r.img, logo: r.logo || '', cats: r.cats.slice(), lat: r.lat, lng: r.lng, radius: r.radius || 3, abre: abreDe(r), cierra: cierraDe(r), hor: horOn() ? horDe(r) : undefined });
+    var f = ui.rm && ui.rm.id === r.id ? ui.rm : (ui.rm = { id: r.id, kind: r.kind || 'restaurante', name: r.name, sub: r.sub, address: r.address, phone: r.phone, nequi: r.nequi, davi: payNum(r, 'davi'), fee: r.fee, min: r.min, eta: r.eta, etaA: etaParts(r.eta)[0], etaB: etaParts(r.eta)[1], img: r.img, logo: r.logo || '', cats: r.cats.slice(), lat: r.lat, lng: r.lng, radius: r.radius || 3, abre: abreDe(r), cierra: cierraDe(r), hor: horOn() ? horDe(r) : undefined });
     var shop = isShop(f), k = kindOf(f), word = shop ? 'tienda' : 'restaurante';
     var dirty = rmDirty(r, f), made = madeRest(r);
     var cIntro = (made ? '' : '<div class="note green mt16 row" style="gap:10px;align-items:flex-start">' + ic('store', 18) + '<span>Llena los datos de tu ' + word + (shop ? '' : ', agrega tu menú') + ' y al final toca <b>Crear mi negocio</b>. Puedes guardar en cualquier momento con el botón verde de abajo.</span></div>') +
@@ -3974,8 +3980,11 @@
       fieldIc('rm3', 'Dirección ' + (shop ? 'de la tienda' : 'del restaurante') + REQ, 'pin', '<input class="input" id="rm3" data-m="ui.rm.address" data-dirty="1" value="' + esc(f.address) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">', 'Con barrio. Los clientes la ven en tu página.') +
       '<button class="dashed-btn' + (hasLoc(f) ? ' done' : ' need') + '" style="margin-bottom:14px" data-a="rmLoc">' + ic(hasLoc(f) ? 'check' : 'map', 18) + (hasLoc(f) ? 'Ubicación confirmada · cambiar' : 'Marca y confirma tu ' + word + ' en el mapa' + REQ) + '</button>' +
       '<div class="row" style="gap:10px"><div class="grow field"><label class="label" for="rm4">WhatsApp' + REQ + '</label><input class="input" id="rm4" data-m="ui.rm.phone" data-dirty="1" inputmode="tel" value="' + esc(f.phone) + '"></div>' +
-      '<div class="grow field"><label class="label" for="rm5">Nequi / Daviplata</label><input class="input" id="rm5" data-m="ui.rm.nequi" data-dirty="1" inputmode="tel" value="' + esc(f.nequi) + '"></div></div>' +
-      '<div class="xs muted" style="margin:-6px 0 8px">' + ic('lock', 12) + ' Los clientes no ven tu WhatsApp. El Nequi solo lo ve quien tiene un pedido aceptado contigo.</div>' +
+      '</div>' + (ONLINE && !r.pagosOk ? '<div class="field"><label class="label" for="rm5">Nequi / Daviplata</label><input class="input" id="rm5" data-m="ui.rm.nequi" data-dirty="1" inputmode="tel" value="' + esc(f.nequi) + '"></div>'
+        : '<div class="row" style="gap:10px"><div class="grow field"><label class="label" for="rm5">Nequi</label><input class="input" id="rm5" data-m="ui.rm.nequi" data-dirty="1" inputmode="tel" value="' + esc(f.nequi) + '" placeholder="Vacío = no recibes Nequi"></div>' +
+        '<div class="grow field"><label class="label" for="rm5d">Daviplata</label><input class="input" id="rm5d" data-m="ui.rm.davi" data-dirty="1" inputmode="tel" value="' + esc(f.davi || '') + '" placeholder="Vacío = no recibes Daviplata"></div></div>' +
+        '<div class="xs muted" style="margin:-6px 0 8px">Si usas el mismo número en las dos, escríbelo en las dos. Deja vacía la que no usas: el cliente solo ve <b>Efectivo</b> y los medios que llenaste.</div>') +
+      '<div class="xs muted" style="margin:-2px 0 8px">' + ic('lock', 12) + ' Los clientes no ven tu WhatsApp. Tu Nequi y tu Daviplata solo los ve quien tiene un pedido aceptado contigo.</div>' +
       (shop ? '' : '<div class="label mt8">Categorías</div>' + (function () { var au = autoCats(r.dishes).filter(function (c) { return CAT_AUTO[c] || CAT_STYLE[c]; });
           return '<div class="xs muted">Según los platos de tu menú, los clientes te encuentran en:</div><div class="chips mt4">' + (au.length ? au.map(function (c) { return '<span class="chip sm auto-cat">' + ic('check', 12, { sw: 3 }) + esc(c) + '</span>'; }).join('') : '<span class="xs muted">Todavía nada: agrega platos a tu menú.</span>') + '</div>' +
           '<div class="xs muted mt8">Estilo de tu cocina (opcional):</div>'; })() + '<div class="chips mt4">' + Object.keys(CAT_STYLE).filter(function (c) { return autoCats(r.dishes).indexOf(c) < 0; }).map(function (c) { return '<button class="chip sm' + (f.cats.indexOf(c) >= 0 ? ' on' : '') + '" data-a="rmCat" data-v="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') +

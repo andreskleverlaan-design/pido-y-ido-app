@@ -71,7 +71,9 @@
   function mapRest(r) {
     return {
       id: r.id, owner: r.owner, kind: r.kind || 'restaurante', name: r.name, short: r.short || r.name, sub: r.sub || '', img: r.img || '', cats: r.cats || [],
-      eta: r.eta, pickup: r.pickup, min: r.min, fee: r.fee, address: r.address, phone: r.phone, nequi: r.nequi || r.phone,
+      eta: r.eta, pickup: r.pickup, min: r.min, fee: r.fee, address: r.address, phone: r.phone, nequi: r.nequi || r.phone, davi: r.davi || '',
+      // 035-daviplata.sql: medios por transferencia que acepta el negocio. null = los dos (como antes).
+      pagos: Array.isArray(r.pagos) ? r.pagos : null, pagosOk: Object.prototype.hasOwnProperty.call(r, 'pagos'),
       dishes: Array.isArray(r.dishes) ? r.dishes : [], open: r.open, createdAt: r.created_at ? Date.parse(r.created_at) : null, logo: r.logo || '', logoOk: Object.prototype.hasOwnProperty.call(r, 'logo'),
       // 017-lanzamiento.sql: negocio nuevo = en revisión hasta que Pido y Ido lo aprueba. Sin esa columna todo cuenta como aprobado.
       aprobado: r.aprobado !== false,
@@ -186,8 +188,9 @@
       out.myBusca = !r3[2].error && r3[2].data ? mapBusca(r3[2].data) : null;
       // Mi WhatsApp y Nequi: ya no son públicos, solo los ve el dueño (006-clientes-fieles.sql).
       try {
-        var ct = await rest.from('rest_contact').select('phone,nequi').eq('rest_id', myRest).maybeSingle();
-        if (!ct.error && ct.data) out.restaurants.forEach(function (r) { if (r.id === myRest) { r.phone = ct.data.phone || r.phone; r.nequi = ct.data.nequi || ct.data.phone || r.nequi; } });
+        var ct = await rest.from('rest_contact').select('phone,nequi,davi').eq('rest_id', myRest).maybeSingle();
+        if (ct.error) ct = await rest.from('rest_contact').select('phone,nequi').eq('rest_id', myRest).maybeSingle();
+        if (!ct.error && ct.data) out.restaurants.forEach(function (r) { if (r.id === myRest) { r.phone = ct.data.phone || r.phone; var pg = r.pagos; r.nequi = pg && pg.indexOf('nequi') < 0 ? '' : ct.data.nequi || ct.data.phone || r.nequi; r.davi = pg && pg.indexOf('davi') < 0 ? '' : ct.data.davi || ''; } });
       } catch (e) {}
       var missing = out.myRiders.filter(function (id) { return !out.riders[id]; });
       if (missing.length) check(await rest.from('riders').select('*').in('id', missing)).forEach(function (r) { out.riders[r.id] = mapRider(r); });
