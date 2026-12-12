@@ -18,6 +18,8 @@ window.PYI_CONFIG = {
   // WhatsApp de Pido y Ido para ayuda (clave olvidada, negocios nuevos). 10 números, ej. '3101234567'.
   soporteWhatsapp: '3006358524',
   // Enlace de WhatsApp de servicio al cliente para «Envíanos la foto de tu menú» (rol negocio).
+  // Voz «¡Pido!» en cada pedido nuevo. Apagada: suena solo el tono.
+  vozPido: false,
   // Sonido de pedido nuevo: sin poner nada = img/pido.mp3 (voz de mujer «¡Pido!»). Otra grabación: pon su dirección. '' = voz del celular.
   // sonidoPedido: './img/otra.mp3',
   soporteMenuLink: 'https://wa.me/message/GBW3YSWHVORYB1',

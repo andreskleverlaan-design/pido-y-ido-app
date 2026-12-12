@@ -5473,7 +5473,7 @@
         (esStaff() ? '' : row('#/rest/facturacion', '', 'wallet', 'Facturación', 'Tu plan, tus facturas y cómo pagarlas')) +
         hd('Ayuda') +
         (supportWa() ? row(waLink(supportWa(), 'Hola Pido y Ido, necesito ayuda con mi negocio ' + (r.name || '')) + '" target="_blank" rel="noopener', '', 'msg', 'Escríbenos por WhatsApp', 'Dudas, errores o cambios que no puedes hacer tú') : '') +
-        row('', 'probarSonido', 'bell', 'Probar el sonido de pedidos', 'Escucha el «¡Pido!» de un pedido nuevo') +
+        row('', 'probarSonido', 'bell', 'Probar el sonido de pedidos', 'Escucha cómo suena un pedido nuevo') +
         row('#/legal/negocios', '', 'receipt', 'Términos para negocios', 'Comisión, pagos y reglas') +
         hd('Sesión') +
         row('', 'restRole', 'swap', 'Usar la app como cliente o domiciliario', 'Vuelve al inicio sin cerrar sesión') +
@@ -6448,12 +6448,13 @@
   // iPhone/Android: el sonido solo se desbloquea con un primer toque; ahí mismo cargamos «¡Pido!».
   document.addEventListener('pointerdown', function voz1() {
     document.removeEventListener('pointerdown', voz1, true);
-    try { audioCtx(); cargaPido(); } catch (e) {}
-    try { if (!pidoUrl() && window.speechSynthesis && window.SpeechSynthesisUtterance) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+    try { audioCtx(); if ((window.PYI_CONFIG || {}).vozPido === true) cargaPido(); } catch (e) {}
+    try { if ((window.PYI_CONFIG || {}).vozPido === true && !pidoUrl() && window.speechSynthesis && window.SpeechSynthesisUtterance) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
   }, true);
-  setTimeout(function () { try { cargaPido(); } catch (e) {} }, 1500);
+  setTimeout(function () { try { if ((window.PYI_CONFIG || {}).vozPido === true) cargaPido(); } catch (e) {} }, 1500);
   function beep(kind) {
-    if (!kind || kind === 'nuevo') {
+    // La voz «¡Pido!» está apagada (persona, 12-12: «hou het zoals het is»). Se enciende con vozPido: true en config.js.
+    if ((!kind || kind === 'nuevo') && (window.PYI_CONFIG || {}).vozPido === true) {
       // Pedido nuevo: tono corto y después «¡Pidoooo!» dos veces.
       beepTono('pre');
       setTimeout(function () { if (sayPido()) setTimeout(sayPido, 1800); else beepTono('nuevo'); }, 350);
