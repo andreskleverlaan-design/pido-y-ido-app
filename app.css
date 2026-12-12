@@ -956,3 +956,16 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .hor-c{height:38px;border-radius:10px;border:1.5px solid var(--border);background:#fff;display:flex;align-items:center;justify-content:center;color:#fff}
 .hor-c.on{background:var(--green);border-color:var(--green)}
 .photo-up.err{border-color:#C0392B}
+/* Bebidas siempre a la vista en la página del restaurante (2026-12-12) */
+.bev-pin{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:999px;background:var(--cta);color:#fff;font-weight:700;font-size:13px;border:0;box-shadow:0 4px 10px -4px rgba(255,107,44,.6)}
+.bev-pin:active{transform:scale(.97)}
+/* Detalle del pedido para el cliente: plato, lo que eligió, adicionales y nota (2026-12-12) */
+.ol-row{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line,#EFE9E1)}
+.ol-row:last-of-type{border-bottom:0}
+.ol-p{font-weight:600;white-space:nowrap}
+.ol-ch{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:3px;font-size:12px;color:var(--muted)}
+.ol-ch span{display:inline-flex;align-items:center;gap:3px}
+.ol-ch svg{color:var(--green)}
+.ol-h{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-top:10px}
+.ol-note{display:flex;gap:8px;align-items:flex-start;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--gtint);color:var(--text);font-size:13px}
+.ol-note svg{flex:none;margin-top:2px;color:var(--green)}

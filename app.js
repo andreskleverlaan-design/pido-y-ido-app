@@ -121,6 +121,7 @@
     wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
     users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
     info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+    cup: '<path d="M6 8h12l-1.4 12.2a2 2 0 0 1-2 1.8H9.4a2 2 0 0 1-2-1.8z"/><path d="M5 8h14M12 8l1.5-6H17"/>',
     logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
     drumstick: '<path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"/><path d="m8.29 12.71-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"/>',
     beef: '<circle cx="12.5" cy="8.5" r="2.5"/><path d="M12.5 2a6.5 6.5 0 0 0-6.22 4.6c-1.1 3.13-.78 3.9-3.18 6.08A3 3 0 0 0 5 18c4 0 8.4-1.8 11.4-4.3A6.5 6.5 0 0 0 12.5 2Z"/><path d="m18.5 6 2.19 4.5a6.48 6.48 0 0 1 .31 2 6.49 6.49 0 0 1-2.6 5.2C15.4 20.2 11 22 7 22a3 3 0 0 1-2.68-1.66L2.4 16.5"/>',
@@ -509,7 +510,7 @@
       horario: [['08:00', '13:00'], ['07:00', '18:00'], ['07:00', '18:00'], ['07:00', '18:00'], ['07:00', '18:00'], ['07:00', '18:00'], ['07:00', '17:00']],
       cats: [], sub: 'Herramientas · Eléctricos · Plomería', address: 'Carrera 12 # 10-15, Barrio La Esperanza', phone: '3100000025', nequi: '310 000 0025', dishes: [] }
   ];
-  var CATS = [['Empanadas', IMG.emp], ['Asados', IMG.carne], ['Pollo', IMG.pollo], ['Arepas', IMG.arepa], ['Almuerzos', IMG.almuerzo], ['Hamburguesas', IMG.burger], ['Pizza', IMG.pizza], ['Jugos', IMG.jugo], ['Pescado', IMG.pescado], ['Comida rápida', IMG.pincho],
+  var CATS = [['Bebidas', IMG.jugo], ['Empanadas', IMG.emp], ['Asados', IMG.carne], ['Pollo', IMG.pollo], ['Arepas', IMG.arepa], ['Almuerzos', IMG.almuerzo], ['Hamburguesas', IMG.burger], ['Pizza', IMG.pizza], ['Pescado', IMG.pescado], ['Comida rápida', IMG.pincho],
     ['Comida típica', IMG.almuerzo], ['Italiana', IMG.pizza], ['China', ''], ['Mexicana', ''], ['Mariscos', IMG.pescado], ['Panadería', ''], ['Saludable', ''], ['Otros', '']];
   // Demo: fotos para las categorías que todavía no tenían, y Postres.
   if (!ONLINE) { var CAT_IMG = { 'China': P(37173662), 'Mexicana': P(28558349), 'Panadería': P(18545412), 'Saludable': P(38972076) };
@@ -519,7 +520,8 @@
   var CAT_AUTO = {
     'Empanadas': /empanad/, 'Asados': /asad|a la llanera|churrasc|costill|parrill|chuzo|mamona|ternera|bistec|punta de anca|sobrebarriga|picanha/,
     'Pollo': /pollo|alitas|broaster|nugget/, 'Arepas': /arepa/, 'Hamburguesas': /hamburgues|burger/, 'Pizza': /pizza/,
-    'Jugos': /jugo|limonada|batido|malteada|smoothie|granizado/, 'Pescado': /pescad|mojarra|bagre|cachama|tilapia|trucha|salmon|bocachico|robalo/,
+    // Bebidas (2026-12-12, antes «Jugos»): también gaseosas, cerveza, café… y todo lo que esté en la sección Bebidas.
+    'Bebidas': /jugo|limonada|batido|malteada|smoothie|granizado|gaseosa|cerveza|\bagua\b|bebida|coca[- ]?cola|pony|\bcafe\b|tinto|\bte\b|avena|chicha|refresco|milo|chocolate caliente|kumis|colombiana|postobon|sprite|pepsi/, 'Pescado': /pescad|mojarra|bagre|cachama|tilapia|trucha|salmon|bocachico|robalo/,
     'Mariscos': /camaron|marisc|ceviche|langost|pulpo|calamar|cazuela de mar/, 'Comida rápida': /perro|hot ?dog|salchipapa|pincho|sandwich|picada|papas fritas/,
     'Italiana': /pasta|lasana|spaghetti|espagueti|ravioli|fettucc?in|risotto|canelon/, 'China': /arroz chino|chow|wok|lumpia|chop suey|arroz frito|wantan|wonton/,
     'Mexicana': /taco|burrito|quesadilla|nacho|fajita|enchilada/, 'Panadería': /^pan\b|pandebono|almojabana|bunuelo|croissant|mantecada|roscon|pan de bono/,
@@ -531,6 +533,7 @@
   function autoCats(dishes) {
     var names = (dishes || []).filter(function (d) { return d && d.name && d.sec !== 'Adicionales'; }).map(function (d) { return normTxt(d.name); }), out = [];
     [CAT_AUTO, CAT_STYLE].forEach(function (M) { Object.keys(M).forEach(function (c) { if (names.some(function (n) { return M[c].test(n); })) out.push(c); }); });
+    if (out.indexOf('Bebidas') < 0 && (dishes || []).some(function (d) { return d && d.name && secOf(d) === 'Bebidas'; })) out.push('Bebidas');
     return out;
   }
   // Categorías con las que se encuentra un negocio: sin platos todavía = lo que marcó; con platos = lo del menú + sus estilos y categorías propias.
@@ -538,7 +541,7 @@
     var own = (r && r.cats) || [];
     if (!r || isShop(r) || !(r.dishes || []).length) return own;
     var out = autoCats(r.dishes);
-    own.forEach(function (c) { if (!CAT_AUTO[c] && out.indexOf(c) < 0) out.push(c); });
+    own.forEach(function (c) { if (!CAT_AUTO[c] && c !== 'Jugos' && out.indexOf(c) < 0) out.push(c); });
     return out;
   }
   // Categorías propias que escribió algún negocio visible (además de las fijas). 'Otros' siempre al final.
@@ -692,14 +695,14 @@
     [2, "drogueria", "Farmacia La 23", "Droguería", [], "farmacia-la-23-arauca"],
     [2, "drogueria", "Farmacia Policlínica", "Droguería", [], "farmacia-policlinica-arauca"],
     [2, "restaurante", "Restaurante Muralla China", "China", [], "restaurante-muralla-china-arauca"],
-    [2, "restaurante", "Al Toke de Zümo", "Jugos · Comidas rápidas", ["Jugos"], "al-toke-de-zumo-arauca"],
+    [2, "restaurante", "Al Toke de Zümo", "Jugos · Comidas rápidas", ["Bebidas"], "al-toke-de-zumo-arauca"],
     [2, "restaurante", "Boxes Burger House", "Hamburguesas", ["Hamburguesas"], "boxes-burger-house-arauca"],
     [2, "restaurante", "Burger Land", "Hamburguesas", ["Hamburguesas"], "burger-land-arauca"],
     [2, "restaurante", "By Love RG", "Restaurante", ["Almuerzos"], "by-love-rg-arauca"],
     [2, "restaurante", "C y P Carbón y Parrilla", "Asadero · Parrilla", ["Asados"], "c-y-p-carbon-y-parrilla-arauca"],
     [2, "restaurante", "Cacao", "Restaurante", ["Almuerzos"], "cacao-arauca"],
     [2, "restaurante", "Canea", "Restaurante", ["Almuerzos"], "canea-arauca"],
-    [2, "restaurante", "Delicias Naturales", "Jugos · Saludable", ["Jugos"], "delicias-naturales-arauca"],
+    [2, "restaurante", "Delicias Naturales", "Jugos · Saludable", ["Bebidas"], "delicias-naturales-arauca"],
     [2, "drogueria", "Drogas de la 20", "Droguería", [], "drogas-de-la-20-arauca"],
     [2, "drogueria", "Droguería Andrea", "Droguería", [], "drogueria-andrea-arauca"],
     [2, "drogueria", "Droguería Medy-Farma", "Droguería", [], "drogueria-medy-farma-arauca"],
@@ -717,7 +720,7 @@
     [2, "drogueria", "Farmamía Arauca", "Droguería", [], "farmamia-arauca"],
     [2, "restaurante", "Fuente de Soda Avenida 5ª", "Comidas rápidas", [], "fuente-de-soda-avenida-5a-arauca"],
     [2, "minimercado", "La Huerta Mercado Saludable", "Minimercado", [], "la-huerta-mercado-saludable-arauca"],
-    [2, "restaurante", "La Juguería", "Jugos · Saludable", ["Jugos"], "la-jugueria-arauca"],
+    [2, "restaurante", "La Juguería", "Jugos · Saludable", ["Bebidas"], "la-jugueria-arauca"],
     [2, "restaurante", "Mariscos y Algo Más Restaurante Bar", "Pescado · Mariscos", [], "mariscos-y-algo-mas-restaurante-bar-arauca"],
     [2, "drogueria", "Metro Drogas Plus", "Droguería", [], "metro-drogas-plus-arauca"],
     [2, "restaurante", "Ochoa Food Company", "Comidas rápidas", [], "ochoa-food-company-arauca"],
@@ -786,7 +789,7 @@
     [3, "restaurante", "El Chanchito Dorado", "Restaurante", ["Almuerzos"], "el-chanchito-dorado-chiquinquira"],
     [3, "restaurante", "El Mundo del Arroz", "Comidas rápidas", [], "el-mundo-del-arroz-chiquinquira"],
     [3, "drogueria", "Farmacenter Hiperdrogas A y P", "Droguería", [], "farmacenter-hiperdrogas-a-y-p-chiquinquira"],
-    [3, "restaurante", "Frutería La Cigarra", "Jugos · Saludable", ["Jugos"], "fruteria-la-cigarra-chiquinquira"],
+    [3, "restaurante", "Frutería La Cigarra", "Jugos · Saludable", ["Bebidas"], "fruteria-la-cigarra-chiquinquira"],
     [3, "restaurante", "Hojaldre La Reina", "Panadería", [], "hojaldre-la-reina-chiquinquira"],
     [3, "restaurante", "Kokopiko", "Restaurante", ["Almuerzos"], "kokopiko-chiquinquira"],
     [3, "restaurante", "Lechonería El Cerdito Especial", "Comida típica", ["Almuerzos"], "lechoneria-el-cerdito-especial-chiquinquira"],
@@ -1147,7 +1150,7 @@
   }
   // ---------- ¡Pídelo!, invitaciones, Reto y Alcalde (030-pidelo-alcalde.sql) ----------
   // META: ajustes del admin (meta del Reto, premio, desde cuántos votos se invita) + negocios «Pronto» que ya se unieron.
-  var META = { invite_at: 25, reto_meta: 30, reto_premio: 'domicilio gratis una semana', links: {}, at: 0, busy: false };
+  var META = { invite_at: 25, reto_meta: 30, reto_premio: '', links: {}, at: 0, busy: false };
   function loadMeta() {
     if (!ONLINE || META.busy || now() - META.at < 120000) return;
     META.busy = true; META.at = now();
@@ -1252,6 +1255,8 @@
   }
 
   // ---------- Reto del municipio (tarjeta en Inicio) ----------
+  // Sin premio que paguen los restaurantes (2026-12-12): el texto viejo «domicilio gratis una semana» ya no se muestra.
+  function retoPremio() { var t = String(META.reto_premio || '').trim(); return /domicilio gratis una semana/i.test(t) ? '' : t; }
   function retoCard(t) {
     loadMeta(); loadRank(t, mesKey());
     var n = shownHere().filter(function (r) { return !isShop(r); }).length, meta = +META.reto_meta || 30;
@@ -1260,7 +1265,7 @@
     return '<div class="rt mt16"><div class="k">' + ic('trophy', 14, { sw: 2.4 }) + ' Reto ' + esc(t) + '</div>' +
       '<h3>' + esc(t) + ' tiene ' + n + ' restaurante' + (n === 1 ? '' : 's') + ' en Pido y Ido. ¡Llevémoslo a ' + meta + '!</h3>' +
       '<div class="tr"><i style="width:' + pct + '%"></i></div><div class="lb"><span><b style="color:#fff">' + n + '</b> de ' + meta + '</span><span>Faltan ' + (meta - n) + '</span></div>' +
-      (META.reto_premio ? '<div class="small mt8" style="color:rgba(255,255,255,.85);line-height:1.4">Al llegar a ' + meta + ', los restaurantes aliados dan <b style="color:#fff">' + esc(META.reto_premio) + '</b>.</div>' : '') +
+      (retoPremio() ? '<div class="small mt8" style="color:rgba(255,255,255,.85);line-height:1.4">Premio al llegar a ' + meta + ': <b style="color:#fff">' + esc(retoPremio()) + '</b></div>' : '') +
       '<div class="act"><a class="b1" href="#/buscar?pide=1">' + ic('heart', 17, { sw: 2.4 }) + ' Pide tu restaurante</a><a class="b2" href="#/alcalde">' + ic('crown', 16) + ' Ranking</a></div>' +
       (al ? '<a class="mayor" href="#/alcalde"><span class="cr">' + ic('crown', 16, { sw: 2.4 }) + '</span><span class="grow">Alcalde: <b>' + esc(al.nombre || 'Tú') + '</b> · trajo ' + al.pts + ' negocio' + (al.pts === 1 ? '' : 's') + '</span>' + ic('right', 16) + '</a>' : '') + '</div>';
   }
@@ -1390,7 +1395,7 @@
       (listos.length ? '<div class="note amber mt12"><b>' + listos.length + ' negocio' + (listos.length === 1 ? '' : 's') + ' ya ' + (listos.length === 1 ? 'tiene' : 'tienen') + ' ' + at + ' votos o más.</b> Mándales la invitación con el botón de WhatsApp o llévales la hoja.</div>' : '') +
       '<div class="card mt12"><div class="b">Invitar al llegar a</div><div class="row mt8" style="gap:8px"><input class="input" style="width:90px" inputmode="numeric" data-m="ui.admin.pidAt" value="' + esc(A2.pidAt != null ? A2.pidAt : at) + '"><span class="small muted grow">votos. Cuando WhatsApp Business esté listo, la invitación sale sola; por ahora te avisamos aquí.</span></div>' +
       '<div class="b mt12">Reto del municipio</div><div class="row mt8" style="gap:8px"><span class="small muted">Meta</span><input class="input" style="width:80px" inputmode="numeric" data-m="ui.admin.pidMeta" value="' + esc(A2.pidMeta != null ? A2.pidMeta : (st.reto_meta || 30)) + '"><span class="small muted">restaurantes</span></div>' +
-      '<label class="label mt8" for="rp">Premio al llegar a la meta</label><input class="input" id="rp" maxlength="80" data-m="ui.admin.pidPremio" value="' + esc(A2.pidPremio != null ? A2.pidPremio : (st.reto_premio || '')) + '" placeholder="domicilio gratis una semana">' +
+      '<label class="label mt8" for="rp">Premio al llegar a la meta</label><input class="input" id="rp" maxlength="80" data-m="ui.admin.pidPremio" value="' + esc(A2.pidPremio != null ? A2.pidPremio : (st.reto_premio || '')) + '" placeholder="Opcional. Ej.: un almuerzo para el Alcalde">' +
       '<button class="btn btn-green btn-sm btn-block mt12" data-a="admRetoSave">Guardar</button></div>' +
       '<div class="fch mt16">' + [['mas', 'Más pedidos'], ['inv', 'Por invitar'], ['new', 'Nuevas · ' + nuevas.length], ['uni', 'Se unieron']].map(function (c) { return '<button class="' + (f === c[0] ? 'on' : '') + '" data-a="admPidF" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>';
     if (!show.length) return h + '<div class="empty">' + (f === 'new' ? 'No hay sugerencias nuevas.' : 'Todavía nada aquí.') + '</div>';
@@ -1507,7 +1512,7 @@
           items: [{ id: 'carne', name: 'Carne a la llanera', price: 28000, qty: 1 }, { id: 'jugo', name: 'Jugo de maracuyá', price: 5000, qty: 1 }], fee: 0, mode: 'dom', note: '', pay: 'ef', cashGiven: 50000, pin: '4827',
           status: 'preparando', etaMin: 30, createdAt: t - 13 * 60000, acceptedAt: t - 12 * 60000 }),
         mk({ id: '0141', restId: 'llanero', mine: true, customer: { name: 'Luz Marina', phone: '3100000000', address: 'Barrio El Centro, dos casas después de la iglesia, puerta azul' },
-          items: [{ id: 'carne', name: 'Carne a la llanera', price: 28000, qty: 1 }, { id: 'jugo', name: 'Jugo de maracuyá', price: 5000, qty: 1 }], fee: 0, mode: 'dom', note: '', pay: 'ef', cashGiven: 50000, pin: '2210',
+          items: [{ id: 'carne~0.0', name: 'Carne a la llanera (Término medio, Yuca)', price: 28000, qty: 1 }, { id: 'jugo', name: 'Jugo de maracuyá', price: 5000, qty: 1 }], fee: 0, mode: 'dom', note: 'Sin ají, por favor', pay: 'ef', cashGiven: 50000, pin: '2210',
           status: 'entregado', riderId: 'jairo', createdAt: t - 26 * 3600000, deliveredAt: t - 25.5 * 3600000, rating: 5, tags: ['Llegó caliente'] }),
         mk({ id: '0139', restId: 'crispy', mine: true, customer: { name: 'Luz Marina', phone: '3100000000', address: 'Barrio El Centro, dos casas después de la iglesia, puerta azul' },
           items: [{ id: 'combo4', name: 'Combo familiar', price: 54000, qty: 1 }], fee: 0, mode: 'dom', note: '', pay: 'nequi', cashGiven: 0, pin: '6614',
@@ -1963,7 +1968,12 @@
   }
   // ---------- Cuenta del cliente: número confirmado con código por WhatsApp (019-cuenta-whatsapp.sql) ----------
   // Se activa con loginWhatsapp: true en config.js, cuando el número de Pido y Ido en WhatsApp esté listo.
-  function loginOn() { return ONLINE && !!(window.PYI_CONFIG || {}).loginWhatsapp; }
+  // Cuenta obligatoria con código (2026-12-12): codigoCliente 'sms' (Twilio, en Supabase Auth) o 'whatsapp' (Meta). Vacío = apagado.
+  // Prueba en un solo celular antes de encenderlo para todos: abrir la app con ?probarcodigo=sms (y ?probarcodigo=no para quitarlo).
+  try { var _pc = (location.search.match(/[?&]probarcodigo=(\w+)/) || [])[1]; if (_pc) { if (_pc === 'no') localStorage.removeItem('pyi-probar-codigo'); else localStorage.setItem('pyi-probar-codigo', _pc); } } catch (e) {}
+  function codCanal() { var c = window.PYI_CONFIG || {}, t = ''; try { t = localStorage.getItem('pyi-probar-codigo') || ''; } catch (e) {} if (t === 'sms' || t === 'whatsapp') return t; return c.codigoCliente === 'sms' ? 'sms' : c.codigoCliente === 'whatsapp' || c.loginWhatsapp ? 'whatsapp' : ''; }
+  function canalTxt() { return codCanal() === 'sms' ? 'SMS' : 'WhatsApp'; }
+  function loginOn() { return ONLINE && !!codCanal(); }
   function needLogin() { return loginOn() && !S.custPhone; }
   function scrCuenta(query) {
     var next = (query && query.next) || '/perfil';
@@ -1978,23 +1988,23 @@
     }
     h += '<div class="card">';
     if (f.step === 1) {
-      h += '<div class="small">Te mandamos un código por <b>WhatsApp</b>. Así tus pedidos quedan en tu número y no los pierdes si cambias de celular.</div>' +
+      h += '<div class="small">Te mandamos un código por <b>' + canalTxt() + '</b>. Así tus pedidos quedan en tu número y no los pierdes si cambias de celular.</div>' +
         fieldIc('cu1', 'Tu celular (WhatsApp)', 'msg', '<input class="input" id="cu1" data-m="ui.cuenta.phone" inputmode="tel" autocomplete="tel" data-enter="cuentaEnviar" value="' + esc(f.phone) + '" placeholder="310 000 0000">', '', '+57');
     } else {
-      h += '<div class="small">Escribe el código de 6 números que te llegó por WhatsApp al <b>' + phoneFmt(f.phone) + '</b>.</div>' +
+      h += '<div class="small">Escribe el código de 6 números que te llegó por ' + canalTxt() + ' al <b>' + phoneFmt(f.phone) + '</b>.</div>' +
         fieldIc('cu2', 'Código', 'lock', '<input class="input" id="cu2" data-m="ui.cuenta.code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" data-enter="cuentaVerificar" value="' + esc(f.code) + '" placeholder="000000" style="letter-spacing:6px;font-size:20px">') +
         '<div class="row between mt8 small"><button class="link" data-a="cuentaCambiar">Cambiar número</button>' +
         (f.sentAt && now() - f.sentAt < 60000 ? '<span class="muted">Reenviar en ' + Math.ceil((60000 - (now() - f.sentAt)) / 1000) + ' s</span>' : '<button class="link" data-a="cuentaEnviar">Reenviar código</button>') + '</div>';
     }
     if (f.msg) h += '<div class="err-msg">' + esc(f.msg) + '</div>';
     h += '</div><div class="xs muted center mt16">Usamos tu número solo para tus pedidos. <a class="link" href="#/legal/privacidad">Tus datos y privacidad</a></div></div></div>';
-    var btn = f.step === 1 ? ['cuentaEnviar', ui.busy ? 'Enviando…' : 'Enviar código por WhatsApp'] : ['cuentaVerificar', ui.busy ? 'Revisando…' : 'Confirmar'];
+    var btn = f.step === 1 ? ['cuentaEnviar', ui.busy ? 'Enviando…' : 'Enviar código por ' + canalTxt()] : ['cuentaVerificar', ui.busy ? 'Revisando…' : 'Confirmar'];
     return h + '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="' + btn[0] + '" data-next="' + esc(next) + '"' + (ui.busy ? ' disabled' : '') + '>' + btn[1] + '</button></div>';
   }
   function cuentaCard() {
     if (!loginOn()) return '';
     if (S.custPhone) return '<a class="card mt12 row" href="#/cuenta" style="gap:12px"><span class="pi" style="background:var(--gtint);color:var(--green)">' + ic('check', 18, { sw: 3 }) + '</span><div class="grow"><div class="b">Número confirmado</div><div class="xs muted mt4">Tus pedidos están guardados en ' + phoneFmt(S.custPhone) + '.</div></div>' + ic('right', 18) + '</a>';
-    return '<a class="card mt12 row" href="#/cuenta" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('lock', 18) + '</span><div class="grow"><div class="b">Guarda tus pedidos en tu número</div><div class="xs muted mt4">Confírmalo una vez con un código por WhatsApp. Si cambias de celular, no pierdes nada.</div><span class="btn btn-green btn-sm mt8">Confirmar mi número</span></div></a>';
+    return '<a class="card mt12 row" href="#/cuenta" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('lock', 18) + '</span><div class="grow"><div class="b">Guarda tus pedidos en tu número</div><div class="xs muted mt4">Confírmalo una vez con un código por ' + canalTxt() + '. Si cambias de celular, no pierdes nada.</div><span class="btn btn-green btn-sm mt8">Confirmar mi número</span></div></a>';
   }
   // Pido y Ido: historia de cada cliente por número (pedidos, cancelados, no pagó, reclamos).
   function admClientes(A2) {
@@ -2181,7 +2191,7 @@
     if (tiendas) {
       var kinds = KINDS.filter(function (k) { return shops.concat(prShops).some(function (r) { return r.kind === k.id; }); });
       if (kinds.length > 1) h += '<div class="chips scroll mt16">' + kinds.map(function (k) { return '<button class="chip' + (ui.kind === k.id ? ' on' : '') + '" data-a="kindPick" data-v="' + k.id + '">' + ic(k.icon, 16) + k.t + '</button>'; }).join('') + '</div>';
-    } else h += '<div class="cats mt16">' + catList().map(function (c) {
+    } else h += (ui.cat ? '' : '<div class="t-h2 mt20">¿Antojo?</div><div class="xs muted">Toca una foto y te mostramos dónde lo hay</div>') + '<div class="cats ' + (ui.cat ? 'mt16' : 'mt12') + '">' + catList().map(function (c) {
       return '<button class="cat' + (ui.cat === c[0] ? ' on' : '') + '" data-a="cat" data-v="' + esc(c[0]) + '">' + photo(c[1]) + '<span>' + esc(c[0]) + '</span></button>';
     }).join('') + '</div>';
     if (!ui.cat && !ui.kind) {
@@ -2194,7 +2204,7 @@
     }
     var filt = tiendas ? ui.kind && kindOf({ kind: ui.kind }).t : ui.cat;
     if (!filt) h += '<div class="pido-tip mt20"><span class="pt-ic">' + ic('wallet', 20) + '</span><div><div class="b">Pides directo a los negocios de ' + esc(myTown()) + '</div><div class="small">Efectivo al recibir, o Nequi y Daviplata al pedir.</div></div></div>';
-    h += '<div class="row between mt24"><div class="t-h2">' + (filt || (tiendas ? 'Tiendas cerca' : 'Cerca de ti')) + '</div><div class="small muted">' + (filt ? '<button class="link" data-a="' + (tiendas ? 'kindPick' : 'cat') + '" data-v="">Ver todos</button>' : openN + ' abiertos') + '</div></div><div class="mt12">' +
+    h += '<div class="row between mt24"><div class="t-h2">' + (filt || (tiendas ? 'Tiendas cerca' : 'Sugerencias')) + '</div><div class="small muted">' + (filt ? '<button class="link" data-a="' + (tiendas ? 'kindPick' : 'cat') + '" data-v="">Ver todos</button>' : openN + ' abiertos') + '</div></div><div class="mt12">' +
       (tiendas ? '<div class="note green row" style="gap:10px;margin-bottom:12px">' + ic('list', 18) + '<span>Escribe tu lista o mándale una foto. La tienda te confirma el precio.</span></div>' : nAll > 1 ? filtrosBar().replace('mt12', '') + '<div style="height:12px"></div>' : '') +
       (!list.length && nAll ? '<div class="empty">Ningún restaurante cumple esos filtros. <button class="link b" data-a="filtClear">Quitar filtros</button></div>' : '') +
       (list.length ? list.map(restCard).join('') : nAll ? '' : '<div class="empty">' + (ui.cat && !tiendas ? 'Todavía no hay restaurantes con ' + ui.cat + '.' : ONLINE && !ui.synced ? 'Cargando restaurantes…' : tiendas ? 'Todavía no hay tiendas en Pido y Ido.' : 'Pronto vas a ver aquí los restaurantes de Villanueva.') + '</div>') + '</div>' +
@@ -2315,7 +2325,9 @@
       '</div>';
     var secs = menuSecs(r.dishes), av = S.avoid || [];
     if (av.length || r.dishes.some(algKnown)) h += '<div class="pad"><button class="alg-btn mt12' + (av.length ? ' on' : '') + '" data-a="avoidForm">' + ic('alert', 16) + '<span class="grow">' + (av.length ? 'Tus alergias: <b>' + esc(listTxt(av.map(algName)).toLowerCase()) + '</b>' : '¿Tienes alguna alergia? Márcala y te avisamos') + '</span>' + ic('right', 16) + '</button></div>';
-    if (secs.length > 1) h += '<div class="sec-tabs" id="secTabs"><div class="chips scroll">' + secs.map(function (x, k) { return '<button class="chip sm' + (k === 0 ? ' on' : '') + '" data-a="secGo" data-v="' + k + '">' + esc(x.t) + ' <span class="sec-n">' + x.list.length + '</span></button>'; }).join('') + '</div></div>';
+    // Bebidas siempre a la vista (2026-12-12): botón fijo a la izquierda, aunque la sección quede al final de la fila.
+    var bevK = -1; secs.forEach(function (x, k) { if (x.t === secTxt('Bebidas')) bevK = k; });
+    if (secs.length > 1) h += '<div class="sec-tabs row" id="secTabs" style="gap:8px">' + (bevK > 0 ? '<button class="bev-pin" data-a="secGo" data-v="' + bevK + '">' + ic('cup', 16, { sw: 2.2 }) + 'Bebidas</button>' : '') + '<div class="chips scroll grow" style="min-width:0">' + secs.map(function (x, k) { return '<button class="chip sm' + (k === 0 ? ' on' : '') + '" data-a="secGo" data-v="' + k + '">' + esc(x.t) + ' <span class="sec-n">' + x.list.length + '</span></button>'; }).join('') + '</div></div>';
     h += '<div class="pad">';
     h += secs.map(function (x, k) {
       return '<div class="sec-block" id="sec' + k + '"><div class="t-h2 mt20">' + (secs.length > 1 ? esc(x.t) : 'Menú') + '</div><div class="mt12">' + x.list.map(function (d) { return dishRow(r, d); }).join('') + '</div></div>';
@@ -2450,7 +2462,7 @@
   }
   function cuentaNote() {
     if (!needLogin()) return '';
-    return '<div class="note green mt8 row" style="gap:8px;align-items:flex-start">' + ic('lock', 16) + '<span>La primera vez te mandamos un <b>código por WhatsApp</b> para confirmar tu celular. Así tus pedidos quedan guardados en tu número.</span></div>';
+    return '<div class="note green mt8 row" style="gap:8px;align-items:flex-start">' + ic('lock', 16) + '<span>La primera vez te mandamos un <b>código por ' + canalTxt() + '</b> para confirmar tu celular. Así tus pedidos quedan guardados en tu número.</span></div>';
   }
   // ---------- Tus datos al pedir (la primera vez) ----------
   // Se pide el WhatsApp (y el código, si loginWhatsapp está activo) y el nombre justo cuando el cliente va a pedir.
@@ -2474,8 +2486,8 @@
     if (f.step === 'tel') h += back;
     var btn;
     if (f.step === 'tel') {
-      h += '<div class="card datos-card"><h2 class="datos-h">¿A qué WhatsApp te avisamos?</h2>' +
-        '<div class="small muted mt4">' + (loginOn() ? 'Te mandamos un código por WhatsApp. Solo esta vez: después la app te recuerda.' : 'Ahí te escribe el negocio si hay algo con tu pedido. Solo te lo pedimos esta vez.') + '</div>' +
+      h += '<div class="card datos-card"><h2 class="datos-h">' + (loginOn() ? 'Crea tu cuenta' : '¿A qué WhatsApp te avisamos?') + '</h2>' +
+        '<div class="small muted mt4">' + (loginOn() ? 'Tu celular (con WhatsApp) es tu cuenta. Te mandamos un código por ' + canalTxt() + ' una sola vez: así los negocios saben que eres una persona real.' : 'Ahí te escribe el negocio si hay algo con tu pedido. Solo te lo pedimos esta vez.') + '</div>' +
         '<div class="mt16"><div class="tel-row"><label class="tel-cc"><span>' + ccFlag(cc) + ' +' + cc + '</span>' + ic('down', 14) +
         '<select data-a-change="cc" aria-label="País del celular">' + PAISES.map(function (x) { return '<option value="' + x[1] + '"' + (x[1] === cc ? ' selected' : '') + '>' + x[0] + ' ' + x[2] + ' (+' + x[1] + ')</option>'; }).join('') + '</select></label>' +
         '<input class="input" id="ph" data-m="user.phone" inputmode="tel" autocomplete="tel-national" data-enter="datosTel" value="' + esc(S.user.phone) + '" placeholder="' + (cc === '57' ? '310 123 4567' : 'Número') + '" aria-label="Tu celular (WhatsApp)"></div></div>' +
@@ -2636,6 +2648,21 @@
   }
   // Colores del estado: rojo (esperando) → naranja (preparando) → amarillo (en camino / listo) → verde (entregado).
   function stageOf(o) { return { recibido: 'st-red', preparando: 'st-orange', listo: 'st-yellow', en_camino: 'st-yellow', entregado: 'st-green' }[o.status] || 'st-grey'; }
+  // Lo que pidió el cliente, línea por línea (2026-12-12): plato, lo que eligió (acompañamiento, bebida…), adicionales y su nota.
+  function lineParts(i) { var m = String(i.name || '').match(/^(.*?) \((.*)\)$/); return m ? { n: m[1], ch: m[2].split(', ').filter(Boolean) } : { n: String(i.name || ''), ch: [] }; }
+  function isExtraItem(r, i) { var id = String(i.id || '').split('~')[0], d = (r.dishes || []).filter(function (x) { return x.id === id; })[0]; return !!d && secOf(d) === 'Adicionales'; }
+  function orderLines(o, conPrecio) {
+    var r = R(o.restId), its = o.items || [], main = its.filter(function (i) { return !isExtraItem(r, i); }), xs = its.filter(function (i) { return isExtraItem(r, i); });
+    var row = function (i, extra) {
+      var p = lineParts(i);
+      return '<div class="ol-row"><div class="grow" style="min-width:0"><div><b>' + i.qty + '×</b> ' + (extra ? '+ ' : '') + esc(p.n) + '</div>' +
+        (p.ch.length ? '<div class="ol-ch">' + p.ch.map(function (c) { return '<span>' + ic('check', 11, { sw: 3 }) + esc(c) + '</span>'; }).join('') + '</div>' : '') + '</div>' +
+        (conPrecio ? '<span class="ol-p">' + fmt(i.qty * i.price) + '</span>' : '') + '</div>';
+    };
+    return main.map(function (i) { return row(i, false); }).join('') +
+      (xs.length ? '<div class="ol-h">Adicionales</div>' + xs.map(function (i) { return row(i, true); }).join('') : '') +
+      (String(o.note || '').trim() ? '<div class="ol-note">' + ic('msg', 14) + '<span><b>Tu nota:</b> ' + esc(o.note) + '</span></div>' : '');
+  }
   function scrPedido(id) {
     var o = order(id);
     if (!o) return '<div class="screen">' + topbar('Pedido', '/pedidos') + '<div class="empty">No encontramos este pedido.</div></div>';
@@ -2713,8 +2740,9 @@
       (o.promoDesc ? '<div class="row between green b" style="padding:3px 0"><span>' + esc(o.promoTxt || 'Promoción') + ' (ya descontado)</span><span>−' + fmt(o.promoDesc) + '</span></div>' : '') + (unpriced(o) ? '<div class="row between" style="padding:3px 0"><span class="muted">Total</span><span class="b">Por confirmar</span></div>' : o.pay === 'ef' ? '<div class="row between" style="padding:3px 0"><span class="muted">Pagas en efectivo</span><span class="b">' + fmt(o.total) + '</span></div>' +
       (o.cashGiven > o.total ? '<div class="row between" style="padding:3px 0"><span class="muted">Ten listo</span><span class="b" style="text-align:right">' + (o.cashBills ? esc(o.cashBills) : fmt(o.cashGiven)) + ' · cambio ' + fmt(o.cashGiven - o.total) + '</span></div>' : '') : '<div class="row between" style="padding:3px 0"><span class="muted">Total</span><span class="b">' + fmt(o.total) + '</span></div>') +
       '<div class="row between" style="padding:3px 0"><span class="muted">' + (o.mode === 'rec' ? 'Recoges en' : 'Entrega') + '</span><span class="b" style="text-align:right;max-width:65%">' + esc(o.mode === 'rec' ? r.address : o.customer.address) + '</span></div>' +
-      '<div class="row between" style="padding:3px 0"><span class="muted">Pediste</span><span style="text-align:right;max-width:65%' + (o.wish ? ';white-space:pre-line' : '') + '">' + esc(o.wish ? (o.wish === '(Ver la foto)' ? 'Lista en foto' : o.wish) : itemsTxt(o)) + '</span></div>' +
-      (o.wishImg ? '<div class="row" style="justify-content:flex-end;padding-top:6px">' + wishPic(o, false) + '</div>' : '') + '</div>';
+      (o.wish ? '<div class="row between" style="padding:3px 0"><span class="muted">Pediste</span><span style="text-align:right;max-width:65%;white-space:pre-line">' + esc(o.wish === '(Ver la foto)' ? 'Lista en foto' : o.wish) + '</span></div>' : '') +
+      (o.wishImg ? '<div class="row" style="justify-content:flex-end;padding-top:6px">' + wishPic(o, false) + '</div>' : '') + '</div>' +
+      (o.wish ? '' : '<div class="card mt12"><div class="t-h3">Tu pedido</div><div class="ol mt8">' + orderLines(o, true) + '</div></div>');
     if (o.status === 'entregado') {
       h += o.rating ? '<div class="card mt12 center"><div class="small muted">Tu calificación</div><div style="color:var(--orange);font-size:24px;letter-spacing:2px">' + '★★★★★'.slice(0, o.rating) + '<span style="color:#E9E3DB">' + '★★★★★'.slice(o.rating) + '</span></div></div>'
         : '<a class="btn btn-primary btn-block mt12" href="#/calificar/' + o.id + '">Calificar pedido</a>';
@@ -3787,7 +3815,8 @@
   }
   // Entró desde una categoría (p. ej. Empanadas): baja al primer plato de esa categoría y lo resalta un momento.
   function jumpToCat(r, cat) {
-    var re = catRe(cat), d = re && (r.dishes || []).filter(function (x) { return x && x.sec !== 'Adicionales' && re.test(normTxt(x.name)); })[0];
+    var re = catRe(cat), d = re && (r.dishes || []).filter(function (x) { return x && x.sec !== 'Adicionales' && (cat === 'Bebidas' ? secOf(x) === 'Bebidas' : re.test(normTxt(x.name))); })[0];
+    if (re && !d && cat === 'Bebidas') d = (r.dishes || []).filter(function (x) { return x && x.sec !== 'Adicionales' && re.test(normTxt(x.name)); })[0];
     var el = d && document.getElementById('dish-' + d.id); if (!el) return;
     setTimeout(function () {
       var bar = document.getElementById('secTabs');
@@ -4456,7 +4485,7 @@
   function reciboSheet(o) {
     var r = R(o.restId), L = function (a, b, cls) { return '<div class="row between small' + (cls ? ' ' + cls : '') + '" style="padding:3px 0"><span>' + a + '</span><span>' + b + '</span></div>'; };
     return '<div class="row between"><div><div class="xs muted">Recibo · ' + new Date(o.createdAt || now()).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) + '</div><div class="t-h2">' + esc(r.name) + '</div></div><span class="b">#' + o.id + '</span></div>' +
-      '<div class="card flat mt12">' + (o.wish ? '<div class="small">' + esc(o.wish) + '</div>' : o.items.map(function (i) { return L('<b>' + i.qty + '×</b> ' + esc(i.name), fmt(i.qty * i.price)); }).join('')) +
+      '<div class="card flat mt12">' + (o.wish ? '<div class="small">' + esc(o.wish) + '</div>' : '<div class="ol small">' + orderLines(o, true) + '</div>') +
       '<div class="divider dashed"></div>' + L('Productos', fmt(o.subtotal)) + (o.mode === 'dom' ? L('Domicilio', o.fee ? fmt(o.fee) : 'Gratis') : '') +
       (o.discount ? L('Premio 5º pedido', '−' + fmt(o.discount), 'green b') : '') + (o.promoDesc ? L(esc(o.promoTxt || 'Promoción'), '−' + fmt(o.promoDesc), 'green b') : '') +
       '<div class="divider dashed"></div><div class="row between"><span class="t-h3">Total</span><span class="num" style="font-size:18px">' + fmt(o.total) + '</span></div><div class="xs muted mt4">' + payTxt(o) + '</div></div>' +
@@ -6115,7 +6144,7 @@
     if (/rest_busy/.test(m)) return 'Este negocio tiene muchos pedidos nuevos en este momento. Intenta en unos minutos.';
     if (/too_many_open/.test(m)) return 'Ya tienes 3 pedidos en curso. Espera a que llegue uno para pedir otro.';
     if (/too_many/.test(m)) return 'Hiciste muchos pedidos en poco tiempo. Intenta en un rato.';
-    if (/need_phone/.test(m)) return 'Confirma tu número con el código de WhatsApp para pedir.';
+    if (/need_phone/.test(m)) return 'Confirma tu número con el código que te mandamos por ' + canalTxt() + ' para pedir.';
     if (/blocked/.test(m)) return 'Este número no puede hacer pedidos. Escríbele a Pido y Ido.';
     if (/order_closed/.test(m)) return 'Este pedido ya está cerrado y no se puede cambiar.';
     if (/no_geo/.test(m)) return 'Marca tu casa en el mapa.';
@@ -6132,8 +6161,8 @@
     var m = String((e && (e.message || e.error_description || e.code)) || e || '');
     if (/expired|invalid|otp_expired|Token has expired/i.test(m)) return 'Ese código no sirve o ya venció. Revisa los números o pide uno nuevo.';
     if (/rate|seconds|too many|over_sms_send_rate_limit/i.test(m)) return 'Espera un minuto antes de pedir otro código.';
-    if (/phone_provider_disabled|Unsupported phone provider|provider/i.test(m)) return 'El inicio con WhatsApp todavía no está activo. Intenta más tarde.';
-    if (/configurado|hook/i.test(m)) return 'No pudimos mandar el WhatsApp. Intenta más tarde.';
+    if (/phone_provider_disabled|Unsupported phone provider|provider/i.test(m)) return 'El código por ' + canalTxt() + ' todavía no está activo. Intenta más tarde.';
+    if (/configurado|hook/i.test(m)) return 'No pudimos mandar el código. Intenta más tarde.';
     if (/fetch|network|Failed|Load failed/i.test(m)) return 'Sin conexión. Revisa tu internet e intenta otra vez.';
     return 'No se pudo (' + m.slice(0, 80) + ')';
   }
