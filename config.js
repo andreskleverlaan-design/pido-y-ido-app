@@ -12,7 +12,7 @@ window.PYI_CONFIG = {
   loginWhatsapp: false,
   // Cuenta de cliente obligatoria con código: 'sms' (Twilio, configurado en Supabase > Authentication > Phone) o 'whatsapp'. Vacío = apagado.
   // Con esto encendido, nadie puede pedir sin confirmar su celular (y en Supabase need_phone debe estar en true).
-  codigoCliente: '',
+  codigoCliente: 'sms',
   // El cliente da su WhatsApp y su nombre la primera vez que va a pedir (al abrir el carrito). false = como antes (campos en «Confirmar pedido»).
   datosEnCarrito: true,
   // WhatsApp de Pido y Ido para ayuda (clave olvidada, negocios nuevos). 10 números, ej. '3101234567'.
