@@ -88,7 +88,8 @@
     };
   }
   function mapRider(r) {
-    return { id: r.id, name: r.name, phone: r.phone, vehicle: r.vehicle, barrio: r.barrio, hours: r.hours || [], docs: r.docs || [], board: r.board, owner: r.owner };
+    return { id: r.id, name: r.name, phone: r.phone, vehicle: r.vehicle, barrio: r.barrio, hours: r.hours || [], docs: r.docs || [], board: r.board, owner: r.owner,
+      modalidad: r.modalidad || '', horario: r.horario || {}, foto: r.foto || '', docPaths: r.doc_paths || {}, joinToken: r.join_token || '' };
   }
 
   // Everything the app shows, in one go.
@@ -108,13 +109,14 @@
     var q = [
       cust.from('restaurants').select('*').order('created_at'),
       cust.from('orders').select('*').eq('customer_uid', custUid).order('created_at', { ascending: false }).limit(50),
-      cust.from('riders').select('*').eq('board', true).order('created_at', { ascending: false }).limit(200)
+      // 031-domiciliarios.sql: la bolsa solo la ven negocios. Con la sesión de cliente solo traigo mi propio perfil.
+      cust.from('riders').select('*').eq('owner', custUid).order('board', { ascending: false }).limit(5)
     ];
     if (restUid) q.push(rest.from('restaurants').select('id').eq('owner', restUid).limit(1));
     var res = await Promise.all(q);
     out.restaurants = check(res[0]).map(mapRest);
     var mineRows = check(res[1]);
-    check(res[2]).forEach(function (r) { out.riders[r.id] = mapRider(r); if (r.owner === custUid) out.myProfile = r.id; });
+    check(res[2]).forEach(function (r) { out.riders[r.id] = mapRider(r); if (r.owner === custUid && !out.myProfile) out.myProfile = r.id; });
     myRest = restUid ? ((check(res[3])[0] || {}).id || null) : null;
     out.restRole = myRest ? 'owner' : null;
     // 026-gemakken.sql: empleado de un negocio (entra con su propia clave).
@@ -134,7 +136,12 @@
 
     // Negocios que guardaron mi perfil de domiciliario (null si todavía no se pegó supabase/022-domiciliario-negocios.sql).
     out.riderRests = null;
-    if (out.myProfile) try { var rn = await cust.rpc('rider_negocios'); if (!rn.error) out.riderRests = (rn.data || []).map(function (x) { return { restId: x.rest_id, name: x.name, town: x.town || '', since: x.since ? Date.parse(x.since) : null }; }); } catch (e) {}
+    if (out.myProfile) try { var rn = await cust.rpc('rider_negocios'); if (!rn.error) out.riderRests = (rn.data || []).map(function (x) { return { restId: x.rest_id, name: x.name, town: x.town || '', since: x.since ? Date.parse(x.since) : null, verificado: !!x.verificado }; }); } catch (e) {}
+    // Negocios que buscan domiciliarios (031). Sin esa tabla: lista vacía.
+    out.buscas = [];
+    try { var bu = await cust.from('rest_busca').select('*').eq('activo', true); if (!bu.error) out.buscas = (bu.data || []).map(mapBusca); } catch (e) {}
+    out.myInteres = [];
+    if (out.myProfile) try { var mi = await cust.from('rider_interes').select('rest_id').eq('rider_id', out.myProfile); if (!mi.error) out.myInteres = (mi.data || []).map(function (x) { return x.rest_id; }); } catch (e) {}
 
     var pins = {};
     if (mineRows.length) {
@@ -155,7 +162,16 @@
         if (!fl.error) (fl.data || []).forEach(function (x) { if (byId[x.order_id]) byId[x.order_id].flags = x.fallos || 0; });
       } catch (e) {}
       out.myRiders = check(r2[1]).map(function (x) { return x.rider_id; });
-      out.riderMeta = {}; check(r2[1]).forEach(function (x) { out.riderMeta[x.rider_id] = { hoy: x.hoy || null, nota: x.nota || '', alias: x.alias || '' }; });
+      out.riderMeta = {}; check(r2[1]).forEach(function (x) { out.riderMeta[x.rider_id] = { hoy: x.hoy || null, nota: x.nota || '', alias: x.alias || '', verificado: !!x.verificado }; });
+      // La bolsa (solo negocios) + quién marcó «Me interesa» + mi aviso «Buscamos domiciliarios».
+      var r3 = await Promise.all([
+        rest.from('riders').select('*').eq('board', true).order('created_at', { ascending: false }).limit(200),
+        rest.from('rider_interes').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }),
+        rest.from('rest_busca').select('*').eq('rest_id', myRest).maybeSingle()
+      ]);
+      if (!r3[0].error) (r3[0].data || []).forEach(function (r) { out.riders[r.id] = mapRider(r); });
+      out.interesados = r3[1].error ? [] : (r3[1].data || []).map(function (x) { return { riderId: x.rider_id, at: Date.parse(x.created_at) }; });
+      out.myBusca = !r3[2].error && r3[2].data ? mapBusca(r3[2].data) : null;
       // Mi WhatsApp y Nequi: ya no son públicos, solo los ve el dueño (006-clientes-fieles.sql).
       try {
         var ct = await rest.from('rest_contact').select('phone,nequi').eq('rest_id', myRest).maybeSingle();
@@ -165,6 +181,20 @@
       if (missing.length) check(await rest.from('riders').select('*').in('id', missing)).forEach(function (r) { out.riders[r.id] = mapRider(r); });
     }
     out.orders = Object.keys(byId).map(function (k) { return byId[k]; }).sort(function (a, b) { return b.createdAt - a.createdAt; });
+    // «Verificado por …» y fotos de perfil (privadas: enlace firmado por 1 día).
+    var who = myRest ? rest : cust, ids = Object.keys(out.riders);
+    out.verif = {};
+    if (ids.length && (myRest || out.myProfile)) try {
+      var vf = await who.rpc('rider_verificados', { p_ids: ids });
+      if (!vf.error) (vf.data || []).forEach(function (x) { (out.verif[x.rider_id] = out.verif[x.rider_id] || []).push(x.rest_name); });
+    } catch (e) {}
+    // Enlaces firmados guardados 20 h: así no cambian en cada sincronización (y la pantalla no se vuelve a dibujar).
+    var t = Date.now(), fotos = ids.map(function (k) { return out.riders[k].foto; }).filter(function (f) { return f && !(signCache[f] && t - signCache[f].at < 72e6); });
+    if (fotos.length) try {
+      var su = await who.storage.from('domis').createSignedUrls(fotos, 86400);
+      if (!su.error) (su.data || []).forEach(function (x) { if (x.signedUrl) signCache[x.path] = { url: x.signedUrl, at: t }; });
+    } catch (e) {}
+    ids.forEach(function (k) { var rd = out.riders[k]; if (rd.foto && signCache[rd.foto]) rd.fotoUrl = signCache[rd.foto].url; });
     return out;
   }
 
@@ -339,14 +369,45 @@
   async function priceOrder(dbId, amount, eta) { return check(await rest.rpc('price_order', { p_id: dbId, p_amount: amount, p_eta: eta })); }
 
   // ---------- rider board profile ----------
+  var signCache = {};
+  function mapBusca(b) { return { restId: b.rest_id, activo: !!b.activo, zonas: b.zonas || '', horario: b.horario || '', nota: b.nota || '', at: Date.parse(b.updated_at) }; }
+  // Foto de perfil o documento: carpeta privada domis/<mi uid>/ (031-domiciliarios.sql).
+  async function uploadDomi(blob, kind) {
+    await ensureCust();
+    var path = custUid + '/' + kind + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg';
+    check(await cust.storage.from('domis').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+    var su = await cust.storage.from('domis').createSignedUrl(path, 86400);
+    if (su.data) signCache[path] = { url: su.data.signedUrl, at: Date.now() };
+    return { path: path, url: su.data ? su.data.signedUrl : '' };
+  }
+  async function removeDomis(paths) { paths = (paths || []).filter(Boolean); if (paths.length) try { await cust.storage.from('domis').remove(paths); } catch (e) {} }
+  // Documentos de un domiciliario: los abre un negocio (o él mismo).
+  async function domiUrls(paths) {
+    var who = myRest ? rest : cust; paths = (paths || []).filter(Boolean);
+    if (!paths.length) return {};
+    var su = check(await who.storage.from('domis').createSignedUrls(paths, 600)), m = {};
+    (su || []).forEach(function (x) { if (x.signedUrl) m[x.path] = x.signedUrl; });
+    return m;
+  }
+  async function riderVerif(id, on) { return check(await rest.from('rest_riders').update({ verificado: !!on, verificado_at: on ? new Date().toISOString() : null }).eq('rest_id', myRest).eq('rider_id', id)); }
+  async function saveBusca(b) { return mapBusca(check(await rest.from('rest_busca').upsert({ rest_id: myRest, activo: !!b.activo, zonas: b.zonas || '', horario: b.horario || '', nota: b.nota || '', updated_at: new Date().toISOString() }).select().single())); }
+  async function interes(restId, riderId, on) {
+    await ensureCust();
+    if (on) return check(await cust.from('rider_interes').insert({ rest_id: restId, rider_id: riderId }));
+    return check(await cust.from('rider_interes').delete().eq('rest_id', restId).eq('rider_id', riderId));
+  }
+  async function interesQuitar(riderId) { return check(await rest.from('rider_interes').delete().eq('rest_id', myRest).eq('rider_id', riderId)); }
+  async function joinInfo(token) { await ensureCust(); return (check(await cust.rpc('rider_join_info', { p_token: token })) || [])[0] || null; }
+  async function joinRider(token) { await ensureCust(); return check(await cust.rpc('rider_join', { p_token: token })); }
   async function saveProfile(id, p) {
     await ensureCust();
-    var row = { name: p.name, phone: p.phone, barrio: p.barrio, vehicle: p.vehicle, hours: p.hours, docs: p.docs, board: true };
+    var row = { name: p.name, phone: p.phone, barrio: p.barrio, vehicle: p.vehicle, hours: p.hours, docs: p.docs, board: p.board !== false,
+      modalidad: p.modalidad || '', horario: p.horario || {}, foto: p.foto || '', doc_paths: p.docPaths || {} };
     if (id) return mapRider(check(await cust.from('riders').update(row).eq('id', id).select().single()));
     row.owner = custUid;
     return mapRider(check(await cust.from('riders').insert(row).select().single()));
   }
-  async function deleteProfile(id) { return check(await cust.from('riders').delete().eq('id', id)); }
+  async function deleteProfile(id, paths) { await removeDomis(paths); return check(await cust.from('riders').delete().eq('id', id)); }
 
   // ---------- promoter ----------
   async function ensurePromoter(wanted) {
@@ -404,7 +465,7 @@
     fetchAll: fetchAll, placeOrder: placeOrder, orderContact: orderContact, markPaid: markPaid, cancelOrder: cancelOrder, rateOrder: rateOrder,
     deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
     restLogin: restLogin, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone,
-    addMyRider: addMyRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
+    addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
     saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
     newRecoveryCode: newRecoveryCode, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,

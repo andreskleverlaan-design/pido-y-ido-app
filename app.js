@@ -1482,12 +1482,14 @@
       riders: {
         jairo: { id: 'jairo', name: 'Don Jairo', phone: '3120000000', vehicle: 'Moto', barrio: 'El Centro', color: 'moto roja' },
         yesid: { id: 'yesid', name: 'Yesid Rojas', phone: '3130000000', vehicle: 'Moto', barrio: 'Los Libertadores' },
-        andrea: { id: 'andrea', name: 'Andrea Martínez', phone: '3140000000', vehicle: 'Moto', barrio: 'El Centro', hours: ['Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true },
+        andrea: { id: 'andrea', name: 'Andrea Martínez', phone: '3140000000', vehicle: 'Moto', barrio: 'El Centro', hours: ['Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true, modalidad: 'horas', horario: { vi: ['noche'], sa: ['tarde', 'noche'], 'do': ['tarde', 'noche'] } },
         camilo: { id: 'camilo', name: 'Camilo Pérez', phone: '3150000000', vehicle: 'Bicicleta', barrio: 'San Agustín', hours: ['Mediodía', 'Noche'], docs: [], board: true },
-        wilmer: { id: 'wilmer', name: 'Wilmer Rincón', phone: '3160000000', vehicle: 'Moto', barrio: 'La Esperanza', hours: ['Mañana', 'Mediodía', 'Noche', 'Fines de semana'], docs: ['Licencia'], board: true },
+        wilmer: { id: 'wilmer', name: 'Wilmer Rincón', phone: '3160000000', vehicle: 'Moto', barrio: 'La Esperanza', hours: ['Mañana', 'Mediodía', 'Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true, modalidad: 'completo', horario: { lu: ['manana', 'mediodia', 'tarde'], ma: ['manana', 'mediodia', 'tarde'], mi: ['manana', 'mediodia', 'tarde'], ju: ['manana', 'mediodia', 'tarde'], vi: ['manana', 'mediodia', 'tarde'], sa: ['manana', 'mediodia'] } },
         yurani: { id: 'yurani', name: 'Yurani Castro', phone: '3170000000', vehicle: 'Moto', barrio: 'Villa del Prado', hours: ['Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true }
       },
-      myRiders: { llanero: ['jairo', 'yesid', 'andrea'], plaza: ['yesid'], rosa: [] },
+      myRiders: { llanero: ['jairo', 'yesid', 'andrea'], plaza: ['yesid', 'wilmer'], rosa: [] },
+      rmeta: { llanero: { andrea: { verificado: true } }, plaza: { wilmer: { verificado: true } } },
+      demoInteres: { yurani: ['llanero'] },
       myProfile: null,
       promo: { restId: 'llanero', slug: 'marta', pct: 5 },
       ref: null,
@@ -2074,9 +2076,9 @@
       '<div class="chips scroll mt4">' + tabsL.map(function (t) { return '<a class="chip' + (t[0] === which ? ' on' : '') + '" href="#/legal/' + t[0] + '">' + t[1] + '</a>'; }).join('') + '</div>';
     if (which === 'privacidad') {
       h += sec('Quién trata tus datos', 'Responsable: ' + quien + '. Contacto para todo lo relacionado con tus datos: ' + contacto + '. Esta política cumple la Ley 1581 de 2012 y el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015).') +
-        sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones, reseñas y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código de WhatsApp vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, número de Nequi y sus domiciliarios (nombre y celular).<br><b>Domiciliarios en la bolsa:</b> lo que tú publicas (nombre, celular, barrio, vehículo, horario y, si quieres, foto de tu licencia y del SOAT).') +
+        sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones, reseñas y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código de WhatsApp vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, número de Nequi y sus domiciliarios (nombre y celular).<br><b>Domiciliarios:</b> lo que tú publicas (nombre, celular, barrio, vehículo, si trabajas tiempo completo o por horas, tu horario, tu foto y la foto de tus documentos: licencia y SOAT, o cédula), los negocios que te guardaron o que marcaron que vieron tus documentos, y los avisos a los que dijiste «Me interesa». Tu foto y tus documentos están en una carpeta privada: solo los ven los negocios, nunca otros domiciliarios ni clientes. Si borras tu perfil, borramos también las fotos.') +
         sec('Para qué los usamos', 'Solo para: (1) que el negocio reciba, prepare y entregue tu pedido; (2) mostrarte el estado del pedido y tu historial; (3) el premio de cliente fiel, cuando esté activo; (4) atender reclamos; (5) calcular la comisión de los negocios, si la hay; (6) evitar fraudes y pedidos falsos: Pido y Ido revisa el historial de pedidos de cada número (entregados, cancelados, sin pagar y reclamos) y puede bloquear un número que abusa; (7) mandarte por WhatsApp el código para confirmar tu número; (8) mandarte avisos del estado de tu pedido. No vendemos tus datos ni te enviamos publicidad sin tu permiso.') +
-        sec('Quién más los ve', 'El negocio al que le pides ve tu nombre, celular, dirección y pedido. Para cuidarse de pedidos falsos, el negocio también ve si tu número tiene pedidos sin pagar o sin recibir en Pido y Ido (solo cuántos, no en qué negocio). El domiciliario que el negocio elige ve tu nombre, dirección y el valor a cobrar. Tu reseña sale en la app con tu primer nombre. Los negocios que buscan domiciliarios ven el perfil de la bolsa. Cada negocio responde por usar los datos que recibe solo para tu pedido.<br>Los datos se guardan con proveedores de tecnología (Supabase, servidores en la Unión Europea; Meta/WhatsApp, que recibe tu número para mandarte el código; Google Firebase, que entrega los avisos de la app de iPhone y Android; y GitHub para la página), que solo los guardan por encargo nuestro. Al aceptar, autorizas esa transmisión internacional.') +
+        sec('Quién más los ve', 'El negocio al que le pides ve tu nombre, celular, dirección y pedido. Para cuidarse de pedidos falsos, el negocio también ve si tu número tiene pedidos sin pagar o sin recibir en Pido y Ido (solo cuántos, no en qué negocio). El domiciliario que el negocio elige ve tu nombre, dirección y el valor a cobrar. Tu reseña sale en la app con tu primer nombre. Solo los negocios ven el perfil de la bolsa; otros domiciliarios y los clientes no. Cada negocio responde por usar los datos que recibe solo para tu pedido.<br>Los datos se guardan con proveedores de tecnología (Supabase, servidores en la Unión Europea; Meta/WhatsApp, que recibe tu número para mandarte el código; Google Firebase, que entrega los avisos de la app de iPhone y Android; y GitHub para la página), que solo los guardan por encargo nuestro. Al aceptar, autorizas esa transmisión internacional.') +
         sec('En tu celular', 'La app guarda en tu celular tu carrito, tu sesión y tus preferencias, para que no tengas que escribirlas otra vez. No usamos cookies de publicidad ni de rastreo. Si nos das permiso de <b>ubicación</b>, la usamos solo para marcar tu dirección en el mapa. Si activas los <b>avisos</b>, guardamos un código de tu celular para mandarte avisos de tus pedidos; los apagas cuando quieras en la configuración del celular.') +
         sec('Tus derechos', 'Puedes eliminar tu cuenta tú mismo en <b>Perfil &gt; Eliminar mi cuenta</b> (negocios: menú de la cuenta &gt; Eliminar mi cuenta). También puedes conocer, actualizar, corregir y pedir que borremos tus datos o tu cuenta, saber cómo los usamos, revocar tu autorización y quejarte ante la Superintendencia de Industria y Comercio (SIC). Escríbenos por ' + contacto + '. Respondemos consultas en máximo 10 días hábiles y reclamos en máximo 15 días hábiles. Si pides borrar tu cuenta, la borramos en ese plazo, salvo lo que la ley nos obliga a guardar (por ejemplo, registros contables).') +
         sec('Seguridad', 'Cuidamos tus datos con acceso con clave, conexión cifrada y permisos para que cada quien vea solo lo suyo. Si algo falla y afecta tus datos, te avisamos y le avisamos a la SIC como pide la ley.') +
@@ -2112,12 +2114,14 @@
     } else {
       h += sec('Qué es la bolsa', 'La bolsa de domiciliarios es un tablero de anuncios gratis: publicas tu perfil y los negocios de tu municipio te escriben por WhatsApp. ' + quien + ' opera la app. <b>Pido y Ido no es tu empleador ni tu contratante: no te asigna pedidos, no te paga, no te califica y no fija tus tarifas, horarios ni zonas.</b> Al publicar tu perfil aceptas estos términos.') +
         sec('Tu acuerdo con cada negocio', 'El pago, el horario y la forma de trabajar los acuerdas directamente con cada negocio. Lo que pide la ley (por ejemplo, seguridad social) también es entre tú y el negocio. Puedes trabajar con los negocios que quieras, también fuera de Pido y Ido.') +
-        sec('Tu perfil', 'Debes ser mayor de 18 años y publicar datos reales. Si manejas moto, debes tener licencia y SOAT vigentes. Las fotos de la licencia y del SOAT son opcionales y las ven los negocios que buscan domiciliarios. Puedes cambiar o quitar tu perfil cuando quieras desde Mi perfil.') +
+        sec('Tu perfil', 'Debes ser mayor de 18 años y publicar datos reales. Para completar tu perfil subes tu foto y la foto de tus documentos: licencia y SOAT vigentes si manejas moto, o tu cédula si vas en bici. Solo los negocios ven tu perfil y tus documentos. Puedes cambiar o borrar tu perfil cuando quieras desde Mi perfil.') +
+        sec('«Verificado por» un negocio', 'Pido y Ido no revisa documentos ni recomienda a nadie. Cada negocio que vio tus documentos originales en persona lo puede marcar, y otros negocios ven «Verificado por» ese negocio. No es una calificación ni una aprobación de Pido y Ido.') +
+        sec('Negocios que buscan domiciliarios', 'Los negocios pueden publicar un aviso. Si marcas «Me interesa», ese negocio ve tu perfil y decide si te escribe. Pido y Ido no elige a nadie ni promete trabajo.') +
         sec('Cuando un negocio te manda un pedido', 'El negocio te puede mandar un enlace con el pedido. Tú decides libremente: «Acepto» o «No puedo», sin ninguna consecuencia. Los botones Recogido y Entregado y el código del cliente solo sirven para que el cliente sepa dónde va su pedido y para confirmar la entrega; Pido y Ido no los usa para evaluarte.') +
         sec('Cuida al cliente', 'Entrega con cuidado y con respeto, cobra solo el valor que dice el pedido y devuelve el cambio exacto. Usa los datos del cliente solo para esa entrega.') +
         sec('Perfiles falsos', 'Pido y Ido puede quitar un perfil con datos falsos o con quejas de abuso o maltrato.') +
         sec('Tus datos', 'Lo que publicas lo tratamos según la política de datos (pestaña Privacidad).') +
-        cierre + vigente('10 de diciembre de 2026');
+        cierre + vigente('12 de diciembre de 2026');
     }
     return h + '</div>';
   }
@@ -3145,6 +3149,7 @@
       '<button class="btn btn-outline btn-xs" style="flex:1" data-a="issueDone" data-id="' + o.id + '">' + ic('check', 14, { sw: 2.6 }) + 'Resuelto</button></div></div>';
   }
   // ---------- Mis domiciliarios: hoy trabaja, nota, nombre propio, cuentas del día y la semana ----------
+  function rmetaOf(rest, id) { var m = (S.rmeta || {})[rest] || {}; return m[id] || {}; }
   function rmeta(id) { S.rmeta = S.rmeta || {}; var m = S.rmeta[S.restId] = S.rmeta[S.restId] || {}; return m[id] || (m[id] = {}); }
   function riderNm(rd) { return (rd && rmeta(rd.id).alias) || (rd && rd.name) || ''; }
   function hoyTrabaja(id) { return rmeta(id).hoy === hoyCo(); }
@@ -3234,7 +3239,10 @@
       (ids.length ? '<div class="stats mt12"><div class="stat"><div class="xs muted">Hoy trabajan</div><div class="v">' + nHoy + '<span class="small muted"> de ' + ids.length + '</span></div></div><div class="stat"><div class="xs muted">Domicilios hoy</div><div class="v">' + tot.n + '</div></div><div class="stat"><div class="xs muted">En domicilios</div><div class="v">' + fmt(tot.fee) + '</div></div></div>' : '') +
       (ids.length ? ids.map(function (rid) {
         var rd = S.riders[rid], c = avColor(rid), m = rmeta(rid), on = hoyTrabaja(rid), k = riderCuentas(rid);
-        return '<div class="card mt12 rider-card' + (on ? ' on' : '') + '"><div class="row" style="gap:10px"><span class="avatar sm" style="background:' + c[0] + ';color:' + c[1] + '">' + initials(riderNm(rd)) + '</span><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(riderNm(rd)) + '</div><div class="small muted ellipsis">' + esc(rd.vehicle || 'Moto') + ' · ' + phoneFmt(rd.phone) + '</div></div>' + riderStatus(rid, true) + '</div>' +
+        var sinReg = !rd.board && (!ONLINE ? !rd.modalidad : rd.owner === CLOUD.restUid());
+        return '<div class="card mt12 rider-card' + (on ? ' on' : '') + '"><div class="row" style="gap:10px">' + riderAv(rd, 40, riderNm(rd)) + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(riderNm(rd)) + '</div><div class="small muted ellipsis">' + esc(rd.vehicle || 'Moto') + ' · ' + phoneFmt(rd.phone) + (MODAL[rd.modalidad] ? ' · ' + MODAL[rd.modalidad] : '') + '</div></div>' + riderStatus(rid, true) + '</div>' +
+          (m.verificado ? '<div class="verif mt8">' + ic('check', 13, { sw: 3 }) + ' Verificado por ti' + (riderVerif(rid).length > 1 ? ' y ' + (riderVerif(rid).length - 1) + ' negocio' + (riderVerif(rid).length > 2 ? 's' : '') + ' más' : '') + '</div>' : verifLine(rid, 'mt8')) +
+          (sinReg ? '<div class="row between mt8 small" style="gap:8px"><span class="muted">Aún no completa su registro</span><button class="link small" data-a="riderLink" data-v="' + rid + '">Reenviar enlace</button></div>' : '') +
           (m.nota ? '<div class="rider-nota mt8">' + ic('edit', 13) + ' ' + esc(m.nota) + '</div>' : '') +
           '<div class="row between mt12" style="gap:8px"><button class="toggle sm" data-a="riderHoy" data-v="' + rid + '" style="background:' + (on ? 'var(--gtint)' : 'var(--track)') + ';color:' + (on ? 'var(--green)' : 'var(--muted)') + '">' + (on ? 'Hoy trabaja' : 'Hoy no') + '<span class="tr" style="background:' + (on ? 'var(--green)' : '#C9C1B7') + ';--k:' + (on ? '19px' : '3px') + '"></span></button>' +
           '<div class="xs muted" style="text-align:right">Hoy: <b style="color:var(--text)">' + k.hoy.n + '</b> · ' + fmt(k.hoy.fee) + '<br>7 días: <b style="color:var(--text)">' + k.semana.n + '</b> · ' + fmt(k.semana.fee) + '</div></div>' +
@@ -3244,8 +3252,9 @@
       }).join('') : '<div class="card mt12"><div class="empty">Aún no tienes domiciliarios guardados.</div></div>') +
       '<button class="dashed-btn mt12" data-a="addRiderForm">' + ic('plus', 18) + ' Guardar un domiciliario</button>' +
       (ids.length ? '' : '<div class="note amber mt16">Consejo de prueba: guarda tu propio número como domiciliario. Al enviarle un pedido te llega el mensaje de verdad a WhatsApp.</div>') +
+      (esStaff() ? '' : buscaSec()) +
       // La bolsa, en la misma página, abajo.
-      '<div id="bolsa" class="bolsa-sec"><div class="row" style="gap:10px"><span class="pi">' + ic('users', 18) + '</span><div class="grow"><h2 class="t-h2">Bolsa de domiciliarios</h2><div class="small muted">Gente de tu municipio buscando trabajo. Escríbeles y acuerden pago y horario. Toca <b>Guardar</b> y queda en tu lista de arriba.</div></div></div>' +
+      '<div id="bolsa" class="bolsa-sec"><div class="row" style="gap:10px"><span class="pi">' + ic('users', 18) + '</span><div class="grow"><h2 class="t-h2">Bolsa de domiciliarios</h2><div class="small muted">Gente de tu municipio buscando trabajo. Escríbeles y acuerden pago y horario. Toca <b>Guardar</b> y queda en tu lista de arriba. Solo los negocios ven esta lista.</div></div></div>' +
       bolsaList(true) + '</div></div>' + tabs('rest', 'riders');
   }
   // Lista de la bolsa (filtros + tarjetas). Se usa sola (domiciliario) y debajo de «Mis domiciliarios» (negocio).
@@ -3253,27 +3262,165 @@
     var F = ui.bf;
     var list = Object.keys(S.riders).map(function (k) { return S.riders[k]; }).filter(function (rd) {
       if (!rd.board) return false;
-      if (F.noche && (rd.hours || []).indexOf('Noche') < 0) return false;
-      if (F.finde && (rd.hours || []).indexOf('Fines de semana') < 0) return false;
+      if (F.noche && riderHours(rd).indexOf('Noche') < 0) return false;
+      if (F.finde && riderHours(rd).indexOf('Fines de semana') < 0) return false;
+      if (F.completo && rd.modalidad !== 'completo') return false;
       if (F.moto && rd.vehicle !== 'Moto') return false;
       return true;
     });
     var my = S.myRiders[S.restId] || [], r = R(S.restId);
-    return '<div class="chips mt12">' + [['noche', 'Noche'], ['finde', 'Fines de semana'], ['moto', 'Con moto']].map(function (f) { return '<button class="chip' + (F[f[0]] ? ' on' : '') + '" data-a="bf" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div><div class="mt12">' +
+    return '<div class="chips mt12">' + [['noche', 'Noche'], ['finde', 'Fines de semana'], ['moto', 'Con moto'], ['completo', 'Tiempo completo']].map(function (f) { return '<button class="chip' + (F[f[0]] ? ' on' : '') + '" data-a="bf" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div><div class="mt12">' +
       (list.length ? list.map(function (rd) {
         var c = avColor(rd.id), saved = my.indexOf(rd.id) >= 0;
-        return '<div class="card" style="margin-bottom:12px"><div class="row"><div class="avatar" style="background:' + c[0] + ';color:' + c[1] + '">' + initials(rd.name) + '</div><div class="grow"><div class="t-h3">' + esc(rd.name) + (rd.id === S.myProfile ? ' <span class="badge orange">Tú</span>' : '') + '</div><div class="small muted">' + esc(rd.vehicle) + ' · ' + esc(rd.barrio) + '</div></div></div>' +
-          '<div class="chips mt12" style="gap:6px">' + (rd.hours || []).map(function (hh) { return '<span class="badge grey">' + hh + '</span>'; }).join('') + (rd.docs || []).map(function (d) { return '<span class="badge green">' + ic('check', 12, { sw: 3 }) + ' ' + d + ' subida</span>'; }).join('') + '</div>' +
+        return '<div class="card" style="margin-bottom:12px"><div class="row" style="gap:10px">' + riderAv(rd, 48) + '<div class="grow"><div class="t-h3">' + esc(rd.name) + (rd.id === S.myProfile ? ' <span class="badge orange">Tú</span>' : '') + '</div><div class="small muted">' + esc(rd.vehicle) + ' · ' + esc(rd.barrio) + '</div></div></div>' +
+          (horarioN(rd.horario) || rd.modalidad ? riderDatos(rd) + '<div class="chips mt8" style="gap:6px">' + docBadges(rd) + '</div>'
+            : '<div class="chips mt12" style="gap:6px">' + (rd.hours || []).map(function (hh) { return '<span class="badge grey">' + hh + '</span>'; }).join('') + docBadges(rd) + '</div>') +
+          verifLine(rd.id, 'mt8') +
           '<div class="row mt12" style="gap:8px"><a class="btn btn-green btn-sm grow" target="_blank" rel="noopener" href="' + waLink(rd.phone, canSave ? bolsaTxt(rd, r) : 'Hola ' + first(rd.name) + ', te vi en la bolsa de domiciliarios de Pido y Ido.') + '">' + ic('msg', 18) + ' Escribir por WhatsApp</a>' +
+          ((rd.docs || []).length ? '<button class="btn btn-ghost btn-sm" data-a="verDocs" data-v="' + rd.id + '" aria-label="Ver documentos">' + ic('receipt', 16) + '</button>' : '') +
           (canSave ? '<button class="btn btn-sm ' + (saved ? 'btn-soft' : 'btn-outline') + '" data-a="saveRider" data-v="' + rd.id + '" aria-label="Guardar">' + ic(saved ? 'check' : 'bookmark', 18) + (saved ? ' Guardado' : ' Guardar') + '</button>' : '') + '</div></div>';
       }).join('') : '<div class="empty">Nadie con esos filtros todavía.</div>') +
-      '</div><div class="note amber">Pido y Ido no revisa documentos ni recomienda a nadie. Revisa tú la licencia y el SOAT antes de trabajar con alguien.</div>';
+      '</div><div class="note amber">Pido y Ido no revisa documentos ni recomienda a nadie. «Verificado» lo marca cada negocio que vio los documentos en persona. Te recomendamos verlos tú también.</div>';
   }
   function scrBolsa(fromRest) {
     var canSave = !ONLINE || !!S.restId;
+    if (ONLINE && !S.restId) return '<div class="screen has-tabs">' + topbar('Bolsa de domiciliarios', '/dom/perfil') + '<div class="card center mt8"><span class="pi" style="margin:0 auto">' + ic('lock', 18) + '</span><div class="t-h3 mt8">Solo los negocios ven la bolsa</div><div class="small muted mt4">Así nadie ve los datos de otros domiciliarios. Si buscas trabajo, mira los negocios que buscan domiciliarios.</div><a class="btn btn-primary btn-block mt12" href="#/dom/negocios">Negocios que buscan</a></div></div>' + tabs('dom', 'perfil');
     return '<div class="screen has-tabs">' + topbar('Bolsa de domiciliarios', fromRest ? '/rest/domiciliarios' : null) +
       '<div class="muted small" style="margin-top:-8px">Gente de tu municipio buscando trabajo. Escríbeles y acuerden pago y horario.</div>' +
       bolsaList(canSave) + '</div>' + (canSave ? tabs('rest', 'riders') : tabs('dom', 'perfil'));
+  }
+
+  // ---------- Domiciliario: perfil completo (031-domiciliarios.sql, 12 dic) ----------
+  var DIAS = [['lu', 'Lun'], ['ma', 'Mar'], ['mi', 'Mié'], ['ju', 'Jue'], ['vi', 'Vie'], ['sa', 'Sáb'], ['do', 'Dom']];
+  var FRANJAS = [['manana', 'Mañana'], ['mediodia', 'Mediodía'], ['tarde', 'Tarde'], ['noche', 'Noche']];
+  var MODAL = { completo: 'Tiempo completo', horas: 'Por horas' };
+  var DOCN = { lic: 'Licencia', soat: 'SOAT', cedula: 'Cédula' };
+  // Moto: licencia + SOAT. Bici o a pie: cédula.
+  function docReq(veh) { return veh === 'Moto' ? ['lic', 'soat'] : ['cedula']; }
+  function horarioN(h) { var n = 0; Object.keys(h || {}).forEach(function (d) { n += (h[d] || []).length; }); return n; }
+  // «Lun a Vie: mañana, mediodía · Sáb y Dom: noche»
+  function horarioTxt(h) {
+    h = h || {};
+    var grupos = [];
+    DIAS.forEach(function (d, i) {
+      var f = FRANJAS.filter(function (x) { return (h[d[0]] || []).indexOf(x[0]) >= 0; }).map(function (x) { return x[1].toLowerCase(); }).join(', ');
+      if (!f) return;
+      var g = grupos[grupos.length - 1];
+      if (g && g.f === f && g.to === i - 1) g.to = i; else grupos.push({ from: i, to: i, f: f });
+    });
+    return grupos.map(function (g) {
+      var dd = g.from === g.to ? DIAS[g.from][1] : g.to === g.from + 1 ? DIAS[g.from][1] + ' y ' + DIAS[g.to][1] : DIAS[g.from][1] + ' a ' + DIAS[g.to][1];
+      return dd + ': ' + g.f;
+    }).join(' · ');
+  }
+  // Horas «viejas» (filtros de la bolsa) sacadas del horario nuevo.
+  function riderHours(rd) {
+    var h = rd && rd.horario; if (!horarioN(h)) return (rd && rd.hours) || [];
+    var any = function (fr) { return DIAS.some(function (d) { return (h[d[0]] || []).indexOf(fr) >= 0; }); };
+    return [].concat(any('manana') ? ['Mañana'] : [], any('mediodia') ? ['Mediodía'] : [], any('tarde') ? ['Tarde'] : [], any('noche') ? ['Noche'] : [],
+      (h.sa || []).length || (h['do'] || []).length ? ['Fines de semana'] : []);
+  }
+  function riderFoto(rd) { return rd ? (rd.fotoUrl || rd.fotoData || '') : ''; }
+  function riderAv(rd, px, nm) {
+    var c = avColor(rd ? rd.id : '?'), u = riderFoto(rd), st = 'width:' + px + 'px;height:' + px + 'px;font-size:' + Math.round(px / 3) + 'px;';
+    if (u) return '<span class="avatar" style="' + st + 'overflow:hidden;padding:0"><img src="' + esc(u) + '" alt="" style="width:100%;height:100%;object-fit:cover"></span>';
+    return '<span class="avatar" style="' + st + 'background:' + c[0] + ';color:' + c[1] + '">' + initials(nm || (rd && rd.name)) + '</span>';
+  }
+  // Negocios que marcaron «Vimos sus documentos en persona». Pido y Ido no revisa nada.
+  function riderVerif(id) {
+    if (ONLINE) return (S.verif && S.verif[id]) || [];
+    var out = []; Object.keys(S.rmeta || {}).forEach(function (rid) { var m = S.rmeta[rid][id]; if (m && m.verificado) { var r = R(rid); out.push(r ? (r.short || r.name) : rid); } });
+    return out;
+  }
+  function yList(l) { return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1]; }
+  function verifLine(id, cls) {
+    var v = riderVerif(id); if (!v.length) return '';
+    return '<div class="verif ' + (cls || '') + '">' + ic('check', 13, { sw: 3 }) + ' Verificado por ' + esc(yList(v)) + '</div>';
+  }
+  function docBadges(rd) {
+    return (rd.docs || []).map(function (d) { return '<span class="badge green">' + ic('check', 12, { sw: 3 }) + ' ' + esc(d) + '</span>'; }).join('');
+  }
+  function riderDatos(rd) {
+    var ht = horarioTxt(rd.horario), m = MODAL[rd.modalidad];
+    return (m || ht ? '<div class="small mt8" style="line-height:1.45">' + (m ? '<b>' + m + '</b>' : '') + (m && ht ? ' · ' : '') + (ht ? '<span class="muted">' + esc(ht) + '</span>' : '') + '</div>' : '');
+  }
+  // Negocios que buscan domiciliarios (tablero: el negocio decide y escribe; la app no asigna).
+  var DEMO_BUSCAS = [
+    { restId: 'llanero', activo: true, zonas: 'El Centro, Los Libertadores', horario: 'Viernes a domingo, de 6 a 10 de la noche', nota: 'Pagamos por domicilio, el mismo día.' },
+    { restId: 'plaza', activo: true, zonas: 'Todo el municipio', horario: 'Almuerzo, de lunes a sábado', nota: '' }
+  ];
+  function buscas() {
+    if (ONLINE) return S.buscas || [];
+    if (!S.buscas) S.buscas = DEMO_BUSCAS.map(function (b) { return Object.assign({}, b); });
+    return S.buscas.filter(function (b) { return b.activo && R(b.restId); });
+  }
+  function myBusca() {
+    if (ONLINE) return S.myBusca || { activo: false, zonas: '', horario: '', nota: '' };
+    buscas(); return S.buscas.filter(function (b) { return b.restId === S.restId; })[0] || { restId: S.restId, activo: false, zonas: '', horario: '', nota: '' };
+  }
+  function myInteres() { return (ONLINE ? S.myInteres : (S.demoInteres || {})[S.myProfile]) || []; }
+  function interesados() {
+    if (ONLINE) return S.interesados || [];
+    var out = []; Object.keys(S.demoInteres || {}).forEach(function (rid) { if ((S.demoInteres[rid] || []).indexOf(S.restId) >= 0 && S.riders[rid]) out.push({ riderId: rid }); });
+    return out;
+  }
+  function interesCard(rd) {
+    var r = R(S.restId), my = S.myRiders[S.restId] || [], saved = my.indexOf(rd.id) >= 0;
+    return '<div class="card" style="margin-bottom:12px"><div class="row" style="gap:10px">' + riderAv(rd, 48) + '<div class="grow" style="min-width:0"><div class="t-h3 ellipsis">' + esc(rd.name) + '</div><div class="small muted ellipsis">' + esc(rd.vehicle || '') + (rd.barrio ? ' · ' + esc(rd.barrio) : '') + '</div></div></div>' +
+      riderDatos(rd) + '<div class="chips mt8" style="gap:6px">' + docBadges(rd) + '</div>' + verifLine(rd.id, 'mt8') +
+      '<div class="row mt12" style="gap:8px"><a class="btn btn-green btn-sm grow" target="_blank" rel="noopener" href="' + waLink(rd.phone, 'Hola ' + first(rd.name) + ', te escribo de ' + (r ? r.name : 'mi negocio') + '. Vimos que te interesa trabajar con nosotros en Pido y Ido. ¿Podemos conocernos?') + '">' + ic('msg', 16) + ' WhatsApp</a>' +
+      (rd.docs && rd.docs.length ? '<button class="btn btn-ghost btn-sm" data-a="verDocs" data-v="' + rd.id + '" aria-label="Ver documentos">' + ic('receipt', 16) + '</button>' : '') +
+      '<button class="btn btn-sm ' + (saved ? 'btn-soft' : 'btn-outline') + '" data-a="saveRider" data-v="' + rd.id + '">' + ic(saved ? 'check' : 'bookmark', 16) + (saved ? ' Guardado' : ' Guardar') + '</button></div>' +
+      '<button class="link xs mt8" data-a="interesQuitar" data-v="' + rd.id + '">Quitar de esta lista</button></div>';
+  }
+  function buscaSec() {
+    var b = myBusca(), l = interesados().map(function (x) { return S.riders[x.riderId]; }).filter(Boolean);
+    return '<div class="card mt16"><div class="row" style="gap:10px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="t-h3">Buscamos domiciliarios</div><div class="small muted">' +
+      (b.activo ? 'Los domiciliarios con perfil completo ven tu aviso y pueden marcar «Me interesa». Tú decides a quién escribir.' : 'Actívalo y los domiciliarios de tu municipio ven que buscas gente.') + '</div>' +
+      (b.activo && (b.zonas || b.horario) ? '<div class="small mt8">' + (b.zonas ? '<b>Zonas:</b> ' + esc(b.zonas) + '<br>' : '') + (b.horario ? '<b>Horario:</b> ' + esc(b.horario) : '') + '</div>' : '') + '</div>' +
+      '<button class="toggle sm" data-a="buscaForm" style="background:' + (b.activo ? 'var(--gtint)' : 'var(--track)') + ';color:' + (b.activo ? 'var(--green)' : 'var(--muted)') + '">' + (b.activo ? 'Activo' : 'No') + '<span class="tr" style="background:' + (b.activo ? 'var(--green)' : '#C9C1B7') + ';--k:' + (b.activo ? '19px' : '3px') + '"></span></button></div></div>' +
+      (l.length ? '<div class="t-h3 mt16">Les interesa trabajar contigo <span class="badge orange">' + l.length + '</span></div><div class="mt8">' + l.map(interesCard).join('') + '</div>' : '');
+  }
+  function scrDomNegocios() {
+    var prof = S.myProfile && S.riders[S.myProfile];
+    var h = '<div class="screen has-tabs">' + topbar('Buscan domiciliarios', '/dom') +
+      '<div class="small muted" style="margin-top:-8px">Si te interesa, toca <b>Me interesa</b>. El negocio ve tu perfil y, si le sirve, te escribe por WhatsApp. Pido y Ido no asigna trabajos.</div>';
+    if (!prof || !prof.board) return h + '<div class="card mt16 center"><div class="t-h3">Primero completa tu perfil</div><div class="small muted mt4">Con foto, documentos y horario. Así el negocio sabe quién eres.</div><a class="btn btn-primary btn-block mt12" href="#/dom/perfil">Completar mi perfil</a></div></div>' + tabs('dom', 'msgs');
+    var l = buscas(), mine = myInteres();
+    h += l.length ? l.map(function (b) {
+      var r = R(b.restId); if (!r) return '';
+      var on = mine.indexOf(b.restId) >= 0, c = avColor(b.restId);
+      var av = r.logo ? '<span class="avatar" style="overflow:hidden;padding:0">' + photo(r.logo, '', 'width:100%;height:100%', 120) + '</span>' : '<span class="avatar" style="background:' + c[0] + ';color:' + c[1] + '">' + initials(r.name) + '</span>';
+      return '<div class="card mt12"><div class="row" style="gap:10px">' + av + '<div class="grow" style="min-width:0"><div class="t-h3 ellipsis">' + esc(r.name) + '</div><div class="small muted ellipsis">' + esc([r.town, r.address].filter(Boolean).join(' · ')) + '</div></div></div>' +
+        '<div class="small mt8" style="line-height:1.5">' + (b.zonas ? '<b>Zonas:</b> ' + esc(b.zonas) + '<br>' : '') + (b.horario ? '<b>Horario:</b> ' + esc(b.horario) + '<br>' : '') + (b.nota ? esc(b.nota) : '') + '</div>' +
+        '<button class="btn btn-block btn-sm mt12 ' + (on ? 'btn-soft' : 'btn-primary') + '" data-a="interes" data-v="' + b.restId + '">' + (on ? ic('check', 16, { sw: 3 }) + ' Te interesa · el negocio ve tu perfil' : 'Me interesa') + '</button></div>';
+    }).join('') : '<div class="card mt16"><div class="empty">Ahora ningún negocio está buscando. Cuando uno publique, aparece aquí.</div></div>';
+    return h + '<div class="note grey mt16">Solo el negocio ve tu perfil. Otros domiciliarios no ven tus datos.</div></div>' + tabs('dom', 'msgs');
+  }
+  // Enlace personal que manda el negocio: #/dom/unirse/<código>
+  function scrDomUnirse(tok) {
+    var j = ui.join && ui.join.tok === tok ? ui.join : null;
+    if (!j) {
+      ui.join = j = { tok: tok, busy: true };
+      if (!ONLINE) { var rd0 = S.riders[tok], rid0 = Object.keys(S.myRiders).filter(function (k) { return (S.myRiders[k] || []).indexOf(tok) >= 0; })[0], r0 = rid0 && R(rid0); j.busy = false; j.info = rd0 ? { name: rd0.name, phone: rd0.phone, vehicle: rd0.vehicle, rest_name: r0 ? r0.name : '' } : null; }
+      else CLOUD.joinInfo(tok).then(function (x) { j.busy = false; j.info = x; render(); }, function () { j.busy = false; j.info = null; render(); });
+    }
+    var top = '<div class="screen flush"><div class="status-head" style="padding-bottom:28px"><span class="badge" style="background:rgba(255,255,255,.14);color:#fff">Domiciliarios · Pido y Ido</span>';
+    if (j.busy) return top + '<h1 class="mt12" style="font-size:24px">Un momento…</h1></div></div>';
+    if (!j.info) return top + '<h1 class="mt12" style="font-size:24px">Este enlace ya no sirve</h1></div><div class="pad mt16"><div class="small muted">Puede que ya lo hayas usado. Si ya tienes perfil, ábrelo aquí.</div><a class="btn btn-primary btn-block mt16" href="#/dom/perfil">Mi perfil</a></div></div>';
+    var i = j.info;
+    return top + '<h1 class="mt12" style="font-size:26px;line-height:1.2;letter-spacing:-.4px">' + esc(i.rest_name || 'Un negocio') + ' te agregó a su grupo de domiciliarios</h1></div>' +
+      '<div class="pad mt16"><div class="t-h3">Hola ' + esc(first(i.name)) + ', completa tu registro</div><div class="small muted mt4">Agrega tu foto, tus documentos y tu horario. El negocio te escribe por WhatsApp cuando tenga un pedido para ti.</div>' +
+      '<div class="note grey mt16"><b style="color:var(--text)">Pido y Ido no es tu empleador ni te asigna pedidos.</b> El pago y el horario los acuerdas con cada negocio.</div>' +
+      '<button class="btn btn-primary btn-xl btn-block mt16" data-a="joinGo">Completar mi registro</button></div></div>';
+  }
+  // Documentos (fotos privadas): los abre un negocio o el mismo domiciliario.
+  function docsSheet(rd, urls) {
+    var keys = Object.keys(rd.docPaths || {}).filter(function (k) { return rd.docPaths[k]; });
+    sheet('<div class="t-h2">Documentos de ' + esc(first(rd.name)) + '</div><div class="small muted mt4">Fotos que subió el domiciliario. Pido y Ido no las revisa: compáralas tú con los originales, en persona.</div>' +
+      (keys.length ? keys.map(function (k) { var u = urls[rd.docPaths[k]] || ''; return '<div class="label mt12">' + (DOCN[k] || k) + '</div>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="' + (DOCN[k] || k) + '" style="width:100%;border-radius:12px;border:1px solid var(--border)"></a>' : '<div class="small muted">No se pudo abrir.</div>'); }).join('')
+        : '<div class="empty mt12">' + ((rd.docs || []).length ? 'Este perfil es de antes: marcó ' + esc((rd.docs || []).join(' y ')) + ' pero sin foto. Pídeselos en persona.' : 'Todavía no ha subido documentos.') + '</div>') +
+      '<button class="btn btn-ghost btn-block mt16" data-a="closeSheet">Cerrar</button>');
   }
 
   // ---------- Rider ----------
@@ -3292,6 +3439,7 @@
       h += '<div class="empty mt16"><div class="ic">' + ic('msg', 26) + '</div>Todavía no hay pedidos enviados a domiciliarios.<br>Desde el panel del restaurante, marca un pedido como listo y envíaselo a alguien.</div><a class="btn btn-outline btn-block" href="#/rest">Abrir panel del restaurante</a>';
     }
     h += riderRestsCard(prof);
+    if (prof) { var nb = buscas().length; h += '<a class="card mt16 row" style="gap:10px" href="#/dom/negocios"><span class="pi">' + ic('store', 18) + '</span><div class="grow"><div class="t-h3">Negocios que buscan domiciliarios' + (nb ? ' <span class="badge orange">' + nb + '</span>' : '') + '</div><div class="small muted">' + (prof.board ? 'Marca «Me interesa» y el negocio ve tu perfil.' : 'Completa tu perfil para verlos.') + '</div></div>' + ic('right', 18) + '</a>'; }
     if (prof) h += riderHoyCard();
     h += '<div class="card mt16 row" style="background:var(--green);color:#fff"><div class="grow"><div class="t-h3">' + (prof ? 'Tu perfil está publicado' : '¿Tienes moto o bici?') + '</div><div class="small" style="opacity:.85">' + (prof ? 'Los restaurantes te pueden escribir.' : 'Publica tu perfil gratis en la bolsa.') + '</div></div><a class="btn btn-sm" style="background:#fff;color:var(--green)" href="#/dom/perfil">' + (prof ? 'Ver' : 'Empezar') + '</a></div>';
     return h + '</div>' + tabs('dom', 'msgs');
@@ -3313,18 +3461,28 @@
       (l.length ? '<div class="mt8">' + l.map(function (x) {
         var r = R(x.restId), c = avColor(x.restId);
         var av = r && r.logo ? '<span class="avatar sm" style="overflow:hidden;padding:0">' + photo(r.logo, '', 'width:100%;height:100%', 80) + '</span>' : '<span class="avatar sm" style="background:' + c[0] + ';color:' + c[1] + '">' + initials(x.name) + '</span>';
-        return '<div class="list-row">' + av + '<div class="grow"><div class="b ellipsis">' + esc(x.name) + (seen.indexOf(x.restId) < 0 ? ' <span class="badge orange">Nuevo</span>' : '') + '</div><div class="small muted ellipsis">' + (x.since ? 'Te guardó el ' + diaTxt(x.since) : 'Te guardó') + (x.town ? ' · ' + esc(x.town) : '') + '</div></div></div>';
+        return '<div class="list-row">' + av + '<div class="grow"><div class="b ellipsis">' + esc(x.name) + (seen.indexOf(x.restId) < 0 ? ' <span class="badge orange">Nuevo</span>' : '') + '</div><div class="small muted ellipsis">' + (x.since ? 'Te guardó el ' + diaTxt(x.since) : 'Te guardó') + (x.town ? ' · ' + esc(x.town) : '') + '</div>' + (x.verificado || (!ONLINE && rmetaOf(x.restId, S.myProfile).verificado) ? '<div class="verif mt4">' + ic('check', 12, { sw: 3 }) + ' Vio tus documentos</div>' : '') + '</div></div>';
       }).join('') + '</div>' : '') + '</div>';
   }
   // Después de guardar a alguien: el negocio le avisa por WhatsApp (la app no le manda nada sola).
   // Primer mensaje a alguien de la bolsa (texto elegido por Pido y Ido, 29 nov).
   function bolsaTxt(rd, r) { return 'Hola ' + first(rd.name) + ', te escribo de ' + (r ? r.name : 'mi negocio') + ', vimos tu solicitud en la bolsa de Pido y Ido para ser parte de nuestro grupo de domiciliarios, ¿estás interesado?'; }
+  // Mensaje al agregar a alguien a «Mis domiciliarios» (12 dic): ya es parte del grupo + enlace para completar el registro.
+  function joinLink(rd) { return webBase() + '#/dom/unirse/' + (ONLINE ? rd.joinToken : rd.id); }
+  function vincTxt(rd, name) {
+    if (rd.board) return 'Hola ' + first(rd.name) + ', te escribo de ' + name + '. Te agregamos a nuestro grupo de domiciliarios en Pido y Ido. Cuando tengamos un pedido para ti te escribimos por aquí, con un enlace para marcar Recogido y Entregado. También lo ves en la app: ' + webBase() + '#/dom';
+    return 'Hola ' + first(rd.name) + ', ' + name + ' te agregó a su grupo de domiciliarios en Pido y Ido. Cuando tengamos un pedido para ti te escribimos por aquí, con un enlace para marcar Recogido y Entregado.' +
+      ((ONLINE ? rd.joinToken : true) ? ' Completa tu registro (foto, documentos y horario) en este enlace: ' + joinLink(rd) : '');
+  }
+  function verifBtn(id) {
+    var on = !!rmeta(id).verificado;
+    return '<button class="verif-btn mt12' + (on ? ' on' : '') + '" data-a="riderVerifTog" data-v="' + id + '"><span class="vb-box">' + (on ? ic('check', 14, { sw: 3 }) : '') + '</span><span><b>Vimos sus documentos en persona</b><br><span class="xs muted">Cédula, licencia y SOAT. Otros negocios ven «Verificado por ' + esc((R(S.restId) || {}).name || 'tu negocio') + '». Pido y Ido no revisa nada.</span></span></button>';
+  }
   function riderSavedSheet(rd) {
     var r = R(S.restId), name = r ? r.name : 'mi negocio';
-    var txt = rd.board ? bolsaTxt(rd, r) : 'Hola ' + first(rd.name) + ', te guardé como domiciliario de ' + name + ' en Pido y Ido. Cuando tenga un pedido para ti te escribo por aquí, con un enlace para marcar Recogido y Entregado.' +
-      ' Si quieres que más negocios te encuentren, publica tu perfil gratis en la bolsa: ' + webBase() + '#/dom/perfil';
+    var txt = vincTxt(rd, name);
     sheet('<div class="center"><span class="pi" style="margin:0 auto;width:52px;height:52px;border-radius:16px">' + ic('check', 26, { sw: 3 }) + '</span>' +
-      '<div class="t-h2 mt12">' + esc(first(rd.name)) + ' está en tu lista</div><div class="small muted mt4">Avísale por WhatsApp para que sepa que ya trabaja contigo.' + (rd.board ? ' También lo ve en la app, en «Negocios que te guardaron».' : '') + '</div></div>' +
+      '<div class="t-h2 mt12">' + esc(first(rd.name)) + ' está en tu lista</div><div class="small muted mt4">Avísale por WhatsApp para que sepa que ya es parte de tu grupo.' + (rd.board ? ' También lo ve en la app, en «Negocios que te guardaron».' : ' Con el enlace completa su registro.') + '</div></div>' +
       '<div class="wa-preview mt16">' + esc(txt) + '</div>' +
       '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" data-a="waGo" href="' + waLink(rd.phone, txt) + '">' + ic('msg', 18) + ' Avisarle por WhatsApp</a>' +
       '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Ahora no</button>');
@@ -3332,30 +3490,51 @@
   function scrDomPerfil() {
     var prof = S.myProfile && S.riders[S.myProfile];
     if (prof && !ui.editProfile) {
-      var c = avColor(prof.id);
-      return '<div class="screen has-tabs">' + topbar('Mi perfil') + '<div class="card center"><div class="avatar" style="margin:0 auto;width:72px;height:72px;font-size:24px;background:' + c[0] + ';color:' + c[1] + '">' + initials(prof.name) + '</div>' +
-        '<div class="t-h2 mt12">' + esc(prof.name) + '</div><div class="small muted">' + esc(prof.vehicle) + ' · ' + esc(prof.barrio) + ' · ' + phoneFmt(prof.phone) + '</div>' +
-        '<div class="chips mt12" style="justify-content:center;gap:6px">' + prof.hours.map(function (x) { return '<span class="badge grey">' + x + '</span>'; }).join('') + prof.docs.map(function (d) { return '<span class="badge green">' + d + ' subida</span>'; }).join('') + '</div>' +
-        '<div class="note green mt16">Tu perfil está en la bolsa. Los restaurantes de Villanueva te escriben por WhatsApp.</div></div>' +
+      var falta = !riderFoto(prof) || !prof.modalidad || !horarioN(prof.horario) || docReq(prof.vehicle).some(function (k) { return !(prof.docPaths || {})[k] && !(prof.docData || {})[k]; });
+      return '<div class="screen has-tabs">' + topbar('Mi perfil') + '<div class="card center"><div style="display:flex;justify-content:center">' + riderAv(prof, 80) + '</div>' +
+        '<div class="t-h2 mt12">' + esc(prof.name) + '</div><div class="small muted">' + esc(prof.vehicle) + ' · ' + esc(prof.barrio || '') + ' · ' + phoneFmt(prof.phone) + '</div>' +
+        riderDatos(prof) +
+        '<div class="chips mt12" style="justify-content:center;gap:6px">' + docBadges(prof) + '</div>' +
+        (riderVerif(prof.id).length ? '<div style="display:flex;justify-content:center">' + verifLine(prof.id, 'mt8') + '</div>' : '') +
+        (falta ? '<div class="note amber mt16">Completa tu perfil: falta ' + yList([].concat(!riderFoto(prof) ? ['tu foto'] : [], !prof.modalidad ? ['tiempo completo o por horas'] : [], !horarioN(prof.horario) ? ['tu horario'] : [], docReq(prof.vehicle).some(function (k) { return !(prof.docPaths || {})[k] && !(prof.docData || {})[k]; }) ? ['tus documentos'] : [])) + '.</div><button class="btn btn-primary btn-block mt12" data-a="editRiderProfile">Completar ahora</button>'
+          : '<div class="note green mt16">' + (prof.board ? 'Tu perfil está en la bolsa. Solo los negocios lo ven, otros domiciliarios no.' : 'Tu perfil está guardado. Solo lo ven los negocios que te agregaron.') + '</div>') + '</div>' +
         riderRestsCard(prof) +
-        '<a class="btn btn-outline btn-block mt12" href="#/rest/bolsa">Ver la bolsa</a><button class="btn btn-ghost btn-block mt8" data-a="editRiderProfile">Editar mi perfil</button><button class="btn btn-ghost btn-block" data-a="unpublish" style="color:#A1291B">Quitar mi perfil de la bolsa</button></div>' + tabs('dom', 'perfil');
+        (prof.board ? '<a class="btn btn-outline btn-block mt12" href="#/dom/negocios">Negocios que buscan domiciliarios</a>' : '') +
+        (falta ? '' : '<button class="btn btn-ghost btn-block mt8" data-a="editRiderProfile">Editar mi perfil</button>') + '<button class="btn btn-ghost btn-block" data-a="unpublish" style="color:#A1291B">Borrar mi perfil</button></div>' + tabs('dom', 'perfil');
     }
-    if (!ui.signup) ui.signup = prof ? { name: prof.name, phone: prof.phone, barrio: prof.barrio, vehicle: prof.vehicle, hours: prof.hours.slice(), lic: prof.docs.indexOf('Licencia') >= 0, soat: prof.docs.indexOf('SOAT') >= 0 } : { name: '', phone: '', barrio: '', vehicle: 'Moto', hours: [], lic: false, soat: false };
-    var f = ui.signup, err = ui.signupErr || {};
-    return '<div class="screen flush has-tabs has-cta"><div class="status-head" style="padding-bottom:28px"><span class="badge" style="background:rgba(255,255,255,.14);color:#fff">Bolsa de domiciliarios · gratis</span><h1 class="mt12" style="font-size:26px;line-height:1.2;letter-spacing:-.4px">¿Tienes moto o bici? Trabaja con los restaurantes de Villanueva</h1></div>' +
-      '<div class="pad mt16"><div class="row" style="gap:10px;align-items:flex-start"><div class="grow"><label class="label" for="sn">Nombre</label><input class="input' + (err.name ? ' err' : '') + '" id="sn" data-m="ui.signup.name" value="' + esc(f.name) + '" placeholder="Yesid Rojas" autocomplete="name"></div>' +
+    if (!ui.signup) {
+      var dp = (prof && prof.docPaths) || {}, dd = (prof && prof.docData) || {}, docs = {};
+      Object.keys(DOCN).forEach(function (k) { if (dp[k] || dd[k]) docs[k] = { path: dp[k] || '', url: dd[k] || '' }; });
+      var hor = {}; if (prof && prof.horario) Object.keys(prof.horario).forEach(function (d) { hor[d] = (prof.horario[d] || []).slice(); });
+      ui.signup = prof ? { name: prof.name, phone: prof.phone, barrio: prof.barrio || '', vehicle: prof.vehicle === 'Bicicleta' || prof.vehicle === 'A pie' ? 'Bicicleta' : 'Moto', modalidad: prof.modalidad || '', horario: hor, foto: riderFoto(prof) ? { path: prof.foto || '', url: riderFoto(prof) } : null, docs: docs, board: prof.board || !(riderRestsList() || []).length }
+        : { name: '', phone: '', barrio: '', vehicle: 'Moto', modalidad: '', horario: {}, foto: null, docs: {}, board: true };
+    }
+    var f = ui.signup, err = ui.signupErr || {}, req = docReq(f.vehicle), linked = prof && (riderRestsList() || []).length;
+    var upTile = function (k, label) {
+      var d = f.docs[k], busy = ui.upBusy === k;
+      return '<label class="photo-up' + (d ? ' done' : '') + (err.docs && !d ? ' err' : '') + '">' + ic(busy ? 'refresh' : d ? 'check' : 'camera', 18) + (busy ? 'Subiendo…' : d ? label : 'Foto ' + (k === 'soat' ? 'SOAT' : label.toLowerCase())) + '<input type="file" accept="image/*" data-file="ddoc" data-k="' + k + '"></label>';
+    };
+    return '<div class="screen flush has-tabs has-cta"><div class="status-head" style="padding-bottom:28px"><span class="badge" style="background:rgba(255,255,255,.14);color:#fff">Domiciliarios · gratis</span><h1 class="mt12" style="font-size:26px;line-height:1.2;letter-spacing:-.4px">' + (prof ? 'Tu perfil de domiciliario' : '¿Tienes moto o bici? Trabaja con los negocios de tu municipio') + '</h1></div>' +
+      '<div class="pad mt16"><div class="row" style="gap:14px;align-items:center"><label class="logo-circle" style="width:84px;height:84px;flex:none' + (err.foto ? ';border-color:#C0392B' : '') + '">' + (f.foto ? '<img src="' + esc(f.foto.url) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : ic(ui.upBusy === 'foto' ? 'refresh' : 'camera', 24)) + '<input type="file" accept="image/*" data-file="dfoto"></label>' +
+      '<div class="grow"><div class="b">Tu foto de perfil</div><div class="small muted">Una foto clara de tu cara. Así el negocio sabe quién llega.</div>' + (err.foto ? '<div class="err-msg">' + err.foto + '</div>' : '') + '</div></div>' +
+      '<div class="row mt16" style="gap:10px;align-items:flex-start"><div class="grow"><label class="label" for="sn">Nombre</label><input class="input' + (err.name ? ' err' : '') + '" id="sn" data-m="ui.signup.name" value="' + esc(f.name) + '" placeholder="Yesid Rojas" autocomplete="name"></div>' +
       '<div class="grow"><label class="label" for="sp">WhatsApp</label><input class="input' + (err.phone ? ' err' : '') + '" id="sp" data-m="ui.signup.phone" value="' + esc(f.phone) + '" inputmode="tel" placeholder="313 000 0000" autocomplete="tel"></div></div>' +
       (err.name || err.phone ? '<div class="err-msg">' + (err.name || err.phone) + '</div>' : '') +
       '<label class="label mt12" for="sb">Barrio</label><input class="input' + (err.barrio ? ' err' : '') + '" id="sb" data-m="ui.signup.barrio" value="' + esc(f.barrio) + '" placeholder="Los Libertadores">' +
       '<div class="label mt16">Vehículo</div><div class="row" style="gap:10px">' + ['Moto', 'Bicicleta'].map(function (v) { var on = f.vehicle === v; return '<button class="btn grow" data-a="veh" data-v="' + v + '" style="border:' + (on ? '2px solid var(--green)' : '1.5px solid var(--border)') + ';background:' + (on ? 'var(--gsoft)' : '#fff') + ';color:' + (on ? 'var(--green)' : 'var(--text)') + ';font-size:15px;font-weight:600">' + v + '</button>'; }).join('') + '</div>' +
-      '<div class="label mt16">¿Cuándo puedes trabajar?</div><div class="chips">' + ['Mañana', 'Mediodía', 'Noche', 'Fines de semana'].map(function (x) { return '<button class="chip' + (f.hours.indexOf(x) >= 0 ? ' on' : '') + '" data-a="hrs" data-v="' + x + '">' + x + '</button>'; }).join('') + '</div>' +
-      (err.hours ? '<div class="err-msg">' + err.hours + '</div>' : '') +
-      '<div class="label mt16">Documentos (opcional)</div><div class="row" style="gap:10px">' +
-      '<label class="photo-up' + (f.lic ? ' done' : '') + '">' + ic(f.lic ? 'check' : 'camera', 18) + (f.lic ? 'Licencia' : 'Foto licencia') + '<input type="file" accept="image/*" data-file="lic"></label>' +
-      '<label class="photo-up' + (f.soat ? ' done' : '') + '">' + ic(f.soat ? 'check' : 'camera', 18) + (f.soat ? 'SOAT' : 'Foto SOAT') + '<input type="file" accept="image/*" data-file="soat"></label></div>' +
-      '<div class="note grey mt16 center"><b style="color:var(--text)">Pido y Ido no es tu empleador ni te asigna pedidos.</b> El pago y el horario los acuerdas con cada restaurante.</div>' +
-      '<div class="xs muted center mt12">Al publicar aceptas los <a class="link" href="#/legal/domiciliarios">términos de la bolsa</a> y la <a class="link" href="#/legal/privacidad">política de datos</a>.</div></div></div>' +
-      '<div class="cta-wrap above-tabs"><button class="btn btn-primary btn-xl btn-block" data-a="publish">' + (prof ? 'Guardar cambios' : 'Publicar mi perfil') + '</button></div>' + tabs('dom', 'perfil');
+      '<div class="label mt16">¿Cómo quieres trabajar?</div><div class="row" style="gap:10px">' + [['completo', 'Tiempo completo'], ['horas', 'Por horas']].map(function (v) { var on = f.modalidad === v[0]; return '<button class="btn grow" data-a="modal" data-v="' + v[0] + '" style="border:' + (on ? '2px solid var(--green)' : err.modalidad ? '1.5px solid #C0392B' : '1.5px solid var(--border)') + ';background:' + (on ? 'var(--gsoft)' : '#fff') + ';color:' + (on ? 'var(--green)' : 'var(--text)') + ';font-size:15px;font-weight:600">' + v[1] + '</button>'; }).join('') + '</div>' +
+      (err.modalidad ? '<div class="err-msg">' + err.modalidad + '</div>' : '') +
+      '<div class="label mt16">¿Qué días y a qué horas puedes trabajar?</div><div class="small muted" style="margin-top:-4px">Toca las casillas. Toca el día para marcar el día entero.</div>' +
+      '<div class="hor-grid mt8' + (err.horario ? ' err' : '') + '"><span></span>' + FRANJAS.map(function (x) { return '<span class="hor-h">' + x[1] + '</span>'; }).join('') +
+      DIAS.map(function (d) { return '<button class="hor-d" data-a="horDia" data-v="' + d[0] + '">' + d[1] + '</button>' + FRANJAS.map(function (x) { var on = (f.horario[d[0]] || []).indexOf(x[0]) >= 0; return '<button class="hor-c' + (on ? ' on' : '') + '" data-a="hor" data-v="' + d[0] + '|' + x[0] + '" aria-label="' + d[1] + ' ' + x[1] + '">' + (on ? ic('check', 14, { sw: 3 }) : '') + '</button>'; }).join(''); }).join('') + '</div>' +
+      (err.horario ? '<div class="err-msg">' + err.horario + '</div>' : '') +
+      '<div class="label mt16">Documentos (obligatorio)</div><div class="small muted" style="margin-top:-4px">' + (f.vehicle === 'Moto' ? 'Foto de tu licencia de conducción y del SOAT de la moto.' : 'Foto de tu cédula.') + ' Solo los negocios los pueden ver. Pido y Ido no los revisa: el negocio los mira contigo en persona.</div>' +
+      '<div class="row mt8" style="gap:10px">' + req.map(function (k) { return upTile(k, DOCN[k]); }).join('') + '</div>' +
+      (err.docs ? '<div class="err-msg">' + err.docs + '</div>' : '') +
+      (linked ? '<label class="row mt16" style="gap:10px;align-items:flex-start"><input type="checkbox" data-a="boardTog"' + (f.board ? ' checked' : '') + ' style="width:20px;height:20px;margin-top:2px"><span class="small"><b>Mostrarme también en la bolsa</b><br><span class="muted">Así otros negocios de tu municipio te pueden encontrar.</span></span></label>' : '') +
+      '<div class="note grey mt16 center"><b style="color:var(--text)">Pido y Ido no es tu empleador ni te asigna pedidos.</b> El pago y el horario los acuerdas con cada negocio.</div>' +
+      '<div class="xs muted center mt12">Al guardar aceptas los <a class="link" href="#/legal/domiciliarios">términos para domiciliarios</a> y la <a class="link" href="#/legal/privacidad">política de datos</a>.</div></div></div>' +
+      '<div class="cta-wrap above-tabs"><button class="btn btn-primary btn-xl btn-block" data-a="publish"' + (ui.upBusy ? ' disabled' : '') + '>' + (prof ? 'Guardar mi perfil' : 'Publicar mi perfil') + '</button></div>' + tabs('dom', 'perfil');
   }
   function scrWa(id) {
     var o = order(id); if (!o) return scrDom();
@@ -3427,6 +3606,23 @@
       };
       im.onerror = function () { URL.revokeObjectURL(url); bad(new Error('img')); };
       im.src = url;
+    });
+  }
+  // Foto de perfil o documento del domiciliario (carpeta privada). En la demo se queda en este celular.
+  function uploadDomiFile(file, kind) {
+    if (ui.upBusy || !ui.signup) return;
+    ui.upBusy = kind; render();
+    shrinkPhoto(file, kind === 'foto' ? 'logo' : 'list').then(function (x) {
+      if (!ONLINE) return { path: '', url: x.dataUrl };
+      return CLOUD.uploadDomi(x.blob, kind);
+    }).then(function (v) {
+      ui.upBusy = false; if (!ui.signup) return;
+      if (kind === 'foto') ui.signup.foto = v; else ui.signup.docs[kind] = v;
+      if (ui.signupErr) { if (kind === 'foto') delete ui.signupErr.foto; else delete ui.signupErr.docs; }
+      render(); toast(kind === 'foto' ? 'Foto lista' : DOCN[kind] + ' lista');
+    }, function (e) {
+      ui.upBusy = false; render();
+      toast(/bucket|not found|row-level|policy/i.test(String(e && e.message)) ? 'Falta un paso en la base de datos (031-domiciliarios.sql).' : 'No se pudo subir la foto. Revisa tu internet.');
     });
   }
   function uploadOwnPhoto(file, kind) {
@@ -3848,7 +4044,7 @@
         if (p[1] === 'registro') { if (rt.query.n && !(ui.reg && ui.reg.pslug === rt.query.n)) { var pq = prontoById(rt.query.n); ui.reg = pq ? { kind: pq.kind, name: pq.name, phone: '', addr: '', pass: '', town: pq.town, pslug: pq.id } : Object.assign(ui.reg || { name: '', phone: '', addr: '', pass: '' }, { pslug: rt.query.n }); } return scrRestRegistro(); }
         if (ONLINE && p[1] === 'clave') return scrRestClave();
         if (ONLINE && p[1] === 'login') return CLOUD.restUid() ? (setTimeout(function () { go('/rest'); }, 0), scrLoading()) : scrRestLogin();
-        if (ONLINE && p[1] === 'bolsa' && !S.restId) return scrBolsa(false);
+        if (p[1] === 'bolsa' && !S.restId) return scrBolsa(false);
         if (ONLINE && !ui.synced && !S.restId) return scrLoading('Panel del restaurante');
         if (ONLINE && !CLOUD.restUid() && ui.synced) return scrRestLogin();
         if (ONLINE && !S.restId) return scrRestRegistro();
@@ -3864,7 +4060,7 @@
         if (p[1] === 'qr') return scrRestQr();
         if (p[1] === 'facturacion') return scrRestFact(rt.query);
         return scrRest(rt.query);
-      case 'dom': return p[1] === 'perfil' ? scrDomPerfil() : scrDom();
+      case 'dom': return p[1] === 'perfil' ? scrDomPerfil() : p[1] === 'negocios' ? scrDomNegocios() : p[1] === 'unirse' ? scrDomUnirse(p[2] || '') : p[1] === 'bolsa' ? scrBolsa(false) : scrDom();
       case 'wa': return scrWa(p[1]);
       case 'legal': return scrLegal(p[1]);
       case 'admin': return ONLINE ? scrAdmin(p[1]) : scrStart();
@@ -5361,6 +5557,8 @@
         (propio ? '<label class="label mt12" for="rep">WhatsApp</label><input class="input" id="rep" inputmode="tel" value="' + esc(phoneFmt(rd.phone)) + '">' +
           '<div class="label mt12">Vehículo</div><div class="chips">' + ['Moto', 'Bicicleta', 'A pie'].map(function (v) { return '<button class="chip' + (ui.rv === v ? ' on' : '') + '" data-a="rv" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div>'
           : '<div class="xs muted mt4">Tiene perfil en la bolsa: su número lo cambia él. El nombre de aquí solo lo ves tú.</div>') +
+        verifBtn(id) +
+        ((rd.docs || []).length ? '<button class="btn btn-ghost btn-sm btn-block mt8" data-a="verDocs" data-v="' + id + '">' + ic('receipt', 15) + ' Ver los documentos que subió</button>' : '') +
         '<label class="label mt12" for="reno">Nota (solo tú la ves)</label><textarea class="input" id="reno" rows="2" maxlength="200" placeholder="Ej.: solo en la tarde · Nequi 310 000 0000">' + esc(m.nota || '') + '</textarea>' +
         '<div id="reErr" class="err-msg"></div><button class="btn btn-primary btn-block mt16" data-a="riderEditSave" data-v="' + id + '">Guardar</button>' +
         '<button class="btn btn-ghost btn-block mt8" data-a="removeRider" data-v="' + id + '" style="color:#A1291B">Quitar de mi lista</button>');
@@ -5427,26 +5625,118 @@
     // rider
     veh: function (el) { ui.signup.vehicle = el.dataset.v; render(); },
     hrs: function (el) { var h = ui.signup.hours, i = h.indexOf(el.dataset.v); if (i >= 0) h.splice(i, 1); else h.push(el.dataset.v); render(); },
+    modal: function (el) { ui.signup.modalidad = el.dataset.v; if (ui.signupErr) delete ui.signupErr.modalidad; render(); },
+    hor: function (el) {
+      var p = el.dataset.v.split('|'), h = ui.signup.horario, l = h[p[0]] = h[p[0]] || [], i = l.indexOf(p[1]);
+      if (i >= 0) l.splice(i, 1); else l.push(p[1]);
+      if (ui.signupErr) delete ui.signupErr.horario; render();
+    },
+    horDia: function (el) {
+      var h = ui.signup.horario, d = el.dataset.v, all = FRANJAS.every(function (x) { return (h[d] || []).indexOf(x[0]) >= 0; });
+      h[d] = all ? [] : FRANJAS.map(function (x) { return x[0]; });
+      if (ui.signupErr) delete ui.signupErr.horario; render();
+    },
+    boardTog: function () { ui.signup.board = !ui.signup.board; render(); },
     publish: function () {
       var f = ui.signup, err = {}, ph = String(f.phone || '').replace(/\D/g, '');
+      if (ph.length === 12 && ph.indexOf('57') === 0) ph = ph.slice(2);
+      var req = docReq(f.vehicle), faltan = req.filter(function (k) { return !f.docs[k]; });
+      if (!f.foto) err.foto = 'Sube tu foto de perfil.';
       if (!f.name.trim()) err.name = 'Escribe tu nombre.';
       if (ph.length !== 10) err.phone = err.phone || 'El WhatsApp debe tener 10 números.';
       if (!f.barrio.trim()) err.barrio = 'Escribe tu barrio.';
-      if (!f.hours.length) err.hours = 'Elige al menos un horario.';
+      if (!f.modalidad) err.modalidad = 'Elige tiempo completo o por horas.';
+      if (!horarioN(f.horario)) err.horario = 'Marca al menos un día y una hora.';
+      if (faltan.length) err.docs = 'Falta la foto de: ' + faltan.map(function (k) { return DOCN[k]; }).join(' y ') + '.';
       ui.signupErr = err;
       if (Object.keys(err).length) { render(); toast('Revisa los datos marcados'); return; }
-      var prof = { name: f.name.trim(), phone: ph, barrio: f.barrio.trim(), vehicle: f.vehicle, hours: f.hours.slice(), docs: [].concat(f.lic ? ['Licencia'] : [], f.soat ? ['SOAT'] : []), board: true };
+      var hor = {}; DIAS.forEach(function (d) { var l = FRANJAS.map(function (x) { return x[0]; }).filter(function (x) { return (f.horario[d[0]] || []).indexOf(x) >= 0; }); if (l.length) hor[d[0]] = l; });
+      var prev = S.myProfile && S.riders[S.myProfile];
+      var docPaths = {}; req.forEach(function (k) { docPaths[k] = f.docs[k].path; });
+      var prof = { name: f.name.trim(), phone: ph, barrio: f.barrio.trim(), vehicle: f.vehicle, modalidad: f.modalidad, horario: hor, hours: riderHours({ horario: hor }),
+        docs: req.map(function (k) { return DOCN[k]; }), foto: f.foto.path, docPaths: docPaths, board: f.board !== false };
       var keep = function (rd) {
-        S.riders[rd.id] = rd; S.myProfile = rd.id; ui.signup = null; ui.editProfile = false; ui.signupErr = null;
-        save(); render(); toast('¡Tu perfil ya está en la bolsa!');
+        rd.fotoUrl = f.foto.url;
+        if (!ONLINE) { rd.fotoData = f.foto.url; rd.docData = {}; req.forEach(function (k) { rd.docData[k] = f.docs[k].url; }); }
+        S.riders[rd.id] = Object.assign(S.riders[rd.id] || {}, rd); S.myProfile = rd.id; ui.signup = null; ui.editProfile = false; ui.signupErr = null;
+        save(); render(); toast(rd.board ? '¡Tu perfil ya está en la bolsa!' : 'Perfil guardado');
       };
       if (!ONLINE) { prof.id = S.myProfile || ('me' + now().toString(36)); return keep(prof); }
       if (ui.busy) return;
       ui.busy = true;
-      CLOUD.saveProfile(S.myProfile, prof).then(function (rd) { ui.busy = false; keep(rd); }, function (e) { ui.busy = false; toast(errTxt(e)); });
+      CLOUD.saveProfile(S.myProfile, prof).then(function (rd) {
+        ui.busy = false;
+        // Fotos viejas que ya no se usan: se borran.
+        if (prev) { var old = [prev.foto].concat(Object.keys(prev.docPaths || {}).map(function (k) { return prev.docPaths[k]; })), now2 = [prof.foto].concat(Object.keys(docPaths).map(function (k) { return docPaths[k]; })); CLOUD.removeDomis(old.filter(function (x) { return x && now2.indexOf(x) < 0; })); }
+        keep(rd);
+      }, function (e) { ui.busy = false; toast(errTxt(e)); });
     },
     editRiderProfile: function () { ui.editProfile = true; ui.signup = null; render(); },
-    unpublish: function () { var id = S.myProfile; if (id && ONLINE) push(CLOUD.deleteProfile(id)); if (id) { delete S.riders[id]; Object.keys(S.myRiders).forEach(function (k) { S.myRiders[k] = S.myRiders[k].filter(function (x) { return x !== id; }); }); } S.myProfile = null; ui.signup = null; save(); render(); toast('Perfil quitado de la bolsa'); },
+    unpublish: function () {
+      if (!ui.unpubAsk) { ui.unpubAsk = true; toast('Toca otra vez para borrar tu perfil, tu foto y tus documentos'); setTimeout(function () { ui.unpubAsk = false; }, 4000); return; }
+      ui.unpubAsk = false;
+      var id = S.myProfile, rd = id && S.riders[id];
+      if (id && ONLINE) push(CLOUD.deleteProfile(id, rd ? [rd.foto].concat(Object.keys(rd.docPaths || {}).map(function (k) { return rd.docPaths[k]; })) : []));
+      if (id) { delete S.riders[id]; Object.keys(S.myRiders).forEach(function (k) { S.myRiders[k] = S.myRiders[k].filter(function (x) { return x !== id; }); }); }
+      S.myProfile = null; ui.signup = null; ui.editProfile = false; save(); render(); toast('Perfil borrado');
+    },
+    verDocs: function (el) {
+      var rd = S.riders[el.dataset.v]; if (!rd) return;
+      if (!ONLINE) { var m = {}, dp = {}; Object.keys(rd.docData || {}).forEach(function (k) { dp[k] = 'demo:' + k; m['demo:' + k] = rd.docData[k]; }); return docsSheet(Object.assign({}, rd, { docPaths: dp }), m); }
+      var paths = Object.keys(rd.docPaths || {}).map(function (k) { return rd.docPaths[k]; }).filter(Boolean);
+      if (!paths.length) return docsSheet(rd, {});
+      CLOUD.domiUrls(paths).then(function (m) { docsSheet(rd, m); }, function (e) { toast(errTxt(e)); });
+    },
+    riderVerifTog: function (el) {
+      var id = el.dataset.v, on = !rmeta(id).verificado;
+      Object.assign(rmeta(id), { verificado: on }); save();
+      if (ONLINE) push(CLOUD.riderVerif(id, on).then(function () { sync(true); }));
+      el.outerHTML = verifBtn(id); render(); toast(on ? 'Marcado: viste sus documentos' : 'Quitaste la verificación');
+    },
+    riderLink: function (el) {
+      var rd = S.riders[el.dataset.v], r = R(S.restId); if (!rd) return;
+      var txt = vincTxt(rd, r ? r.name : 'mi negocio');
+      sheet('<div class="t-h2">Enlace para ' + esc(first(riderNm(rd))) + '</div><div class="small muted mt4">Con este enlace completa su registro: foto, documentos y horario.</div><div class="wa-preview mt16">' + esc(txt) + '</div>' +
+        '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" data-a="waGo" href="' + waLink(rd.phone, txt) + '">' + ic('msg', 18) + ' Mandar por WhatsApp</a><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cerrar</button>');
+    },
+    buscaForm: function () {
+      var b = myBusca();
+      sheet('<div class="t-h2">Buscamos domiciliarios</div><div class="small muted mt4">Los domiciliarios con perfil completo ven tu aviso. Si les interesa, aparecen en tu lista y tú decides a quién escribir.</div>' +
+        '<label class="row mt16" style="gap:10px"><input type="checkbox" id="bAct"' + (b.activo ? ' checked' : '') + ' style="width:20px;height:20px"><span class="b">Mostrar mi aviso</span></label>' +
+        '<label class="label mt12" for="bZon">Zonas o barrios</label><input class="input" id="bZon" maxlength="120" value="' + esc(b.zonas) + '" placeholder="Ej.: El Centro, Los Libertadores">' +
+        '<label class="label mt12" for="bHor">Días y horas</label><input class="input" id="bHor" maxlength="120" value="' + esc(b.horario) + '" placeholder="Ej.: viernes a domingo, de 6 a 10 de la noche">' +
+        '<label class="label mt12" for="bNot">Algo más (opcional)</label><textarea class="input" id="bNot" rows="2" maxlength="200" placeholder="Ej.: pagamos por domicilio, el mismo día">' + esc(b.nota) + '</textarea>' +
+        '<div class="xs muted mt8">No pongas tu número: el domiciliario no lo ve. Tú le escribes si te sirve.</div>' +
+        '<button class="btn btn-primary btn-block mt16" data-a="buscaSave">Guardar</button>');
+    },
+    buscaSave: function () {
+      var g = function (id) { return (document.getElementById(id) || {}).value || ''; };
+      var b = { restId: S.restId, activo: !!(document.getElementById('bAct') || {}).checked, zonas: g('bZon').trim(), horario: g('bHor').trim(), nota: g('bNot').trim() };
+      var done = function () { sheet(null); render(); toast(b.activo ? 'Tu aviso está publicado' : 'Aviso apagado'); };
+      if (!ONLINE) { buscas(); S.buscas = S.buscas.filter(function (x) { return x.restId !== S.restId; }).concat([b]); save(); return done(); }
+      if (ui.busy) return; ui.busy = true;
+      CLOUD.saveBusca(b).then(function (x) { ui.busy = false; S.myBusca = x; save(); done(); sync(true); }, function (e) { ui.busy = false; toast(/rest_busca|schema|relation/i.test(String(e && e.message)) ? 'Falta un paso en la base de datos (031-domiciliarios.sql).' : errTxt(e)); });
+    },
+    interes: function (el) {
+      var rest = el.dataset.v, l = myInteres().slice(), i = l.indexOf(rest), on = i < 0;
+      if (on) l.push(rest); else l.splice(i, 1);
+      if (!ONLINE) { S.demoInteres = S.demoInteres || {}; S.demoInteres[S.myProfile] = l; save(); render(); return toast(on ? 'Listo. El negocio ve tu perfil.' : 'Quitado'); }
+      S.myInteres = l; save(); render();
+      CLOUD.interes(rest, S.myProfile, on).then(function () { toast(on ? 'Listo. El negocio ve tu perfil.' : 'Quitado'); }, function (e) { S.myInteres = l.filter(function (x) { return x !== rest; }).concat(on ? [] : [rest]); render(); toast(errTxt(e)); });
+    },
+    interesQuitar: function (el) {
+      var id = el.dataset.v;
+      if (!ONLINE) { var l = (S.demoInteres || {})[id] || []; S.demoInteres[id] = l.filter(function (x) { return x !== S.restId; }); }
+      else { S.interesados = (S.interesados || []).filter(function (x) { return x.riderId !== id; }); push(CLOUD.interesQuitar(id)); }
+      save(); render();
+    },
+    joinGo: function () {
+      var j = ui.join; if (!j || !j.info || ui.busy) return;
+      var fin = function (id) { S.role = 'rider'; S.seen = S.seen || {}; S.seen.rider = true; S.myProfile = id; ui.join = null; ui.editProfile = true; ui.signup = null; save(); go('/dom/perfil'); };
+      if (!ONLINE) return fin(j.tok);
+      ui.busy = true;
+      CLOUD.joinRider(j.tok).then(function (id) { ui.busy = false; return sync(true).then(function () { fin(id); }); }, function (e) { ui.busy = false; toast(/link_invalido/.test(String(e && e.message)) ? 'Este enlace ya no sirve.' : errTxt(e)); });
+    },
     waQuick: function (el) { waReply(el.dataset.id, el.dataset.v); },
     waSend: function (el) { var i = document.getElementById('wamsg'); var v = (i && i.value || '').trim(); if (!v) return; waReply(el.dataset.id, v); },
     // promoter
@@ -5964,6 +6254,7 @@
     S.myRiders = {}; if (d.myRest) S.myRiders[d.myRest] = d.myRiders;
     S.rmeta = S.rmeta || {}; if (d.myRest && d.riderMeta) S.rmeta[d.myRest] = d.riderMeta;
     S.myProfile = d.myProfile;
+    S.verif = d.verif || {}; S.buscas = d.buscas || []; S.myBusca = d.myBusca || null; S.interesados = d.interesados || []; S.myInteres = d.myInteres || [];
     // Un negocio nuevo me guardó: aviso (notificación del celular + mensaje en pantalla).
     var prevR = S.riderRests;
     S.riderRests = d.riderRests || null;
@@ -6031,7 +6322,7 @@
   });
   document.addEventListener('input', function (ev) {
     var t = ev.target;
-    if (t.dataset.m) { setPath(t.dataset.m, t.value); t.classList.remove('err'); }
+    if (t.dataset.m) { setPath(t.dataset.m, t.value); t.classList.remove('err'); if (ui.signupErr && /^ui\.signup\./.test(t.dataset.m)) delete ui.signupErr[t.dataset.m.slice(10)]; }
     if (t.dataset.pin) { var bx = t.parentNode.querySelectorAll('.pin-boxes i'); t.value = t.value.replace(/\D/g, '').slice(0, bx.length || 4); for (var k = 0; k < bx.length; k++) { bx[k].textContent = t.value[k] || ''; bx[k].className = k === t.value.length ? 'cur' : ''; } if (t.dataset.full && t.value.length === bx.length) A[t.dataset.full](t); }
     if (t.dataset.price) { ui.choose['p' + t.dataset.price] = t.value.replace(/\D/g, ''); t.classList.remove('err'); }
     if (t.dataset.wish) {
@@ -6053,6 +6344,7 @@
     if (t.dataset.aChange === 'cc') { S.user.cc = t.value; save(); render(); var pi = document.getElementById('ph'); if (pi) pi.focus(); return; }
     if (t.dataset.file === 'wish' && t.files && t.files[0]) { uploadWish(t.files[0], t.dataset.r); t.value = ''; return; }
     if ((t.dataset.file === 'restImg' || t.dataset.file === 'dishImg' || t.dataset.file === 'logoImg') && t.files && t.files[0]) { uploadOwnPhoto(t.files[0], t.dataset.file === 'dishImg' ? 'dish' : t.dataset.file === 'logoImg' ? 'logo' : 'rest'); t.value = ''; return; }
+    if ((t.dataset.file === 'dfoto' || t.dataset.file === 'ddoc') && t.files && t.files[0]) { uploadDomiFile(t.files[0], t.dataset.file === 'dfoto' ? 'foto' : t.dataset.k); t.value = ''; return; }
     if (t.dataset.file && t.files && t.files[0]) { (t.dataset.file === 'menu' ? ui.reg : ui.signup)[t.dataset.file] = true; render(); toast('Foto agregada'); }
   });
   // Formularios largos en el celular: el campo con el cursor queda en el centro (no detrás del teclado ni del botón),
