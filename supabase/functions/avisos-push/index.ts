@@ -1,6 +1,7 @@
 // Pido y Ido: avisos push.
 // 1) Pedido nuevo al negocio, aunque la app esté cerrada (026-gemakken.sql). La app del cliente llama { id: <pedido> }.
 //    Llega por web push (página instalada) y por Firebase (app de iPhone/Android, 030-app-movil.sql).
+// 3) «El restaurante recibió tu pedido» al cliente con { visto: <pedido> } cuando el negocio lo ve.
 // 2) Cambio de estado al cliente (aceptado, listo, en camino, rechazado). La app del negocio llama { estado: <pedido> }
 //    después de cambiarlo. Solo llega a clientes con la app de la tienda (push_native). Cada estado se avisa una vez (orders.push_estado).
 // La app web del negocio pide la clave pública con { key: true } para suscribirse.
@@ -97,6 +98,20 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     if (body.key) { const k = await vapid(); return json({ publicKey: k.publicKey }); }
+
+    // El negocio vio el pedido (032-negocio.sql): aviso al cliente, una sola vez (solo app nativa).
+    const vis = Number(body.visto);
+    if (vis) {
+      const o = await sql`update public.orders o set push_estado = 'visto'
+        where o.id = ${vis} and o.customer_uid is not null and o.status = 'recibido' and o.visto_at is not null
+          and o.push_estado is null and o.created_at > now() - interval '1 day'
+        returning o.id, o.customer_uid, (select coalesce(nullif(short, ''), name) from public.restaurants r where r.id = o.rest_id) as rest`;
+      if (!o.length) return json({ sent: 0 });
+      const ord = o[0];
+      const toks = await sql`select token from public.push_native where uid = ${ord.customer_uid}`;
+      const sent = await fcmSend(toks.map((t) => t.token), String(ord.rest || "El restaurante") + " recibió tu pedido", "Ya lo está revisando. Te avisamos cuando lo acepte.", "/#/pedidos", "pyi-c" + ord.id);
+      return json({ sent });
+    }
 
     // Cambio de estado: aviso al cliente (solo app nativa).
     const est = Number(body.estado);

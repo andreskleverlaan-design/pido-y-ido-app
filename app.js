@@ -553,6 +553,8 @@
   function shown() { return RESTAURANTS.filter(function (r) { return !ONLINE || (r.aprobado !== false && (isShop(r) ? hasLoc(r) : r.dishes.length >= MIN_DISHES)); }); }
   // Un restaurante sale en la app con 3 platos o más.
   var MIN_DISHES = 3;
+  // Campos obligatorios: asterisco rojo (feedback 12-12).
+  var REQ = '<span class="req" aria-label="obligatorio"> *</span>';
   // ---------- Not on Pido y Ido yet ----------
   // Real Villanueva businesses that have NOT joined. Shown greyed out under "Pronto en Pido y Ido" so customers can
   // ask them to join. Name + type only (no phone, address or photos: they did not sign up). Not orderable.
@@ -1873,7 +1875,7 @@
     return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu municipio'), '/', 'Negocios', IMG.fresh) +
       '<div class="auth-body">' + steps(shop ? SHOP_STEPS : SETUP_STEPS, 0) +
       '<div class="reg-hint mt12">' + ic('down', 14) + (shop ? 'Dos pasos para registrar tu negocio con Pido y Ido.' : 'Tres pasos para registrar tu negocio con Pido y Ido.') + ' Desliza hacia abajo.</div>' +
-      '<div class="label mt16">1. ¿Qué tipo de negocio tienes?</div><div class="kinds kinds-foto">' + pickKinds(k.id).map(function (x) {
+      '<div class="label mt16">1. ¿Qué tipo de negocio tienes?' + REQ + '</div><div class="kinds kinds-foto">' + pickKinds(k.id).map(function (x) {
         return kindTile(x, x.id === k.id, 'regKind');
       }).join('') + '</div>' +
       // Restaurantes y pollerías: qué tipo de comida (los clientes filtran por esto).
@@ -1882,12 +1884,12 @@
         ownCats(f).map(function (c) { return '<button class="chip sm on" data-a="regCat" data-v="' + esc(c) + '" aria-label="Quitar ' + esc(c) + '">' + esc(c) + ' ' + ic('x', 12) + '</button>'; }).join('') + '</div>' +
         '<div class="label mt12" style="font-size:13px">¿No está el tuyo? Escríbelo</div><div class="row mt4" style="gap:8px"><input class="input grow" id="rgCatNew" data-m="ui.reg.catNew" data-enter="regCatAdd" maxlength="20" value="' + esc(f.catNew || '') + '" placeholder="Ej.: Mariscos, Sushi"><button class="btn btn-ghost btn-sm" data-a="regCatAdd">Agregar</button></div></div>') +
       (logged ? '' : '<div class="perks mt16">' + perks.map(function (p) { return '<div class="perk"><span class="pi">' + ic(p[0], 18) + '</span>' + p[1] + '</div>'; }).join('') + '</div>') +
-      '<div class="label mt16">' + (shop ? '2' : '3') + '. Tus datos</div><div class="card mt8">' +
-      fieldIc('rg1', 'Nombre del negocio', k.icon, '<input class="input' + (err.name ? ' err' : '') + '" id="rg1" enterkeyhint="next" data-m="ui.reg.name" value="' + esc(f.name) + '" placeholder="' + esc(k.ex) + '" autocomplete="organization">') +
-      (logged ? '' : fieldIc('rg2', 'WhatsApp del negocio', 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="rg2" enterkeyhint="next" data-m="ui.reg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', 'Con este número entras a tu panel.', '+57')) +
-      fieldIc('rgT', 'Municipio', 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>') +
-      fieldIc('rg3', 'Dirección', 'pin', '<input class="input' + (err.addr ? ' err' : '') + '" id="rg3" enterkeyhint="next" data-m="ui.reg.addr" value="' + esc(f.addr) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">') +
-      (logged ? '' : fieldIc('rg4', 'Crea una clave', 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="rg4" data-m="ui.reg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
+      '<div class="label mt16">' + (shop ? '2' : '3') + '. Tus datos</div><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
+      fieldIc('rg1', 'Nombre del negocio' + REQ, k.icon, '<input class="input' + (err.name ? ' err' : '') + '" id="rg1" enterkeyhint="next" data-m="ui.reg.name" value="' + esc(f.name) + '" placeholder="' + esc(k.ex) + '" autocomplete="organization">') +
+      (logged ? '' : fieldIc('rg2', 'WhatsApp del negocio' + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="rg2" enterkeyhint="next" data-m="ui.reg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', 'Con este número entras a tu panel.', '+57')) +
+      fieldIc('rgT', 'Municipio' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>') +
+      fieldIc('rg3', 'Dirección' + REQ, 'pin', '<input class="input' + (err.addr ? ' err' : '') + '" id="rg3" enterkeyhint="next" data-m="ui.reg.addr" value="' + esc(f.addr) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">') +
+      (logged ? '' : fieldIc('rg4', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="rg4" data-m="ui.reg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.regMsg ? '<div class="err-msg">' + esc(ui.regMsg) + '</div>' : '') +
       (ui.regExists ? '<div class="row mt8" style="gap:8px;flex-wrap:wrap"><a class="btn btn-green btn-sm" href="#/rest/login">Iniciar sesión</a><a class="btn btn-outline btn-sm" href="#/rest/clave">Recuperar mi clave</a></div>' : '') + '</div>' +
       '<div id="rgLegal">' + legalCheck(!!f.legal, 'regLegal', 'Acepto los <a class="link" href="#/legal/negocios">términos para negocios</a> y la <a class="link" href="#/legal/privacidad">política de datos</a>.', err.legal) + '</div>' +
@@ -1895,11 +1897,12 @@
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="regDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : logged ? 'Crear mi negocio' : 'Crear mi cuenta') + (ui.busy ? '' : ic('right', 20)) + '</button></div>';
   }
   function scrRestLogin() {
-    var f = ui.login || (ui.login = { phone: '', pass: '' });
+    // Recordar usuario: el WhatsApp del último inicio de sesión queda escrito (feedback 12-12).
+    var f = ui.login || (ui.login = { phone: S.lastRestPhone || '', pass: '' });
     return '<div class="screen flush has-cta auth">' + authHero('Panel de tu negocio', 'Hola de nuevo', '/', 'Negocios') +
       '<div class="auth-body"><div class="card">' +
-      fieldIc('lg1', 'WhatsApp del negocio', 'msg', '<input class="input" id="lg1" data-m="ui.login.phone" inputmode="tel" autocomplete="username" value="' + esc(f.phone) + '" placeholder="310 000 0000">', '', '+57') +
-      fieldIc('lg2', 'Clave', 'lock', '<input class="input" id="lg2" data-m="ui.login.pass" type="password" autocomplete="current-password" data-enter="restLoginDo" value="' + esc(f.pass) + '" placeholder="Tu clave">') +
+      fieldIc('lg1', 'WhatsApp del negocio' + REQ, 'msg', '<input class="input" id="lg1" data-m="ui.login.phone" inputmode="tel" autocomplete="username" value="' + esc(f.phone) + '" placeholder="310 000 0000">', '', '+57') +
+      fieldIc('lg2', 'Clave' + REQ, 'lock', '<input class="input" id="lg2" data-m="ui.login.pass" type="password" autocomplete="current-password" data-enter="restLoginDo" value="' + esc(f.pass) + '" placeholder="Tu clave">') +
       (ui.loginMsg ? '<div class="err-msg">' + esc(ui.loginMsg) + '</div>' : '') + '</div>' +
       '<div class="card flat mt16 row"><span class="pi">' + ic('store', 18) + '</span><div class="grow small">¿Aún no estás en Pido y Ido?<br><a class="link" href="#/rest/registro">Registra tu negocio gratis</a></div></div>' +
       '<div class="card flat mt8 row"><span class="pi">' + ic('users', 18) + '</span><div class="grow small">¿Trabajas en un negocio de Pido y Ido?<br><a class="link" href="#/empleado">Soy empleado: entrar con el código del dueño</a></div></div>' +
@@ -1944,7 +1947,7 @@
     var q = A2.q.toLowerCase(), list = A2.list.filter(function (r) { return !q || (r.name + ' ' + (r.town || '') + ' ' + (r.phone || '')).toLowerCase().indexOf(q) >= 0; });
     var hid = A2.list.filter(function (r) { return !r.visible; }).length;
     h += (A2.auto == null ? '' : '<div class="card row" style="gap:12px"><div class="grow"><div class="b">Negocios nuevos</div><div class="xs muted mt4">' +
-        (A2.auto ? 'Salen de una vez. Tú puedes ocultar uno después.' : 'Esperan a que tú toques «Mostrar».') + '</div></div>' +
+        (A2.auto ? 'Salen de una vez, sin verificación. Tú puedes ocultar uno después.' : 'Verificación a mano: esperan «En revisión» hasta que tú toques «Aprobar». El negocio lo ve en su panel.') + '</div></div>' +
         '<button class="toggle" data-a="adminAuto" style="background:' + (A2.auto ? 'var(--gtint)' : 'var(--track)') + ';color:' + (A2.auto ? 'var(--green)' : 'var(--muted)') + '">' + (A2.auto ? 'Automático' : 'A mano') +
         '<span class="tr" style="background:' + (A2.auto ? 'var(--green)' : '#C9C1B7') + ';--k:' + (A2.auto ? '19px' : '3px') + '"></span></button></div>') +
       '<div class="card mt12 row" style="gap:12px"><div class="grow"><div class="b">Periodo sin comisión</div><div class="xs muted mt4">Cada negocio: 3 meses desde que se registró. Puedes ampliarlo a uno o a todos.</div></div><button class="btn btn-outline btn-sm" data-a="adminGratis" data-v="">Ampliar a todos</button></div>' +
@@ -1956,8 +1959,10 @@
         '<div class="xs muted mt4">' + esc(k.t) + ' · ' + esc(r.town || '') + ' · desde ' + new Date(r.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + '</div>' +
         '<div class="xs muted">' + r.dishes + ' platos · ' + r.pedidos + ' pedidos · ' + r.entregados + ' entregados' + (r.open ? ' · abierto' : '') + '</div>' +
         (r.gratis_hasta ? '<div class="xs mt4"><b class="' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'green' : 'orange') + '">' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'Sin comisión hasta el ' + fechaLarga(String(r.gratis_hasta).slice(0, 10)) + ' · ' + gratisDias({ gratisHasta: r.gratis_hasta }) + ' días' : 'Periodo sin comisión terminado') + '</b> · <button class="link xs b" data-a="adminGratis" data-v="' + esc(r.id) + '">Ampliar</button></div>' : '') + '</div>' +
-        '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Mostrar') + '</button></div>' +
-        (r.phone ? '<a class="link small mt8" style="display:inline-block" target="_blank" rel="noopener" href="' + waLink(r.phone) + '">' + ic('msg', 14) + ' ' + phoneFmt(r.phone) + '</a>' : '') + '</div>';
+        '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Aprobar') + '</button></div>' +
+        (r.visible ? '' : '<div class="xs amber-t b mt4">En revisión: los clientes no lo ven.</div>') +
+        (r.phone ? '<a class="link small mt8" style="display:inline-block" target="_blank" rel="noopener" href="' + waLink(r.phone) + '">' + ic('msg', 14) + ' ' + phoneFmt(r.phone) + '</a>' : '') +
+        (r.phone && r.visible && A2.recien && A2.recien[r.id] ? '<a class="btn btn-green btn-sm btn-block mt8" target="_blank" rel="noopener" href="' + waLink(r.phone, 'Hola, te escribimos de Pido y Ido. ¡Tu negocio ' + r.name + ' ya está verificado y Activo! Entra a tu panel y toca «Abierto» para empezar a recibir pedidos. https://pidoyido.co') + '">' + ic('msg', 15) + ' Avisarle por WhatsApp que ya está activo</a>' : '') + '</div>';
     }).join('');
     return h + '</div>';
   }
@@ -2105,7 +2110,7 @@
         sec('Pedidos y clientes', 'Acepta o rechaza cada pedido lo antes posible. Si algo se acabó o un precio cambió, avísale al cliente antes de preparar. Cobra solo el total que el cliente vio. Tú respondes ante el cliente por tus productos, la garantía, la factura cuando aplique, la entrega y los reclamos, según la Ley 1480 de 2011. Si hay que devolverle dinero a un cliente, devuélvelo por el mismo medio en máximo 15 días calendario. Contesta los reclamos de «¿Algo salió mal?» por WhatsApp.') +
         sec('Tus domiciliarios', '<b>Tú eliges, contratas y le pagas a tus propios domiciliarios, y respondes por ellos.</b> Pido y Ido no los asigna, no les paga, no los califica y no fija sus tarifas, horarios ni zonas. La bolsa de domiciliarios es solo un tablero de anuncios para que los encuentres; lo que acuerdes con cada uno (pago, horario, seguridad social) es entre ustedes y debe cumplir la ley.') +
         sec('Pagos', 'El cliente te paga directo a ti: en efectivo, por Nequi o por Daviplata. Pido y Ido nunca recibe el dinero de tus ventas.') +
-        sec('Comisión', 'Los primeros 3 meses Pido y Ido no cobra comisión. Después, si hace falta una comisión, la acordamos antes contigo: no se cobra nada sin ese acuerdo y te avisamos con al menos 30 días. La comisión nunca se cobra sobre el domicilio, se paga fuera de la app y lleva IVA cuando la ley lo pide; te mandamos la factura. Puedes ver tus cifras en la pestaña Facturación.') +
+        sec('Comisión', 'Los primeros 3 meses Pido y Ido no cobra comisión: recibes el 100 % de tus ventas. Desde el cuarto mes la comisión es del ' + PLAN_PCT_LUEGO + ' % por cada pedido entregado a través de la plataforma, sin mensualidades ni cuotas de afiliación. Te avisamos con al menos 30 días antes del primer cobro. La comisión nunca se cobra sobre el domicilio, se paga fuera de la app y lleva IVA cuando la ley lo pide; te mandamos la factura. Puedes ver tus cifras en la pestaña Facturación.') +
         sec('Datos de tus clientes', 'Recibes el nombre, el celular y la dirección de tus clientes solo para preparar y entregar sus pedidos y atender sus reclamos. No los uses para publicidad sin su permiso (Ley 1581 de 2012 y Ley 2300 de 2023), no los vendas ni se los pases a otros, y cuídalos. Tú respondes por el uso que les des.') +
         sec('Reseñas', 'Los clientes pueden calificar tus pedidos. Puedes contestar con respeto. No puedes borrar reseñas; si una es falsa u ofensiva, escríbenos y la revisamos.') +
         sec('Salir o pausar', 'Puedes pausar tu negocio en la app cuando quieras, o sacarlo de Pido y Ido tú mismo en el menú de la cuenta &gt; <b>Eliminar mi cuenta</b>. Pido y Ido puede ocultar un negocio con datos falsos, quejas repetidas, fraude o que no cumpla estos términos; salvo en casos graves, te avisamos antes y te escuchamos.') +
@@ -2256,7 +2261,7 @@
   }
   function dishRow(r, d) {
     return '<div class="dish' + (algHit(d).length ? ' alg-hit' : '') + (agotado(d) ? ' dish-off' : '') + '" id="dish-' + esc(d.id) + '"><button class="grow dish-txt" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="b" style="font-size:15px">' + esc(d.name) + '</div><div class="small muted mt4">' + esc(d.desc || '') + '</div><div class="b mt8">' + priceTxt(d.price) + (optsOf(d).length ? ' <span class="xs muted" style="font-weight:500">· eliges ' + esc(optsOf(d).map(function (g) { return g.t.toLowerCase(); }).join(' y ')) + '</span>' : '') + (agotado(d) ? ' <span class="badge grey">Agotado hoy</span>' : '') + '</div>' + dishAlgLine(d) + '</button>' +
-      '<div class="ph" style="width:96px;height:96px"><button class="imgwrap" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" aria-label="Ver foto de ' + esc(d.name) + '">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' : '') + '</button>' +
+      '<div class="ph" style="width:96px;height:96px"><button class="imgwrap" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" aria-label="Ver foto de ' + esc(d.name) + '">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' : '') + (d.img && d.ilus ? '<span class="ilus-mini">Ilustrativa</span>' : '') + '</button>' +
       qtyCtl(r, d) + '</div></div>';
   }
   // Hoja con la foto grande del plato.
@@ -2288,7 +2293,9 @@
   }
   function dishSheet(r, d) {
     var q = dishQty(r, d);
-    return '<div class="dish-big">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" onerror="this.classList.add(\'broken\')">' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
+    var fts = d.img ? [d.img].concat(Array.isArray(d.fotos) ? d.fotos : []).slice(0, 5) : [];
+    return '<div class="dish-big">' + (fts.length > 1 ? '<div class="dish-gal" onscroll="var i=Math.round(this.scrollLeft/this.clientWidth),p=this.parentNode.querySelectorAll(\'.dg-dots i\');for(var k=0;k<p.length;k++)p[k].className=k===i?\'on\':\'\'">' + fts.map(function (u, i) { return '<img src="' + esc(imgSrc(u, 900)) + '" alt="' + esc(d.name) + ' ' + (i + 1) + '" decoding="async"' + (i ? ' loading="lazy"' : '') + ' onerror="this.classList.add(\'broken\')">'; }).join('') + '</div><div class="dg-dots">' + fts.map(function (u, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>'
+      : d.img ? '<img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" onerror="this.classList.add(\'broken\')">' : '') + (d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
       '<div class="mt16">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="t-h2">' + esc(d.name) + '</div>' + (d.desc ? '<div class="muted mt4">' + esc(d.desc) + '</div>' : '') + '<div class="num mt8" style="font-size:20px">' + priceTxt(d.price) + '</div></div>' + dishInfo(d) +
       (agotado(d) ? '<div class="note amber mt12">Se acabó por hoy. Mañana vuelve a estar.</div>' : '') +
       (q ? '<div class="note green mt12 row between"><span>Ya tienes <b>' + q + '</b> en tu carrito</span>' + (optsOf(d).length ? '<a class="link b" href="#/confirmar">Ver carrito</a>' : '<button class="link b" data-a="dishSheetDec" data-r="' + r.id + '" data-d="' + d.id + '">Quitar 1</button>') + '</div>' : '') +
@@ -2596,7 +2603,7 @@
   }
   function statusLine(o) {
     var r = R(o.restId);
-    if (o.status === 'recibido') return 'Esperando que ' + r.short + ' acepte';
+    if (o.status === 'recibido') return o.vistoAt ? r.short + ' recibió tu pedido · ya casi lo acepta' : 'Esperando que ' + r.short + ' acepte';
     if (o.status === 'preparando') return 'Lo están preparando';
     if (o.status === 'preparando' && o.mode === 'dom' && riderOf(o) && o.readyAt) return 'Lo están preparando · ' + callName(riderOf(o).name) + ' lo recoge ' + aLasCo(o.readyAt);
     if (o.status === 'listo') return o.mode === 'rec' ? 'Listo para recoger' : riderOf(o) ? 'Listo, ' + callName(riderOf(o).name) + ' ya viene por él' : 'Listo, buscando quién lo lleva';
@@ -2613,7 +2620,7 @@
     if (sf && o.status === 'recibido') return [horaCo(sf), capi(diaCo(sf)) + ' · ' + (o.wish ? 'esperando que la tienda confirme el precio' : 'esperando que ' + R(o.restId).short + ' acepte')];
     if (sf && o.status === 'preparando' && sf - now() > 45 * 60000) return [horaCo(sf), capi(diaCo(sf)) + ' · ' + R(o.restId).short + ' ya lo aceptó'];
     if (sf && o.status === 'preparando') { var lf = Math.max(5, Math.round((sf - now()) / 60000)); return [lf + ' min', o.mode === 'rec' ? 'Para que esté listo (' + horaCo(sf) + ')' : 'Aprox. para que llegue (' + horaCo(sf) + ')']; }
-    if (o.status === 'recibido') return ['Esperando', o.wish ? 'Que la tienda confirme el precio' : 'Que el restaurante acepte tu pedido'];
+    if (o.status === 'recibido') return o.vistoAt ? ['Recibido', (o.wish ? 'La tienda ya vio tu lista' : 'El restaurante ya vio tu pedido') + ' ✓'] : ['Esperando', o.wish ? 'Que la tienda confirme el precio' : 'Que el restaurante acepte tu pedido'];
     if (o.status === 'preparando') { var left = Math.max(5, Math.round((o.etaMin || 30) - (now() - o.acceptedAt) / 60000)); return [left + ' min', o.mode === 'rec' ? 'Para que esté listo' : 'Aprox. para que llegue']; }
     if (o.status === 'listo') return o.mode === 'rec' ? ['¡Listo!', 'Ya puedes ir a recogerlo'] : ['10–15 min', 'Ya está listo, sale en un momento'];
     if (o.status === 'en_camino') { var m = Math.max(2, 12 - Math.round((now() - (o.sentAt || now())) / 60000)); return [Math.max(1, m - 4) + '–' + m + ' min', 'Tu pedido va en camino']; }
@@ -2727,7 +2734,7 @@
         ? '<a class="btn btn-outline btn-block mt8" href="#/wa/' + o.id + '">Abrir el WhatsApp del domiciliario</a>'
         : '<a class="btn btn-outline btn-block mt8" href="#/rest?r=' + o.restId + '">Abrir el panel del restaurante</a>';
       if (!ONLINE) h += '<div class="demo-bar mt16"><b>Modo demo</b>En la vida real el restaurante y el domiciliario hacen el siguiente paso desde su propio celular. Aquí lo puedes hacer tú:' + next + '</div>';
-      else if (o.status === 'recibido') h += '<div class="note grey mt16 center">Le avisamos a ' + esc(r.short) + '.' + (o.wish ? ' Aquí ves el precio cuando lo confirme.' : '') + ' Si no responde ' + (o.scheduledFor ? aLasCo(noRespAt(o)).replace(/^a la/, 'antes de la') : 'en ' + NO_RESP_MIN + ' minutos') + ', se cancela solo y no pagas nada.</div>';
+      else if (o.status === 'recibido') h += (o.vistoAt ? '<div class="note green mt16 center">' + ic('check', 14, { sw: 3 }) + ' <b>' + esc(r.short) + ' recibió tu pedido</b> y lo está revisando.</div>' : '') + '<div class="note grey mt16 center">' + (o.vistoAt ? '' : 'Le avisamos a ' + esc(r.short) + '.') + (o.wish ? ' Aquí ves el precio cuando lo confirme.' : '') + ' Si no responde ' + (o.scheduledFor ? aLasCo(noRespAt(o)).replace(/^a la/, 'antes de la') : 'en ' + NO_RESP_MIN + ' minutos') + ', se cancela solo y no pagas nada.</div>';
       if (o.status === 'recibido') h += '<button class="btn btn-ghost btn-block mt8" data-a="cancelOrder" data-id="' + o.id + '">Cancelar pedido</button>';
     }
     h += '</div></div>' + tabs('cliente', 'pedidos');
@@ -2787,7 +2794,8 @@
   function restHeader(r) {
     var open = S.open[r.id];
     return '<div class="row">' + cover(r, 'thumb s44') + '<button class="grow" style="text-align:left" data-a="pickRest"><div class="xs muted">' + (isShop(r) ? 'Panel de tu ' + kindOf(r).t.toLowerCase() : 'Panel del restaurante') + '</div><div class="b row" style="gap:4px"><span class="clamp2">' + esc(r.name) + '</span>' + ic('down', 16) + '</div></button>' +
-      (open && enPausa(r) ? '<button class="toggle" data-a="llenoSheet" style="background:var(--amber);color:var(--amber-t);box-shadow:inset 0 0 0 1.5px #F2DDB0" aria-label="En pausa: no recibes pedidos. Toca para cambiar"><span style="line-height:1.1;text-align:left">En pausa<span style="display:block;font-size:10px;font-weight:600">hasta ' + hora(r.pausaHasta).replace(/\s*[ap]\.\s*m\.?$/, '') + '</span></span>' +
+      (ONLINE && r.aprobado === false ? '<button class="badge amber" style="padding:8px 12px;font-size:12px" data-a="reviewInfo" aria-label="En revisión: todavía no puedes abrir">En revisión</button>' :
+      open && enPausa(r) ? '<button class="toggle" data-a="llenoSheet" style="background:var(--amber);color:var(--amber-t);box-shadow:inset 0 0 0 1.5px #F2DDB0" aria-label="En pausa: no recibes pedidos. Toca para cambiar"><span style="line-height:1.1;text-align:left">En pausa<span style="display:block;font-size:10px;font-weight:600">hasta ' + hora(r.pausaHasta).replace(/\s*[ap]\.\s*m\.?$/, '') + '</span></span>' +
         '<span class="tr" style="background:#E0A43A;--k:11px"></span></button>'
       : '<button class="toggle" data-a="toggleOpen" style="background:' + (open ? 'var(--gtint)' : 'var(--track)') + ';color:' + (open ? 'var(--green)' : 'var(--muted)') + '">' + (open ? (extraMin(r) ? '<span style="line-height:1.1;text-align:left">Abierto<span style="display:block;font-size:10px;font-weight:600">+' + extraMin(r) + ' min</span></span>' : 'Abierto') : 'Cerrado') +
       '<span class="tr" style="background:' + (open ? 'var(--green)' : '#C9C1B7') + ';--k:' + (open ? '19px' : '3px') + '"></span></button>') +
@@ -2811,9 +2819,26 @@
     ];
   }
   // 018-sin-revision.sql: los negocios salen de una vez; Pido y Ido puede ocultar uno desde #/admin.
+  // Verificación (032, feedback 12-12): negocio nuevo = «En revisión» hasta que Pido y Ido lo aprueba; después «Activo».
   function hiddenCard(r) {
-    if (!ONLINE || r.aprobado !== false) return '';
-    return '<button class="note amber mt12" data-a="reviewInfo" style="width:100%;text-align:left"><b>Los clientes todavía no ven tu negocio.</b> Pido y Ido lo revisa. Toca aquí para escribirnos.</button>';
+    if (!ONLINE) return '';
+    S.aprobPrev = S.aprobPrev || {};
+    if (r.aprobado === false && S.aprobPrev[r.id] !== false) { S.aprobPrev[r.id] = false; save(); }
+    if (r.aprobado !== false && S.aprobPrev[r.id] === false) {
+      delete S.aprobPrev[r.id]; (S.aprobNuevo = S.aprobNuevo || {})[r.id] = true; save();
+      setTimeout(function () { try { beep('ok'); } catch (e) {} confetti(); toast('¡Tu negocio está verificado y Activo!'); }, 300);
+    }
+    if (r.aprobado !== false) {
+      if (!(S.aprobNuevo && S.aprobNuevo[r.id])) return '';
+      return '<div class="card mt12 verif-ok row" style="gap:12px;align-items:flex-start"><span class="pi" style="background:var(--gtint);color:var(--green)">' + ic('check', 18, { sw: 3 }) + '</span><div class="grow"><div class="b">¡Tu negocio está verificado! Estado: Activo</div>' +
+        '<div class="xs muted mt4">Los clientes ya te ven. ' + (S.open[r.id] ? 'Estás Abierto y recibes pedidos.' : 'Toca «Abierto» arriba para empezar a recibir pedidos.') + '</div>' +
+        '<button class="link small b mt8" data-a="aprobOk" data-v="' + esc(r.id) + '">Entendido</button></div></div>';
+    }
+    var st = function (on, done, t, s2) { return '<div class="verif-st' + (done ? ' done' : on ? ' on' : '') + '"><span class="dot">' + (done ? ic('check', 12, { sw: 3 }) : '') + '</span><div><div class="b small">' + t + '</div><div class="xs muted">' + s2 + '</div></div></div>'; };
+    return '<div class="card mt12 verif"><div class="row between"><span class="b">Verificación de tu negocio</span><span class="badge amber">En revisión</span></div>' +
+      '<div class="mt12">' + st(true, true, 'Registro', 'Recibimos tus datos.') + st(true, false, 'Revisión de Pido y Ido', 'Revisamos que tu negocio exista y que los datos estén bien. Normalmente en 1 día hábil.') + st(false, false, 'Activo', 'Te avisamos aquí y por WhatsApp. Entonces podrás abrir y recibir pedidos.') + '</div>' +
+      '<div class="xs muted mt8">Mientras tanto, completa tu menú, tus fotos y tu horario. Los clientes todavía no ven tu negocio.</div>' +
+      '<button class="btn btn-ghost btn-sm mt8" data-a="reviewInfo">' + ic('msg', 15) + ' Escribirnos</button></div>';
   }
   function recoveryCard() {
     if (!ONLINE || S.hasRecovery !== false) return '';
@@ -2823,6 +2848,8 @@
   }
   function notifCard() {
     if (pushOk() && Notification.permission === 'granted' && S.pushOn !== S.restId) return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos con la app cerrada</div><div class="xs muted mt4">Te suena el celular con cada pedido nuevo, aunque Pido y Ido esté cerrado.' + (/iPhone|iPad/.test(navigator.userAgent) && !NATIVE ? ' En iPhone funciona si agregaste Pido y Ido a tu pantalla de inicio.' : '') + '</div><button class="btn btn-green btn-sm mt8" data-a="pushOn">Activar</button></div></div>';
+    if (ONLINE && !NATIVE && /iPhone|iPad/.test(navigator.userAgent) && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone) && S.notifIosOk !== 1)
+      return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos de pedidos en iPhone</div><div class="xs muted mt4">En iPhone los avisos solo funcionan si agregas Pido y Ido a tu pantalla de inicio (o con la app de la App Store).</div><div class="row mt8" style="gap:8px"><button class="btn btn-green btn-sm" data-a="pushHow">Ver cómo</button><button class="btn btn-ghost btn-sm" data-a="notifIosOk">Ahora no</button></div></div></div>';
     if (!ONLINE || !('Notification' in window) || Notification.permission !== 'default') return '';
     return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Activa los avisos de pedidos</div>' +
       '<div class="xs muted mt4">' + (pushOk() ? 'Te suena el celular con cada pedido nuevo, aunque Pido y Ido esté cerrado.' : 'Así te sale un aviso con sonido aunque estés en otra app. Deja Pido y Ido abierto en el celular o la tablet del negocio.') + '</div>' +
@@ -2830,14 +2857,18 @@
   }
   function setupDone(r) { return setupItems(r).every(function (x) { return x.ok; }); }
   function setupCard(r) {
+    // No volver a mostrar lo que ya está hecho (feedback 12-12): solo los pasos pendientes, y nunca más cuando ya se completó una vez.
     var it = setupItems(r), n = it.filter(function (x) { return x.ok; }).length;
-    if (n === it.length) return '';
-    return '<div class="card setup mt12"><div class="row between"><div><div class="t-h3">Prepara ' + (isShop(r) ? 'tu tienda' : 'tu restaurante') + '</div><div class="small muted mt4">' + n + ' de ' + it.length + ' pasos listos</div></div><span class="ring-pct" style="--p:' + Math.round(n / it.length * 100) + '"><span>' + Math.round(n / it.length * 100) + '%</span></span></div>' +
+    S.setupOk = S.setupOk || {};
+    if (n === it.length) { if (!S.setupOk[r.id]) { S.setupOk[r.id] = 1; save(); } return ''; }
+    if (S.setupOk[r.id] || (S.setupHide && S.setupHide[r.id])) return '';
+    var tot = it.length; it = it.filter(function (x) { return !x.ok; });
+    return '<div class="card setup mt12"><div class="row between"><div><div class="t-h3">Prepara ' + (isShop(r) ? 'tu tienda' : 'tu restaurante') + '</div><div class="small muted mt4">' + n + ' de ' + tot + ' pasos listos</div></div><span class="ring-pct" style="--p:' + Math.round(n / tot * 100) + '"><span>' + Math.round(n / tot * 100) + '%</span></span></div>' +
       '<div class="setup-list mt12">' + it.map(function (x) {
         var inner = '<span class="sc' + (x.ok ? ' ok' : '') + '">' + (x.ok ? ic('check', 14, { sw: 3 }) : '') + '</span><span class="grow"><span class="b' + (x.ok ? ' done' : '') + '">' + x.t + '</span>' + (!x.ok && x.s ? '<span class="xs muted" style="display:block">' + x.s + '</span>' : '') + '</span>' + (x.ok ? '' : ic('right', 18));
         if (x.ok) return '<div class="setup-row">' + inner + '</div>';
         return x.a ? '<button class="setup-row" data-a="' + x.a + '">' + inner + '</button>' : '<a class="setup-row" href="' + x.href + '">' + inner + '</a>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div><button class="link xs mt8" data-a="setupHide" data-v="' + esc(r.id) + '">Ocultar esta lista</button></div>';
   }
   function scrRest(query) {
     if (!ONLINE && query && query.r && RESTAURANTS.some(function (x) { return x.id === query.r; })) { S.restId = query.r; save(); }
@@ -2879,7 +2910,9 @@
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   // Comisión: los primeros 3 meses 0% (decisión 1-dic-2026). Si después hace falta una, se acuerda con los negocios; la cifra vive en restaurants.comision_pct.
   var COMISION = 0, OTRA_APP = 25;
-  var GRATIS_TXT = 'Los primeros 3 meses no cobramos comisión: todo lo que vendes por la app es tuyo. Después miramos si hace falta una comisión; si sí, la hablamos con ustedes, los negocios, para que sea justa. Nunca te cobramos nada sin tu acuerdo.';
+  // Texto del plan (feedback 12-12, propuesta del socio; pendiente de confirmar: ver Werkbord). La cifra real que se cobra vive en restaurants.comision_pct.
+  var PLAN_PCT_LUEGO = 5;
+  var GRATIS_TXT = '<b>0 % de comisión durante los primeros 3 meses.</b> Durante este periodo recibes el 100 % del valor de tus ventas hechas a través de Pido y Ido. A partir del cuarto mes se aplica una comisión del ' + PLAN_PCT_LUEGO + ' % por cada pedido entregado a través de la plataforma. Los domicilios no pagan comisión.';
   function ymOf(t) { var d = new Date(t - CO_OFF); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); }
   function ymShift(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + String(m + 1).padStart(2, '0'); }
   function ymTxt(ym) { return MESES[+ym.slice(5) - 1]; }
@@ -3037,6 +3070,16 @@
   }
   function factDue(f) { return f.est === 'pendiente' || f.est === 'vencida' || f.est === 'nollego'; }
   function diaTxt(t) { var d = new Date(t - CO_OFF); return d.getUTCDate() + ' de ' + MESES[d.getUTCMonth()]; }
+  // Fechas de la factura: se emite el 1 del mes siguiente y vence el día FACT_VENCE de ese mes (siempre calculado, nunca a mano).
+  function factFechas(f) {
+    var nx = ymShift(f.ym, 1);
+    return f.total ? 'Emitida el 1 de ' + ymTxt(nx) + ' · vence el ' + FACT_VENCE + ' de ' + ymTxt(nx) : 'Sin cobro' + (f.pct ? '' : ': periodo sin comisión');
+  }
+  function primeraFactTxt(r, pct, cur) {
+    if (pct) return 'Aún no tienes facturas. La primera se emite el 1 de ' + ymTxt(ymShift(cur, 1)) + ' con los pedidos de ' + ymTxt(cur) + ', y vence el ' + FACT_VENCE + ' de ' + ymTxt(ymShift(cur, 1)) + '.';
+    var gh = gratisHasta(r), d1 = hoyCo(Date.parse(gh + 'T12:00:00Z') + 86400000), m1 = ymShift(d1.slice(0, 7), 1);
+    return 'Durante tus 3 meses sin comisión no tienes nada que pagar. Desde el ' + fechaLarga(d1) + ' empieza la comisión; esa primera factura se emite el 1 de ' + ymTxt(m1) + ' de ' + m1.slice(0, 4) + ' y vence el ' + FACT_VENCE + ' de ' + ymTxt(m1) + '.';
+  }
   function planTxt(pct) { return pct === 0 ? 'Sin comisión' : pctTxt(pct) + ' por pedido entregado'; }
   function scrRestFact() {
     var r = R(S.restId), cur = ymOf(now()), pagos = factPagos();
@@ -3055,7 +3098,7 @@
     // Mes en curso
     if (now0) {
       var comNow = Math.max(Math.round(now0.ventas * pctNow / 100) - (now0.premios || 0), 0);
-      h += '<div class="card mt12 row" style="gap:12px"><span class="pi">' + ic('clock', 18) + '</span><div class="grow"><div class="b">' + capi(ymTxt(cur)) + ', hasta hoy</div><div class="xs muted">' + now0.pedidos + ' pedidos entregados · ' + (pctNow ? 'se factura el 1 de ' + ymTxt(ymShift(cur, 1)) : 'sin comisión') + '</div></div><div class="b">' + fmt(comNow) + '</div></div>';
+      h += '<div class="card mt12 row" style="gap:12px"><span class="pi">' + ic('clock', 18) + '</span><div class="grow"><div class="b">' + capi(ymTxt(cur)) + ', hasta hoy</div><div class="xs muted">' + now0.pedidos + ' pedidos entregados · ' + (pctNow ? 'factura el 1 de ' + ymTxt(ymShift(cur, 1)) + ', vence el ' + FACT_VENCE + ' de ' + ymTxt(ymShift(cur, 1)) : 'sin comisión') + '</div></div><div class="b">' + fmt(comNow) + '</div></div>';
     }
     // Plan
     var gh = gratisHasta(r), gd = gratisDias(r), gIni = r.createdAt ? hoyCo(r.createdAt) : hoyCo(), gTot = Math.max(diasEntre(gIni, gh) + 1, 1);
@@ -3063,14 +3106,14 @@
       '<div class="xs muted mt4">' + (gd ? 'Hasta el ' + fechaLarga(gh) + ', inclusive. Todo lo que vendes por la app es tuyo.' : 'Desde el ' + fechaLarga(gh) + '. Te avisamos antes de cobrar cualquier comisión.') + '</div></div></div>' +
       '<div class="bar mt12"><i style="width:' + Math.min(100, Math.round((gTot - gd) / gTot * 100)) + '%;background:var(--green)"></i></div>' +
       (gTot > 95 ? '<div class="xs green b mt8">' + ic('gift', 13) + ' Te ampliamos el periodo sin comisión.</div>' : '') + '</div>';
-    h += '<div class="card mt12"><div class="row between"><span class="t-h3">Tu plan</span><span class="badge ' + (pctNow ? 'orange' : 'green') + '">' + planTxt(pctNow) + '</span></div>' +
-      '<div class="small muted mt8">' + (pctNow ? 'Pagas solo por pedidos <b>entregados</b> por la app: ' + pctTxt(pctNow) + ' del valor de la comida, la comisión que acordamos contigo. Sin mensualidad ni contrato. Los domicilios no pagan comisión. Los premios de tus clientes (cada 5º pedido) los paga Pido y Ido y se restan de tu factura.' : GRATIS_TXT + ' Sin mensualidad ni contrato.') + '</div></div>';
+    h += '<div class="card mt12"><div class="row between"><span class="t-h3">Tu plan de vinculación</span><span class="badge ' + (pctNow ? 'orange' : 'green') + '">' + planTxt(pctNow) + '</span></div>' +
+      '<div class="small muted mt8">' + (pctNow ? 'Pagas solo por pedidos <b>entregados</b> por la app: ' + pctTxt(pctNow) + ' del valor de la comida, la comisión que acordamos contigo. Sin mensualidad ni contrato. Los domicilios no pagan comisión. Los premios de tus clientes (cada 5º pedido) los paga Pido y Ido y se restan de tu factura.' : GRATIS_TXT + ' Sin mensualidades ni cuotas de afiliación.') + '</div></div>';
     // Facturas
     h += '<h2 class="t-h2 mt24">Tus facturas</h2>';
-    if (!facts.length) h += '<div class="card mt12"><div class="empty" style="padding:18px 8px">' + (loading ? 'Cargando…' : 'Aún no tienes facturas. La primera llega el 1 de ' + ymTxt(ymShift(cur, 1)) + ', con los pedidos de ' + ymTxt(cur) + '.') + '</div></div>';
+    if (!facts.length) h += '<div class="card mt12"><div class="empty" style="padding:18px 8px">' + (loading ? 'Cargando…' : primeraFactTxt(r, pctNow, cur)) + '</div></div>';
     else h += '<div class="card mt12" style="padding:4px 14px">' + facts.map(function (f) {
       var e = FACT_EST[f.est];
-      return '<button class="list-row fact-row" data-a="factVer" data-v="' + f.ym + '"><span class="fact-ic ' + e[0] + '">' + ic(f.est === 'pagada' || f.est === 'cero' ? 'check' : 'receipt', 18) + '</span><div class="grow"><div class="b">' + capi(ymTxt(f.ym)) + ' ' + f.ym.slice(0, 4) + '</div><div class="xs muted">' + f.st.pedidos + ' pedidos · ' + f.num + '</div></div>' +
+      return '<button class="list-row fact-row" data-a="factVer" data-v="' + f.ym + '"><span class="fact-ic ' + e[0] + '">' + ic(f.est === 'pagada' || f.est === 'cero' ? 'check' : 'receipt', 18) + '</span><div class="grow"><div class="b">' + capi(ymTxt(f.ym)) + ' ' + f.ym.slice(0, 4) + '</div><div class="xs muted">' + f.st.pedidos + ' pedidos · ' + f.num + '</div><div class="xs muted">' + factFechas(f) + '</div></div>' +
         '<div style="text-align:right"><div class="b">' + fmt(f.total) + '</div><span class="badge ' + e[0] + '">' + e[1] + '</span></div></button>';
     }).join('') + '</div>';
     // Cómo pagar
@@ -3098,11 +3141,13 @@
     return (left < 3600000 ? '<div class="xs muted mt8">' + ic('clock', 12, { sw: 2.4 }) + ' Si no lo cierras, ' + aLasCo(at) + ' cuenta como entregado.</div>' : '') +
       '<button class="btn btn-ghost btn-xs mt8" data-a="noEntAsk" data-id="' + o.id + '">No se entregó</button>';
   }
+  // Nota del cliente bien visible (feedback 12-12).
+  function cliNote(o) { return o && o.note ? '<div class="cli-note mt8"><span class="cn-ic">📝</span><span><b>Nota del cliente</b>' + esc(o.note) + '</span></div>' : ''; }
   function restOrderCard(o) {
     var items = o.wish ? '<div class="wish-box">' + (o.wishImg ? wishPic(o, true) : '') + '<div class="grow"><div class="xs muted b" style="text-transform:uppercase;letter-spacing:.4px">Lista del cliente</div><div class="wish-txt mt4">' + esc(o.wish === '(Ver la foto)' ? 'Ver la foto' : o.wish) + '</div></div></div>'
       : o.items.map(function (i) { return '<div class="row between" style="padding:2px 0"><span><b>' + i.qty + '×</b> ' + esc(i.name) + '</span><span>' + fmt(i.qty * i.price) + '</span></div>'; }).join('');
     var cust = '<div class="small mt8"><b>' + esc(o.customer.name) + '</b>' + (o.phoneOk ? ' <span class="xs" style="color:var(--green)" title="Número confirmado por WhatsApp">' + ic('check', 12, { sw: 3 }) + ' número confirmado</span>' : '') + ' · ' + (o.mode === 'rec' ? 'Recoge en el local' : esc(o.customer.address)) + (o.mode === 'dom' && o.geo ? ' · <a class="link" target="_blank" rel="noopener" href="' + mapsLink(o.geo) + '">Ver en el mapa</a>' : '') + '</div><div class="small mt4"><b>' + payTxt(o).split(' · ')[0] + '</b>' + (payTxt(o).indexOf(' · ') > 0 ? ' · ' + payTxt(o).split(' · ').slice(1).join(' · ') : '') + '</div>' + (o.status === 'recibido' ? restPayNotes(o) : '');
-    var note = (o.note ? '<div class="note grey mt8">Nota: ' + esc(o.note) + '</div>' : '') +
+    var note = cliNote(o) +
       (o.zona ? '<div class="xs mt8">' + ic('pin', 12) + ' Barrio: <b>' + esc(o.zona) + '</b> · domicilio ' + fmt(o.fee) + '</div>' : '') +
       (o.promoDesc ? '<div class="xs green b mt4">' + ic('gift', 12) + ' Tu promoción: ' + esc(o.promoTxt || '') + ' · el cliente paga ' + fmt(o.promoDesc) + ' menos</div>' : '') +
       '<button class="link xs mt8 row" style="gap:4px" data-a="printTk" data-id="' + o.id + '">' + ic('receipt', 13) + ' Imprimir comanda de pedido</button>';
@@ -3118,7 +3163,7 @@
         '<div class="row mt12" style="gap:10px"><button class="btn btn-outline" style="flex:1" data-a="reject" data-id="' + o.id + '">Rechazar</button><button class="btn btn-primary" style="flex:1.6" data-a="accept" data-id="' + o.id + '">' + (o.wish ? 'Aceptar con este precio' : sf ? 'Aceptar para ' + (diaCo(sf) === 'hoy' ? '' : diaCo(sf) + ' ') + horaCo(sf) : 'Aceptar · ' + (ui.choose['eta' + o.id] || 30) + ' min') + '</button></div>' +
         '<div class="xs muted center mt8">Responde ' + aLasCo(noRespAt(o)).replace(/^a la/, 'antes de la') + ' o se cancela solo.</div></div></div>';
     }
-    var head = '<div class="row between"><span class="b">#' + o.id + ' · ' + esc(first(o.customer.name)) + '</span>' + statusBadge(o) + '</div>' + (progTag(o) ? '<div class="mt4">' + progTag(o) + '</div>' : '') + '<div class="small muted mt4">' + esc(itemsTxt(o)) + ' · ' + fmt(o.total) + '</div>' + restPayNotes(o);
+    var head = '<div class="row between"><span class="b">#' + o.id + ' · ' + esc(first(o.customer.name)) + '</span>' + statusBadge(o) + '</div>' + (progTag(o) ? '<div class="mt4">' + progTag(o) + '</div>' : '') + '<div class="small muted mt4">' + esc(itemsTxt(o)) + ' · ' + fmt(o.total) + '</div>' + restPayNotes(o) + (['preparando', 'listo'].indexOf(o.status) >= 0 ? cliNote(o) : '');
     if (o.status === 'preparando') {
       var mins = Math.round((now() - o.acceptedAt) / 60000);
       var left = sf ? Math.round((sf - now()) / 60000) : 0;
@@ -3190,7 +3235,7 @@
     return '<div class="screen has-cta">' + topbar('¿Quién lo lleva?', '/rest', 'Pedido #' + o.id + (early ? ' en preparación' : ' listo')) +
       '<div class="card row">' + cover(r, 'thumb s44') + '<div class="grow"><div class="b">' + esc(o.customer.name) + ' · ' + fmt(o.total) + ' ' + (o.pay === 'ef' ? 'efectivo' : o.pay) + '</div><div class="small muted ellipsis">' + esc(o.customer.address) + '</div></div></div>' +
       '<div class="row between mt20"><div class="t-h2">Mis domiciliarios</div><a class="link" href="#/rest/bolsa">Buscar más</a></div><div class="mt8">' + rowsH + '</div>' +
-      '<button class="dashed-btn mt12" data-a="addRiderForm">' + ic('plus', 18) + ' Guardar un domiciliario</button>' + timeH +
+      '<button class="dashed-btn mt12" data-a="addRiderForm">' + ic('plus', 18) + ' Guardar un domiciliario</button>' + (ONLINE ? buscaMini(ids.length) : '') + timeH +
       '<div class="note grey mt16 center">Le enviamos el pedido por WhatsApp' + (early ? ' con la hora para recogerlo' : '') + '. El pago lo acuerdan ustedes.</div></div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="sendRider" data-id="' + id + '">' + (rd ? (early ? 'Avisar a ' + esc(rd.name) + ' · ' + horaCo(ui.choose['t' + id]) : 'Enviar a ' + esc(rd.name)) : 'Lo llevo yo') + '</button></div>';
   }
@@ -3372,6 +3417,14 @@
       (rd.docs && rd.docs.length ? '<button class="btn btn-ghost btn-sm" data-a="verDocs" data-v="' + rd.id + '" aria-label="Ver documentos">' + ic('receipt', 16) + '</button>' : '') +
       '<button class="btn btn-sm ' + (saved ? 'btn-soft' : 'btn-outline') + '" data-a="saveRider" data-v="' + rd.id + '">' + ic(saved ? 'check' : 'bookmark', 16) + (saved ? ' Guardado' : ' Guardar') + '</button></div>' +
       '<button class="link xs mt8" data-a="interesQuitar" data-v="' + rd.id + '">Quitar de esta lista</button></div>';
+  }
+  // En «¿Quién lo lleva?»: si no tienes domiciliario, avisa que buscas uno. Los domiciliarios ven el aviso y te escriben ellos (no asignamos a nadie).
+  function buscaMini(n) {
+    var b = myBusca(), k = interesados().length;
+    return '<div class="card mt12' + (n ? '' : ' busca-hi') + '"><div class="row" style="gap:10px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">' + (n ? '¿Te falta un domiciliario?' : '¿No tienes domiciliario?') + '</div>' +
+      '<div class="xs muted mt4">' + (b.activo ? 'Tu aviso «Buscamos domiciliario» está activo. Los domiciliarios que lo vean te escriben.' : 'Activa «Buscamos domiciliario». Los domiciliarios de tu municipio ven tu aviso y te contactan ellos. Tú decides con quién trabajar.') + '</div>' +
+      (k ? '<a class="link small b mt8" style="display:inline-block" href="#/rest/bolsa">' + k + (k === 1 ? ' domiciliario quiere' : ' domiciliarios quieren') + ' trabajar contigo</a>' : '') +
+      '<div class="row mt8" style="gap:8px">' + (b.activo ? '' : '<button class="btn btn-primary btn-sm" data-a="buscaForm">Buscamos domiciliario</button>') + '<a class="btn btn-ghost btn-sm" href="#/rest/bolsa">Ver la bolsa</a></div></div></div></div>';
   }
   function buscaSec() {
     var b = myBusca(), l = interesados().map(function (x) { return S.riders[x.riderId]; }).filter(Boolean);
@@ -3574,7 +3627,16 @@
       '<div class="xs muted mt12">Solo vemos lo que cada restaurante nos contó. Si un plato dice «Sin información de alérgenos», pregúntale al restaurante.</div>' +
       '<button class="btn btn-primary btn-block mt16" data-a="avoidSave">' + (a.length ? 'Guardar' : 'No tengo alergias') + '</button>';
   }
-  function dishPick() { return photoPick(ui.dish.img, 'dishImg', 'dish', true) + (ui.dish.img ? '<button class="btn btn-ghost btn-sm mt8" data-a="dishImg" data-v="">' + ic('x', 14) + 'Quitar foto</button>' : ''); }
+  // Varias fotos por plato (feedback 12-12): d.img = la principal, d.fotos = hasta 4 más. d.ilus = la principal es ilustrativa (no es foto real del plato).
+  var FOTOS_MAS = 4;
+  function dishPick() {
+    var f = ui.dish.fotos || [];
+    return photoPick(ui.dish.img, 'dishImg', 'dish', true) + (ui.dish.img ? '<button class="btn btn-ghost btn-sm mt8" data-a="dishImg" data-v="">' + ic('x', 14) + 'Quitar foto</button>' +
+      '<label class="row mt8 small" style="gap:8px"><input type="checkbox" id="dIlus"' + (ui.dish.ilus ? ' checked' : '') + ' style="width:18px;height:18px"><span>No es foto real de mi plato. Mostrar «Imagen ilustrativa».</span></label>' : '') +
+      (ui.dish.img ? '<div class="label mt12" style="font-size:13px">Más fotos (opcional, hasta ' + FOTOS_MAS + ')</div><div class="pick-row mt4">' +
+        f.map(function (u, i) { return '<span class="pick on" style="position:relative;padding:0;border-radius:14px;overflow:hidden;width:64px;height:64px;flex:none">' + photo(u, '', 'width:100%;height:100%', 200) + '<button class="foto-x" data-a="dishFotoDel" data-v="' + i + '" aria-label="Quitar foto">' + ic('x', 12, { sw: 3 }) + '</button></span>'; }).join('') +
+        (f.length < FOTOS_MAS ? '<label class="pick-up" style="padding:0;border-radius:14px;overflow:hidden;width:64px;height:64px;flex:none">' + ic(ui.upBusy === 'mas' ? 'refresh' : 'plus', 20) + '<span>' + (ui.upBusy === 'mas' ? 'Subiendo' : 'Otra') + '</span><input type="file" accept="image/*" multiple data-file="dishMas"></label>' : '') + '</div>' : '');
+  }
   function photoPick(cur, action, kind, noStock) {
     var own = cur && !PHOTOS.some(function (p) { return p[1] === cur; });
     var tile = 'padding:0;border-radius:14px;overflow:hidden;width:64px;height:64px;flex:none;';
@@ -3641,8 +3703,21 @@
       toast(/bucket|not found|no_upload|row-level|policy/i.test(String(e && e.message)) ? 'Subir tus propias fotos se activa muy pronto. Por ahora elige una de la lista.' : 'No se pudo subir la foto. Revisa tu internet.');
     });
   }
+  function uploadDishMas(files) {
+    if (ui.upBusy || !ui.dish) return;
+    files = files.slice(0, FOTOS_MAS - (ui.dish.fotos || []).length); if (!files.length) return;
+    ui.upBusy = 'mas'; refreshPick('dish');
+    var next = function () {
+      var file = files.shift();
+      if (!file) { ui.upBusy = false; refreshPick('dish'); toast('Fotos listas'); return; }
+      shrinkPhoto(file, 'dish').then(function (x) { return ONLINE ? CLOUD.uploadPhoto(x.blob) : x.dataUrl; }).then(function (src) {
+        if (ui.dish) { ui.dish.fotos = (ui.dish.fotos || []).concat([src]).slice(0, FOTOS_MAS); refreshPick('dish'); } next();
+      }, function () { ui.upBusy = false; refreshPick('dish'); toast('No se pudo subir la foto. Revisa tu internet.'); });
+    };
+    next();
+  }
   function refreshPick(kind) {
-    if (kind === 'dish') { var w = document.getElementById('dishPh'); if (w) w.innerHTML = dishPick(); }
+    if (kind === 'dish') { var il = document.getElementById('dIlus'); if (il && ui.dish) ui.dish.ilus = il.checked; var w = document.getElementById('dishPh'); if (w) w.innerHTML = dishPick(); }
     else render();
   }
   var RM_KEYS = ['name', 'sub', 'address', 'phone', 'nequi', 'fee', 'min', 'eta', 'img', 'logo', 'cats', 'lat', 'lng', 'radius', 'kind', 'abre', 'cierra', 'hor'];
@@ -3821,6 +3896,10 @@
         row('/rest/qr', 'qr', 'Mi código QR', 'Para tus mesas, tus bolsas y WhatsApp') +
         row('/rest/equipo', 'users', 'Tu equipo', 'Empleados con su propia clave') +
         row('/rest/resenas', 'star', 'Reseñas', 'Lo que dicen tus clientes') + '</div>') +
+      '<div class="neg-h">Ayuda</div><div class="card neg-list">' +
+        (shop ? '' : '<a class="neg-row" href="' + esc((window.PYI_CONFIG || {}).soporteMenuLink || 'https://wa.me/message/GBW3YSWHVORYB1') + '" target="_blank" rel="noopener"><span class="pi">' + ic('camera', 18) + '</span><span class="grow"><span class="b" style="display:block">Envíanos la foto de tu menú</span><span class="small muted clamp2">Por WhatsApp a servicio al cliente. Nosotros lo montamos.</span></span>' + ic('right', 18) + '</a>') +
+        '<a class="neg-row" href="' + esc(waLink(supportWa(), 'Hola Pido y Ido, necesito ayuda con mi negocio ' + (r.name || ''))) + '" target="_blank" rel="noopener"><span class="pi">' + ic('msg', 18) + '</span><span class="grow"><span class="b" style="display:block">Escríbenos por WhatsApp</span><span class="small muted clamp2">Dudas, errores o cambios que no puedes hacer tú</span></span>' + ic('right', 18) + '</a>' +
+      '</div>' +
       '</div>' + tabs('rest', 'negocio');
   }
   function scrRestMenu(part, sub) {
@@ -3838,12 +3917,12 @@
         '<div class="row mt8" style="gap:8px"><label class="btn btn-soft btn-sm" style="position:relative;overflow:hidden">' + ic('camera', 15) + (f.logo ? ' Cambiar logo' : ' Subir logo') + '<input type="file" accept="image/*" data-file="logoImg" style="position:absolute;inset:0;opacity:0"></label>' +
         (f.logo ? '<button class="btn btn-ghost btn-sm" data-a="rmLogoDel">Quitar</button>' : '') + '</div></div></div>' + '';
     var cDatos = '<h2 class="t-h2 mt24" id="rmDatos">Datos ' + (shop ? 'de la tienda' : 'del restaurante') + '</h2><div class="card mt12">' +
-      '<div class="label">Tipo de negocio</div><div class="chips" style="margin-bottom:14px">' + pickKinds(k.id).map(function (x) { return '<button class="chip sm' + (x.id === k.id ? ' on' : '') + '" data-a="rmSet" data-k="kind" data-v="' + x.id + '">' + ic(x.icon, 14) + x.t + '</button>'; }).join('') + '</div>' +
-      '<div class="field"><label class="label" for="rm1">Nombre</label><input class="input" id="rm1" data-m="ui.rm.name" data-dirty="1" value="' + esc(f.name) + '"></div>' +
+      '<div class="label">Tipo de negocio' + REQ + '</div><div class="chips" style="margin-bottom:14px">' + pickKinds(k.id).map(function (x) { return '<button class="chip sm' + (x.id === k.id ? ' on' : '') + '" data-a="rmSet" data-k="kind" data-v="' + x.id + '">' + ic(x.icon, 14) + x.t + '</button>'; }).join('') + '</div>' +
+      '<div class="field"><label class="label" for="rm1">Nombre' + REQ + '</label><input class="input" id="rm1" data-m="ui.rm.name" data-dirty="1" value="' + esc(f.name) + '"></div>' +
       '<div class="field"><label class="label" for="rm2">Qué vendes (corto)</label><input class="input" id="rm2" data-m="ui.rm.sub" data-dirty="1" value="' + esc(f.sub) + '" placeholder="' + esc(k.sub) + '"></div>' +
-      fieldIc('rm3', 'Dirección ' + (shop ? 'de la tienda' : 'del restaurante'), 'pin', '<input class="input" id="rm3" data-m="ui.rm.address" data-dirty="1" value="' + esc(f.address) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">', 'Con barrio. Los clientes la ven en tu página.') +
-      '<button class="dashed-btn' + (hasLoc(f) ? ' done' : ' need') + '" style="margin-bottom:14px" data-a="rmLoc">' + ic(hasLoc(f) ? 'check' : 'map', 18) + (hasLoc(f) ? 'Ubicación confirmada · cambiar' : 'Marca y confirma tu ' + word + ' en el mapa') + '</button>' +
-      '<div class="row" style="gap:10px"><div class="grow field"><label class="label" for="rm4">WhatsApp</label><input class="input" id="rm4" data-m="ui.rm.phone" data-dirty="1" inputmode="tel" value="' + esc(f.phone) + '"></div>' +
+      fieldIc('rm3', 'Dirección ' + (shop ? 'de la tienda' : 'del restaurante') + REQ, 'pin', '<input class="input" id="rm3" data-m="ui.rm.address" data-dirty="1" value="' + esc(f.address) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">', 'Con barrio. Los clientes la ven en tu página.') +
+      '<button class="dashed-btn' + (hasLoc(f) ? ' done' : ' need') + '" style="margin-bottom:14px" data-a="rmLoc">' + ic(hasLoc(f) ? 'check' : 'map', 18) + (hasLoc(f) ? 'Ubicación confirmada · cambiar' : 'Marca y confirma tu ' + word + ' en el mapa' + REQ) + '</button>' +
+      '<div class="row" style="gap:10px"><div class="grow field"><label class="label" for="rm4">WhatsApp' + REQ + '</label><input class="input" id="rm4" data-m="ui.rm.phone" data-dirty="1" inputmode="tel" value="' + esc(f.phone) + '"></div>' +
       '<div class="grow field"><label class="label" for="rm5">Nequi / Daviplata</label><input class="input" id="rm5" data-m="ui.rm.nequi" data-dirty="1" inputmode="tel" value="' + esc(f.nequi) + '"></div></div>' +
       '<div class="xs muted" style="margin:-6px 0 8px">' + ic('lock', 12) + ' Los clientes no ven tu WhatsApp. El Nequi solo lo ve quien tiene un pedido aceptado contigo.</div>' +
       (shop ? '' : '<div class="label mt8">Categorías</div>' + (function () { var au = autoCats(r.dishes).filter(function (c) { return CAT_AUTO[c] || CAT_STYLE[c]; });
@@ -4077,12 +4156,19 @@
     var same = key === ui.lastRoute;
     var y = window.scrollY;
     var active = document.activeElement && document.activeElement.id;
-    document.getElementById('app').innerHTML = view(rt);
+    // Si una pantalla falla, no queda en blanco (parecía que la app se cerraba): mostramos cómo seguir.
+    var html; try { html = view(rt); } catch (e) {
+      console.error('render', e);
+      html = '<div class="screen"><div class="empty" style="padding-top:80px"><div class="t-h2">Algo no cargó bien</div><div class="small muted mt8">Tu sesión sigue abierta. Vuelve a intentarlo.</div>' +
+        '<button class="btn btn-primary mt16" onclick="location.reload()">Volver a cargar</button><div class="mt12"><a class="link" href="#/' + (S.role === 'rest' && S.restId ? 'rest' : '') + '">Ir al inicio</a></div></div></div>';
+    }
+    document.getElementById('app').innerHTML = html;
     document.getElementById('app').classList.toggle('alert-on', !!document.getElementById('newAlert'));
     if (rt.parts[0] === 'rest' && (rt.parts[1] === 'menu' || rt.parts[1] === 'negocio') && ui.rm && !ui.busy && R(S.restId) && rmDirty(R(S.restId), ui.rm)) autoSave();
     if (same) window.scrollTo(0, y); else { window.scrollTo(0, 0); sheet(null); }
     ui.lastRoute = key;
     if (ONLINE) keepAwake(rt.parts[0] === 'rest' && !!S.restId);
+    flashUpd();
     if (!same && rt.parts[0] === 'r' && rt.query.cat && catRe(rt.query.cat)) jumpToCat(R(rt.parts[1]), rt.query.cat);
     if (document.getElementById('secTabs')) { secMark.last = -1; window.dispatchEvent(new Event('scroll')); }
     if (rt.parts[0] === 'promo' && !rt.parts[1]) drawQR();
@@ -4265,7 +4351,7 @@
   function hoyCo(t) { return new Date((t || now()) - CO_OFF).toISOString().slice(0, 10); }
   // Plato agotado hoy (el negocio lo apagó; mañana vuelve solo).
   function agotado(d) { return !!d && d.agotado === hoyCo(); }
-  // «Estoy lleno»: pausa (sin pedidos un rato) o minutos de más en el tiempo de entrega.
+  // «Hora pico» (antes «Estoy lleno»): pausa (sin pedidos un rato) o minutos de más en el tiempo de entrega.
   function enPausa(r) { return !!r && !!r.pausaHasta && r.pausaHasta > now(); }
   function extraMin(r) { return r && r.extraMin && r.extraHasta && r.extraHasta > now() ? r.extraMin : 0; }
   function etaDe(r) {
@@ -4321,7 +4407,7 @@
     var g = optsOf(d), sel = ui.opt && ui.opt.d === d.id ? ui.opt.sel : (ui.opt = { d: d.id, sel: g.map(function () { return -1; }) }).sel;
     var price = +d.price + g.reduce(function (a, x, i) { return a + (sel[i] >= 0 ? +x.ch[sel[i]].p || 0 : 0); }, 0), ready = sel.every(function (v) { return v >= 0; });
     return g.map(function (x, i) {
-      return '<div class="t-h3 mt16">' + esc(x.t) + '</div><div class="xs ' + (sel[i] >= 0 ? 'muted' : 'orange b') + '">' + (sel[i] >= 0 ? 'Listo' : 'Obligatorio · elige 1') + '</div><div class="extras mt8">' + x.ch.map(function (c, j) {
+      return '<div class="t-h3 mt16">' + esc(x.t) + '</div><div class="xs ' + (sel[i] >= 0 ? 'muted' : ui.optTry === d.id ? 'req-miss b' : 'orange b') + '">' + (sel[i] >= 0 ? ic('check', 12) + ' Listo' : 'Obligatorio · elige 1') + '</div><div class="extras mt8">' + x.ch.map(function (c, j) {
         var on = sel[i] === j;
         return '<button class="radio-row' + (on ? ' on' : '') + '" style="margin:0 0 6px" data-a="optPick" data-r="' + r.id + '" data-d="' + d.id + '" data-g="' + i + '" data-v="' + j + '"><span class="ring"></span><span class="grow b">' + esc(c.n) + '</span><span class="small muted">' + (+c.p ? '+ ' + fmt(c.p) : '') + '</span></button>';
       }).join('') + '</div>';
@@ -4400,13 +4486,13 @@
     if (isShop(r)) return '';
     var off = r.dishes.filter(agotado), x = extraMin(r), pz = enPausa(r);
     return '<div class="hoy-card mt12">' +
-      '<button class="hoy-btn' + (pz || x ? ' on' : '') + '" data-a="llenoSheet">' + ic('clock', 18) + '<span class="grow"><span class="b" style="display:block">' + (pz ? 'En pausa hasta las ' + hora(r.pausaHasta) : x ? '+' + x + ' min en tus tiempos' : 'Estoy lleno') + '</span><span class="xs muted">' + (pz || x ? 'Toca para cambiar' : 'Más tiempo o una pausa') + '</span></span>' + ic('right', 16) + '</button>' +
+      '<button class="hoy-btn' + (pz || x ? ' on' : '') + '" data-a="llenoSheet">' + ic('clock', 18) + '<span class="grow"><span class="b" style="display:block">' + (pz ? 'En pausa hasta las ' + hora(r.pausaHasta) : x ? '+' + x + ' min en tus tiempos' : 'Hora pico') + '</span><span class="xs muted">' + (pz || x ? 'Toca para cambiar' : 'Más tiempo o una pausa') + '</span></span>' + ic('right', 16) + '</button>' +
       '<button class="hoy-btn' + (off.length ? ' on' : '') + '" data-a="agotadoSheet">' + ic('utensils', 18) + '<span class="grow"><span class="b" style="display:block">' + (off.length ? off.length + (off.length > 1 ? ' agotados hoy' : ' agotado hoy') : 'Agotado hoy') + '</span><span class="xs muted">' + (off.length ? esc(off.map(function (d) { return d.name; }).join(', ')) : 'Apaga un plato por hoy') + '</span></span>' + ic('right', 16) + '</button></div>';
   }
   function llenoSheet() {
     var r = R(S.restId), x = extraMin(r), pz = enPausa(r);
     var b = function (a, v, t, s, on) { return '<button class="radio-row' + (on ? ' on' : '') + '" data-a="' + a + '" data-v="' + v + '"><span class="ring"></span><span class="grow"><span class="b" style="display:block">' + t + '</span><span class="small muted">' + s + '</span></span></button>'; };
-    return '<div class="t-h2">¿Mucho trabajo?</div><div class="muted mt4 small">Los clientes ven el tiempo nuevo antes de pedir. Vuelve a lo normal solo en 3 horas, o cuando tú digas.</div><div class="mt12">' +
+    return '<div class="t-h2">Hora pico</div><div class="muted mt4 small">Los clientes ven el tiempo nuevo antes de pedir. Vuelve a lo normal solo en 3 horas, o cuando tú digas.</div><div class="mt12">' +
       b('llenoSet', 'x0', 'Todo normal', 'Tus tiempos de siempre: ' + esc(r.eta), !x && !pz) +
       b('llenoSet', 'x15', '+15 minutos', 'Los clientes ven ' + esc(etaDe(Object.assign({}, r, { extraMin: 15, extraHasta: now() + 1e7 }))), x === 15 && !pz) +
       b('llenoSet', 'x30', '+30 minutos', 'Los clientes ven ' + esc(etaDe(Object.assign({}, r, { extraMin: 30, extraHasta: now() + 1e7 }))), x === 30 && !pz) +
@@ -4432,7 +4518,7 @@
       '<h1>' + esc(r.name) + '</h1><div class="mut">Pido y Ido · ' + new Date(o.createdAt || now()).toLocaleString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</div>' +
       '<div class="big">#' + o.id + '</div><div>' + (o.mode === 'rec' ? '<b>RECOGE EN EL LOCAL</b>' : '<b>DOMICILIO</b>') + (o.scheduledFor ? ' · para ' + esc(cuandoCo(o.scheduledFor)) : '') + '</div><hr>' +
       '<table>' + (o.wish ? '<tr><td>' + esc(o.wish).replace(/\n/g, '<br>') + '</td></tr>' : o.items.map(function (i) { return L('<b>' + i.qty + '×</b> ' + esc(i.name), paraCocina ? '' : fmt(i.qty * i.price)); }).join('')) + '</table>' +
-      (o.note ? '<h2>Nota</h2><div>' + esc(o.note) + '</div>' : '') +
+      (o.note ? '<h2>NOTA DEL CLIENTE</h2><div style="font-size:1.25em;font-weight:800;border:2px solid #000;padding:6px">' + esc(o.note) + '</div>' : '') +
       (paraCocina ? '' : '<hr><table>' + L('Productos', fmt(o.subtotal)) + (o.mode === 'dom' ? L('Domicilio' + (o.zona ? ' (' + esc(o.zona) + ')' : ''), o.fee ? fmt(o.fee) : 'Gratis') : '') +
         (o.discount ? L('Premio 5º pedido', '−' + fmt(o.discount)) : '') + (o.promoDesc ? L(esc(o.promoTxt || 'Promoción'), '−' + fmt(o.promoDesc)) : '') + L('Total', fmt(o.total), 't') + '</table>' +
         '<div>' + payTxt(o) + (o.pay === 'ef' && o.cashGiven > o.total ? ' · paga con ' + fmt(o.cashGiven) + ' · cambio ' + fmt(o.cashGiven - o.total) : '') + '</div>') +
@@ -4572,7 +4658,7 @@
     if (!ONLINE) return '<div class="screen has-tabs">' + topbar('Tu equipo', '/rest') + '<div class="card"><div class="b">Empleados con su propia clave</div><div class="small muted mt4">En la app real, cada empleado entra con su número y su clave. Ve y maneja los pedidos, pero no cambia tu menú, tus precios ni tu facturación.</div></div><div class="note amber mt12 small">En la demo no se pueden invitar empleados.</div></div>' + tabs('rest', 'pedidos');
     if (!eq) { ui.equipo = eq = { list: null }; CLOUD.staffList().then(function (l) { ui.equipo.list = l || []; render(); }, function (e) { ui.equipo.list = []; ui.equipo.err = errTxt(e); render(); }); }
     var h = '<div class="screen has-tabs">' + topbar('Tu equipo', '/rest', esc(r.name)) +
-      '<div class="card"><div class="b">Empleados con su propia clave</div><div class="small muted mt4">Cada empleado entra con su WhatsApp y su clave. Ve los pedidos, los acepta, elige domiciliario y marca «Agotado hoy» o «Estoy lleno». No puede cambiar tu menú, tus precios ni ver tu facturación.</div></div>';
+      '<div class="card"><div class="b">Empleados con su propia clave</div><div class="small muted mt4">Cada empleado entra con su WhatsApp y su clave. Ve los pedidos, los acepta, elige domiciliario y marca «Agotado hoy» o «Hora pico». No puede cambiar tu menú, tus precios ni ver tu facturación.</div></div>';
     if (eq.code) h += '<div class="card mt12 center"><div class="xs muted">Código para tu empleado (sirve 2 días, una vez)</div><div class="num mt8" style="font-size:34px;letter-spacing:6px">' + esc(eq.code) + '</div>' +
       '<div class="small mt8" style="text-align:left">Tu empleado abre <b>pidoyido.co</b>, toca <b>Tengo un negocio</b> y después <b>Soy empleado de un negocio</b>. Ahí pone su WhatsApp, una clave y este código.</div>' +
       '<a class="btn btn-green btn-block mt12" target="_blank" rel="noopener" href="' + waLink('', 'Hola, te invito a ' + r.name + ' en Pido y Ido. Abre ' + appUrl('/empleado?c=' + eq.code) + ' , pon tu WhatsApp, una clave y el código ' + eq.code + '.') + '">' + ic('msg', 16) + ' Mandarle el código por WhatsApp</a></div>';
@@ -4608,8 +4694,11 @@
           '<label class="btn btn-primary btn-sm mt8" style="position:relative;overflow:hidden">' + ic('camera', 15) + ' Subir foto de la carta' + fin + '</label>' +
           '<div class="xs muted mt8">Puedes subir hasta 6 fotos a la vez (una por página).</div>') + '</div></div>';
     if (busy) return ia;
-    if (n) return ia + '<div class="card mt8 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('check', 18) + '</span><div class="grow"><div class="b">Recibimos ' + (n > 1 ? n + ' fotos' : 'la foto') + ' de tu carta</div><div class="xs muted mt4">Nuestro equipo arma tu menú y te escribe por WhatsApp cuando esté.</div></div></div>';
-    return ia + '<div class="xs muted mt8 center">¿Prefieres que lo haga nuestro equipo? <label class="b orange" style="position:relative;overflow:hidden;cursor:pointer">Mándanos la foto<input type="file" accept="image/*" multiple data-file="menuFoto" style="position:absolute;inset:0;opacity:0"></label></div>';
+    var wl = (window.PYI_CONFIG || {}).soporteMenuLink || 'https://wa.me/message/GBW3YSWHVORYB1';
+    var wa = '<a class="btn btn-outline btn-block mt12" href="' + esc(wl) + '" target="_blank" rel="noopener">' + ic('msg', 18) + ' Envíanos la foto de tu menú</a>' +
+      '<div class="xs muted mt4 center">Se abre WhatsApp con servicio al cliente. Nuestro equipo monta tu menú.</div>';
+    if (n) return ia + wa + '<div class="card mt8 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('check', 18) + '</span><div class="grow"><div class="b">Recibimos ' + (n > 1 ? n + ' fotos' : 'la foto') + ' de tu carta</div><div class="xs muted mt4">Nuestro equipo arma tu menú y te escribe por WhatsApp cuando esté.</div></div></div>';
+    return ia + wa;
   }
   function subirFotosCarta(files) {
     var list = Array.prototype.slice.call(files, 0, 6);
@@ -4665,7 +4754,7 @@
   function iaFallo(code) {
     return '<h2 class="t-h2">No pudimos leer la carta</h2><p class="small muted mt8">' + esc(IA_ERR[code] || 'Algo falló al leer la foto. Inténtalo otra vez en un momento, o mándanos la foto y nuestro equipo arma tu menú.') + '</p>' +
       '<label class="btn btn-primary btn-block mt16" style="position:relative;overflow:hidden">' + ic('camera', 16) + ' Probar con otra foto<input type="file" accept="image/*" multiple data-file="menuIA" style="position:absolute;inset:0;opacity:0"></label>' +
-      '<label class="btn btn-ghost btn-block mt8" style="position:relative;overflow:hidden">Mandar la foto a nuestro equipo<input type="file" accept="image/*" multiple data-file="menuFoto" style="position:absolute;inset:0;opacity:0"></label>';
+      '<a class="btn btn-ghost btn-block mt8" href="' + esc((window.PYI_CONFIG || {}).soporteMenuLink || 'https://wa.me/message/GBW3YSWHVORYB1') + '" target="_blank" rel="noopener">' + ic('msg', 16) + ' Envíanos la foto de tu menú</a>';
   }
   function iaSheet() {
     var ia = ui.ia, on = ia.platos.filter(function (p) { return p.on; }).length;
@@ -4720,14 +4809,26 @@
   function vapidKey() { return (window.PYI_CONFIG || {}).vapidPublic || S.vapid || ''; }
   function pushOk() { if (NATIVE) return ONLINE && NATIVE.push; return ONLINE && (window.PYI_CONFIG || {}).avisosPush !== false && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
   function b64u(s) { var p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  // Los avisos no se activaron: explicar por qué y cómo arreglarlo, en vez de solo «No se pueden activar» (feedback 12-12).
+  function pushFail(e) {
+    var m = String((e && e.message) || e || ''), ios = /iPhone|iPad/.test(navigator.userAgent), inst = window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    var pasos = NATIVE ? ['Abre <b>Ajustes</b> del celular.', 'Busca <b>Pido y Ido</b> > <b>Notificaciones</b>.', 'Activa <b>Permitir notificaciones</b> y vuelve aquí.']
+      : ios && !inst ? ['En Safari toca <b>Compartir</b> (el cuadrito con la flecha).', 'Elige <b>Agregar a inicio</b>.', 'Abre Pido y Ido desde el ícono nuevo y toca otra vez «Activar».']
+      : /denied|permission/i.test(m) || (window.Notification && Notification.permission === 'denied') ? ['Toca el candado junto a la dirección de la página.', 'En <b>Notificaciones</b> elige <b>Permitir</b>.', 'Vuelve a cargar la página.']
+      : ['Revisa que tengas internet.', 'Toca «Probar otra vez».', 'Si sigue igual, escríbenos y lo revisamos contigo.'];
+    sheet('<div class="t-h2">Los avisos aún no están activos</div><div class="small muted mt4">Mientras tanto, con Pido y Ido abierto igual suena cada pedido nuevo.</div>' +
+      '<ol class="small mt12" style="padding-left:20px;line-height:1.6">' + pasos.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
+      '<button class="btn btn-primary btn-block mt16" data-a="pushRetry">Probar otra vez</button>' +
+      (supportWa() ? '<a class="btn btn-ghost btn-block mt8" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola, no me dejan activar los avisos de Pido y Ido (' + (NATIVE ? 'app ' + NATIVE.platform : ios ? 'iPhone navegador' : 'navegador') + ', ' + m.slice(0, 60) + ').') + '">' + ic('msg', 16) + ' Escribirnos</a>' : ''));
+  }
   function pushSubscribe(quiet) {
     if (!pushOk() || Notification.permission !== 'granted' || !CLOUD.restUid()) return Promise.resolve(false);
     if (NATIVE) return NATIVE.getToken().then(function (t) { if (!t) throw new Error('no_token'); return CLOUD.pushNative(t, NATIVE.platform, true); }).then(function () { S.pushOn = S.restId; save(); if (!quiet) toast('Listo: te avisamos aunque la app esté cerrada'); return true; },
-      function (e) { console.warn('push', e); if (!quiet) toast('No se pudieron activar los avisos en este celular'); return false; });
+      function (e) { console.warn('push', e); if (!quiet) pushFail(e); return false; });
     return (vapidKey() ? Promise.resolve(vapidKey()) : CLOUD.pushKey().then(function (k) { if (!k) throw new Error('no_key'); S.vapid = k; save(); return k; })).then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
       return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(vapidKey()) }); });
     }).then(function (sub) { return CLOUD.pushSave(sub.toJSON()); }).then(function () { S.pushOn = S.restId; save(); if (!quiet) toast('Listo: te avisamos aunque la app esté cerrada'); return true; },
-      function (e) { console.warn('push', e); if (!quiet) toast('No se pudieron activar los avisos en este celular'); return false; });
+      function (e) { console.warn('push', e); if (!quiet) pushFail(e); return false; });
   }
 
   // ---------- Cliente: varias direcciones guardadas ----------
@@ -4829,7 +4930,7 @@
       var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0]; if (!d || agotado(d)) return;
       var sel = ui.opt && ui.opt.d === d.id ? ui.opt.sel : [];
       var miss = optsOf(d).map(function (g, i) { return sel[i] >= 0 ? null : g.t; }).filter(Boolean);
-      if (miss.length) { toast('Elige: ' + miss.join(' y ').toLowerCase()); return; }
+      if (miss.length) { ui.optTry = d.id; sheet(dishSheet(r, d)); var m1 = document.querySelector('.sheet .req-miss'); if (m1) m1.scrollIntoView({ block: 'center', behavior: 'smooth' }); toast('Elige: ' + miss.join(' y ').toLowerCase()); return; }
       var before = dishQty(r, d); addToCart(r.id, lineKey(d.id, sel));
       if (dishQty(r, d) > before) { ui.opt = null; sheet(null); toast(d.name + ' en tu carrito'); }
     },
@@ -4964,6 +5065,9 @@
       CLOUD.adminMenuAdd(ui.admin.key, id, m.dishes).then(function (n) { ui.admin.menus = null; if (ui.admin.amTxt) delete ui.admin.amTxt[id]; if (ui.admin.leido) delete ui.admin.leido[id]; render(); toast(n + ' platos agregados'); }, function (e) { el.disabled = false; toast(errTxt(e)); });
     },
     pushOn: function () { pushSubscribe(false).then(render); },
+    pushHow: function () { pushFail(new Error('ios')); },
+    notifIosOk: function () { S.notifIosOk = 1; save(); render(); },
+    pushRetry: function () { sheet(null); if (window.Notification && Notification.permission !== 'granted') A.notifOn(); else pushSubscribe(false).then(render); },
     cartFirst: function () { sheet(null); go('/confirmar'); },
     waGo: function (el) { window.open(el.href, '_blank', 'noopener'); sheet(null); },
     cat: function (el) { ui.cat = el.dataset.v || null; if (ui.cat === ui._lastCat) ui.cat = null; ui._lastCat = ui.cat; render(); },
@@ -4999,8 +5103,10 @@
     legalOk: function () { S.legalOk = Date.now(); ui.legalErr = false; save(); render(); },
     regLegal: function () { ui.reg = ui.reg || {}; ui.reg.legal = !ui.reg.legal; if (ui.regErr) ui.regErr.legal = 0; render(); },
     notifOn: function () {
-      try { Notification.requestPermission().then(function (p) { render(); if (p === 'granted' && pushOk()) { pushSubscribe(false); return; } toast(p === 'granted' ? 'Listo: te avisamos cada pedido nuevo' : NATIVE ? 'Sin avisos. Puedes activarlos en Ajustes > Pido y Ido > Notificaciones.' : 'Sin avisos. Puedes activarlos en los ajustes del navegador.'); }); } catch (e) {}
+      try { Notification.requestPermission().then(function (p) { render(); if (p === 'granted' && pushOk()) { pushSubscribe(false); return; } if (p === 'granted') toast('Listo: te avisamos cada pedido nuevo'); else pushFail(new Error('denied')); }); } catch (e) {}
     },
+    setupHide: function (el) { (S.setupHide = S.setupHide || {})[el.dataset.v] = 1; save(); render(); },
+    aprobOk: function (el) { if (S.aprobNuevo) delete S.aprobNuevo[el.dataset.v]; save(); render(); },
     reviewInfo: function () {
       var sup = supportWa();
       sheet('<div class="t-h3">Los clientes todavía no ven tu negocio</div><div class="small muted mt8">Pido y Ido revisa los negocios nuevos, o ocultó el tuyo por quejas o datos que no coinciden. Escríbenos y lo vemos contigo. Mientras tanto puedes seguir con tu menú, fotos y mapa.</div>' +
@@ -5118,7 +5224,7 @@
       var A2 = ui.admin, r = A2 && A2.list && A2.list.filter(function (x) { return x.id === el.dataset.v; })[0];
       if (!r || ui.busy) return;
       ui.busy = true;
-      CLOUD.adminSet(A2.key, r.id, !r.visible).then(function () { ui.busy = false; r.visible = !r.visible; render(); toast(r.visible ? r.name + ' se ve otra vez' : r.name + ' quedó oculto'); },
+      CLOUD.adminSet(A2.key, r.id, !r.visible).then(function () { ui.busy = false; r.visible = !r.visible; if (r.visible) (A2.recien = A2.recien || {})[r.id] = 1; render(); toast(r.visible ? r.name + ' aprobado: ya está Activo' : r.name + ' quedó oculto'); },
         function (e) { ui.busy = false; toast(errTxt(e)); });
     },
     claveDo: function () {
@@ -5322,16 +5428,26 @@
     restAcct: function () {
       var r = R(S.restId);
       var row = function (href, a, icon, t, s2, red) { return (href ? '<a class="acct-row" href="' + href + '">' : '<button class="acct-row" data-a="' + a + '">') + '<span class="pi"' + (red ? ' style="background:#FDECEA;color:#A1291B"' : '') + '>' + ic(icon, 18) + '</span><span class="grow"><span class="b" style="display:block' + (red ? ';color:#A1291B' : '') + '">' + t + '</span>' + (s2 ? '<span class="xs muted">' + s2 + '</span>' : '') + '</span>' + (href ? '</a>' : '</button>'); };
-      sheet('<div class="row" style="gap:12px">' + cover(r, 'thumb s44') + '<div class="grow"><div class="t-h2">' + esc(r.name) + '</div><div class="small muted">' + (ONLINE ? 'Entraste con el WhatsApp ' + phoneFmt(r.phone) : 'Demo') + '</div></div></div><div class="mt16">' +
-        (esStaff() ? '' : ONLINE ? row(madeRest(r) ? '#/rest/negocio' : '#/rest/menu', '', 'store', isShop(r) ? 'Mi tienda' : 'Mi negocio', 'Fotos, datos, domicilios, horario, promoción') : row('', 'pickRestList', 'swap', 'Ver otro negocio de la demo', '')) +
-        (esStaff() ? '' : row('#/rest/qr', '', 'qr', 'Mi código QR', 'Para sus mesas, sus bolsas y WhatsApp') +
-        row('#/rest/equipo', '', 'users', 'Tu equipo', 'Empleados con su propia clave') +
-        row('#/rest/facturacion', '', 'wallet', 'Facturación', 'Tus facturas y cómo pagarlas')) +
+      // «Mi perfil» del negocio (feedback 12-12: no quedaba claro para qué sirve). Secciones con título y una línea de explicación.
+      var hd = function (t, s2) { return '<div class="acct-h">' + t + (s2 ? '<span>' + s2 + '</span>' : '') + '</div>'; };
+      var verif = !ONLINE ? '' : r.aprobado === false ? '<span class="badge amber">En revisión</span>' : '<span class="badge green">Activo</span>';
+      sheet('<div class="t-h2">Mi perfil</div><div class="xs muted mt4">Tu cuenta, tu negocio y la ayuda, en un solo lugar.</div>' +
+        '<div class="card flat mt12 row" style="gap:12px">' + cover(r, 'thumb s44') + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.name) + '</div><div class="xs muted">' + (ONLINE ? 'Entras con el WhatsApp ' + phoneFmt(r.phone) + (esStaff() ? ' · empleado' : ' · dueño') : 'Demo') + '</div></div>' + verif + '</div>' +
+        (esStaff() ? '' : hd('Mi negocio', 'Lo que ven tus clientes') +
+          (ONLINE ? row(madeRest(r) ? '#/rest/negocio' : '#/rest/menu', '', 'store', isShop(r) ? 'Mi tienda' : 'Mi negocio', 'Fotos, datos, domicilios, horario, promoción') : row('', 'pickRestList', 'swap', 'Ver otro negocio de la demo', '')) +
+          row('#/rest/qr', '', 'qr', 'Mi código QR', 'Para tus mesas, tus bolsas y WhatsApp') +
+          row('#/rest/equipo', '', 'users', 'Tu equipo', 'Empleados con su propia clave')) +
+        hd('Mis números', 'Cómo te va') +
         row('#/rest/cifras', '', 'chart', 'Tus cifras', 'Lo más pedido, horas y clientes que vuelven') +
         row('#/rest/resenas', '', 'star', 'Reseñas', 'Lo que dicen tus clientes; respóndeles') +
-        row('', 'restRole', 'users', 'Usar la app como cliente o domiciliario', 'Vuelve al inicio sin cerrar sesión') +
-        (ONLINE ? row('', 'restLogout', 'logout', 'Cerrar sesión', 'Para entrar otra vez necesitas tu WhatsApp y tu clave', true) : '') +
-        (ONLINE && !esStaff() ? row('', 'cuentaAskRest', 'x', 'Eliminar mi cuenta', 'Tu negocio sale de Pido y Ido', true) : '') + '</div>');
+        (esStaff() ? '' : row('#/rest/facturacion', '', 'wallet', 'Facturación', 'Tu plan, tus facturas y cómo pagarlas')) +
+        hd('Ayuda') +
+        (supportWa() ? row(waLink(supportWa(), 'Hola Pido y Ido, necesito ayuda con mi negocio ' + (r.name || '')) + '" target="_blank" rel="noopener', '', 'msg', 'Escríbenos por WhatsApp', 'Dudas, errores o cambios que no puedes hacer tú') : '') +
+        row('#/legal/negocios', '', 'receipt', 'Términos para negocios', 'Comisión, pagos y reglas') +
+        hd('Sesión') +
+        row('', 'restRole', 'swap', 'Usar la app como cliente o domiciliario', 'Vuelve al inicio sin cerrar sesión') +
+        (ONLINE ? row('', 'restLogout', 'logout', 'Cerrar sesión', 'Tu número queda guardado; solo escribes tu clave', true) : '') +
+        (ONLINE && !esStaff() ? row('', 'cuentaAskRest', 'x', 'Eliminar mi cuenta', 'Tu negocio sale de Pido y Ido', true) : ''));
     },
     factVer: function (el) {
       var r = R(S.restId), f = factOf(r, el.dataset.v, factPagos()); if (!f) return;
@@ -5342,7 +5458,7 @@
         '<div class="card flat mt12">' + line('Pedidos entregados', st.pedidos) + line('Ventas por la app', fmt(st.ventas)) + line(f.pct ? 'Comisión (' + pctTxt(f.pct) + ')' : 'Comisión (primeros 3 meses)', f.pct ? fmt(f.com) : '$0') +
         (st.premios && f.com ? line('Premios de tus clientes (los paga Pido y Ido)', '−' + fmt(st.premios), 'green') : '') +
         '<div class="divider dashed"></div><div class="row between"><span class="t-h3">Total a pagar</span><span class="num" style="font-size:20px">' + fmt(f.total) + '</span></div>' +
-        (f.total ? '<div class="xs muted mt4">Vence el ' + diaTxt(f.vence) + '.</div>' : '') + '</div>';
+        '<div class="xs muted mt4">' + factFechas(f) + '.</div>' + '</div>';
       if (f.est === 'pagada') h += '<div class="note green mt12">' + ic('check', 14) + ' Pagada. ¡Gracias!</div>';
       else if (f.est === 'revision') h += '<div class="note amber mt12">Nos avisaste que pagaste por ' + esc(({ nequi: 'Nequi', banco: 'transferencia', breb: 'Bre-B', otro: 'otro medio' })[f.pago.metodo] || '') + (f.pago.referencia ? ' (comprobante ' + esc(f.pago.referencia) + ')' : '') + '. Lo estamos revisando.</div>';
       else if (f.total) {
@@ -5370,7 +5486,7 @@
       var A2 = ui.admin; if (!A2) return; el.disabled = true;
       CLOUD.adminFacturaSet(A2.key, el.dataset.r, el.dataset.ym, el.dataset.v).then(function () { A2.pagos = null; render(); toast(el.dataset.v === 'pagado' ? 'Marcado como pagado' : 'Marcado: no llegó'); }, function (e) { el.disabled = false; toast(errTxt(e)); });
     },
-    alertGo: function (ev) { if (location.hash === '#/rest') { ui.rtab = 'nuevos'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } else { ui.rtab = 'nuevos'; go('/rest'); } },
+    alertGo: function (ev) { markSeen(); if (location.hash === '#/rest') { ui.rtab = 'nuevos'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } else { ui.rtab = 'nuevos'; go('/rest'); } },
     alertMute: function () { ui.muted = (ui.muted || []).concat(waitingOrders().map(function (o) { return o.id; })); render(); toast('Sin sonido para estos pedidos. El aviso sigue arriba.'); },
     toBolsa: function () { var b = document.getElementById('bolsa'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     restRole: function () { sheet(null); S.role = null; save(); go('/'); },
@@ -5383,6 +5499,7 @@
     },
     setRest: function (el) { S.restId = el.dataset.v; save(); sheet(null); render(); },
     toggleOpen: function () {
+      if (ONLINE && R(S.restId).aprobado === false) { toast('Podrás abrir cuando Pido y Ido verifique tu negocio'); return; }
       if (ONLINE && !S.open[S.restId] && isShop(R(S.restId)) && !hasLoc(R(S.restId))) { toast('Primero marca tu tienda en el mapa'); go('/rest/menu'); return; }
       if (ONLINE && !S.open[S.restId] && !isShop(R(S.restId)) && R(S.restId).dishes.length < MIN_DISHES) { toast('Agrega mínimo ' + MIN_DISHES + ' platos para salir en la app'); go('/rest/menu'); return; }
       var nv = !S.open[S.restId];
@@ -5786,11 +5903,12 @@
       if (ui.busy) return;
       ui.busy = true; ui.loginMsg = ''; render();
       CLOUD.restLogin(ph, f.pass).then(function () { return sync(true); }).then(function () {
-        ui.busy = false; ui.login = null; S.role = 'rest'; S.seen = S.seen || {}; S.seen.rest = true; save(); go('/rest');
+        ui.busy = false; ui.login = null; S.role = 'rest'; S.lastRestPhone = ph; S.seen = S.seen || {}; S.seen.rest = true; save(); go('/rest');
       }, function (e) { ui.busy = false; ui.loginMsg = /invalid/i.test(e.message) ? 'Número o clave incorrectos.' : errTxt(e); render(); });
     },
     restLogout: function () {
       // Al cerrar sesión vuelve al inicio (elegir qué hacer), sin nada marcado. Desde ahí: «¿Tienes negocio? Iniciar sesión».
+      var rp = R(S.restId); if (rp && rp.phone) S.lastRestPhone = String(rp.phone).replace(/\D/g, '').slice(-10);
       CLOUD.restLogout().then(function () { S.restId = null; S.role = null; S.myRiders = {}; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.rolePick = null; ui.fact = null; ui.mes = null; save(); sheet(null); go('/'); toast('Cerraste sesión. ¡Hasta pronto!'); sync(true); });
     },
     rmSet: function (el) { var k = el.dataset.k; ui.rm[k] = (k === 'fee' || k === 'min' || k === 'radius') ? +el.dataset.v : el.dataset.v; render(); },
@@ -5832,6 +5950,10 @@
       if (!f || ui.busy) return;
       var falta = !String(f.name || '').trim() ? 'Escribe el nombre de tu negocio' : String(f.address || '').trim().length < 5 ? 'Escribe la dirección' : !hasLoc(f) ? 'Marca tu ' + (shop ? 'tienda' : 'restaurante') + ' en el mapa' : !shop && !(f.cats || []).length ? 'Elige qué tipo de comida vendes' : !shop && r.dishes.length < MIN_DISHES ? 'Agrega ' + (MIN_DISHES - r.dishes.length) + (MIN_DISHES - r.dishes.length === 1 ? ' plato más' : ' platos más') + ' (mínimo ' + MIN_DISHES + ')' : '';
       if (falta) { toast(falta); return; }
+      if (ONLINE && r.aprobado === false) {
+        var rev = function () { S.made = S.made || {}; S.made[r.id] = true; save(); go('/rest'); setTimeout(function () { toast('¡Listo! Tu negocio está en revisión. Te avisamos cuando esté Activo.'); }, 200); };
+        if (rmDirty(r, f)) rmSaveDo(rev); else rev(); return;
+      }
       var open = function () {
         S.made = S.made || {}; S.made[r.id] = true; S.open[r.id] = true; r.open = true; save();
         if (ONLINE) push(CLOUD.updateRest({ open: true }));
@@ -5843,19 +5965,23 @@
       var r = R(S.restId), d = el && el.dataset && el.dataset.v ? r.dishes.filter(function (x) { return x.id === el.dataset.v; })[0] : null;
       d = d || {};
       var sec = d.id ? secOf(d) : 'Platos', more = !!(d.ing || algKnown(d));
-      ui.dish = { id: d.id || '', img: d.img || '', sec: sec, alg: algKnown(d) ? d.alg.slice() : [], algNone: algKnown(d) && !d.alg.length, opts: optsOf(d).map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { return { n: c.n, p: +c.p ? String(c.p) : '' }; }) }; }) };
+      ui.dish = { id: d.id || '', img: d.img || '', fotos: Array.isArray(d.fotos) ? d.fotos.slice(0, FOTOS_MAS) : [], ilus: !!d.ilus, sec: sec, alg: algKnown(d) ? d.alg.slice() : [], algNone: algKnown(d) && !d.alg.length, opts: optsOf(d).map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { return { n: c.n, p: +c.p ? String(c.p) : '' }; }) }; }) };
       sheet('<div class="t-h2">' + (d.id ? 'Editar plato' : 'Agregar un plato') + '</div>' +
-        '<div class="label mt12">1. Categoría</div><div class="chips" id="dSec">' + secChips(sec, 'dishSecPick') + '</div><div class="xs muted mt4" id="dSecHint">' + (SEC_HINT[sec] || '') + '</div>' +
-        '<label class="label mt12" for="dn">2. Nombre</label><input class="input" id="dn" placeholder="Carne a la llanera" autocomplete="off" value="' + esc(d.name || '') + '">' +
+        '<div class="label mt12">1. Categoría' + REQ + '</div><div class="chips" id="dSec">' + secChips(sec, 'dishSecPick') + '</div><div class="xs muted mt4" id="dSecHint">' + (SEC_HINT[sec] || '') + '</div>' +
+        '<label class="label mt12" for="dn">2. Nombre' + REQ + '</label><input class="input" id="dn" placeholder="Carne a la llanera" autocomplete="off" value="' + esc(d.name || '') + '">' +
         '<label class="label mt12" for="dd">3. Descripción (opcional)</label><input class="input" id="dd" placeholder="300 g, yuca, papa y ají" autocomplete="off" value="' + esc(d.desc || '') + '">' +
-        '<label class="label mt12" for="dp">4. Precio</label><input class="input" id="dp" inputmode="numeric" placeholder="25000" value="' + (d.id ? esc(d.price) : '') + '">' +
-        '<div class="label mt12">5. Foto del plato</div><div id="dishPh">' + dishPick() + '</div><div class="xs muted mt4">Una foto propia vende más. Tómala con buena luz, de cerca.</div>' +
+        '<label class="label mt12" for="dp">4. Precio' + REQ + '</label><input class="input" id="dp" inputmode="numeric" placeholder="25000" value="' + (d.id ? esc(d.price) : '') + '">' +
+        '<div class="label mt12">5. Fotos del plato</div><div id="dishPh">' + dishPick() + '</div><div class="xs muted mt4">Una foto propia vende más. Tómala con buena luz, de cerca. El cliente desliza para ver todas.</div>' +
         '<details class="more-box mt16"' + (more ? ' open' : '') + '><summary><span class="grow"><b>6. Ingredientes y alérgenos</b><span class="xs muted" style="display:block">Opcional. Ayuda a quien tiene alergias a pedir tranquilo.</span></span>' + ic('down', 18) + '</summary>' +
           '<label class="label mt12" for="di">Ingredientes</label><textarea class="input" id="di" rows="2" maxlength="300" placeholder="Carne de res, yuca, papa criolla, ají, sal">' + esc(d.ing || '') + '</textarea>' +
           '<div class="label mt12">¿Contiene alguno de estos?</div><div class="chips" id="dAlg">' + algChips() + '</div><div class="xs muted mt4">Gluten = trigo, cebada, avena (pan, apanado, pasta). Lácteos = leche, queso, crema, mantequilla.</div>' +
         '</details>' +
         '<details class="more-box mt12"' + (optsOf(d).length ? ' open' : '') + '><summary><span class="grow"><b>7. Opciones que el cliente elige</b><span class="xs muted" style="display:block">Opcional. Ej.: sopa o seco, la bebida del almuerzo, el sabor.</span></span>' + ic('down', 18) + '</summary>' +
-          '<div class="xs muted mt8">Como en las apps grandes: el cliente responde una pregunta antes de agregar el plato (el término de la carne, la bebida del almuerzo, el sabor). Tiene que elegir 1 opción de cada pregunta.</div>' +
+          '<ol class="xs muted mt8" style="padding-left:18px;margin:8px 0 0">' +
+            '<li>Escribe la pregunta. Ej.: ¿Qué bebida?</li>' +
+            '<li>Agrega mínimo 2 opciones. Ej.: Limonada, Jugo de mora.</li>' +
+            '<li>Si una opción cuesta más, escribe cuánto de más en +$.</li>' +
+            '<li>El cliente debe elegir 1 opción de cada pregunta para agregar el plato.</li></ol>' +
           '<div id="dOpts">' + optsEd() + '</div>' +
           '</details>' +
         '<div id="dErr" class="err-msg"></div><button class="btn btn-primary btn-block mt16" data-a="dishAdd">' + (d.id ? 'Guardar cambios' : 'Agregar al menú') + '</button>');
@@ -5874,6 +6000,7 @@
     avoidPick: function (el) { var a = ui.avoid, i = a.indexOf(el.dataset.v); if (i >= 0) a.splice(i, 1); else a.push(el.dataset.v); sheet(avoidSheet()); },
     avoidSave: function () { S.avoid = ui.avoid.slice(); save(); sheet(null); render(); toast(S.avoid.length ? 'Te avisamos en los platos que lo tengan' : 'Listo, sin alergias marcadas'); },
     dishImg: function (el) { ui.dish.img = el.dataset.v; refreshPick('dish'); },
+    dishFotoDel: function (el) { ui.dish.fotos.splice(+el.dataset.v, 1); refreshPick('dish'); },
     secNew: function (el) {
       el.outerHTML = '<span class="sec-new"><input class="input" id="secNewIn" maxlength="24" placeholder="Ej.: Hamburguesas" data-enter="secNewOk"><button class="btn btn-primary btn-sm" data-a="secNewOk" data-act="' + esc(el.dataset.act) + '"' + (el.dataset.d ? ' data-d="' + esc(el.dataset.d) + '"' : '') + '>Crear</button></span>';
       var i = document.getElementById('secNewIn'); if (i) i.focus();
@@ -5916,6 +6043,10 @@
       if (!free && (!pr || pr < 500)) { document.getElementById('dErr').textContent = ui.dish.sec === 'Adicionales' ? 'Escribe el precio en pesos (ej.: 3000), o 0 si es gratis (una salsa, por ejemplo).' : 'Escribe el precio en pesos (ej.: 25000).'; return; }
       var r = R(S.restId), old = ui.dish.id ? r.dishes.filter(function (x) { return x.id === ui.dish.id; })[0] : null;
       var nd = Object.assign({}, old || { id: 'd' + now().toString(36), top: !r.dishes.length }, { name: n, desc: d, price: pr, img: ui.dish.img, sec: ui.dish.sec || 'Platos' });
+      var il2 = document.getElementById('dIlus'); if (il2) ui.dish.ilus = il2.checked;
+      var fts = ui.dish.img ? (ui.dish.fotos || []).filter(Boolean).slice(0, FOTOS_MAS) : [];
+      if (fts.length) nd.fotos = fts; else delete nd.fotos;
+      if (ui.dish.img && ui.dish.ilus) nd.ilus = true; else delete nd.ilus;
       // Opcional: ingredientes y alérgenos. Lo que se deja en blanco no se guarda.
       var ing = ((document.getElementById('di') || {}).value || '').trim().slice(0, 300);
       if (ing) nd.ing = ing; else delete nd.ing;
@@ -6101,6 +6232,7 @@
   var PIN_TXT = { incorrecto: 'Código incorrecto. Revisa con el cliente.', bloqueado: 'Demasiados intentos. El restaurante debe llamar al cliente.', cerrado: 'Este pedido ya no está en camino.', no_existe: 'No encontramos este pedido.' };
   function errTxt(e) {
     var m = String((e && (e.message || e.error_description)) || e || '');
+    if (/sesion_red|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Sin conexión por un momento. Seguimos intentando; tu sesión sigue abierta.';
     if (/paused/.test(m)) return 'El restaurante tiene mucho trabajo y pausó los pedidos un rato. Intenta en unos minutos.';
     if (/dish_off/.test(m)) return 'Algo de tu carrito se agotó hoy. Revisa tu carrito.';
     if (/\bopts\b/.test(m)) return 'Falta elegir una opción de un plato. Revisa tu carrito.';
@@ -6176,7 +6308,7 @@
     var res;
     var pslug = f.pslug;
     create(data).catch(withOld).then(function (r) { res = r; if (pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); return sync(true); }).then(function () {
-      ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; S.role = 'rest'; S.seen = S.seen || {}; S.seen.rest = true; save();
+      ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; S.role = 'rest'; if (String(f.phone || '').replace(/\D/g, '').length >= 10) S.lastRestPhone = String(f.phone).replace(/\D/g, '').slice(-10); S.seen = S.seen || {}; S.seen.rest = true; save();
       // Ya tenía cuenta y negocio con ese número: entra directo a su panel.
       if (res && res.existing) { go('/rest'); toast('Ya tenías cuenta con este número. Entraste a tu negocio.'); return; }
       go('/rest/menu'); toast(shop ? '¡Bienvenido! Ahora marca tu tienda en el mapa.' : '¡Bienvenido! Ahora agrega tus primeros ' + MIN_DISHES + ' platos.');
@@ -6220,7 +6352,7 @@
   }
   // ---------- Pedido nuevo: aviso fijo arriba hasta que el negocio lo acepte o lo rechace ----------
   // Suena otra vez cada RING_S segundos mientras haya pedidos esperando (como la tablet de las apps grandes). «Silenciar» lo calla para esos pedidos.
-  var RING_S = 20;
+  var RING_S = 15;
   function waitingOrders() { return S.restId ? S.orders.filter(function (o) { return o.restId === S.restId && o.status === 'recibido'; }).sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); }) : []; }
   function newOrderBanner() {
     var w = waitingOrders(); if (!w.length) return '';
@@ -6232,18 +6364,62 @@
   }
   setInterval(function () {
     var w = waitingOrders(); if (!w.length) return;
-    var loud = w.some(function (x) { return (ui.muted || []).indexOf(x.id) < 0; });
+    var loud = unseenOrders().some(function (x) { return (ui.muted || []).indexOf(x.id) < 0; });
     if (loud && /^#\/rest/.test(location.hash) && document.visibilityState === 'visible') beep();
     var el = document.getElementById('newAlert'); if (el) { var tmp = document.createElement('div'); tmp.innerHTML = newOrderBanner(); if (tmp.firstChild) el.replaceWith(tmp.firstChild); }
   }, RING_S * 1000);
-  function beep() {
-    try {
-      var A2 = window.AudioContext || window.webkitAudioContext; if (!A2) return;
-      var c = beep.c || (beep.c = new A2());
-      [0, 0.25, 0.5].forEach(function (t) { var o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; o.connect(g); g.connect(c.destination); g.gain.setValueAtTime(0.25, c.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + t + 0.2); o.start(c.currentTime + t); o.stop(c.currentTime + t + 0.21); });
-    } catch (e) {}
-    try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {}
+  // Sonido propio de Pido y Ido (feedback 12-12: más fuerte y distinto). kind: 'nuevo' (pedido nuevo), 'si' (domiciliario aceptó), 'no' (no puede), 'ok'.
+  // El volumen del sistema del celular no se puede subir desde una app; aquí suena al máximo que permite.
+  var TONOS = { nuevo: [[784, 0], [988, 0.16], [1175, 0.32], [1568, 0.5], [784, 0.9], [988, 1.06], [1175, 1.22], [1568, 1.4]], si: [[880, 0], [1320, 0.14]], no: [[660, 0], [440, 0.2], [330, 0.4]], ok: [[1047, 0], [1319, 0.12], [1568, 0.24]] };
+  function audioCtx() {
+    var A2 = window.AudioContext || window.webkitAudioContext; if (!A2) return null;
+    var c = beep.c || (beep.c = new A2());
+    if (c.state === 'suspended' && c.resume) c.resume().catch(function () {});
+    return c;
   }
+  // iPhone: el sonido solo se desbloquea con un toque del usuario.
+  document.addEventListener('pointerdown', function () { try { audioCtx(); } catch (e) {} }, { capture: true, passive: true });
+  function beep(kind) {
+    try {
+      var c = audioCtx(); if (!c) return;
+      var comp = c.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 12; comp.connect(c.destination);
+      (TONOS[kind] || TONOS.nuevo).forEach(function (n) {
+        var t = c.currentTime + n[1];
+        [['square', 0.5], ['triangle', 0.9]].forEach(function (w) {
+          var o = c.createOscillator(), g = c.createGain(); o.type = w[0]; o.frequency.value = n[0]; o.connect(g); g.connect(comp);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(w[1], t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+          o.start(t); o.stop(t + 0.17);
+        });
+      });
+    } catch (e) {}
+    try { navigator.vibrate && navigator.vibrate(kind === 'si' || kind === 'ok' ? [200] : [400, 150, 400, 150, 400]); } catch (e) {}
+  }
+  // Aviso grande de color arriba (domiciliario aceptó / no puede). Se cierra solo o con un toque.
+  function bigAlert(text, sub, kind) {
+    var el = document.createElement('button'); el.className = 'big-alert ' + (kind || 'ok');
+    el.innerHTML = '<span class="ba-ic">' + ic(kind === 'no' ? 'alert' : 'check', 22, { sw: 2.6 }) + '</span><span class="grow"><b>' + esc(text) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span>';
+    el.onclick = function () { el.remove(); };
+    document.body.appendChild(el); setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 400); }, 9000);
+  }
+  // Pedidos nuevos que el negocio todavía no vio: la pantalla parpadea y suena. Al verlos, se calla y se quitan los avisos.
+  function unseenOrders() { var v = S.vistos || []; return waitingOrders().filter(function (o) { return v.indexOf(o.id) < 0 && !o.vistoAt; }); }
+  function flashUpd() { try { document.body.classList.toggle('flash-new', !!(S.restId && S.role === 'rest' && /^#\/rest/.test(location.hash) && unseenOrders().length)); } catch (e) {} }
+  function markSeen() {
+    var u = unseenOrders(); if (!u.length) return;
+    S.vistos = (S.vistos || []).concat(u.map(function (o) { return o.id; })).slice(-60); save();
+    u.forEach(function (o) { o.vistoAt = now(); if (ONLINE && o.dbId) CLOUD.restVisto(o.dbId).catch(function () {}); });
+    clearNotifs(); flashUpd();
+  }
+  function clearNotifs() {
+    try { if (NATIVE && NATIVE.clearAll) NATIVE.clearAll(); } catch (e) {}
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (reg) {
+        if (reg && reg.getNotifications) reg.getNotifications().then(function (ns) { ns.forEach(function (n) { if (/^pyi-(nuevo|\d)/.test(n.tag || '')) n.close(); }); });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  // Tocar la pantalla de pedidos = el negocio ya vio los pedidos nuevos.
+  document.addEventListener('pointerdown', function () { if (location.hash === '#/rest' || location.hash === '#/rest/') setTimeout(markSeen, 0); }, { capture: true, passive: true });
   function applyCloud(d) {
     Array.prototype.splice.apply(RESTAURANTS, [0, RESTAURANTS.length].concat(d.restaurants));
     S.restCache = d.restaurants;
@@ -6272,7 +6448,7 @@
     var fresh = d.orders.filter(function (o) { return o.restId === d.myRest && o.status === 'recibido'; }).map(function (o) { return o.id; });
     if (seenNew) {
       var nuevos = fresh.filter(function (id) { return seenNew.indexOf(id) < 0; });
-      if (nuevos.length) { var nt = nuevos.length > 1 ? nuevos.length + ' pedidos nuevos' : '¡Pedido nuevo #' + nuevos[0] + '!'; beep(); toast(nt); notifyNew(nt); }
+      if (nuevos.length) { var nt = nuevos.length > 1 ? nuevos.length + ' pedidos nuevos' : '¡Pedido nuevo #' + nuevos[0] + '!'; beep('nuevo'); toast(nt); notifyNew(nt); }
     }
     seenNew = d.myRest ? fresh : null;
     // Un domiciliario respondió «No puedo»: aviso una vez por pedido.
@@ -6280,8 +6456,22 @@
       if (o.restId !== d.myRest || riderAns(o) !== 'no') return;
       var k = o.id + ':' + o.riderId; S.noSeen = S.noSeen || [];
       if (S.noSeen.indexOf(k) >= 0) return; S.noSeen.push(k); save();
-      var rd = riderOf(o), nt = (rd ? first(rd.name) : 'El domiciliario') + ' no puede llevar el #' + o.id; beep(); toast(nt); notifyNew(nt, 'Elige otro domiciliario en Pido y Ido.');
+      var rd = riderOf(o), nt = (rd ? first(rd.name) : 'El domiciliario') + ' no puede llevar el #' + o.id; beep('no'); bigAlert(nt, 'Elige otro domiciliario.', 'no'); notifyNew(nt, 'Elige otro domiciliario en Pido y Ido.');
     });
+    // Un domiciliario respondió «Acepto»: sonido + aviso verde, una vez por pedido.
+    if (d.myRest) d.orders.forEach(function (o) {
+      if (o.restId !== d.myRest || riderAns(o) !== 'si') return;
+      var k = o.id + ':' + o.riderId; S.siSeen = S.siSeen || [];
+      if (S.siSeen.indexOf(k) >= 0) return; S.siSeen.push(k); S.siSeen = S.siSeen.slice(-80); save();
+      var rd = riderOf(o), nt = (rd ? first(rd.name) : 'El domiciliario') + ' aceptó llevar el #' + o.id; beep('si'); bigAlert(nt, 'Ya va por el pedido.', 'si'); notifyNew(nt, 'Ya va por el pedido.');
+    });
+    // Cliente: el restaurante ya vio mi pedido.
+    d.orders.forEach(function (o) {
+      if (!o.mine || o.status !== 'recibido' || !o.vistoAt) return;
+      S.vistoAv = S.vistoAv || []; if (S.vistoAv.indexOf(o.id) >= 0) return; S.vistoAv.push(o.id); S.vistoAv = S.vistoAv.slice(-40); save();
+      var rr = R(o.restId); toast((rr ? rr.short || rr.name : 'El restaurante') + ' recibió tu pedido');
+    });
+    flashUpd();
     document.title = fresh.length ? '(' + fresh.length + ') Pido y Ido' : 'Pido y Ido';
   }
   function sync(force) {
@@ -6306,6 +6496,30 @@
     if (document.querySelector('.sheet-bg') || (a && /INPUT|TEXTAREA/.test(a.tagName))) { ui.pendingRender = true; return; }
     render();
   }
+
+  // ---------- Deslizar desde el borde izquierdo = volver (feedback 12-12) ----------
+  (function () {
+    var x0 = 0, y0 = 0, on = false, tip = null;
+    document.addEventListener('touchstart', function (e) {
+      var t = e.touches[0]; on = e.touches.length === 1 && t.clientX < 28 && !(e.target.closest && e.target.closest('.leaflet-container,input,textarea,select'));
+      if (on) { x0 = t.clientX; y0 = t.clientY; }
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!on) return; var t = e.touches[0], dx = t.clientX - x0, dy = Math.abs(t.clientY - y0);
+      if (dy > 60) { on = false; if (tip) { tip.remove(); tip = null; } return; }
+      if (dx > 20) { if (!tip) { tip = document.createElement('div'); tip.className = 'swipe-tip'; tip.innerHTML = ic('back', 22); document.body.appendChild(tip); } tip.style.transform = 'translate(' + Math.min(dx, 90) / 1.5 + 'px,-50%)'; tip.style.top = t.clientY + 'px'; tip.classList.toggle('ready', dx > 80); }
+    }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (!on) return; on = false;
+      var t = e.changedTouches[0], dx = t.clientX - x0, dy = Math.abs(t.clientY - y0);
+      if (tip) { tip.remove(); tip = null; }
+      if (dx < 80 || dy > 60) return;
+      if (document.querySelector('.sheet-bg')) { sheet(null); return; }
+      var b = document.querySelector('#app a.icon-btn[aria-label="Volver"], #app a.back, #app .hero .back');
+      if (b && b.getAttribute('href')) { location.hash = b.getAttribute('href').replace(/^#/, ''); return; }
+      if (history.length > 1) history.back();
+    }, { passive: true });
+  })();
 
   // ---------- Events ----------
   document.addEventListener('click', function (ev) {
@@ -6343,6 +6557,7 @@
     if (t.dataset.ia != null && ui.ia) { iaRead(); ui.ia.platos[+t.dataset.ia].on = t.checked; var row = t.closest('.ia-row'); if (row) row.classList.toggle('off', !t.checked); var on = ui.ia.platos.filter(function (p) { return p.on; }).length, b = document.getElementById('iaGo'); if (b) { b.disabled = !on; b.textContent = 'Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú'; } return; }
     if (t.dataset.aChange === 'cc') { S.user.cc = t.value; save(); render(); var pi = document.getElementById('ph'); if (pi) pi.focus(); return; }
     if (t.dataset.file === 'wish' && t.files && t.files[0]) { uploadWish(t.files[0], t.dataset.r); t.value = ''; return; }
+    if (t.dataset.file === 'dishMas' && t.files && t.files.length) { uploadDishMas(Array.prototype.slice.call(t.files)); t.value = ''; return; }
     if ((t.dataset.file === 'restImg' || t.dataset.file === 'dishImg' || t.dataset.file === 'logoImg') && t.files && t.files[0]) { uploadOwnPhoto(t.files[0], t.dataset.file === 'dishImg' ? 'dish' : t.dataset.file === 'logoImg' ? 'logo' : 'rest'); t.value = ''; return; }
     if ((t.dataset.file === 'dfoto' || t.dataset.file === 'ddoc') && t.files && t.files[0]) { uploadDomiFile(t.files[0], t.dataset.file === 'dfoto' ? 'foto' : t.dataset.k); t.value = ''; return; }
     if (t.dataset.file && t.files && t.files[0]) { (t.dataset.file === 'menu' ? ui.reg : ui.signup)[t.dataset.file] = true; render(); toast('Foto agregada'); }

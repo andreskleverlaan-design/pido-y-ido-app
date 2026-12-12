@@ -14,6 +14,8 @@ window.PYI_CONFIG = {
   datosEnCarrito: true,
   // WhatsApp de Pido y Ido para ayuda (clave olvidada, negocios nuevos). 10 números, ej. '3101234567'.
   soporteWhatsapp: '3006358524',
+  // Enlace de WhatsApp de servicio al cliente para «Envíanos la foto de tu menú» (rol negocio).
+  soporteMenuLink: 'https://wa.me/message/GBW3YSWHVORYB1',
   // Cómo le pagan los negocios sus facturas a Pido y Ido (pestaña Facturación). Solo salen los que tienen datos.
   // Ej.: nequi: '3001234567', banco: 'Bancolombia', tipoCuenta: 'ahorros', cuenta: '123-456789-00', titular: 'Nombre Apellido', documento: 'C.C. 123', llaveBreB: '@pidoyido'
   pago: { nequi: '', banco: '', tipoCuenta: 'ahorros', cuenta: '', titular: '', documento: '', llaveBreB: '' },
