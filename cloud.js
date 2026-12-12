@@ -340,7 +340,7 @@
   async function adminSetNeedPhone(key, on) { await ensureCust(); return check(await cust.rpc('admin_set_need_phone', { p_key: key, p_on: !!on })); }
   async function restLogout() { await rest.auth.signOut(); restUid = null; myRest = null; }
   async function updateRest(fields) { return check(await rest.from('restaurants').update(fields).eq('id', myRest)); }
-  // El negocio vio el pedido (032-negocio.sql): el cliente ve «El restaurante ya vio tu pedido».
+  // El negocio vio el pedido (033-negocio.sql): el cliente ve «El restaurante ya vio tu pedido».
   async function restVisto(dbId) {
     var r = await rest.rpc('rest_visto', { p_id: dbId });
     if (!r.error) { try { rest.functions.invoke('avisos-push', { body: { visto: dbId } }).catch(function () {}); } catch (e) {} }

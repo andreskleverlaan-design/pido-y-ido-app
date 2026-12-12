@@ -1,4 +1,4 @@
--- 032-negocio.sql — Rol «Soy negocio» (feedback 12-12-2026).
+-- 033-negocio.sql — Rol «Soy negocio» (feedback 12-12-2026).
 -- 1) «Permiso denegado» al guardar barrios con tarifa, promoción, días cerrados y fotos de la carta:
 --    el negocio no tenía permiso de escritura en esas columnas (026-gemakken.sql las creó sin GRANT).
 --    El guard de restaurants sigue protegiendo aprobado, comisión, dueño y gratis_hasta.

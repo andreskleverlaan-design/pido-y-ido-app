@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     if (body.key) { const k = await vapid(); return json({ publicKey: k.publicKey }); }
 
-    // El negocio vio el pedido (032-negocio.sql): aviso al cliente, una sola vez (solo app nativa).
+    // El negocio vio el pedido (033-negocio.sql): aviso al cliente, una sola vez (solo app nativa).
     const vis = Number(body.visto);
     if (vis) {
       const o = await sql`update public.orders o set push_estado = 'visto'
