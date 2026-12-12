@@ -18,5 +18,5 @@ window.PYI_CONFIG = {
   // Ej.: nequi: '3001234567', banco: 'Bancolombia', tipoCuenta: 'ahorros', cuenta: '123-456789-00', titular: 'Nombre Apellido', documento: 'C.C. 123', llaveBreB: '@pidoyido'
   pago: { nequi: '', banco: '', tipoCuenta: 'ahorros', cuenta: '', titular: '', documento: '', llaveBreB: '' },
   // Quién responde por los datos (Ley 1581). Sale en "Tus datos y privacidad" y en "Términos".
-  legal: { responsable: 'Kelly Yurleiby Perea Santos (Pido y Ido)', documento: 'NIT 1073705671-5', correo: 'ayuda@pidoyido.co', direccion: 'Cra 10 # 21-40, barrio Morichal, Villanueva, Casanare' }
+  legal: { responsable: 'Pido y Ido', documento: 'NIT 1073705671-5', correo: 'ayuda@pidoyido.co', direccion: 'Cra 10 # 21-40, barrio Morichal, Villanueva, Casanare' }
 };
