@@ -6454,9 +6454,9 @@
   setTimeout(function () { try { cargaPido(); } catch (e) {} }, 1500);
   function beep(kind) {
     if (!kind || kind === 'nuevo') {
-      // Pedido nuevo: tono corto y después «¡Pido!» dos veces.
+      // Pedido nuevo: tono corto y después «¡Pidoooo!» dos veces.
       beepTono('pre');
-      setTimeout(function () { if (sayPido()) setTimeout(sayPido, 1100); else beepTono('nuevo'); }, 350);
+      setTimeout(function () { if (sayPido()) setTimeout(sayPido, 1800); else beepTono('nuevo'); }, 350);
       try { navigator.vibrate && navigator.vibrate([400, 150, 400, 150, 400]); } catch (e) {}
       return;
     }
