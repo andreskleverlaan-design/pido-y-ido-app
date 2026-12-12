@@ -51,8 +51,19 @@
     return moved;
   }
   async function custLogout() { try { await cust.auth.signOut({ scope: 'local' }); } catch (e) {} custUid = null; promoSlug = null; }
+  // Sesión del negocio estable (feedback 12-12): si al volver a la app el token venció y la red falla un momento,
+  // NO se cierra la sesión; se intenta renovar y, si no se puede, se reintenta en el próximo sync.
+  var restFails = 0;
   async function restSession() {
-    var s = (await rest.auth.getSession()).data.session;
+    var r = await rest.auth.getSession(), s = r && r.data && r.data.session;
+    if (!s) {
+      var hasStored = false; try { hasStored = !!localStorage.getItem('pyi-rest'); } catch (e) {}
+      if (hasStored) {
+        try { var rf = await rest.auth.refreshSession(); s = rf && rf.data && rf.data.session; } catch (e) {}
+        if (!s && ++restFails <= 3) throw new Error('sesion_red');
+      }
+    }
+    restFails = 0;
     restUid = s && !s.user.is_anonymous ? s.user.id : null;
     return restUid;
   }
@@ -84,6 +95,7 @@
       riderKey: o.rider_key || '', pickedAt: ms(o.picked_at), riderOk: o.rider_ok || '', riderOkRider: o.rider_ok_rider || '', riderOkAt: ms(o.rider_ok_at), deliveredBy: o.delivered_by || '',
       phoneOk: !!o.phone_ok, readyAt: ms(o.ready_at), payOk: o.pay_ok == null ? null : !!o.pay_ok, flags: 0,
       issue: o.issue || '', issueNote: o.issue_note || '', issueAt: ms(o.issue_at), issueDoneAt: ms(o.issue_done_at),
+      vistoAt: o.visto_at ? Date.parse(o.visto_at) : null,
       promoDesc: o.promo_desc || 0, promoTxt: o.promo_txt || '', zona: o.zona || '', review: o.review || '', reviewReply: o.review_reply || ''
     };
   }
@@ -328,6 +340,12 @@
   async function adminSetNeedPhone(key, on) { await ensureCust(); return check(await cust.rpc('admin_set_need_phone', { p_key: key, p_on: !!on })); }
   async function restLogout() { await rest.auth.signOut(); restUid = null; myRest = null; }
   async function updateRest(fields) { return check(await rest.from('restaurants').update(fields).eq('id', myRest)); }
+  // El negocio vio el pedido (033-negocio.sql): el cliente ve «El restaurante ya vio tu pedido».
+  async function restVisto(dbId) {
+    var r = await rest.rpc('rest_visto', { p_id: dbId });
+    if (!r.error) { try { rest.functions.invoke('avisos-push', { body: { visto: dbId } }).catch(function () {}); } catch (e) {} }
+    return !r.error;
+  }
   async function updateOrder(dbId, fields) { var r = check(await rest.from('orders').update(fields).eq('id', dbId)); if (fields && fields.status) avisarCliente(dbId); return r; }
   // Nequi / Daviplata recibido o no, y cerrar sin entregar (015-cierre.sql).
   async function payOk(dbId, ok) { return check(await rest.rpc('rest_pay_ok', { p_id: dbId, p_ok: !!ok })); }
@@ -466,7 +484,7 @@
     deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
     restLogin: restLogin, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone,
     addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
-    saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
+    restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
     newRecoveryCode: newRecoveryCode, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,

@@ -29,6 +29,8 @@
   N.getToken = function () {
     return FM.getToken().then(function (r) { N.token = (r && r.token) || ''; return N.token; });
   };
+  // Quitar los avisos ya mostrados (el negocio ya vio el pedido).
+  N.clearAll = function () { try { if (FM.removeAllDeliveredNotifications) FM.removeAllDeliveredNotifications().catch(function () {}); } catch (e) {} };
   FM.addListener('tokenReceived', function (e) { if (e && e.token) N.token = e.token; });
   // Tocar el aviso: abrir la pantalla que trae (url: "/#/rest" o "/#/pedido/123").
   FM.addListener('notificationActionPerformed', function (e) {
