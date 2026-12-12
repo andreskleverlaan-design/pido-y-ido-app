@@ -3181,7 +3181,7 @@
       '<button class="link xs mt8 row" style="gap:4px" data-a="printTk" data-id="' + o.id + '">' + ic('receipt', 13) + ' Imprimir comanda de pedido</button>';
     var sf = o.scheduledFor;
     if (o.status === 'recibido') {
-      return '<div class="order-card"><div class="oh"><span class="row" style="gap:8px"><span class="pulse"></span>' + (sf ? 'Pedido programado' : 'Pedido nuevo') + ' · ' + ago(o.createdAt) + '</span><span>#' + o.id + '</span></div><div class="ob">' +
+      return '<div class="order-card" id="ord-' + esc(o.id) + '"><div class="oh"><span class="row" style="gap:8px"><span class="pulse"></span>' + (sf ? 'Pedido programado' : 'Pedido nuevo') + ' · ' + ago(o.createdAt) + '</span><span>#' + o.id + '</span></div><div class="ob">' +
         (sf ? '<div class="prog-box">' + ic('clock', 20, { sw: 2.2 }) + '<div class="grow"><div class="b">Para ' + cuandoCo(sf) + '</div><div class="xs">' + (o.mode === 'rec' ? 'El cliente lo recoge a esa hora.' : 'Entrégalo a esa hora, no antes.') + '</div></div></div>' : '') +
         (o.flags ? '<div class="note amber mt8">' + ic('alert', 14) + ' Este cliente tiene ' + (o.flags > 1 ? o.flags + ' pedidos' : '1 pedido') + ' sin pagar o sin recibir en Pido y Ido.' + (o.pay === 'ef' ? ' Puedes llamarlo antes de cocinar.' : '') + '</div>' : '') +
         items + note + '<div class="divider"></div>' + cust +
@@ -5517,7 +5517,22 @@
       var A2 = ui.admin; if (!A2) return; el.disabled = true;
       CLOUD.adminFacturaSet(A2.key, el.dataset.r, el.dataset.ym, el.dataset.v).then(function () { A2.pagos = null; render(); toast(el.dataset.v === 'pagado' ? 'Marcado como pagado' : 'Marcado: no llegó'); }, function (e) { el.disabled = false; toast(errTxt(e)); });
     },
-    alertGo: function (ev) { markSeen(); if (location.hash === '#/rest') { ui.rtab = 'nuevos'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } else { ui.rtab = 'nuevos'; go('/rest'); } },
+    alertGo: function (ev) {
+      var w = waitingOrders(), id = w.length ? w[0].id : null;
+      markSeen(); ui.rtab = 'nuevos';
+      if (location.hash === '#/rest') render(); else go('/rest');
+      var n = 0;
+      (function irA() {
+        var el = id != null && document.getElementById('ord-' + id);
+        if (!el) { if (++n < 20) return setTimeout(irA, 80); return window.scrollTo({ top: 0, behavior: 'smooth' }); }
+        var top = 0, tb = document.querySelector('.topbar, header');
+        var na = document.getElementById('newAlert');
+        if (tb && getComputedStyle(tb).position.match(/fixed|sticky/)) top += tb.offsetHeight;
+        if (na && getComputedStyle(na).position.match(/fixed|sticky/) && na.getBoundingClientRect().top < 200) top += na.offsetHeight;
+        window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - top - 12), behavior: 'smooth' });
+        el.classList.remove('ord-hi'); void el.offsetWidth; el.classList.add('ord-hi');
+      })();
+    },
     alertMute: function () { ui.muted = (ui.muted || []).concat(waitingOrders().map(function (o) { return o.id; })); render(); toast('Sin sonido para estos pedidos. El aviso sigue arriba.'); },
     toBolsa: function () { var b = document.getElementById('bolsa'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     restRole: function () { sheet(null); S.role = null; save(); go('/'); },
