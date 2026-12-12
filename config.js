@@ -26,6 +26,6 @@ window.PYI_CONFIG = {
   // Cómo le pagan los negocios sus facturas a Pido y Ido (pestaña Facturación). Solo salen los que tienen datos.
   // Ej.: nequi: '3001234567', banco: 'Bancolombia', tipoCuenta: 'ahorros', cuenta: '123-456789-00', titular: 'Nombre Apellido', documento: 'C.C. 123', llaveBreB: '@pidoyido'
   pago: { nequi: '', banco: '', tipoCuenta: 'ahorros', cuenta: '', titular: '', documento: '', llaveBreB: '' },
-  // Quién responde por los datos (Ley 1581). Sale en "Tus datos y privacidad" y en "Términos".
-  legal: { responsable: 'Pido y Ido', documento: 'C.C. 1125718059', correo: 'ayuda@pidoyido.co', direccion: '' }
+  // Quién responde por los datos (Ley 1581). Matrícula mercantil 197818, Cámara de Comercio de Casanare (11-dic-2026). Sale en "Tus datos y privacidad" y en "Términos".
+  legal: { responsable: 'Kelly Yurleiby Perea Santos (Pido y Ido)', documento: 'NIT 1073705671-5', correo: 'ayuda@pidoyido.co', direccion: 'Cra 10 # 21-40, barrio Morichal, Villanueva, Casanare' }
 };
