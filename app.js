@@ -2494,7 +2494,7 @@
     if (f.step === 'tel') h += back;
     var btn;
     if (f.step === 'tel') {
-      h += '<div class="card datos-card"><h2 class="datos-h">' + (loginOn() ? 'Crea tu cuenta' : '¿A qué WhatsApp te avisamos?') + '</h2>' +
+      h += '<div class="card datos-card"><h2 class="datos-h">' + (loginOn() ? 'Crea tu cuenta' : '¿A qué número te contactamos?') + '</h2>' +
         '<div class="small muted mt4">' + (loginOn() ? 'Tu celular (con WhatsApp) es tu cuenta. Te mandamos un código por ' + canalTxt() + ' una sola vez: así los negocios saben que eres una persona real.' : 'Ahí te escribe el negocio si hay algo con tu pedido. Solo te lo pedimos esta vez.') + '</div>' +
         '<div class="mt16"><div class="tel-row"><label class="tel-cc"><span>' + ccFlag(cc) + ' +' + cc + '</span>' + ic('down', 14) +
         '<select data-a-change="cc" aria-label="País del celular">' + PAISES.map(function (x) { return '<option value="' + x[1] + '"' + (x[1] === cc ? ' selected' : '') + '>' + x[0] + ' ' + x[2] + ' (+' + x[1] + ')</option>'; }).join('') + '</select></label>' +
@@ -2528,7 +2528,7 @@
   function datosResumen() {
     var num = loginOn() && S.custPhone ? S.custPhone : fullPhone(S.user.phone, S.user.cc);
     return '<div class="card mb12 row" style="gap:12px"><span class="pi" style="background:var(--gtint);color:var(--green)">' + ic('check', 18, { sw: 3 }) + '</span>' +
-      '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(first(S.user.name) || S.user.name) + ' · ' + phoneFmt(num) + '</div><div class="xs muted">' + (loginOn() && S.custPhone ? 'Número confirmado por WhatsApp' : 'Te escriben a este WhatsApp si hace falta') + '</div></div>' +
+      '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(first(S.user.name) || S.user.name) + ' · ' + phoneFmt(num) + '</div><div class="xs muted">' + (loginOn() && S.custPhone ? 'Número confirmado por ' + canalTxt() : 'El negocio te escribe o te llama si hace falta') + '</div></div>' +
       '<button class="link small b" data-a="datosCambiar">Cambiar</button></div>';
   }
   function scrConfirmar() {
