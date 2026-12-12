@@ -2098,7 +2098,7 @@
         sec('Tus derechos', 'Puedes eliminar tu cuenta tú mismo en <b>Perfil &gt; Eliminar mi cuenta</b> (negocios: menú de la cuenta &gt; Eliminar mi cuenta). También puedes conocer, actualizar, corregir y pedir que borremos tus datos o tu cuenta, saber cómo los usamos, revocar tu autorización y quejarte ante la Superintendencia de Industria y Comercio (SIC). Escríbenos por ' + contacto + '. Respondemos consultas en máximo 10 días hábiles y reclamos en máximo 15 días hábiles. Si pides borrar tu cuenta, la borramos en ese plazo, salvo lo que la ley nos obliga a guardar (por ejemplo, registros contables).') +
         sec('Seguridad', 'Cuidamos tus datos con acceso con clave, conexión cifrada y permisos para que cada quien vea solo lo suyo. Si algo falla y afecta tus datos, te avisamos y le avisamos a la SIC como pide la ley.') +
         sec('Cuánto tiempo', 'Mientras uses la app y hasta 5 años después del último pedido, por obligaciones contables y para atender reclamos. Después los borramos. La app no está dirigida a menores de 18 años.') +
-        vigente('10 de diciembre de 2026');
+        vigente('12 de diciembre de 2026');
     } else if (which === 'terminos') {
       h += sec('Qué es Pido y Ido', 'Pido y Ido es una herramienta tecnológica que conecta a clientes con negocios de su municipio. ' + quien + ' opera la app. <b>Pido y Ido no vende los productos, no fija precios y no contrata, no asigna ni le paga a domiciliarios.</b> Al usar la app aceptas estos términos y la política de datos. Debes ser mayor de 18 años y usar tu propio número.') +
         sec('El negocio responde por', 'Sus productos, precios, calidad, la garantía, la factura cuando aplique, los tiempos y la entrega. El negocio elige y paga a sus propios domiciliarios y responde por ellos. Si un producto sale malo o no es lo que pediste, el negocio debe responder según el Estatuto del Consumidor (Ley 1480 de 2011).') +
@@ -2112,7 +2112,7 @@
         sec('Premio de cliente fiel', 'Cuando está activo, cada 5.º pedido entregado por la app te sale $2.000 más barato; ese descuento lo paga Pido y Ido. No se cambia por dinero, es solo para tu número y no cuenta en pedidos falsos o cancelados. Ahora está en pausa. Si lo cambiamos o lo terminamos, lo avisamos antes en la app.') +
         sec('Uso correcto', 'No hagas pedidos falsos ni dejes de pagar pedidos entregados. Para evitar abusos hay un límite de pedidos abiertos por persona, y los negocios ven si un número tuvo pedidos sin pagar o sin recibir. Te podemos pedir que confirmes tu celular con un código por WhatsApp. Tu cuenta es tu número: no compartas el código con nadie. Podemos bloquear el número de quien abuse.') +
         sec('Si la app falla', 'Hacemos todo lo posible para que la app funcione siempre, pero puede fallar o estar en mantenimiento. Pido y Ido responde por el buen funcionamiento de la app; por los productos y la entrega responde el negocio.') +
-        cierre + vigente('10 de diciembre de 2026');
+        cierre + vigente('12 de diciembre de 2026');
     } else if (which === 'negocios') {
       h += sec('Qué es Pido y Ido para tu negocio', 'Pido y Ido es una herramienta tecnológica para que los clientes de tu municipio te hagan pedidos. ' + quien + ' opera la app. Tu negocio es el vendedor: tú pones los productos y los precios, preparas, entregas y cobras. Al registrarte aceptas estos términos.') +
         sec('Tu cuenta', 'Registrarse es gratis. Usa datos reales: nombre, WhatsApp, dirección y tipo de negocio. Cuida tu clave y tu código de recuperación; respondes por lo que se haga con tu cuenta, también por tu personal. Pido y Ido puede revisar los negocios nuevos antes de mostrarlos.') +
@@ -2125,7 +2125,7 @@
         sec('Reseñas', 'Los clientes pueden calificar tus pedidos. Puedes contestar con respeto. No puedes borrar reseñas; si una es falsa u ofensiva, escríbenos y la revisamos.') +
         sec('Salir o pausar', 'Puedes pausar tu negocio en la app cuando quieras, o sacarlo de Pido y Ido tú mismo en el menú de la cuenta &gt; <b>Eliminar mi cuenta</b>. Pido y Ido puede ocultar un negocio con datos falsos, quejas repetidas, fraude o que no cumpla estos términos; salvo en casos graves, te avisamos antes y te escuchamos.') +
         sec('Responsabilidad', 'Hacemos todo lo posible para que la app funcione bien, pero no garantizamos un número de pedidos ni que nunca falle. Si un cliente o una autoridad le reclama a Pido y Ido por tus productos o tu servicio, tú respondes por ello.') +
-        cierre + vigente('10 de diciembre de 2026');
+        cierre + vigente('12 de diciembre de 2026');
     } else {
       h += sec('Qué es la bolsa', 'La bolsa de domiciliarios es un tablero de anuncios gratis: publicas tu perfil y los negocios de tu municipio te escriben por WhatsApp. ' + quien + ' opera la app. <b>Pido y Ido no es tu empleador ni tu contratante: no te asigna pedidos, no te paga, no te califica y no fija tus tarifas, horarios ni zonas.</b> Al publicar tu perfil aceptas estos términos.') +
         sec('Tu acuerdo con cada negocio', 'El pago, el horario y la forma de trabajar los acuerdas directamente con cada negocio. Lo que pide la ley (por ejemplo, seguridad social) también es entre tú y el negocio. Puedes trabajar con los negocios que quieras, también fuera de Pido y Ido.') +
