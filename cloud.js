@@ -67,7 +67,10 @@
       rating: r.rating_count ? Number(r.rating_sum) / r.rating_count : 0, count: r.rating_count,
       town: r.town || 'Villanueva', lat: r.lat == null ? null : Number(r.lat), lng: r.lng == null ? null : Number(r.lng), radius: r.radius_km == null ? 3 : Number(r.radius_km),
       abre: r.abre || null, cierra: r.cierra || null, progOk: Object.prototype.hasOwnProperty.call(r, 'abre'),
-      horario: Array.isArray(r.horario) && r.horario.length === 7 ? r.horario : null, horOk: Object.prototype.hasOwnProperty.call(r, 'horario')
+      horario: Array.isArray(r.horario) && r.horario.length === 7 ? r.horario : null, horOk: Object.prototype.hasOwnProperty.call(r, 'horario'),
+      // 026-gemakken.sql: «Estoy lleno», días cerrados, domicilio por barrio, promoción, foto de la carta.
+      pausaHasta: ms(r.pausa_hasta), extraMin: r.extra_min || 0, extraHasta: ms(r.extra_hasta), cerradoDias: r.cerrado_dias || [],
+      zonas: Array.isArray(r.zonas) ? r.zonas : [], promo: r.promo && typeof r.promo === 'object' ? r.promo : null, menuFotos: r.menu_fotos || [], gratisHasta: r.gratis_hasta || null, gemOk: Object.prototype.hasOwnProperty.call(r, 'zonas')
     };
   }
   function mapOrder(o, mine, pin) {
@@ -80,11 +83,13 @@
       scheduledFor: ms(o.scheduled_for), createdAt: ms(o.created_at), acceptedAt: ms(o.accepted_at), sentAt: ms(o.sent_at), deliveredAt: ms(o.delivered_at),
       riderKey: o.rider_key || '', pickedAt: ms(o.picked_at), riderOk: o.rider_ok || '', riderOkRider: o.rider_ok_rider || '', riderOkAt: ms(o.rider_ok_at), deliveredBy: o.delivered_by || '',
       phoneOk: !!o.phone_ok, readyAt: ms(o.ready_at), payOk: o.pay_ok == null ? null : !!o.pay_ok, flags: 0,
-      issue: o.issue || '', issueNote: o.issue_note || '', issueAt: ms(o.issue_at), issueDoneAt: ms(o.issue_done_at)
+      issue: o.issue || '', issueNote: o.issue_note || '', issueAt: ms(o.issue_at), issueDoneAt: ms(o.issue_done_at),
+      promoDesc: o.promo_desc || 0, promoTxt: o.promo_txt || '', zona: o.zona || '', review: o.review || '', reviewReply: o.review_reply || ''
     };
   }
   function mapRider(r) {
-    return { id: r.id, name: r.name, phone: r.phone, vehicle: r.vehicle, barrio: r.barrio, hours: r.hours || [], docs: r.docs || [], board: r.board, owner: r.owner };
+    return { id: r.id, name: r.name, phone: r.phone, vehicle: r.vehicle, barrio: r.barrio, hours: r.hours || [], docs: r.docs || [], board: r.board, owner: r.owner,
+      modalidad: r.modalidad || '', horario: r.horario || {}, foto: r.foto || '', docPaths: r.doc_paths || {}, joinToken: r.join_token || '' };
   }
 
   // Everything the app shows, in one go.
@@ -104,14 +109,18 @@
     var q = [
       cust.from('restaurants').select('*').order('created_at'),
       cust.from('orders').select('*').eq('customer_uid', custUid).order('created_at', { ascending: false }).limit(50),
-      cust.from('riders').select('*').eq('board', true).order('created_at', { ascending: false }).limit(200)
+      // 031-domiciliarios.sql: la bolsa solo la ven negocios. Con la sesión de cliente solo traigo mi propio perfil.
+      cust.from('riders').select('*').eq('owner', custUid).order('board', { ascending: false }).limit(5)
     ];
     if (restUid) q.push(rest.from('restaurants').select('id').eq('owner', restUid).limit(1));
     var res = await Promise.all(q);
     out.restaurants = check(res[0]).map(mapRest);
     var mineRows = check(res[1]);
-    check(res[2]).forEach(function (r) { out.riders[r.id] = mapRider(r); if (r.owner === custUid) out.myProfile = r.id; });
+    check(res[2]).forEach(function (r) { out.riders[r.id] = mapRider(r); if (r.owner === custUid && !out.myProfile) out.myProfile = r.id; });
     myRest = restUid ? ((check(res[3])[0] || {}).id || null) : null;
+    out.restRole = myRest ? 'owner' : null;
+    // 026-gemakken.sql: empleado de un negocio (entra con su propia clave).
+    if (restUid && !myRest) try { var rr = await rest.rpc('my_rest_role'); if (!rr.error && rr.data && rr.data.rest_id) { myRest = rr.data.rest_id; out.restRole = rr.data.role; } } catch (e) {}
     out.myRest = myRest;
     // Mi negocio todavía en revisión: los clientes no lo ven, así que lo traigo con la sesión del dueño.
     if (myRest && !out.restaurants.some(function (r) { return r.id === myRest; })) {
@@ -127,7 +136,12 @@
 
     // Negocios que guardaron mi perfil de domiciliario (null si todavía no se pegó supabase/022-domiciliario-negocios.sql).
     out.riderRests = null;
-    if (out.myProfile) try { var rn = await cust.rpc('rider_negocios'); if (!rn.error) out.riderRests = (rn.data || []).map(function (x) { return { restId: x.rest_id, name: x.name, town: x.town || '', since: x.since ? Date.parse(x.since) : null }; }); } catch (e) {}
+    if (out.myProfile) try { var rn = await cust.rpc('rider_negocios'); if (!rn.error) out.riderRests = (rn.data || []).map(function (x) { return { restId: x.rest_id, name: x.name, town: x.town || '', since: x.since ? Date.parse(x.since) : null, verificado: !!x.verificado }; }); } catch (e) {}
+    // Negocios que buscan domiciliarios (031). Sin esa tabla: lista vacía.
+    out.buscas = [];
+    try { var bu = await cust.from('rest_busca').select('*').eq('activo', true); if (!bu.error) out.buscas = (bu.data || []).map(mapBusca); } catch (e) {}
+    out.myInteres = [];
+    if (out.myProfile) try { var mi = await cust.from('rider_interes').select('rest_id').eq('rider_id', out.myProfile); if (!mi.error) out.myInteres = (mi.data || []).map(function (x) { return x.rest_id; }); } catch (e) {}
 
     var pins = {};
     if (mineRows.length) {
@@ -138,7 +152,7 @@
     if (myRest) {
       var r2 = await Promise.all([
         rest.from('orders').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }).limit(100),
-        rest.from('rest_riders').select('rider_id').eq('rest_id', myRest).order('created_at')
+        rest.from('rest_riders').select('*').eq('rest_id', myRest).order('created_at')
       ]);
       check(r2[0]).forEach(function (o) { if (!byId[o.id]) byId[o.id] = mapOrder(o, false); });
       // ¿Clientes con pedidos sin pagar o sin recibir? Solo para pedidos nuevos.
@@ -148,6 +162,16 @@
         if (!fl.error) (fl.data || []).forEach(function (x) { if (byId[x.order_id]) byId[x.order_id].flags = x.fallos || 0; });
       } catch (e) {}
       out.myRiders = check(r2[1]).map(function (x) { return x.rider_id; });
+      out.riderMeta = {}; check(r2[1]).forEach(function (x) { out.riderMeta[x.rider_id] = { hoy: x.hoy || null, nota: x.nota || '', alias: x.alias || '', verificado: !!x.verificado }; });
+      // La bolsa (solo negocios) + quién marcó «Me interesa» + mi aviso «Buscamos domiciliarios».
+      var r3 = await Promise.all([
+        rest.from('riders').select('*').eq('board', true).order('created_at', { ascending: false }).limit(200),
+        rest.from('rider_interes').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }),
+        rest.from('rest_busca').select('*').eq('rest_id', myRest).maybeSingle()
+      ]);
+      if (!r3[0].error) (r3[0].data || []).forEach(function (r) { out.riders[r.id] = mapRider(r); });
+      out.interesados = r3[1].error ? [] : (r3[1].data || []).map(function (x) { return { riderId: x.rider_id, at: Date.parse(x.created_at) }; });
+      out.myBusca = !r3[2].error && r3[2].data ? mapBusca(r3[2].data) : null;
       // Mi WhatsApp y Nequi: ya no son públicos, solo los ve el dueño (006-clientes-fieles.sql).
       try {
         var ct = await rest.from('rest_contact').select('phone,nequi').eq('rest_id', myRest).maybeSingle();
@@ -157,6 +181,20 @@
       if (missing.length) check(await rest.from('riders').select('*').in('id', missing)).forEach(function (r) { out.riders[r.id] = mapRider(r); });
     }
     out.orders = Object.keys(byId).map(function (k) { return byId[k]; }).sort(function (a, b) { return b.createdAt - a.createdAt; });
+    // «Verificado por …» y fotos de perfil (privadas: enlace firmado por 1 día).
+    var who = myRest ? rest : cust, ids = Object.keys(out.riders);
+    out.verif = {};
+    if (ids.length && (myRest || out.myProfile)) try {
+      var vf = await who.rpc('rider_verificados', { p_ids: ids });
+      if (!vf.error) (vf.data || []).forEach(function (x) { (out.verif[x.rider_id] = out.verif[x.rider_id] || []).push(x.rest_name); });
+    } catch (e) {}
+    // Enlaces firmados guardados 20 h: así no cambian en cada sincronización (y la pantalla no se vuelve a dibujar).
+    var t = Date.now(), fotos = ids.map(function (k) { return out.riders[k].foto; }).filter(function (f) { return f && !(signCache[f] && t - signCache[f].at < 72e6); });
+    if (fotos.length) try {
+      var su = await who.storage.from('domis').createSignedUrls(fotos, 86400);
+      if (!su.error) (su.data || []).forEach(function (x) { if (x.signedUrl) signCache[x.path] = { url: x.signedUrl, at: t }; });
+    } catch (e) {}
+    ids.forEach(function (k) { var rd = out.riders[k]; if (rd.foto && signCache[rd.foto]) rd.fotoUrl = signCache[rd.foto].url; });
     return out;
   }
 
@@ -166,7 +204,68 @@
   // Nequi del negocio (solo con pedido aceptado) y su teléfono (solo si lo lleva el mismo negocio y va en camino).
   async function orderContact(dbId) { await ensureCust(); return check(await cust.rpc('order_contact', { p_id: dbId })) || {}; }
   async function markPaid(dbId) { await ensureCust(); return check(await cust.rpc('mark_paid', { p_id: dbId })); }
-  async function rateOrder(dbId, stars, tags) { return check(await cust.rpc('rate_order', { p_id: dbId, p_stars: stars, p_tags: tags })); }
+  async function rateOrder(dbId, stars, tags, text) {
+    // 026-gemakken.sql: con comentario escrito. Sin esa función, como antes.
+    var r = await cust.rpc('rate_order_txt', { p_id: dbId, p_stars: stars, p_tags: tags, p_text: text || '' });
+    if (r.error && /function|schema cache/i.test(r.error.message || '')) return check(await cust.rpc('rate_order', { p_id: dbId, p_stars: stars, p_tags: tags }));
+    return check(r);
+  }
+  // ---------- 026-gemakken.sql ----------
+  async function restReviews(restId) { await ensureCust(); return check(await cust.rpc('rest_reviews', { p_rest: restId })) || []; }
+  async function restReply(dbId, text) { return check(await rest.rpc('rest_reply', { p_id: dbId, p_text: text })); }
+  async function restEstado(p) { return check(await rest.rpc('rest_estado', { p: p })); }
+  async function restCifras(dias) { return check(await rest.rpc('rest_cifras', { p_dias: dias })); }
+  async function riderHoy() { await ensureCust(); return check(await cust.rpc('rider_hoy')) || []; }
+  async function staffInvite() { return check(await rest.rpc('staff_invite')); }
+  async function staffList() { return check(await rest.from('rest_staff').select('*').eq('rest_id', myRest).order('created_at')) || []; }
+  async function staffRemove(uid) { return check(await rest.rpc('staff_remove', { p_uid: uid })); }
+  async function staffJoin(phone, pass, name, code) {
+    var r = await rest.auth.signUp({ email: phoneEmail(phone), password: pass });
+    if (r.error && /already|exists|registered/i.test(r.error.message || '')) {
+      var li = await rest.auth.signInWithPassword({ email: phoneEmail(phone), password: pass });
+      if (li.error) throw new Error('exists_wrong_pass');
+      restUid = li.data.user.id;
+    } else { check(r); if (!r.data.session) throw new Error('confirm_email_on'); restUid = r.data.user.id; }
+    var j = check(await rest.rpc('staff_join', { p_code: code, p_name: name, p_phone: String(phone).replace(/\D/g, '').slice(-10) }));
+    if (j === 'codigo' || j === 'es_dueno') { if (j === 'codigo') { try { await rest.auth.signOut({ scope: 'local' }); } catch (e) {} restUid = null; } throw new Error('staff_' + j); }
+    if (j !== 'ya') myRest = j;
+    return j;
+  }
+  async function adminMenus(key) { await ensureCust(); return check(await cust.rpc('admin_menus', { p_key: key })) || []; }
+  async function adminMenuAdd(key, id, dishes) { await ensureCust(); return check(await cust.rpc('admin_menu_add', { p_key: key, p_id: id, p_dishes: dishes, p_done: true })); }
+  // Admin: leer con IA las fotos de la carta (Edge Function leer-carta). Devuelve { lineas, n, dudas }.
+  async function adminLeerCarta(key, id) {
+    await ensureCust();
+    var r = await cust.functions.invoke('leer-carta', { body: { key: key, id: id } });
+    if (r.error) { var code = 'ia_error'; try { code = (await r.error.context.json()).error || code; } catch (e) {} throw new Error(code); }
+    return r.data;
+  }
+  // Negocio: la IA lee las fotos de su carta (ya subidas a fotos/<uid>/). Devuelve { platos, n, dudas }.
+  async function leerCarta(urls) {
+    if (!restUid) throw new Error('not_logged');
+    var r = await rest.functions.invoke('leer-carta', { body: { fotos: urls } });
+    if (r.error) { var code = 'ia_error'; try { code = (await r.error.context.json()).error || code; } catch (e) {} throw new Error(code); }
+    return r.data;
+  }
+  async function pushSave(sub) { return check(await rest.rpc('push_save', { p_sub: sub })); }
+  // Aviso push al negocio de un pedido nuevo (Edge Function avisos-push). Si falla, el negocio igual lo ve con la app abierta.
+  async function pushKey() { await ensureCust(); var r = await cust.functions.invoke('avisos-push', { body: { key: true } }); return r.data && r.data.publicKey; }
+  async function avisarPush(dbId) { try { await ensureCust(); await cust.functions.invoke('avisos-push', { body: { id: dbId } }); } catch (e) {} }
+  // App de iPhone/Android (030-app-movil.sql): token de Firebase del celular. Negocio = sesión del negocio; cliente = sesión del cliente.
+  async function pushNative(token, platform, asRest) {
+    if (asRest) { if (!restUid) return 'no'; return check(await rest.rpc('push_native_save', { p_token: token, p_platform: platform })); }
+    await ensureCust(); return check(await cust.rpc('push_native_save', { p_token: token, p_platform: platform }));
+  }
+  // Aviso al cliente cuando cambia el estado de su pedido (solo llega si el cliente tiene la app de la tienda).
+  function avisarCliente(dbId) { try { rest.functions.invoke('avisos-push', { body: { estado: dbId } }).catch(function () {}); } catch (e) {} }
+  // Eliminar mi cuenta (cliente o negocio). Devuelve 'ok', 'negocio' o 'abiertos'.
+  async function cuentaEliminar(asRest) {
+    var c = asRest ? rest : cust;
+    if (!asRest) await ensureCust();
+    var r = check(await c.rpc('cuenta_eliminar'));
+    if (r !== 'abiertos') { try { await c.auth.signOut({ scope: 'local' }); } catch (e) {} if (asRest) { restUid = null; myRest = null; } else { custUid = null; promoSlug = null; } }
+    return r;
+  }
 
   // ---------- delivery code (restaurant or rider link) ----------
   async function deliver(dbId, pin, asRest, key) {
@@ -218,6 +317,7 @@
     return check(await cust.rpc('reset_clave', { p_phone: String(phone).replace(/\D/g, '').slice(-10), p_code: code, p_pass: pass }));
   }
   // Administración de Pido y Ido (018-sin-revision.sql).
+  async function adminGratis(key, id, meses, hasta) { await ensureCust(); return check(await cust.rpc('admin_gratis', { p_key: key, p_id: id || null, p_meses: meses || null, p_hasta: hasta || null })); }
   async function adminList(key) { await ensureCust(); return check(await cust.rpc('admin_list', { p_key: key })); }
   async function adminSet(key, id, visible) { await ensureCust(); return check(await cust.rpc('admin_set_visible', { p_key: key, p_id: id, p_visible: visible })); }
   async function adminSettings(key) { await ensureCust(); return check(await cust.rpc('admin_settings', { p_key: key })); }
@@ -228,7 +328,7 @@
   async function adminSetNeedPhone(key, on) { await ensureCust(); return check(await cust.rpc('admin_set_need_phone', { p_key: key, p_on: !!on })); }
   async function restLogout() { await rest.auth.signOut(); restUid = null; myRest = null; }
   async function updateRest(fields) { return check(await rest.from('restaurants').update(fields).eq('id', myRest)); }
-  async function updateOrder(dbId, fields) { return check(await rest.from('orders').update(fields).eq('id', dbId)); }
+  async function updateOrder(dbId, fields) { var r = check(await rest.from('orders').update(fields).eq('id', dbId)); if (fields && fields.status) avisarCliente(dbId); return r; }
   // Nequi / Daviplata recibido o no, y cerrar sin entregar (015-cierre.sql).
   async function payOk(dbId, ok) { return check(await rest.rpc('rest_pay_ok', { p_id: dbId, p_ok: !!ok })); }
   async function issueDone(dbId) { return check(await rest.rpc('rest_issue_done', { p_id: dbId })); }
@@ -238,6 +338,9 @@
     check(await rest.from('rest_riders').insert({ rest_id: myRest, rider_id: row.id }));
     return mapRider(row);
   }
+  // Mis domiciliarios (028): quién trabaja hoy, nota y nombre propio por negocio; y editar un domiciliario que creó el negocio.
+  async function riderMeta(id, patch) { return check(await rest.from('rest_riders').update(patch).eq('rest_id', myRest).eq('rider_id', id)); }
+  async function riderEdit(id, row) { return check(await rest.from('riders').update(row).eq('id', id).eq('owner', restUid)); }
   async function linkRider(id) { return check(await rest.from('rest_riders').insert({ rest_id: myRest, rider_id: id })); }
   async function unlinkRider(id, ownPrivate) {
     check(await rest.from('rest_riders').delete().eq('rest_id', myRest).eq('rider_id', id));
@@ -266,14 +369,45 @@
   async function priceOrder(dbId, amount, eta) { return check(await rest.rpc('price_order', { p_id: dbId, p_amount: amount, p_eta: eta })); }
 
   // ---------- rider board profile ----------
+  var signCache = {};
+  function mapBusca(b) { return { restId: b.rest_id, activo: !!b.activo, zonas: b.zonas || '', horario: b.horario || '', nota: b.nota || '', at: Date.parse(b.updated_at) }; }
+  // Foto de perfil o documento: carpeta privada domis/<mi uid>/ (031-domiciliarios.sql).
+  async function uploadDomi(blob, kind) {
+    await ensureCust();
+    var path = custUid + '/' + kind + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg';
+    check(await cust.storage.from('domis').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+    var su = await cust.storage.from('domis').createSignedUrl(path, 86400);
+    if (su.data) signCache[path] = { url: su.data.signedUrl, at: Date.now() };
+    return { path: path, url: su.data ? su.data.signedUrl : '' };
+  }
+  async function removeDomis(paths) { paths = (paths || []).filter(Boolean); if (paths.length) try { await cust.storage.from('domis').remove(paths); } catch (e) {} }
+  // Documentos de un domiciliario: los abre un negocio (o él mismo).
+  async function domiUrls(paths) {
+    var who = myRest ? rest : cust; paths = (paths || []).filter(Boolean);
+    if (!paths.length) return {};
+    var su = check(await who.storage.from('domis').createSignedUrls(paths, 600)), m = {};
+    (su || []).forEach(function (x) { if (x.signedUrl) m[x.path] = x.signedUrl; });
+    return m;
+  }
+  async function riderVerif(id, on) { return check(await rest.from('rest_riders').update({ verificado: !!on, verificado_at: on ? new Date().toISOString() : null }).eq('rest_id', myRest).eq('rider_id', id)); }
+  async function saveBusca(b) { return mapBusca(check(await rest.from('rest_busca').upsert({ rest_id: myRest, activo: !!b.activo, zonas: b.zonas || '', horario: b.horario || '', nota: b.nota || '', updated_at: new Date().toISOString() }).select().single())); }
+  async function interes(restId, riderId, on) {
+    await ensureCust();
+    if (on) return check(await cust.from('rider_interes').insert({ rest_id: restId, rider_id: riderId }));
+    return check(await cust.from('rider_interes').delete().eq('rest_id', restId).eq('rider_id', riderId));
+  }
+  async function interesQuitar(riderId) { return check(await rest.from('rider_interes').delete().eq('rest_id', myRest).eq('rider_id', riderId)); }
+  async function joinInfo(token) { await ensureCust(); return (check(await cust.rpc('rider_join_info', { p_token: token })) || [])[0] || null; }
+  async function joinRider(token) { await ensureCust(); return check(await cust.rpc('rider_join', { p_token: token })); }
   async function saveProfile(id, p) {
     await ensureCust();
-    var row = { name: p.name, phone: p.phone, barrio: p.barrio, vehicle: p.vehicle, hours: p.hours, docs: p.docs, board: true };
+    var row = { name: p.name, phone: p.phone, barrio: p.barrio, vehicle: p.vehicle, hours: p.hours, docs: p.docs, board: p.board !== false,
+      modalidad: p.modalidad || '', horario: p.horario || {}, foto: p.foto || '', doc_paths: p.docPaths || {} };
     if (id) return mapRider(check(await cust.from('riders').update(row).eq('id', id).select().single()));
     row.owner = custUid;
     return mapRider(check(await cust.from('riders').insert(row).select().single()));
   }
-  async function deleteProfile(id) { return check(await cust.from('riders').delete().eq('id', id)); }
+  async function deleteProfile(id, paths) { await removeDomis(paths); return check(await cust.from('riders').delete().eq('id', id)); }
 
   // ---------- promoter ----------
   async function ensurePromoter(wanted) {
@@ -292,6 +426,15 @@
   async function voteBiz(slug) { await ensureCust(); return check(await cust.rpc('vote_pronto', { p_slug: slug })); }
   async function suggestBiz(x) { await ensureCust(); return check(await cust.rpc('suggest_biz', { p_slug: x.slug, p_name: x.name, p_kind: x.kind, p_town: x.town, p_note: x.note || '' })); }
   async function bizExtra() { await ensureCust(); return check(await cust.rpc('pronto_extra')) || []; }
+  // 030-pidelo-alcalde.sql
+  async function logInvite(slug, town, via) { await ensureCust(); return check(await cust.rpc('log_invite', { p_slug: slug, p_town: town || '', p_via: via })); }
+  async function setVecino(nombre, oculto) { await ensureCust(); return check(await cust.rpc('set_vecino', { p_nombre: nombre || '', p_oculto: !!oculto })); }
+  async function prontoLink(slug) { if (!restUid) return; return check(await rest.rpc('rest_pronto_link', { p_slug: slug })); }
+  async function prontoMeta() { await ensureCust(); return check(await cust.rpc('pronto_meta')); }
+  async function alcaldeRanking(town, mes) { await ensureCust(); return check(await cust.rpc('alcalde_ranking', { p_town: town, p_mes: mes || null })) || []; }
+  async function adminPronto(key) { await ensureCust(); return check(await cust.rpc('admin_pronto', { p_key: key })); }
+  async function adminProntoSet(key, slug, inv, restId, sug) { await ensureCust(); return check(await cust.rpc('admin_pronto_set', { p_key: key, p_slug: slug, p_invitado: inv, p_rest: restId, p_sug: sug })); }
+  async function adminSetReto(key, at, meta, premio) { await ensureCust(); return check(await cust.rpc('admin_set_reto', { p_key: key, p_invite_at: at, p_meta: meta, p_premio: premio })); }
   async function bizCounts() { await ensureCust(); return check(await cust.rpc('pronto_counts')) || []; }
   // Resumen del mes del negocio (supabase/010-resumen-mes.sql). ym = 'AAAA-MM'.
   // Facturación (020-facturacion.sql): pagos que el negocio avisó, y «Ya pagué».
@@ -322,10 +465,12 @@
     fetchAll: fetchAll, placeOrder: placeOrder, orderContact: orderContact, markPaid: markPaid, cancelOrder: cancelOrder, rateOrder: rateOrder,
     deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
     restLogin: restLogin, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone,
-    addMyRider: addMyRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
-    saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, suggestBiz: suggestBiz, bizExtra: bizExtra,
+    addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
+    saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
     newRecoveryCode: newRecoveryCode, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
+    restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
+    adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, leerCarta: leerCarta, riderMeta: riderMeta, riderEdit: riderEdit, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush, pushNative: pushNative, avisarCliente: avisarCliente, cuentaEliminar: cuentaEliminar,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
 })();
