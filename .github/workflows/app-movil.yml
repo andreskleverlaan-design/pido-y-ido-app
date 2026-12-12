@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: movil/package-lock.json }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci
       - run: WEB_SRC=../web-src npm run www && npx cap sync android
       - name: Firebase (google-services.json)
@@ -49,7 +49,7 @@ jobs:
           if [ -n "$GSJ" ]; then printf '%s' "$GSJ" > android/app/google-services.json; else echo "::warning::Sin GOOGLE_SERVICES_JSON, la app funciona pero sin avisos push."; fi
       - name: App de prueba (APK para instalar en un celular)
         working-directory: movil/android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: ./gradlew assembleDebug --no-daemon --stacktrace || (sleep 60 && ./gradlew assembleDebug --no-daemon --stacktrace)
       - uses: actions/upload-artifact@v4
         with: { name: pido-y-ido-android-prueba, path: movil/android/app/build/outputs/apk/debug/*.apk }
       - name: App para Google Play (AAB firmado)
@@ -68,7 +68,7 @@ jobs:
   # Revisión rápida en cada PR: la app de iPhone compila (simulador, sin firmar, Firebase de mentira).
   ios-check:
     if: ${{ github.event_name == 'pull_request' }}
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     defaults: { run: { working-directory: movil } }
     steps:
       - uses: actions/checkout@v4
@@ -89,7 +89,7 @@ jobs:
 
   ios:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.ios }}
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     defaults: { run: { working-directory: movil } }
     steps:
       - uses: actions/checkout@v4

@@ -1,0 +1,94 @@
+# Pido y Ido: construye la app de iPhone en un Mac de Codemagic (codemagic.io) y la sube a TestFlight.
+# Se lanza a mano en Codemagic: app pido-y-ido-app > Start new build > workflow "iPhone a TestFlight".
+# Grupo de variables "apple" (Codemagic > app > Environment variables, marcar Secret):
+#   APPLE_TEAM_ID              Team ID de Apple (10 letras/números)
+#   ASC_KEY_ID, ASC_ISSUER_ID  de la clave de API de App Store Connect (rol Admin)
+#   ASC_KEY_P8                 el archivo AuthKey_XXXX.p8 (subir con "Select file" o pegar el texto)
+#   GOOGLE_SERVICE_INFO_PLIST  el archivo GoogleService-Info.plist de Firebase (subir o pegar)
+workflows:
+  ios-testflight:
+    name: iPhone a TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      groups: [apple]
+      xcode: latest
+      node: latest
+      vars:
+        VERSION_NAME: "1.0"
+    scripts:
+      - name: Revisar variables
+        script: |
+          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 GOOGLE_SERVICE_INFO_PLIST; do
+            [ -n "${!v}" ] || { echo "Falta la variable $v en el grupo 'apple'"; exit 1; }
+          done
+          node -v
+      - name: App web en vivo (rama gh-pages)
+        script: git clone --depth 1 -b gh-pages "https://github.com/andreskleverlaan-design/pido-y-ido-app.git" "$CM_BUILD_DIR/web-src"
+      - name: Instalar y copiar la web a la app
+        working_directory: movil
+        script: |
+          set -euo pipefail
+          npm ci
+          WEB_SRC=../web-src npm run www
+          npx cap sync ios
+      - name: Archivos de Firebase y clave de App Store Connect
+        script: |
+          set -euo pipefail
+          # Acepta el archivo subido (Codemagic lo guarda en base64) o el texto pegado
+          dec() { case "$1" in "-----BEGIN"*|"<?xml"*|"<plist"*) printf '%s\n' "$1" ;; *) printf '%s' "$1" | base64 --decode ;; esac; }
+          dec "$GOOGLE_SERVICE_INFO_PLIST" > movil/ios/App/App/GoogleService-Info.plist
+          dec "$ASC_KEY_P8" > "$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8"
+          grep -q "BEGIN PRIVATE KEY" "$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8" || { echo "ASC_KEY_P8 no parece un archivo .p8"; exit 1; }
+          grep -q "GOOGLE_APP_ID" movil/ios/App/App/GoogleService-Info.plist || { echo "GOOGLE_SERVICE_INFO_PLIST no parece el plist de Firebase"; exit 1; }
+      - name: Comprobar la clave de App Store Connect
+        script: |
+          set -euo pipefail
+          export APP_STORE_CONNECT_ISSUER_ID="$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')"
+          export APP_STORE_CONNECT_KEY_IDENTIFIER="$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')"
+          echo "Key ID: $APP_STORE_CONNECT_KEY_IDENTIFIER (${#APP_STORE_CONNECT_KEY_IDENTIFIER} letras, deben ser 10)"
+          echo "Issuer ID: ${#APP_STORE_CONNECT_ISSUER_ID} letras (deben ser 36)"
+          echo "Archivo .p8: $(wc -l < "$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8") lineas"
+          app-store-connect apps list --bundle-id-identifier co.pidoyido.app \
+            --private-key "@file:$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8" \
+            || { echo "Apple no acepta la clave: revisa ASC_KEY_ID, ASC_ISSUER_ID y ASC_KEY_P8"; exit 1; }
+      - name: Certificado y perfil de Apple
+        script: |
+          set -euo pipefail
+          export APP_STORE_CONNECT_ISSUER_ID="$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')"
+          export APP_STORE_CONNECT_KEY_IDENTIFIER="$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')"
+          # Llave del certificado: una nueva en cada build
+          ssh-keygen -t rsa -b 2048 -m PEM -f "$CM_BUILD_DIR/cert_key" -q -N ""
+          keychain initialize
+          # Cada build usa una llave nueva, así que los certificados viejos (de builds anteriores) no sirven
+          # y Apple solo deja tener unos pocos: se revocan. Las apps ya subidas no se ven afectadas.
+          app-store-connect certificates list --type IOS_DISTRIBUTION DISTRIBUTION --json \
+            --private-key "@file:$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8" > "$CM_BUILD_DIR/certs.json"
+          for id in $(python3 -c "import json,sys;print(' '.join(c['id'] for c in json.load(open(sys.argv[1]))))" "$CM_BUILD_DIR/certs.json"); do
+            echo "Revocando certificado viejo $id"
+            app-store-connect certificates delete "$id" --ignore-not-found --private-key "@file:$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8"
+          done
+          app-store-connect fetch-signing-files co.pidoyido.app --type IOS_APP_STORE --create \
+            --private-key "@file:$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8" \
+            --certificate-key "@file:$CM_BUILD_DIR/cert_key"
+          keychain add-certificates
+          xcode-project use-profiles --project movil/ios/App/App.xcodeproj
+      - name: Construir la app (.ipa)
+        script: |
+          set -euo pipefail
+          BUILD=$((100 + ${BUILD_NUMBER:-0}))
+          PBX=movil/ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' -E "s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = $BUILD;/; s/MARKETING_VERSION = [0-9.]+;/MARKETING_VERSION = $VERSION_NAME;/" "$PBX"
+          xcode-project build-ipa --project movil/ios/App/App.xcodeproj --scheme App
+          ls -la build/ios/ipa/
+      - name: Subir a App Store Connect (TestFlight)
+        script: |
+          set -euo pipefail
+          export APP_STORE_CONNECT_ISSUER_ID="$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')"
+          export APP_STORE_CONNECT_KEY_IDENTIFIER="$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')"
+          app-store-connect publish --path "build/ios/ipa/*.ipa" \
+            --private-key "@file:$CM_BUILD_DIR/AuthKey_$ASC_KEY_ID.p8"
+          echo "Listo: subido. En unos 10-30 minutos aparece en App Store Connect > TestFlight."
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
