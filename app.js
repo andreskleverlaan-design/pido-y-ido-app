@@ -6403,6 +6403,8 @@
   // El volumen del sistema del celular no se puede subir desde una app; aquí suena al máximo que permite.
   var TONOS = { pre: [[1175, 0], [1568, 0.12]], nuevo: [[784, 0], [988, 0.16], [1175, 0.32], [1568, 0.5], [784, 0.9], [988, 1.06], [1175, 1.22], [1568, 1.4]], si: [[880, 0], [1320, 0.14]], no: [[660, 0], [440, 0.2], [330, 0.4]], ok: [[1047, 0], [1319, 0.12], [1568, 0.24]] };
   function audioCtx() {
+    // iPhone (Safari 16.4+): sonar también con el celular en silencio, como una alarma de pedido.
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
     var A2 = window.AudioContext || window.webkitAudioContext; if (!A2) return null;
     var c = beep.c || (beep.c = new A2());
     if (c.state === 'suspended' && c.resume) c.resume().catch(function () {});
