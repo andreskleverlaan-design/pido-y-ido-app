@@ -1050,9 +1050,11 @@
   if (!ONLINE) try { EXTRA = (JSON.parse(localStorage.getItem(SK) || '[]') || []).map(extraFrom); } catch (e) { EXTRA = []; }
   // Kind corrected by the admin («Cambiar» in Lo piden), stored per slug in Supabase (pronto_kinds, via pronto_meta).
   function fixKind(p) {
-    var k = META && META.kinds && META.kinds[p.id]; if (!k || k === p.kind) return p;
+    var k = META && META.kinds && META.kinds[p.id], n = META && META.names && META.names[p.id];
+    if ((!k || k === p.kind) && (!n || n === p.name)) return p;
     var o = {}; for (var x in p) o[x] = p[x];
-    o.kind = k; o.sub = kindOf({ kind: k }).t; if (!kindOf({ kind: k }).food) o.cats = [];
+    if (k && k !== p.kind) { o.kind = k; o.sub = kindOf({ kind: k }).t; if (!kindOf({ kind: k }).food) o.cats = []; }
+    if (n) o.name = n;
     return o;
   }
   function allPronto() { var have = {}; PRONTO.forEach(function (p) { have[p.id] = 1; }); return PRONTO.concat(EXTRA.filter(function (p) { return !have[p.id]; })).map(fixKind); }
@@ -1172,11 +1174,11 @@
   }
   // ---------- ¡Pídelo!, invitaciones, Reto y Alcalde (030-pidelo-alcalde.sql) ----------
   // META: ajustes del admin (meta del Reto, premio, desde cuántos votos se invita) + negocios «Pronto» que ya se unieron.
-  var META = { invite_at: 25, reto_meta: 30, reto_premio: '', links: {}, kinds: {}, at: 0, busy: false };
+  var META = { invite_at: 25, reto_meta: 30, reto_premio: '', links: {}, kinds: {}, names: {}, at: 0, busy: false };
   function loadMeta() {
     if (!ONLINE || META.busy || now() - META.at < 120000) return;
     META.busy = true; META.at = now();
-    CLOUD.prontoMeta().then(function (m) { META.busy = false; if (m) { Object.assign(META, m); META.links = m.links || {}; META.kinds = m.kinds || {}; safeRender(); } }, function () { META.busy = false; });
+    CLOUD.prontoMeta().then(function (m) { META.busy = false; if (m) { Object.assign(META, m); META.links = m.links || {}; META.kinds = m.kinds || {}; META.names = m.names || {}; safeRender(); } }, function () { META.busy = false; });
   }
   // Invitaciones que hice desde este celular: { slug: { via: [...], at, town } }
   var IK = 'pyi-inv', myInv = {};
@@ -1404,7 +1406,7 @@
     var st = A2.pid.settings || META, at = +st.invite_at || 25, f = A2.pidF || 'mas';
     var rows = (A2.pid.rows || []).map(function (x) {
       var p = prontoById(x.slug), s = x.sug || {}, sk = (META.kinds || {})[x.slug] || s.kind, linked = x.rest_id && R(x.rest_id);
-      var name = (p && p.name) || s.name || x.slug, town = (p && p.town) || s.town || x.town || 'Villanueva';
+      var name = (META.names || {})[x.slug] || (p && p.name) || s.name || x.slug, town = (p && p.town) || s.town || x.town || 'Villanueva';
       var match = !x.rest_id && RESTAURANTS.filter(function (r) { return townOf(r) === town && sameBiz(name, r.name); })[0];
       var stt = x.rest_id ? 'unido' : s.status === 'nuevo' && !p ? 'nueva' : x.invitado_at ? 'inv' : x.votes >= at ? 'listo' : 'falta';
       return { x: x, p: p, s: s, name: name, town: town, sub: (p && p.sub) || (sk ? kindOf({ kind: sk }).t : ''), kind: (p && p.kind) || sk || 'restaurante', linked: linked, match: match, st: stt };
@@ -1425,7 +1427,7 @@
     return h + '<div class="card mt12" style="padding:2px 14px">' + show.map(function (r) {
       var x = r.x, badge = { unido: ['g', ic('check', 11, { sw: 3 }) + ' Se unió' + (r.linked ? ': ' + esc(r.linked.name) : '')], nueva: ['o', 'Sugerencia nueva' + (r.s.n > 1 ? ' · ' + r.s.n + ' personas' : '')], inv: ['g', 'Invitación enviada · ' + new Date(x.invitado_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })], listo: ['o', '¡Listo para invitar!'], falta: ['y', 'Faltan ' + (at - x.votes) + ' para invitar'] }[r.st];
       var p = r.p || { id: x.slug, name: r.name, town: r.town, kind: r.kind, sub: r.sub, cats: [] };
-      return '<div class="adm-row"><div class="vn">' + x.votes + '</div><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.name) + '</div><div class="xs muted" style="margin-top:2px">' + esc([r.sub, r.town].filter(Boolean).join(' · ')) + (x.invites ? ' · ' + x.invites + ' invitaciones' : '') + ' · <button class="link" style="font-size:inherit" data-a="admPidKind" data-v="' + esc(x.slug) + '" data-n="' + esc(r.name) + '" data-k="' + esc(r.kind) + '">Cambiar</button></div>' +
+      return '<div class="adm-row"><div class="vn">' + x.votes + '</div><div class="grow" style="min-width:0"><div class="b ellipsis"><button class="link b" style="font-size:inherit;color:inherit;text-align:left" data-a="adminName" data-t="pid" data-v="' + esc(x.slug) + '" data-n="' + esc(r.name) + '">' + esc(r.name) + ' ' + ic('edit', 12) + '</button></div><div class="xs muted" style="margin-top:2px">' + esc([r.sub, r.town].filter(Boolean).join(' · ')) + (x.invites ? ' · ' + x.invites + ' invitaciones' : '') + ' · <button class="link" style="font-size:inherit" data-a="admPidKind" data-v="' + esc(x.slug) + '" data-n="' + esc(r.name) + '" data-k="' + esc(r.kind) + '">Cambiar</button></div>' +
         '<div style="margin-top:5px"><span class="st ' + badge[0] + '">' + badge[1] + '</span></div>' +
         (r.s.note && r.st === 'nueva' ? '<div class="xs muted mt4">«' + esc(r.s.note) + '»</div>' : '') +
         '<div class="mbar"><i style="width:' + Math.round((+x.votes || 0) / max * 100) + '%"></i></div>' +
@@ -2113,7 +2115,7 @@
       '<input class="input mt12" data-m="ui.admin.q" data-enter="adminFind" value="' + esc(A2.q) + '" placeholder="Buscar por nombre, municipio o número">';
     h += list.map(function (r) {
       var k = KINDS.filter(function (x) { return x.id === r.kind; })[0] || KINDS[0];
-      return '<div class="card mt12' + (r.visible ? '' : ' adm-off') + '"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="b">' + esc(r.name) + '</div>' +
+      return '<div class="card mt12' + (r.visible ? '' : ' adm-off') + '"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="b"><button class="link b" style="font-size:inherit;color:inherit;text-align:left" data-a="adminName" data-t="neg" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + esc(r.name) + ' ' + ic('edit', 12) + '</button></div>' +
         '<div class="xs muted mt4"><button class="link xs b" data-a="adminKind" data-v="' + esc(r.id) + '">' + esc(k.t) + ' ' + ic('edit', 11) + '</button> · ' + esc(r.town || '') + ' · desde ' + new Date(r.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + '</div>' +
         '<div class="xs muted">' + r.dishes + ' platos · ' + r.pedidos + ' pedidos · ' + r.entregados + ' entregados' + (r.open ? ' · abierto' : '') + '</div>' +
         (r.gratis_hasta ? '<div class="xs mt4"><b class="' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'green' : 'orange') + '">' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'Sin comisión hasta el ' + fechaLarga(String(r.gratis_hasta).slice(0, 10)) + ' · ' + gratisDias({ gratisHasta: r.gratis_hasta }) + ' días' : 'Periodo sin comisión terminado') + '</b> · <button class="link xs b" data-a="adminGratis" data-v="' + esc(r.id) + '">Ampliar</button></div>' : '') + '</div>' +
@@ -6560,6 +6562,25 @@
     admRetoSave: function () {
       var A2 = ui.admin, at = parseInt(A2.pidAt, 10), mt = parseInt(A2.pidMeta, 10);
       CLOUD.adminSetReto(A2.key, isNaN(at) ? null : at, isNaN(mt) ? null : mt, A2.pidPremio != null ? A2.pidPremio : null).then(function () { A2.pid = null; A2.pidAt = A2.pidMeta = A2.pidPremio = null; META.at = 0; render(); toast('Guardado'); }, function (e) { toast(errTxt(e)); });
+    },
+    adminName: function (el) {
+      var t = el.dataset.t;
+      sheet('<div class="t-h2">Cambiar el nombre</div><div class="xs muted mt4">' + (t === 'pid' ? 'Así sale en la lista «Pronto» y en la invitación. Déjalo vacío para volver al nombre original.' : 'Así lo ven los clientes en la app.') + '</div>' +
+        '<input class="input mt12" id="adm-nombre" maxlength="80" value="' + esc(el.dataset.n || '') + '" data-enter="adminNameSave">' +
+        '<button class="btn btn-green btn-block mt12" data-a="adminNameSave" data-t="' + esc(t) + '" data-v="' + esc(el.dataset.v) + '">Guardar</button>');
+      setTimeout(function () { var i = document.getElementById('adm-nombre'); if (i) { i.focus(); i.select(); } }, 60);
+    },
+    adminNameSave: function (el) {
+      var A2 = ui.admin, inp = document.getElementById('adm-nombre'); if (!A2 || !inp || ui.busy) return;
+      var b = inp.parentNode.querySelector('[data-a="adminNameSave"][data-v]') || el, t = b.dataset.t, id = b.dataset.v, n = inp.value.trim();
+      if (t === 'neg' && n.length < 2) { toast('Escribe el nombre.'); return; }
+      ui.busy = true;
+      var done = function () { ui.busy = false; sheet(''); render(); toast(n ? 'Nombre: ' + n : 'Volvió al nombre original'); };
+      var fail = function (e) { ui.busy = false; toast(/function|schema|does not exist/i.test(String(e && e.message)) ? 'Falta correr el paso 040 en Supabase.' : errTxt(e)); };
+      if (t === 'neg') CLOUD.adminSetName(A2.key, id, n).then(function () {
+        (A2.list || []).forEach(function (r) { if (r.id === id) r.name = n; }); var rr = R(id); if (rr) rr.name = n; A2.op = null; done(); }, fail);
+      else CLOUD.adminProntoName(A2.key, id, n).then(function () {
+        META.names = META.names || {}; if (n) META.names[id] = n; else delete META.names[id]; META.at = 0; A2.pid = null; done(); }, fail);
     },
     admPidKind: function (el) {
       sheet('<div class="t-h2">Tipo de ' + esc(el.dataset.n || '') + '</div><div class="xs muted mt4">Si no es un restaurante (por ejemplo una droguería), elige aquí lo que es. Cambia en toda la app.</div>' +
