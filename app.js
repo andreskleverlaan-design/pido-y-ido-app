@@ -4654,6 +4654,8 @@
     if (/^data:/.test(src)) return kitImg(src, false);
     return kitImg(src + (src.indexOf('?') >= 0 ? '&' : '?') + 'kit=1', true);
   }
+  // Solo la foto propia del negocio. Una foto de ejemplo (PHOTOS) no sirve para su publicación: ahí salen Pido e Ido.
+  function kitOwnImg(r) { var u = r.img; if (!u || (ONLINE && PHOTOS.some(function (p) { return p[1] === u; }))) return ''; return u; }
   function kitMake(r, kind, scale) {
     var K = KIT[kind], s = scale || 1, W = K.W, H = K.H, G = '#1F4D3A', O = '#FF6B2C', BG = '#FAF8F5', INK = '#1A1A1A';
     var c = document.createElement('canvas'); c.width = Math.round(W * s); c.height = Math.round(H * s);
@@ -4704,7 +4706,7 @@
     function svgImg(svg) { return kitImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), false); }
     var fonts = document.fonts && document.fonts.load ? Promise.all(['700 40px Poppins', '600 40px Poppins', '500 40px Inter', '600 40px Inter', '700 40px Inter'].map(function (f) { return document.fonts.load(f).catch(function () {}); })) : Promise.resolve();
     var pw = kind === 'fb' ? 700 : 1000;
-    return Promise.all([fonts, svgImg(light), svgImg(icon), kitPhoto(r.img, pw), kitPhoto(r.logo, 300), kitImg(BASE + 'img/pido-y-ido.svg', false)]).then(function (res) {
+    return Promise.all([fonts, svgImg(light), svgImg(icon), kitPhoto(kitOwnImg(r), pw), kitPhoto(r.logo, 300), kitImg(BASE + 'img/pido-y-ido.svg', false)]).then(function (res) {
       var LI = res[1], DI = res[2], PH = res[3], LG = res[4], MAS = res[5]; MASK = MAS;
       function brand(px, py, size, onDark, align) {
         font('600', Math.round(size * .62)); var tw = x.measureText('Pido y Ido').width, tot = size * 1.22 + tw;
@@ -4843,7 +4845,7 @@
     var mine = S.restId === r.id, cap = kitCaption(r);
     return '<div class="screen">' + topbar('Kit para redes', mine ? '/rest/negocio' : '/r/' + r.id, esc(r.name)) +
       '<div class="muted">Cuéntales a tus clientes que ya estás en Pido y Ido. Descarga estas imágenes y publícalas en tu Instagram, tu Facebook y tu estado de WhatsApp.</div>' +
-      (mine && !r.logo ? '<a class="note soft mt12" style="display:block" href="#/rest/negocio/fotos">Sube tu logo y una foto tuya en <b>Mi negocio › Fotos y logo</b>, así salen aquí. ' + ic('right', 14) + '</a>' : '') +
+      (mine && (!r.logo || !kitOwnImg(r)) ? '<a class="note soft mt12" style="display:block" href="#/rest/negocio/fotos">' + (!kitOwnImg(r) ? 'Todavía no tienes una foto tuya, por eso salen Pido e Ido. ' : '') + 'Sube ' + [!kitOwnImg(r) ? 'una foto de tu negocio o de tu plato estrella' : '', !r.logo ? 'tu logo' : ''].filter(Boolean).join(' y ') + ' en <b>Mi negocio › Fotos y logo</b> y aquí se actualiza solo. ' + ic('right', 14) + '</a>' : '') +
       '<div class="kit-grid mt16">' + Object.keys(KIT).map(function (k) {
         var d = KIT[k], src = kitCache[r.id + ':' + k] || '';
         return '<div class="card flat kit-it"><div class="kit-pv kit-' + k + '">' + (src ? '<img src="' + src + '" alt="' + esc(d.t) + '">' : '<span class="kit-wait">' + ic('fire', 22) + '</span>') + '</div>' +
