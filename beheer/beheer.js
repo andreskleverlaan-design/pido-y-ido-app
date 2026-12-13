@@ -441,7 +441,7 @@ function renderZaken() {
   rows.sort((a, b) => (a.visible - b.visible) || ts(b.created_at) - ts(a.created_at));
   $('z-sub').textContent = rows.length + ' ' + L('getoond');
   $('z-t').innerHTML = `<thead><tr><th>{{Zaak}}</th><th>{{Soort}}</th><th>{{Sinds}}</th><th class="r">{{Gerechten}}</th><th class="r">{{Bestellingen}}</th><th>{{Mist nog}}</th><th>{{Commissie}}</th><th>{{WhatsApp}}</th><th></th></tr></thead><tbody>` +
-    rows.map(r => { const m = mist(r), gd = r.gratis_hasta ? ts(r.gratis_hasta + 'T23:59:59-05:00') : 0; return `<tr class="${r.visible ? '' : 'off'}" data-id="${esc(r.id)}"><td class="click"><b>${esc(r.name)}</b><div style="font-size:12px;color:var(--muted)">${esc(r.town || '')}${r.visible ? '' : ' · <b style="color:var(--warn)">{{wacht op goedkeuring}}</b>'}</div></td>
+    rows.map(r => { const m = mist(r), gd = r.gratis_hasta ? ts(r.gratis_hasta + 'T23:59:59-05:00') : 0; return `<tr class="${r.visible ? '' : 'off'}" data-id="${esc(r.id)}"><td class="click"><b>${esc(r.name)}</b> <button class="linkbtn" data-nm="${esc(r.id)}" title="{{Naam wijzigen}}" aria-label="{{Naam wijzigen}}">✎</button><div style="font-size:12px;color:var(--muted)">${esc(r.town || '')}${r.visible ? '' : ' · <b style="color:var(--warn)">{{wacht op goedkeuring}}</b>'}</div></td>
       <td><select class="sbtn" data-kind="${esc(r.id)}" aria-label="{{Soort zaak}}">${KINDS.map(k => `<option value="${k[0]}" ${k[0] === (r.kind || 'restaurante') ? 'selected' : ''}>${k[1]}</option>`).join('')}</select></td>
       <td class="num">${fmtD(ts(r.created_at), { day: 'numeric', month: 'short' })}</td><td class="r num">${isShop(r.kind) ? '–' : r.dishes}</td><td class="r num">${r.pedidos} <span style="color:var(--faint)">(${r.entregados} {{afgeleverd}})</span></td>
       <td class="wrapc">${m.length ? `<span class="miss">${esc(m.join(', '))}</span>` : '<span class="flag g">✓ {{compleet}}</span>'}</td>
@@ -456,6 +456,11 @@ segs('z-f', v => { zf = v; renderZaken(); });
 $('z-kpis').onclick = e => { const b = e.target.closest('[data-zf]'); if (!b) return; zf = b.dataset.zf; [...$('z-f').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.v === zf)); renderZaken(); };
 $('z-t').addEventListener('click', async e => {
   const v = e.target.closest('[data-vis]'), g = e.target.closest('[data-gr]'), row = e.target.closest('td.click');
+  const nm = e.target.closest('[data-nm]');
+  if (nm) { e.stopPropagation(); const r = LIST.find(x => x.id === nm.dataset.nm); const n = (window.prompt(L('Nieuwe naam voor de zaak'), r.name) || '').trim();
+    if (!n || n === r.name) return;
+    try { await rpc('admin_set_name', { p_id: r.id, p_name: n }); r.name = n; toast(L('Naam gewijzigd') + ': ' + n); renderZaken(); } catch (er) { toast(errTxt(er)); }
+    return; }
   if (v) { const r = LIST.find(x => x.id === v.dataset.vis); v.disabled = true;
     try { await rpc('admin_set_visible', { p_id: r.id, p_visible: !r.visible }); r.visible = !r.visible; toast(r.visible ? r.name + ' {{goedgekeurd: nu zichtbaar}}' : r.name + ' {{is verborgen}}'); renderZaken(); if (r.visible) zaakActief(r); } catch (er) { v.disabled = false; toast(errTxt(er)); } }
   else if (g) gratisDlg(g.dataset.gr);
