@@ -258,7 +258,7 @@
   // Negocio: la IA lee las fotos de su carta (ya subidas a fotos/<uid>/). Devuelve { platos, n, dudas }.
   async function leerCarta(urls) {
     if (!restUid) throw new Error('not_logged');
-    var r = await rest.functions.invoke('leer-carta', { body: { fotos: urls } });
+    var r = await rest.functions.invoke('leer-carta', { body: Array.isArray(urls) ? { fotos: urls } : urls });
     if (r.error) { var code = 'ia_error'; try { code = (await r.error.context.json()).error || code; } catch (e) {} throw new Error(code); }
     return r.data;
   }

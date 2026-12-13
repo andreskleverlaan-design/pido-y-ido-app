@@ -4751,11 +4751,13 @@
     if (isShop(r)) return '';
     var n = (r.menuFotos || []).length, busy = ui.upBusy === 'ia';
     var fin = '<input type="file" accept="image/*" multiple data-file="menuIA" style="position:absolute;inset:0;opacity:0"' + (busy ? ' disabled' : '') + '>';
+    var docIn = '<input type="file" accept="' + DOC_ACCEPT + '" data-file="menuDoc" style="position:absolute;inset:0;opacity:0"' + (busy ? ' disabled' : '') + '>';
     var ia = '<div class="card mt12 row" style="gap:12px;align-items:flex-start;border:2px solid var(--orange)"><span class="pi">' + ic(busy ? 'refresh' : 'star', 18) + '</span><div class="grow">' +
       (busy ? '<div class="b">Leyendo tu carta…</div><div class="xs muted mt4">La IA está sacando los platos y precios. Puede tardar hasta 1 minuto; no cierres la app.</div>'
-        : '<div class="b">Sube una foto de tu carta</div><div class="xs muted mt4">La IA lee los platos y precios en un minuto. Tú revisas todo antes de que salga en tu menú.</div>' +
+        : '<div class="b">Sube tu carta: foto, PDF o Excel</div><div class="xs muted mt4">La IA lee los platos y precios en un minuto. Tú revisas todo antes de que salga en tu menú.</div>' +
           '<label class="btn btn-primary btn-sm mt8" style="position:relative;overflow:hidden">' + ic('camera', 15) + ' Subir foto de la carta' + fin + '</label>' +
-          '<div class="xs muted mt8">Puedes subir hasta 6 fotos a la vez (una por página).</div>') + '</div></div>';
+          '<label class="btn btn-outline btn-sm mt8" style="position:relative;overflow:hidden">' + ic('list', 15) + ' Subir PDF o Excel' + docIn + '</label>' +
+          '<div class="xs muted mt8">Puedes subir hasta 6 fotos a la vez (una por página), o tu carta en PDF o Excel.</div>') + '</div></div>';
     if (busy) return ia;
     var wl = (window.PYI_CONFIG || {}).soporteMenuLink || 'https://wa.me/message/GBW3YSWHVORYB1';
     var wa = '<a class="btn btn-outline btn-block mt12" href="' + esc(wl) + '" target="_blank" rel="noopener">' + ic('msg', 18) + ' Envíanos la foto de tu menú</a>' +
@@ -4784,19 +4786,125 @@
     ia_limite: 'Ya usaste la lectura con IA 10 veces hoy. Inténtalo mañana, o mándanos la foto y lo hace nuestro equipo.',
     ia_no: 'La IA no encontró platos con precio en la foto. Prueba con una foto más cerca, derecha y con buena luz.',
     sin_fotos: 'No llegó la foto. Inténtalo otra vez.',
+    muy_grande: 'El archivo es muy pesado (máximo 8 MB). Prueba con un PDF más liviano, o sube fotos de la carta.',
+    xls_viejo: 'Ese Excel es de un formato viejo (.xls). Ábrelo y guárdalo como .xlsx, o sube un PDF o fotos de la carta.',
+    nav_viejo: 'Este celular no puede abrir el Excel. Guárdalo como PDF, o sube fotos de la carta.',
+    doc_vacio: 'No encontramos datos en ese archivo. Revisa que sea tu carta, o sube fotos.',
+    doc_tipo: 'Ese tipo de archivo no lo leemos. Sube un PDF, un Excel (.xlsx o .csv) o fotos de la carta.',
     not_logged: 'Entra otra vez a tu panel y vuelve a intentarlo.'
   };
   function cartaIA(files) {
     var r = R(S.restId); if (!r || ui.upBusy) return;
     ui.upBusy = 'ia'; render();
-    var job = ONLINE ? subirFotosCarta(files).then(function (urls) { return CLOUD.leerCarta(urls); })
-      : new Promise(function (ok) { setTimeout(function () { ok({ platos: [
+    iaJob(ONLINE ? subirFotosCarta(files).then(function (urls) { return CLOUD.leerCarta(urls); }) : demoCarta());
+  }
+  // Carta en PDF o Excel/CSV: el PDF va entero a la IA; el Excel se lee en el celular y van las filas como texto.
+  var DOC_ACCEPT = 'application/pdf,.pdf,.xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel';
+  function cartaDoc(file) {
+    var r = R(S.restId); if (!r || ui.upBusy || !file) return;
+    var name = String(file.name || '').toLowerCase(), type = String(file.type || '');
+    var kind = /\.pdf$/.test(name) || type === 'application/pdf' ? 'pdf' : /\.xlsx$/.test(name) || /spreadsheetml/.test(type) ? 'xlsx' : /\.csv$/.test(name) || /csv/.test(type) ? 'csv' : /\.xls$/.test(name) || type === 'application/vnd.ms-excel' ? 'xls' : '';
+    if (!kind) { sheet(iaFallo('doc_tipo')); return; }
+    if (kind === 'xls') { sheet(iaFallo('xls_viejo')); return; }
+    if (kind === 'pdf' && file.size > 8 * 1024 * 1024) { sheet(iaFallo('muy_grande')); return; }
+    ui.upBusy = 'ia'; render();
+    var body = kind === 'pdf' ? fileB64(file).then(function (b) { return { pdf: b }; })
+      : (kind === 'xlsx' ? xlsxRows(file) : file.text().then(csvRows)).then(function (rows) {
+        var t = rowsTxt(rows); if (!t) throw new Error('doc_vacio'); return { texto: t };
+      });
+    iaJob(body.then(function (b) { return ONLINE ? CLOUD.leerCarta(b) : demoCarta(); }));
+  }
+  function fileB64(file) {
+    return new Promise(function (ok, bad) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result).split(',')[1] || ''); }; fr.onerror = function () { bad(new Error('doc_vacio')); }; fr.readAsDataURL(file); });
+  }
+  // Filas -> texto con tabuladores; sin filas vacías; máx. 600 filas y 40.000 letras.
+  function rowsTxt(rows) {
+    var out = [], len = 0;
+    for (var i = 0; i < rows.length && out.length < 600; i++) {
+      var l = rows[i].map(function (c) { return String(c == null ? '' : c).replace(/[\t\r\n]+/g, ' ').trim(); });
+      while (l.length && !l[l.length - 1]) l.pop();
+      if (!l.join('')) continue;
+      l = l.join('\t'); if (len + l.length > 40000) break; out.push(l); len += l.length + 1;
+    }
+    return out.join('\n');
+  }
+  function csvRows(txt) {
+    txt = String(txt || '').replace(/^\uFEFF/, '');
+    var first = txt.split('\n')[0] || '', sep = (first.split(';').length > first.split(',').length) ? ';' : (first.indexOf('\t') >= 0 ? '\t' : ',');
+    var rows = [], row = [], cur = '', q = false;
+    for (var i = 0; i < txt.length; i++) {
+      var ch = txt[i];
+      if (q) { if (ch === '"') { if (txt[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === sep) { row.push(cur); cur = ''; }
+      else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+      else if (ch !== '\r') cur += ch;
+    }
+    row.push(cur); rows.push(row);
+    return rows;
+  }
+  // Lector mínimo de .xlsx (un zip con XML): todas las hojas, valores tal como se ven.
+  function xlsxRows(file) {
+    return file.arrayBuffer().then(function (buf) {
+      var dv = new DataView(buf), u8 = new Uint8Array(buf), eocd = -1;
+      for (var i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      if (eocd < 0) throw new Error('doc_vacio');
+      var n = dv.getUint16(eocd + 10, true), p = dv.getUint32(eocd + 16, true), files = {};
+      for (var k = 0; k < n; k++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) break;
+        var meth = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+        var nm = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl));
+        files[nm] = { meth: meth, csize: csize, off: off };
+        p += 46 + nl + el + cl;
+      }
+      function read(nm) {
+        var f = files[nm]; if (!f) return Promise.resolve('');
+        var start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), data = u8.subarray(start, start + f.csize);
+        if (f.meth === 0) return Promise.resolve(new TextDecoder().decode(data));
+        if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('nav_viejo'));
+        return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      }
+      var sheets = Object.keys(files).filter(function (x) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(x); }).sort(function (a, b) { return +a.replace(/\D/g, '') - +b.replace(/\D/g, ''); });
+      if (!sheets.length) throw new Error('doc_vacio');
+      return read('xl/sharedStrings.xml').then(function (ssx) {
+        var P = new DOMParser(), ss = [];
+        if (ssx) Array.prototype.forEach.call(P.parseFromString(ssx, 'application/xml').getElementsByTagName('si'), function (si) {
+          ss.push(Array.prototype.map.call(si.getElementsByTagName('t'), function (t) { return t.textContent; }).join(''));
+        });
+        return Promise.all(sheets.slice(0, 5).map(read)).then(function (xs) {
+          var rows = [];
+          xs.forEach(function (x) {
+            Array.prototype.forEach.call(P.parseFromString(x, 'application/xml').getElementsByTagName('row'), function (rw) {
+              var row = [];
+              Array.prototype.forEach.call(rw.getElementsByTagName('c'), function (c) {
+                var ref = c.getAttribute('r') || '', col = 0, m = /^([A-Z]+)/.exec(ref);
+                if (m) for (var j = 0; j < m[1].length; j++) col = col * 26 + m[1].charCodeAt(j) - 64; else col = row.length + 1;
+                var t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], val = v ? v.textContent : '';
+                if (t === 's') val = ss[+val] || '';
+                else if (t === 'inlineStr') val = Array.prototype.map.call(c.getElementsByTagName('t'), function (e) { return e.textContent; }).join('');
+                else if (t === 'b') val = val === '1' ? 'sí' : 'no';
+                else if (val && !t && /^-?\d+\.\d{6,}$/.test(val)) val = String(Math.round(+val * 100) / 100);
+                while (row.length < col - 1) row.push('');
+                row[col - 1] = val;
+              });
+              rows.push(row);
+            });
+          });
+          return rows;
+        });
+      });
+    });
+  }
+  function demoCarta() {
+    return new Promise(function (ok) { setTimeout(function () { ok({ platos: [
           { nombre: 'Mamona con yuca', precio: 32000, descripcion: '350 g, yuca, papa criolla y guacamole', seccion: 'Platos' },
           { nombre: 'Pechuga a la plancha', precio: 22000, descripcion: 'Con arroz, ensalada y papa a la francesa', seccion: 'Platos' },
           { nombre: 'Caldo de costilla', precio: 9000, descripcion: '', seccion: 'Entradas' },
           { nombre: 'Jugo de maracuyá', precio: 5000, descripcion: 'En agua o en leche', seccion: 'Bebidas' },
           { nombre: 'Gaseosa 400 ml', precio: 3500, descripcion: '', seccion: 'Bebidas' }],
-          dudas: 'Demo: estos platos son de ejemplo. En la app real salen los de tu foto.' }); }, 1500); });
+          dudas: 'Demo: estos platos son de ejemplo. En la app real salen los de tu carta.' }); }, 1500); });
+  }
+  function iaJob(job) {
     job.then(function (res) {
       ui.upBusy = null; render();
       var pl = (res && res.platos) || [];
@@ -6666,6 +6774,7 @@
     var t = ev.target;
     if (t.dataset.aChange === 'zona') { S.co.zona = t.value; save(); render(); return; }
     if (t.dataset.file === 'menuFoto' && t.files && t.files.length) { uploadMenuFotos(t.files); t.value = ''; return; }
+    if (t.dataset.file === 'menuDoc' && t.files && t.files.length) { sheet(null); cartaDoc(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'menuIA' && t.files && t.files.length) { sheet(null); cartaIA(t.files); t.value = ''; return; }
     if (t.dataset.ia != null && ui.ia) { iaRead(); ui.ia.platos[+t.dataset.ia].on = t.checked; var row = t.closest('.ia-row'); if (row) row.classList.toggle('off', !t.checked); var on = ui.ia.platos.filter(function (p) { return p.on; }).length, b = document.getElementById('iaGo'); if (b) { b.disabled = !on; b.textContent = 'Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú'; } return; }
     if (t.dataset.aChange === 'cc') { S.user.cc = t.value; save(); render(); var pi = document.getElementById('ph'); if (pi) pi.focus(); return; }
