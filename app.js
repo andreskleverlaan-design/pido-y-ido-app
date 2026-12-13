@@ -1048,7 +1048,14 @@
   var EXTRA = [], SK = 'pyi-sug';
   function extraFrom(r) { return { id: r.slug, kind: r.kind, name: r.name, sub: kindOf(r).t, cats: [], town: r.town || 'Villanueva', extra: true }; }
   if (!ONLINE) try { EXTRA = (JSON.parse(localStorage.getItem(SK) || '[]') || []).map(extraFrom); } catch (e) { EXTRA = []; }
-  function allPronto() { var have = {}; PRONTO.forEach(function (p) { have[p.id] = 1; }); return PRONTO.concat(EXTRA.filter(function (p) { return !have[p.id]; })); }
+  // Kind corrected by the admin («Cambiar» in Lo piden), stored per slug in Supabase (pronto_kinds, via pronto_meta).
+  function fixKind(p) {
+    var k = META && META.kinds && META.kinds[p.id]; if (!k || k === p.kind) return p;
+    var o = {}; for (var x in p) o[x] = p[x];
+    o.kind = k; o.sub = kindOf({ kind: k }).t; if (!kindOf({ kind: k }).food) o.cats = [];
+    return o;
+  }
+  function allPronto() { var have = {}; PRONTO.forEach(function (p) { have[p.id] = 1; }); return PRONTO.concat(EXTRA.filter(function (p) { return !have[p.id]; })).map(fixKind); }
   function myTown() { if (ui.ptown == null) { try { ui.ptown = localStorage.getItem('pyi-town') || ''; } catch (e) { ui.ptown = ''; } } return ui.ptown || 'Villanueva'; }
   function townsOf(list) { var t = []; list.forEach(function (p) { if (t.indexOf(p.town) < 0) t.push(p.town); }); return t; }
   function normName(s) {
@@ -1165,11 +1172,11 @@
   }
   // ---------- ¡Pídelo!, invitaciones, Reto y Alcalde (030-pidelo-alcalde.sql) ----------
   // META: ajustes del admin (meta del Reto, premio, desde cuántos votos se invita) + negocios «Pronto» que ya se unieron.
-  var META = { invite_at: 25, reto_meta: 30, reto_premio: '', links: {}, at: 0, busy: false };
+  var META = { invite_at: 25, reto_meta: 30, reto_premio: '', links: {}, kinds: {}, at: 0, busy: false };
   function loadMeta() {
     if (!ONLINE || META.busy || now() - META.at < 120000) return;
     META.busy = true; META.at = now();
-    CLOUD.prontoMeta().then(function (m) { META.busy = false; if (m) { Object.assign(META, m); META.links = m.links || {}; safeRender(); } }, function () { META.busy = false; });
+    CLOUD.prontoMeta().then(function (m) { META.busy = false; if (m) { Object.assign(META, m); META.links = m.links || {}; META.kinds = m.kinds || {}; safeRender(); } }, function () { META.busy = false; });
   }
   // Invitaciones que hice desde este celular: { slug: { via: [...], at, town } }
   var IK = 'pyi-inv', myInv = {};
@@ -1396,11 +1403,11 @@
     if (!A2.pid) return '<div class="empty">Cargando…</div>';
     var st = A2.pid.settings || META, at = +st.invite_at || 25, f = A2.pidF || 'mas';
     var rows = (A2.pid.rows || []).map(function (x) {
-      var p = prontoById(x.slug), s = x.sug || {}, linked = x.rest_id && R(x.rest_id);
+      var p = prontoById(x.slug), s = x.sug || {}, sk = (META.kinds || {})[x.slug] || s.kind, linked = x.rest_id && R(x.rest_id);
       var name = (p && p.name) || s.name || x.slug, town = (p && p.town) || s.town || x.town || 'Villanueva';
       var match = !x.rest_id && RESTAURANTS.filter(function (r) { return townOf(r) === town && sameBiz(name, r.name); })[0];
       var stt = x.rest_id ? 'unido' : s.status === 'nuevo' && !p ? 'nueva' : x.invitado_at ? 'inv' : x.votes >= at ? 'listo' : 'falta';
-      return { x: x, p: p, s: s, name: name, town: town, sub: (p && p.sub) || (s.kind ? kindOf({ kind: s.kind }).t : ''), linked: linked, match: match, st: stt };
+      return { x: x, p: p, s: s, name: name, town: town, sub: (p && p.sub) || (sk ? kindOf({ kind: sk }).t : ''), kind: (p && p.kind) || sk || 'restaurante', linked: linked, match: match, st: stt };
     }).sort(function (a, b) { return b.x.votes - a.x.votes; });
     var listos = rows.filter(function (r) { return r.st === 'listo'; }), nuevas = rows.filter(function (r) { return r.st === 'nueva'; }), unidos = rows.filter(function (r) { return r.st === 'unido'; });
     var tot = rows.reduce(function (s, r) { return s + (+r.x.votes || 0); }, 0);
@@ -1417,8 +1424,8 @@
     var max = Math.max.apply(null, show.map(function (r) { return +r.x.votes || 0; }).concat([1]));
     return h + '<div class="card mt12" style="padding:2px 14px">' + show.map(function (r) {
       var x = r.x, badge = { unido: ['g', ic('check', 11, { sw: 3 }) + ' Se unió' + (r.linked ? ': ' + esc(r.linked.name) : '')], nueva: ['o', 'Sugerencia nueva' + (r.s.n > 1 ? ' · ' + r.s.n + ' personas' : '')], inv: ['g', 'Invitación enviada · ' + new Date(x.invitado_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })], listo: ['o', '¡Listo para invitar!'], falta: ['y', 'Faltan ' + (at - x.votes) + ' para invitar'] }[r.st];
-      var p = r.p || { id: x.slug, name: r.name, town: r.town, kind: r.s.kind || 'restaurante', sub: r.sub, cats: [] };
-      return '<div class="adm-row"><div class="vn">' + x.votes + '</div><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.name) + '</div><div class="xs muted" style="margin-top:2px">' + esc([r.sub, r.town].filter(Boolean).join(' · ')) + (x.invites ? ' · ' + x.invites + ' invitaciones' : '') + '</div>' +
+      var p = r.p || { id: x.slug, name: r.name, town: r.town, kind: r.kind, sub: r.sub, cats: [] };
+      return '<div class="adm-row"><div class="vn">' + x.votes + '</div><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.name) + '</div><div class="xs muted" style="margin-top:2px">' + esc([r.sub, r.town].filter(Boolean).join(' · ')) + (x.invites ? ' · ' + x.invites + ' invitaciones' : '') + ' · <button class="link" style="font-size:inherit" data-a="admPidKind" data-v="' + esc(x.slug) + '" data-n="' + esc(r.name) + '" data-k="' + esc(r.kind) + '">Cambiar</button></div>' +
         '<div style="margin-top:5px"><span class="st ' + badge[0] + '">' + badge[1] + '</span></div>' +
         (r.s.note && r.st === 'nueva' ? '<div class="xs muted mt4">«' + esc(r.s.note) + '»</div>' : '') +
         '<div class="mbar"><i style="width:' + Math.round((+x.votes || 0) / max * 100) + '%"></i></div>' +
@@ -6553,6 +6560,17 @@
     admRetoSave: function () {
       var A2 = ui.admin, at = parseInt(A2.pidAt, 10), mt = parseInt(A2.pidMeta, 10);
       CLOUD.adminSetReto(A2.key, isNaN(at) ? null : at, isNaN(mt) ? null : mt, A2.pidPremio != null ? A2.pidPremio : null).then(function () { A2.pid = null; A2.pidAt = A2.pidMeta = A2.pidPremio = null; META.at = 0; render(); toast('Guardado'); }, function (e) { toast(errTxt(e)); });
+    },
+    admPidKind: function (el) {
+      sheet('<div class="t-h2">Tipo de ' + esc(el.dataset.n || '') + '</div><div class="xs muted mt4">Si no es un restaurante (por ejemplo una droguería), elige aquí lo que es. Cambia en toda la app.</div>' +
+        kindGroups(el.dataset.k || 'restaurante', 'admPidKindSet').replace(/data-a="admPidKindSet"/g, 'data-a="admPidKindSet" data-s="' + esc(el.dataset.v) + '" data-n="' + esc(el.dataset.n || '') + '"'));
+    },
+    admPidKindSet: function (el) {
+      var A2 = ui.admin, slug = el.dataset.s, k = el.dataset.v; if (!A2 || !slug || ui.busy) return;
+      ui.busy = true;
+      CLOUD.adminProntoKind(A2.key, slug, k).then(function () {
+        ui.busy = false; (META.kinds = META.kinds || {})[slug] = k; META.at = 0; A2.pid = null; sheet(''); render(); toast((el.dataset.n || 'Listo') + ': ' + kindOf({ kind: k }).t);
+      }, function (e) { ui.busy = false; toast(/function|schema|does not exist/i.test(String(e && e.message)) ? 'Falta correr el paso 039 en Supabase.' : errTxt(e)); });
     },
     admPidSet: function (el) {
       var A2 = ui.admin, k = el.dataset.k, v = el.dataset.x;
