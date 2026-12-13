@@ -2219,7 +2219,8 @@
     var here = shownHere(), shops = here.filter(isShop), pr = prontoHere(), prShops = pr.filter(isShop), tiendas = (shops.length || prShops.length) && ui.home === 'tiendas';
     var base = here.filter(function (r) { return isShop(r) === !!tiendas; });
     // Tipos de comida (2026-12-13): restaurante, comida rápida, heladería… El cliente filtra con las fotos redondas.
-    var fkinds = tiendas ? [] : KINDS.filter(function (k) { return k.food && base.some(function (r) { return (r.kind || 'restaurante') === k.id; }); });
+    // Siempre todos los tipos, también con 0 (pedido de Fecleron 2026-12-13).
+    var fkinds = tiendas ? [] : KINDS.filter(function (k) { return k.food; });
     if (ui.fk && (tiendas || !fkinds.some(function (k) { return k.id === ui.fk; }))) ui.fk = null;
     var fk = !tiendas && ui.fk ? kindOf({ kind: ui.fk }) : null;
     var list = base.filter(function (r) { return tiendas ? (!ui.kind || r.kind === ui.kind) : (!ui.cat || catsOf(r).indexOf(ui.cat) >= 0) && (!fk || (r.kind || 'restaurante') === fk.id); });
@@ -2237,7 +2238,7 @@
       h += '<div class="card mt16 act-card"><div class="row between act-top"><div class="b row" style="gap:8px"><span class="pulse"></span>' + acts.length + ' pedidos en curso</div><a class="small muted" href="#/pedidos">Ver todos</a></div>' + acts.map(actRow).join('') + '</div>';
     }
     if (!ui.cat && !tiendas && !fk) h += stampCard('mt16');
-    if (fkinds.length > 1) {
+    if (fkinds.length) {
       var nOf = function (id) { return base.filter(function (r) { return (r.kind || 'restaurante') === id; }).length; };
       if (fk) h += '<div class="fk-bar"><div class="row between" style="align-items:baseline"><div class="t-h2" style="font-size:20px">' + esc(fk.pl || fk.t) + '</div><div class="small muted">' + nOf(fk.id) + (nOf(fk.id) === 1 ? ' lugar' : ' lugares') + ' · ' + openN + ' abiertos</div></div>' +
         '<div class="chips scroll mt8"><button class="chip" data-a="fkPick" data-v="">Todos</button>' + [fk].concat(fkinds.filter(function (k) { return k.id !== fk.id; })).map(function (k) {
@@ -2245,7 +2246,7 @@
           return '<button class="chip fk-chip' + (on ? ' on' : '') + '" data-a="fkPick" data-v="' + k.id + '"><img src="' + kindFoto(k.id, 120) + '" alt="">' + esc(k.pl || k.t) + (on ? ' ' + ic('x', 14, { sw: 2.6 }) : '') + '</button>';
         }).join('') + '</div></div>';
       else h += '<div class="t-h2 mt20">¿Qué tipo de lugar?</div><div class="types mt8"><button class="ty on" data-a="fkPick" data-v=""><span class="c c-all">' + ic('bag', 26, { sw: 2.2 }) + '</span>Todos<small>' + base.length + '</small></button>' +
-        fkinds.map(function (k) { return '<button class="ty" data-a="fkPick" data-v="' + k.id + '"><span class="c"><img src="' + kindFoto(k.id, 160) + '" alt="" loading="lazy"></span>' + esc(k.pl || k.t) + '<small>' + nOf(k.id) + '</small></button>'; }).join('') + '</div>';
+        fkinds.map(function (k) { return '<button class="ty' + (nOf(k.id) ? '' : ' cero') + '" data-a="fkPick" data-v="' + k.id + '"><span class="c"><img src="' + kindFoto(k.id, 160) + '" alt="" loading="lazy"></span>' + esc(k.pl || k.t) + '<small>' + nOf(k.id) + '</small></button>'; }).join('') + '</div>';
     }
     if (tiendas) {
       var kinds = KINDS.filter(function (k) { return shops.concat(prShops).some(function (r) { return r.kind === k.id; }); });
@@ -2266,7 +2267,7 @@
     h += (fk && !ui.cat ? '<div class="mt8">' : '<div class="row between mt24"><div class="t-h2">' + (filt || (tiendas ? 'Tiendas cerca' : 'Sugerencias')) + '</div><div class="small muted">' + (filt && !(fk && !ui.cat) ? '<button class="link" data-a="' + (tiendas ? 'kindPick' : 'cat') + '" data-v="">Ver todos</button>' : openN + ' abiertos') + '</div></div><div class="mt12">') +
       (tiendas ? '<div class="note green row" style="gap:10px;margin-bottom:12px">' + ic('list', 18) + '<span>Escribe tu lista o mándale una foto. La tienda te confirma el precio.</span></div>' : nAll > 1 ? filtrosBar().replace('mt12', '') + '<div style="height:12px"></div>' : '') +
       (!list.length && nAll ? '<div class="empty">Ningún restaurante cumple esos filtros. <button class="link b" data-a="filtClear">Quitar filtros</button></div>' : '') +
-      (list.length ? list.map(restCard).join('') : nAll ? '' : '<div class="empty">' + (ui.cat && !tiendas ? 'Todavía no hay ' + (fk ? (fk.pl || fk.t).toLowerCase() : 'restaurantes') + ' con ' + ui.cat + '.' : ONLINE && !ui.synced ? 'Cargando restaurantes…' : tiendas ? 'Todavía no hay tiendas en Pido y Ido.' : 'Pronto vas a ver aquí los restaurantes de Villanueva.') + '</div>') + '</div>' +
+      (list.length ? list.map(restCard).join('') : nAll ? '' : '<div class="empty">' + (fk && !ui.cat ? 'Todavía no hay ' + (fk.pl || fk.t).toLowerCase() + ' en ' + esc(myTown()) + ' en Pido y Ido. ¿Conoces una? Invítala: inscribirse es gratis.' : ui.cat && !tiendas ? 'Todavía no hay ' + (fk ? (fk.pl || fk.t).toLowerCase() : 'restaurantes') + ' con ' + ui.cat + '.' : ONLINE && !ui.synced ? 'Cargando restaurantes…' : tiendas ? 'Todavía no hay tiendas en Pido y Ido.' : 'Pronto vas a ver aquí los restaurantes de Villanueva.') + '</div>') + '</div>' +
       prontoSection(pr.filter(function (p) { return tiendas ? isShop(p) && (!ui.kind || p.kind === ui.kind) : !isShop(p) && (!ui.cat || p.cats.indexOf(ui.cat) >= 0) && (!fk || (p.kind || 'restaurante') === fk.id); }), tiendas) + '</div>';
     return h + cartBar(true) + tabs('cliente', 'inicio');
   }
