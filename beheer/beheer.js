@@ -475,7 +475,7 @@ function zaakActief(r) {
   if (!r.phone) return;
   openDrawer(`<div class="d-h"><span class="sub">{{Goedgekeurd}}</span><h2>${esc(r.name)}</h2></div><div class="note ok">{{De zaak is nu zichtbaar voor klanten.}}</div>
     <div class="d-sec"><h3>{{Laat het de zaak weten}}</h3><p class="muted">{{Stuur een WhatsApp dat ze actief zijn}}${mist(r).length ? ' {{en wat ze nog kunnen aanvullen}}: ' + esc(mist(r).join(', ')) : ''}.</p>
-    <a class="sbtn o" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener" href="${wa(r.phone, '¡Hola! ' + r.name + ' ya está activo en Pido y Ido. Los clientes ya te pueden ver y pedir.' + (mist(r).length ? ' Para que te pidan más, te falta: ' + TX(mist(r).join(', '), 'es') + '.' : ''))}">{{WhatsApp openen}}</a></div>`);
+    <a class="sbtn o" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener" href="${wa(r.phone, '¡Hola! ' + r.name + ' ya está activo en Pido y Ido. Los clientes ya te pueden ver y pedir.' + (mist(r).length ? ' Para que te pidan más, te falta: ' + TX(mist(r).join(', '), 'es') + '.' : '') + '\n\n📣 Imágenes para tu Instagram, tu Facebook y tu estado, y un póster para imprimir: https://pidoyido.co/#/kit/' + r.id)}">{{WhatsApp openen}}</a></div>`);
 }
 function gratisDlg(id) {
   const r = id ? LIST.find(x => x.id === id) : null;

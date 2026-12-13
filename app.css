@@ -1113,3 +1113,15 @@ body.hv-open{overflow:hidden}
 .hs-phone .hv-who b{font-size:12.5px}
 .hs-sw{width:40px;height:40px;border-radius:50%;box-shadow:0 0 0 2px #fff,0 0 0 3px var(--border)}
 .hs-sw.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--text)}
+/* Kit para redes (#/kit/<id>) */
+.kit-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kit-it{padding:10px;display:flex;flex-direction:column}
+.kit-it .btn{margin-top:auto}
+.kit-pv{border-radius:10px;overflow:hidden;background:var(--input);display:flex;align-items:center;justify-content:center;aspect-ratio:1/1}
+.kit-pv img{width:100%;height:100%;object-fit:contain;display:block}
+.kit-pv.kit-story{aspect-ratio:9/16}
+.kit-pv.kit-fb{aspect-ratio:1200/630}
+.kit-pv.kit-poster{aspect-ratio:1240/1754}
+.kit-wait{color:var(--muted);opacity:.5;animation:kitpulse 1.2s ease-in-out infinite}
+@keyframes kitpulse{50%{opacity:.15}}
+.kit-cap{font-size:14px;line-height:1.45;white-space:normal;word-break:break-word}
