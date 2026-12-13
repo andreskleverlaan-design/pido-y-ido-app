@@ -1441,7 +1441,7 @@
     'Granada': [3.546, -73.707], 'Paz de Ariporo': [5.88, -71.892], 'Puerto López': [4.084, -72.957], 'Saravena': [6.953, -71.873], 'Tame': [6.461, -71.73], 'Tauramena': [5.017, -72.748] };
   var TOWN_DEP = { 'Villanueva': 'Casanare', 'Acacías': 'Meta', 'Aguazul': 'Casanare', 'Arauca': 'Arauca', 'Chiquinquirá': 'Boyacá', 'Granada': 'Meta', 'Paz de Ariporo': 'Casanare', 'Puerto López': 'Meta', 'Saravena': 'Arauca', 'Tame': 'Arauca', 'Tauramena': 'Casanare' };
   function hasTown() { myTown(); return !!ui.ptown; }
-  function setTown(t) { ui.ptown = t; ui.prontoAll = false; ui.cat = null; ui.kind = null; try { localStorage.setItem('pyi-town', t); } catch (e) {} }
+  function setTown(t) { ui.ptown = t; ui.prontoAll = false; ui.cat = null; ui.kind = null; saveFiltros(); try { localStorage.setItem('pyi-town', t); } catch (e) {} }
   function allTowns() {
     var t = [];
     shown().forEach(function (r) { if (t.indexOf(townOf(r)) < 0) t.push(townOf(r)); });
@@ -1566,6 +1566,9 @@
     return Promise.resolve();
   }
   var ui = { cat: null, q: '', rtab: 'nuevos', bf: {}, rate: null, signup: null, choose: {}, lastRoute: '', installEvt: null };
+  // Filtros del cliente se quedan puestos (también al cerrar la app) hasta que los vuelva a tocar (2026-12-13).
+  try { var _fs = JSON.parse(localStorage.getItem('pyi-filtros') || '{}') || {}; ui.fk = _fs.fk || null; ui.cat = _fs.cat || null; ui._lastCat = ui.cat; ui.filt = _fs.filt || {}; } catch (e) {}
+  function saveFiltros() { try { localStorage.setItem('pyi-filtros', JSON.stringify({ fk: ui.fk || null, cat: ui.cat || null, filt: ui.filt || {} })); } catch (e) {} }
 
   function order(id) { for (var i = 0; i < S.orders.length; i++) if (S.orders[i].id === id) return S.orders[i]; return null; }
   function rider(id) { return S.riders[id] || null; }
@@ -5158,8 +5161,8 @@
       if (dishQty(r, d) > before) { ui.opt = null; sheet(null); toast(d.name + ' en tu carrito'); }
     },
     codeOk: function () { var i = document.getElementById('pcode'); if (i) S.co.codigo = i.value.trim().toUpperCase(); save(); render(); var r = R(S.cart.restId); toast(cartPromo() ? '¡Código aplicado!' : r && r.promo && S.co.codigo === String(r.promo.codigo || '').toUpperCase() ? 'Vale en pedidos desde ' + fmt(r.promo.min || 0) : 'Ese código no vale aquí'); },
-    filt: function (el) { var k = el.dataset.v, f = ui.filt = ui.filt || {}; f[k] = !f[k]; if (k === 'top' && f.top) f.rapido = false; if (k === 'rapido' && f.rapido) f.top = false; render(); },
-    filtClear: function () { ui.filt = {}; render(); },
+    filt: function (el) { var k = el.dataset.v, f = ui.filt = ui.filt || {}; f[k] = !f[k]; if (k === 'top' && f.top) f.rapido = false; if (k === 'rapido' && f.rapido) f.top = false; saveFiltros(); render(); },
+    filtClear: function () { ui.filt = {}; saveFiltros(); render(); },
     shareRest: function (el) { var r = R(el.dataset.r); shareIt(r.name, 'Mira ' + r.name + ' en Pido y Ido: pides a domicilio y pagas en efectivo, Nequi o Daviplata.', appUrl('/r/' + r.id)); },
     invitarAmigo: function () { shareIt('Pido y Ido', 'Te recomiendo Pido y Ido: pides comida y lo que necesites de los negocios de ' + myTown() + ', y te lo llevan a la casa. Pagas en efectivo al recibir, o Nequi y Daviplata.', appUrl('')); },
     recibo: function (el) { var o = order(el.dataset.id); if (o) sheet(reciboSheet(o)); },
@@ -5293,7 +5296,7 @@
     pushRetry: function () { sheet(null); if (window.Notification && Notification.permission !== 'granted') A.notifOn(); else pushSubscribe(false).then(render); },
     cartFirst: function () { sheet(null); go('/confirmar'); },
     waGo: function (el) { window.open(el.href, '_blank', 'noopener'); sheet(null); },
-    cat: function (el) { ui.cat = el.dataset.v || null; if (ui.cat === ui._lastCat) ui.cat = null; ui._lastCat = ui.cat; render(); },
+    cat: function (el) { ui.cat = el.dataset.v || null; if (ui.cat === ui._lastCat) ui.cat = null; ui._lastCat = ui.cat; saveFiltros(); render(); },
     qset: function (el) { ui.q = el.dataset.v; render(); },
     add: function (el) { addToCart(el.dataset.r, el.dataset.d); },
     dishView: function (el) { var r = R(el.dataset.r), d = r && r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0]; if (d) sheet(dishSheet(r, d)); },
@@ -6427,8 +6430,8 @@
       ui.reg = { kind: p.kind, name: p.name, phone: '', addr: '', pass: '', town: p.town, pslug: p.id };
       go('/rest/registro');
     },
-    homeTab: function (el) { ui.home = el.dataset.v; ui.kind = null; ui.cat = null; ui.fk = null; render(); },
-    fkPick: function (el) { ui.fk = el.dataset.v && ui.fk !== el.dataset.v ? el.dataset.v : null; render(); window.scrollTo(0, 0); },
+    homeTab: function (el) { ui.home = el.dataset.v; ui.kind = null; ui.cat = null; ui.fk = null; saveFiltros(); render(); },
+    fkPick: function (el) { ui.fk = el.dataset.v && ui.fk !== el.dataset.v ? el.dataset.v : null; saveFiltros(); render(); window.scrollTo(0, 0); },
     kindPick: function (el) { ui.kind = el.dataset.v && ui.kind !== el.dataset.v ? el.dataset.v : null; render(); },
     regKind: function (el) { ui.reg = ui.reg || { name: '', phone: '', addr: '', pass: '' }; ui.reg.kind = el.dataset.v; render(); },
     regCat: function (el) { var f = ui.reg, c = f.cats || (f.cats = []), i = c.indexOf(el.dataset.v); if (i >= 0) c.splice(i, 1); else c.push(el.dataset.v); render(); },
