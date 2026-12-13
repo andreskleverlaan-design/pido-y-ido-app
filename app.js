@@ -1971,9 +1971,39 @@
         '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Aprobar') + '</button></div>' +
         (r.visible ? '' : '<div class="xs amber-t b mt4">En revisión: los clientes no lo ven.</div>') +
         (r.phone ? '<a class="link small mt8" style="display:inline-block" target="_blank" rel="noopener" href="' + waLink(r.phone) + '">' + ic('msg', 14) + ' ' + phoneFmt(r.phone) + '</a>' : '') +
-        (r.phone && r.visible && A2.recien && A2.recien[r.id] ? '<a class="btn btn-green btn-sm btn-block mt8" target="_blank" rel="noopener" href="' + waLink(r.phone, 'Hola, te escribimos de Pido y Ido. ¡Tu negocio ' + r.name + ' ya está verificado y Activo! Entra a tu panel y toca «Abierto» para empezar a recibir pedidos. https://pidoyido.co') + '">' + ic('msg', 15) + ' Avisarle por WhatsApp que ya está activo</a>' : '') + '</div>';
+        (r.phone && r.visible && A2.recien && A2.recien[r.id] ? '<a class="btn btn-green btn-sm btn-block mt8" target="_blank" rel="noopener" href="' + waLink(r.phone, activoTxt(r)) + '">' + ic('msg', 15) + ' Avisarle por WhatsApp que ya está activo</a>' : '') + '</div>';
     }).join('');
     return h + '</div>';
+  }
+  // Mensaje «ya estás activo» para el negocio, con lo que todavía le falta llenar (036-aviso-activo.sql trae r.falta).
+  function activoTxt(r) {
+    var f = r.falta, shop = isShop(r), k = KINDS.filter(function (x) { return x.id === r.kind; })[0] || KINDS[0];
+    var t = 'Hola, te escribimos de Pido y Ido 👋\n¡Tu negocio *' + r.name + '* ya está verificado! 🎉\n\n';
+    if (!f) return t + 'Entra a tu panel y toca «Abierto» para empezar a recibir pedidos: https://pidoyido.co/#/rest';
+    var need = [], rec = [], ok = [];
+    if (shop) { if (!f.loc) need.push('Poner tu negocio en el mapa (Mi negocio › Domicilios). Sin esto no sales en la app.'); else ok.push('ubicación'); }
+    else if (r.dishes < MIN_DISHES) need.push('Subir al menos ' + MIN_DISHES + ' platos con su precio (Menú). Hoy tienes ' + r.dishes + '. Sin esto no sales en la app.');
+    else ok.push(r.dishes + ' platos');
+    if (!r.open) need.push('Tocar «Abierto» en tu panel cuando estés atendiendo.');
+    var foto = f.img && !PHOTOS.some(function (p) { return p[1] === f.img; });
+    if (!f.logo && !foto) rec.push('Subir tu logo y una foto de tu negocio (Mi negocio › Fotos y logo).');
+    else if (!f.logo) { rec.push('Subir tu logo (Mi negocio › Fotos y logo).'); ok.push('foto'); }
+    else if (!foto) { rec.push('Cambiar la foto de ejemplo por una foto tuya (Mi negocio › Fotos y logo).'); ok.push('logo'); }
+    else ok.push('logo', 'foto');
+    if (!f.horario) rec.push('Poner tu horario de cada día (Mi negocio › Horarios).'); else ok.push('horario');
+    if (!shop) { if (!f.loc) rec.push('Marcar tu negocio en el mapa y hasta dónde llevas (Mi negocio › Domicilios).'); else ok.push('domicilios'); }
+    var pg = f.pagos, nq = f.nequi && (!pg || pg.indexOf('nequi') >= 0), dv = f.davi && (!pg || pg.indexOf('davi') >= 0);
+    if (!nq && !dv) rec.push('Poner tu número de Nequi o Daviplata (Mi negocio › Datos). Sin número, solo te pagan en efectivo.');
+    else ok.push(nq && dv ? 'Nequi y Daviplata' : nq ? 'Nequi' : 'Daviplata');
+    if (!f.push) rec.push('Activar los avisos de pedidos en tu panel, así te suena el celular con cada pedido.'); else ok.push('avisos de pedidos');
+    if (!f.riders) rec.push('Guardar a tu domiciliario (Domiciliarios), así le mandas cada pedido con un toque.'); else ok.push('domiciliario');
+    if (need.length) t += '*Para que los clientes te vean y te pidan, te falta:*\n' + need.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n') + '\n\n';
+    if (rec.length) t += '*Te recomendamos también:*\n' + rec.map(function (x) { return '• ' + x; }).join('\n') + '\n\n';
+    if (!need.length && !rec.length) t += 'Ya tienes todo listo. ¡Que lleguen muchos pedidos! 🛵\n\n';
+    else if (ok.length) t += '✅ Ya tienes: ' + ok.join(', ') + '.\n\n';
+    var cats = (f.cats || []).join(', ');
+    t += 'Revisa que tu tipo de negocio esté bien: *' + k.t + (cats ? ' · ' + cats : '') + '*. Si no, cámbialo en Mi negocio › Datos.\n\n';
+    return t + 'Entra a tu panel: https://pidoyido.co/#/rest\n¿Dudas? Respóndenos por aquí.';
   }
   // ---------- Cuenta del cliente: número confirmado con código por WhatsApp (019-cuenta-whatsapp.sql) ----------
   // Se activa con loginWhatsapp: true en config.js, cuando el número de Pido y Ido en WhatsApp esté listo.
