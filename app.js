@@ -116,6 +116,7 @@
     share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
     bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     swap: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
     qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
@@ -1440,7 +1441,8 @@
         '<div class="row mt8" style="gap:6px;flex-wrap:wrap">' + (d.bolsa ? '<span class="st g">En la bolsa</span>' : '<span class="st y">No está en la bolsa</span>') + (d.foto ? '<span class="st g">Con foto</span>' : '<span class="st y">Sin foto</span>') + (d.docs ? '<span class="st g">' + d.docs + ' documento' + (d.docs === 1 ? '' : 's') + '</span>' : '') + '</div>' +
         '<div class="xs mt8"><b>Negocios:</b> ' + (ns.length ? ns.map(function (n) { return esc(n.name) + (n.verificado ? ' ' + ic('check', 11, { sw: 3 }) : ''); }).join(', ') : '<span class="muted">ninguno todavía</span>') + '</div>' +
         ((d.interes || []).length ? '<div class="xs mt4"><b>Le interesa:</b> ' + d.interes.map(esc).join(', ') + '</div>' : '') +
-        '<div class="xs muted mt4">' + (d.entregas || 0) + ' entrega' + (d.entregas === 1 ? '' : 's') + (d.ultima ? ' · última ' + new Date(d.ultima).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) : '') + ' · desde ' + new Date(d.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + '</div></div>' +
+        '<div class="xs muted mt4">' + (d.entregas || 0) + ' entrega' + (d.entregas === 1 ? '' : 's') + (d.ultima ? ' · última ' + new Date(d.ultima).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) : '') + ' · desde ' + new Date(d.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + '</div>' +
+        '<button class="link xs mt8" style="color:#C0392B" data-a="admBorrar" data-t="rider" data-v="' + esc(d.id) + '" data-n="' + esc(d.name || '') + '">' + ic('trash', 12) + ' Eliminar</button></div>' +
         (ph.length === 10 ? '<a class="sq" style="color:#1a9e52" target="_blank" rel="noopener" href="https://wa.me/57' + ph + '" title="WhatsApp">' + ic('wa', 18) + '</a>' : '') + '</div></div>';
     }).join('');
     return h + '<div class="xs muted mt12 center">Solo información. Cada negocio guarda y escoge sus domiciliarios; Pido y Ido no asigna, no paga ni califica. La foto y los documentos los ven solo los negocios.</div>';
@@ -2172,6 +2174,7 @@
       return '<div class="card mt12' + (r.visible ? '' : ' adm-off') + '"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="b"><button class="link b" style="font-size:inherit;color:inherit;text-align:left" data-a="adminName" data-t="neg" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + esc(r.name) + ' ' + ic('edit', 12) + '</button></div>' +
         '<div class="xs muted mt4"><button class="link xs b" data-a="adminKind" data-v="' + esc(r.id) + '">' + esc(k.t) + ' ' + ic('edit', 11) + '</button> · ' + esc(r.town || '') + ' · desde ' + new Date(r.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + '</div>' +
         '<div class="xs muted">' + r.dishes + ' platos · ' + r.pedidos + ' pedidos · ' + r.entregados + ' entregados' + (r.open ? ' · abierto' : '') + '</div>' +
+        '<button class="link xs mt4" style="color:#C0392B" data-a="admBorrar" data-t="negocio" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '" data-p="' + (r.pedidos || 0) + '">' + ic('trash', 12) + ' Eliminar negocio</button>' +
         (r.gratis_hasta ? '<div class="xs mt4"><b class="' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'green' : 'orange') + '">' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'Sin comisión hasta el ' + fechaLarga(String(r.gratis_hasta).slice(0, 10)) + ' · ' + gratisDias({ gratisHasta: r.gratis_hasta }) + ' días' : 'Periodo sin comisión terminado') + '</b> · <button class="link xs b" data-a="adminGratis" data-v="' + esc(r.id) + '">Ampliar</button></div>' : '') + '</div>' +
         '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Aprobar') + '</button></div>' +
         (r.visible ? '' : '<div class="xs amber-t b mt4">En revisión: los clientes no lo ven.</div>') +
@@ -5809,6 +5812,24 @@
     admVivoAct: function () { if (ui.admin) ui.admin.opAt = 0; render(); },
     admVivoTip: function (el) { toast(el.dataset.v); },
     admVivoPed: function (el) { var o = ((ui.admin && ui.admin.op || {}).pedidos || []).filter(function (x) { return String(x.id) === el.dataset.v; })[0]; if (o) vSheetPedido(o); },
+    admBorrar: function (el) {
+      var t = el.dataset.t, n = el.dataset.n || '', p = +el.dataset.p || 0;
+      sheet('<div class="t-h2">¿Eliminar ' + (t === 'rider' ? 'a ' : '') + esc(n) + '?</div>' +
+        '<div class="note red mt12"><b>No se puede deshacer.</b> ' + (t === 'rider' ? 'Se borran su perfil, su foto y sus documentos, y desaparece de la lista de todos los negocios.' :
+          'Se borran el negocio, su menú, sus fotos' + (p ? ' y sus <b>' + p + ' pedido' + (p === 1 ? '' : 's') + '</b> (también del historial de los clientes)' : '') + '. Si solo quieres que no salga en la app, usa «Ocultar».') + '</div>' +
+        '<button class="btn btn-block mt16" style="background:#C0392B;color:#fff" data-a="admBorrarSi" data-t="' + esc(t) + '" data-v="' + esc(el.dataset.v) + '" data-n="' + esc(n) + '">Sí, eliminar</button>' +
+        '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>');
+    },
+    admBorrarSi: function (el) {
+      var A2 = ui.admin, t = el.dataset.t, id = el.dataset.v, n = el.dataset.n; if (!A2 || ui.busy) return;
+      ui.busy = true; el.disabled = true; el.textContent = 'Eliminando…';
+      CLOUD.adminBorrar(A2.key, t, id).then(function () {
+        ui.busy = false; sheet('');
+        if (t === 'rider') A2.domis = (A2.domis || []).filter(function (d) { return d.id !== id; });
+        else { A2.list = (A2.list || []).filter(function (r) { return r.id !== id; }); for (var i = RESTAURANTS.length - 1; i >= 0; i--) if (RESTAURANTS[i].id === id) RESTAURANTS.splice(i, 1); }
+        A2.op = null; render(); toast(n + ' quedó eliminado');
+      }, function (e) { ui.busy = false; sheet(''); toast(/not_admin/.test(String(e && e.message)) ? 'Solo la administración puede eliminar.' : 'No se pudo eliminar: ' + errTxt(e)); });
+    },
     admDomF: function (el) { if (ui.admin) ui.admin.domF = el.dataset.v; render(); },
     adminTab: function (el) { if (ui.admin) { ui.admin.tab = el.dataset.v; ui.admin.cli = null; if (el.dataset.v === 'dom') ui.admin.domis = null; } render(); },
     adminCli: function (el) { if (ui.admin) { ui.admin.cli = el.dataset.v; ui.admin.det = null; } render(); window.scrollTo(0, 0); },

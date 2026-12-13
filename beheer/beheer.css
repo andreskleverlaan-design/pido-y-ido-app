@@ -174,3 +174,4 @@ tr.off td{color:var(--muted)}
 .view[hidden],.login[hidden],main[hidden]{display:none!important}
 .linkbtn{background:none;border:0;padding:0 4px;cursor:pointer;color:var(--muted);font-size:13px}
 .linkbtn:hover{color:var(--ink,#222)}
+.sbtn.del:hover{background:var(--bad-soft,#fde8e6);color:var(--bad,#C0392B);border-color:var(--bad,#C0392B)}

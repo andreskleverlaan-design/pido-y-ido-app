@@ -1,6 +1,12 @@
 /* Vertalingen voor beheer.js (de code is in het Nederlands geschreven). Ontbreekt een zin, dan blijft het Nederlands. */
 window.I18N = {
 "en": {
+"Verwijderen": "Delete",
+"{n} verwijderen? Dit kan niet ongedaan worden gemaakt. Het menu en de foto's worden gewist": "Delete {n}? This cannot be undone. The menu and photos will be erased",
+"en ook {p} bestellingen (ook uit de geschiedenis van klanten)": "and also {p} orders (also from customers' history)",
+"Wil je hem alleen niet tonen? Gebruik dan Verbergen.": "Only want to hide it? Use Hide instead.",
+"is verwijderd": "was deleted",
+"{n} verwijderen? Dit kan niet ongedaan worden gemaakt. Profiel, foto en documenten worden gewist en hij verdwijnt bij alle zaken.": "Delete {n}? This cannot be undone. Profile, photo and documents are erased and the rider disappears for all businesses.",
 "Fulltime": "Full-time",
 "Per uur": "Hourly",
 "geregistreerd": "registered",
@@ -366,6 +372,12 @@ window.I18N = {
 "“Abrir en el computador”": "“Abrir en el computador”"
 },
 "es": {
+"Verwijderen": "Eliminar",
+"{n} verwijderen? Dit kan niet ongedaan worden gemaakt. Het menu en de foto's worden gewist": "¿Eliminar {n}? No se puede deshacer. Se borran el menú y las fotos",
+"en ook {p} bestellingen (ook uit de geschiedenis van klanten)": "y también {p} pedidos (también del historial de los clientes)",
+"Wil je hem alleen niet tonen? Gebruik dan Verbergen.": "¿Solo quieres que no salga? Usa Ocultar.",
+"is verwijderd": "quedó eliminado",
+"{n} verwijderen? Dit kan niet ongedaan worden gemaakt. Profiel, foto en documenten worden gewist en hij verdwijnt bij alle zaken.": "¿Eliminar a {n}? No se puede deshacer. Se borran el perfil, la foto y los documentos, y desaparece de todos los negocios.",
 "Fulltime": "Tiempo completo",
 "Per uur": "Por horas",
 "geregistreerd": "registrados",
