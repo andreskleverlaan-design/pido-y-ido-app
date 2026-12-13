@@ -4627,7 +4627,7 @@
     fb: { t: 'Facebook horizontal', s: 'Para tu página o grupos del municipio', W: 1200, H: 630, out: 1, file: 'facebook' },
     poster: { t: 'Póster A4', s: 'PDF para imprimir en cualquier papelería', W: 1240, H: 1754, out: 2, file: 'poster-a4' }
   };
-  var kitCache = {};
+  var kitCache = {}, kitShow = {}; // kitShow: última imagen lista por negocio y pieza, para que cualquier redibujo la muestre.
   function kitKey(r, k) { return [k, r.id, r.name, r.img || '', String(r.logo || '').length + String(r.logo || '').slice(-24), kitPayTxt(r), r.kind].join('|'); }
   function kitLink(r, src) { return 'https://pidoyido.co/#/r/' + r.id + (src ? '?src=' + src : ''); }
   function kitPayTxt(r) {
@@ -4847,7 +4847,7 @@
       '<div class="muted">Cuéntales a tus clientes que ya estás en Pido y Ido. Descarga estas imágenes y publícalas en tu Instagram, tu Facebook y tu estado de WhatsApp.</div>' +
       (mine && (!r.logo || !kitOwnImg(r)) ? '<a class="note soft mt12" style="display:block" href="#/rest/negocio/fotos">' + (!kitOwnImg(r) ? 'Todavía no tienes una foto tuya, por eso salen Pido e Ido. ' : '') + 'Sube ' + [!kitOwnImg(r) ? 'una foto de tu negocio o de tu plato estrella' : '', !r.logo ? 'tu logo' : ''].filter(Boolean).join(' y ') + ' en <b>Mi negocio › Fotos y logo</b> y aquí se actualiza solo. ' + ic('right', 14) + '</a>' : '') +
       '<div class="kit-grid mt16">' + Object.keys(KIT).map(function (k) {
-        var d = KIT[k], src = kitCache[r.id + ':' + k] || '';
+        var d = KIT[k], src = kitShow[r.id + ':' + k] || '';
         return '<div class="card flat kit-it"><div class="kit-pv kit-' + k + '">' + (src ? '<img src="' + src + '" alt="' + esc(d.t) + '">' : '<span class="kit-wait">' + ic('fire', 22) + '</span>') + '</div>' +
           '<div class="b mt8">' + d.t + '</div><div class="xs muted">' + d.s + '</div>' +
           '<button class="btn btn-soft btn-sm btn-block mt8" data-a="kitDl" data-r="' + esc(r.id) + '" data-v="' + k + '">' + ic('download', 16) + (k === 'poster' ? ' Descargar PDF' : ' Descargar') + '</button></div>';
@@ -4864,8 +4864,8 @@
       var key = kitKey(r, k); if (kitCache[key]) return;
       kitCache[key] = 'data:,';
       kitMake(r, k, k === 'poster' ? 0.4 : k === 'fb' ? 0.5 : 0.45).then(function (c) {
-        try { kitCache[key] = c.toDataURL('image/jpeg', 0.85); } catch (e) { delete kitCache[key]; return; }
-        var el = document.querySelector('.kit-' + k); if (el && parse().parts[0] === 'kit') el.innerHTML = '<img src="' + kitCache[key] + '" alt="">';
+        try { kitCache[key] = kitShow[r.id + ':' + k] = c.toDataURL('image/jpeg', 0.85); } catch (e) { delete kitCache[key]; return; }
+        var el = document.querySelector('.kit-pv.kit-' + k); if (el && parse().parts[0] === 'kit') el.innerHTML = '<img src="' + kitCache[key] + '" alt="">';
       });
     });
   }
