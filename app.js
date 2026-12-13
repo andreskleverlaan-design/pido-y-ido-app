@@ -1411,6 +1411,41 @@
     }
   }
 
+  // ---------- Admin: domiciliarios (043-admin-domiciliarios.sql). Solo información:
+  // cada negocio guarda y escoge los suyos; Pido y Ido no asigna, no paga ni califica.
+  function admDomis(A2) {
+    if (!A2.domis && !A2.domLoading) {
+      A2.domLoading = true;
+      CLOUD.adminDomis(A2.key).then(function (d) { A2.domLoading = false; A2.domis = d || []; A2.domErr = ''; render(); },
+        function (e) { A2.domLoading = false; A2.domis = []; A2.domErr = /admin_domiciliarios/.test(String(e && e.message)) ? 'Falta correr el paso 043 en Supabase.' : errTxt(e); render(); });
+    }
+    if (!A2.domis) return '<div class="empty">Cargando…</div>';
+    var L = A2.domis, f = A2.domF || '', q = String(A2.domQ || '').toLowerCase().trim(), qd = q.replace(/\D/g, '');
+    var conNeg = L.filter(function (d) { return (d.negocios || []).length; });
+    var rows = L.filter(function (d) { return !q || String(d.name || '').toLowerCase().indexOf(q) >= 0 || String(d.barrio || '').toLowerCase().indexOf(q) >= 0 || (qd.length >= 3 && String(d.phone || '').indexOf(qd) >= 0); });
+    if (f === 'bolsa') rows = rows.filter(function (d) { return d.bolsa; });
+    if (f === 'zaak') rows = rows.filter(function (d) { return (d.negocios || []).length; });
+    if (f === 'geen') rows = rows.filter(function (d) { return !(d.negocios || []).length; });
+    var h = (A2.domErr ? '<div class="note red mt12">' + esc(A2.domErr) + '</div>' : '') +
+      '<div class="kpi mt12"><div><b>' + L.length + '</b><span>registrados</span></div><div><b>' + L.filter(function (d) { return d.bolsa; }).length + '</b><span>en la bolsa</span></div><div><b>' + conNeg.length + '</b><span>con un negocio</span></div></div>' +
+      '<input class="input mt12" data-m="ui.admin.domQ" data-enter="adminFind" value="' + esc(A2.domQ || '') + '" placeholder="Buscar por nombre, número o barrio">' +
+      '<div class="fch mt12">' + [['', 'Todos'], ['bolsa', 'En la bolsa'], ['zaak', 'Con negocio'], ['geen', 'Sin negocio']].map(function (c) { return '<button class="' + (f === c[0] ? 'on' : '') + '" data-a="admDomF" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>';
+    if (!rows.length) return h + '<div class="empty">' + (L.length ? 'Nadie con este filtro.' : 'Todavía no hay domiciliarios registrados.') + '</div>';
+    h += rows.map(function (d) {
+      var ns = d.negocios || [], ph = String(d.phone || '').replace(/\D/g, '').slice(-10);
+      var ini = String(d.name || '?').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
+      return '<div class="card mt12"><div class="row" style="gap:12px;align-items:flex-start"><span class="logo-circle" style="width:44px;height:44px;flex:none;font-weight:700">' + esc(ini) + '</span><div class="grow" style="min-width:0">' +
+        '<div class="b">' + esc(d.name || 'Sin nombre') + '</div>' +
+        '<div class="xs muted mt4">' + esc([d.vehicle, d.modalidad === 'completo' ? 'Tiempo completo' : d.modalidad === 'horas' ? 'Por horas' : '', d.barrio].filter(Boolean).join(' · ')) + '</div>' +
+        '<div class="row mt8" style="gap:6px;flex-wrap:wrap">' + (d.bolsa ? '<span class="st g">En la bolsa</span>' : '<span class="st y">No está en la bolsa</span>') + (d.foto ? '<span class="st g">Con foto</span>' : '<span class="st y">Sin foto</span>') + (d.docs ? '<span class="st g">' + d.docs + ' documento' + (d.docs === 1 ? '' : 's') + '</span>' : '') + '</div>' +
+        '<div class="xs mt8"><b>Negocios:</b> ' + (ns.length ? ns.map(function (n) { return esc(n.name) + (n.verificado ? ' ' + ic('check', 11, { sw: 3 }) : ''); }).join(', ') : '<span class="muted">ninguno todavía</span>') + '</div>' +
+        ((d.interes || []).length ? '<div class="xs mt4"><b>Le interesa:</b> ' + d.interes.map(esc).join(', ') + '</div>' : '') +
+        '<div class="xs muted mt4">' + (d.entregas || 0) + ' entrega' + (d.entregas === 1 ? '' : 's') + (d.ultima ? ' · última ' + new Date(d.ultima).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) : '') + ' · desde ' + new Date(d.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + '</div></div>' +
+        (ph.length === 10 ? '<a class="sq" style="color:#1a9e52" target="_blank" rel="noopener" href="https://wa.me/57' + ph + '" title="WhatsApp">' + ic('wa', 18) + '</a>' : '') + '</div></div>';
+    }).join('');
+    return h + '<div class="xs muted mt12 center">Solo información. Cada negocio guarda y escoge sus domiciliarios; Pido y Ido no asigna, no paga ni califica. La foto y los documentos los ven solo los negocios.</div>';
+  }
+
   // ---------- Admin: «Lo piden los vecinos» ----------
   function admPiden(A2) {
     if (!A2.pid && !A2.pidLoading) {
@@ -2059,7 +2094,8 @@
     var dm = D.domiciliarios || {};
     h += '<div class="t-h3 mt16">Domiciliarios</div><div class="adm-stats mt8">' + [[dm.total || 0, 'registrados'], [dm.bolsa || 0, 'en la bolsa'], [dm.nuevos_7d || 0, 'nuevos esta semana']].map(function (x) {
       return '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>' +
-      '<div class="xs muted mt8">Solo para información. Cada negocio guarda y escoge sus propios domiciliarios; Pido y Ido no los asigna, no les paga ni los califica.</div>';
+      '<div class="xs muted mt8">Solo para información. Cada negocio guarda y escoge sus propios domiciliarios; Pido y Ido no los asigna, no les paga ni los califica.</div>' +
+      '<button class="btn btn-outline btn-sm btn-block mt8" data-a="adminTab" data-v="dom">' + ic('bike', 15) + ' Ver todos los domiciliarios</button>';
     return h;
   }
   function vPedido(o, NEG, t, warn) {
@@ -2094,13 +2130,14 @@
         function (e) { A2.loading = false; A2.err = /not_admin/.test(String(e && e.message)) ? 'Este enlace no es válido.' : errTxt(e); render(); });
     }
     var tab = A2.tab || 'vivo';
-    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : 'Negocios', '/', 'Pido y Ido · solo para ti');
+    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : tab === 'dom' ? 'Domiciliarios' : 'Negocios', '/', 'Pido y Ido · solo para ti');
     if (A2.err) return h + '<div class="empty">' + esc(A2.err) + '</div></div>';
-    h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button><button class="chip' + (tab === 'est' ? ' on' : '') + '" data-a="adminTab" data-v="est">Estados</button></div>';
+    h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button><button class="chip' + (tab === 'est' ? ' on' : '') + '" data-a="adminTab" data-v="est">Estados</button><button class="chip' + (tab === 'dom' ? ' on' : '') + '" data-a="adminTab" data-v="dom">Domiciliarios</button></div>';
     if (tab === 'vivo') return h + admVivo(A2) + '</div>';
     if (tab === 'men') return h + admMenus(A2) + '</div>';
     if (tab === 'pid') return h + admPiden(A2) + '</div>';
     if (tab === 'est') return h + admEstados(A2) + '</div>';
+    if (tab === 'dom') return h + admDomis(A2) + '</div>';
     if (tab === 'pag') {
       if (!A2.pagos && !A2.pagLoading) { A2.pagLoading = true; CLOUD.adminFacturas(key).then(function (l) { A2.pagLoading = false; A2.pagos = l || []; render(); }, function (e) { A2.pagLoading = false; A2.pagos = []; A2.pagErr = errTxt(e); render(); }); }
       if (!A2.pagos) return h + '<div class="empty">Cargando…</div></div>';
@@ -5772,7 +5809,8 @@
     admVivoAct: function () { if (ui.admin) ui.admin.opAt = 0; render(); },
     admVivoTip: function (el) { toast(el.dataset.v); },
     admVivoPed: function (el) { var o = ((ui.admin && ui.admin.op || {}).pedidos || []).filter(function (x) { return String(x.id) === el.dataset.v; })[0]; if (o) vSheetPedido(o); },
-    adminTab: function (el) { if (ui.admin) { ui.admin.tab = el.dataset.v; ui.admin.cli = null; } render(); },
+    admDomF: function (el) { if (ui.admin) ui.admin.domF = el.dataset.v; render(); },
+    adminTab: function (el) { if (ui.admin) { ui.admin.tab = el.dataset.v; ui.admin.cli = null; if (el.dataset.v === 'dom') ui.admin.domis = null; } render(); },
     adminCli: function (el) { if (ui.admin) { ui.admin.cli = el.dataset.v; ui.admin.det = null; } render(); window.scrollTo(0, 0); },
     adminCliBack: function () { if (ui.admin) { ui.admin.cli = null; ui.admin.det = null; ui.admin.cl = null; } render(); },
     adminNeed: function () {
