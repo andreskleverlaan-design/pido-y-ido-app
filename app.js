@@ -175,8 +175,14 @@
   // Restaurants sell from a menu. Every other kind gets a free order: the customer types a list or sends a photo,
   // and the shop sets the price when it accepts.
   var KINDS = [
-    { id: 'restaurante', t: 'Restaurante', icon: 'utensils', ex: 'Asadero El Llanero', sub: 'Carne a la llanera · Pollo asado' },
-    { id: 'polleria', t: 'Pollería', icon: 'drumstick', ex: 'Pollos Don Pepe', sub: 'Pollo asado · Broaster · Papas' },
+    { id: 'restaurante', food: 1, t: 'Restaurante', pl: 'Restaurantes', icon: 'utensils', ex: 'Restaurante El Llanero', sub: 'Almuerzos · Platos típicos' },
+    { id: 'comida_rapida', food: 1, t: 'Comida rápida', pl: 'Comida rápida', icon: 'zap', ex: 'Perros Donde Liz', sub: 'Perros · Hamburguesas · Salchipapas' },
+    { id: 'asadero', food: 1, t: 'Asadero', pl: 'Asaderos', icon: 'beef', ex: 'Asadero El Llanero', sub: 'Carne a la llanera · Mamona' },
+    { id: 'polleria', food: 1, t: 'Pollería', pl: 'Pollerías', icon: 'drumstick', ex: 'Pollos Don Pepe', sub: 'Pollo asado · Broaster · Papas' },
+    { id: 'pizzeria', food: 1, t: 'Pizzería', pl: 'Pizzerías', icon: 'utensils', ex: 'Pizzería La Toscana', sub: 'Pizza · Lasaña · Pastas' },
+    { id: 'heladeria', food: 1, t: 'Heladería', pl: 'Heladerías', icon: 'cup', ex: 'Heladería Polo Norte', sub: 'Helados · Malteadas · Postres' },
+    { id: 'panaderia', food: 1, t: 'Panadería', pl: 'Panaderías', icon: 'utensils', ex: 'Panadería El Trigal', sub: 'Pan · Pandebono · Tortas' },
+    { id: 'cafeteria', food: 1, t: 'Cafetería y jugos', pl: 'Cafeterías y jugos', icon: 'cup', ex: 'Jugos La Fruta', sub: 'Jugos · Café · Desayunos' },
     { id: 'carniceria', t: 'Carnicería', icon: 'beef', ex: 'Carnes La Res', sub: 'Res · Cerdo · Pollo crudo', ph: 'Ej.:\n2 libras de carne molida\n1 kilo de costilla de cerdo\n1 pollo entero despresado', hint: 'Di cómo lo quieres: molido, en bistec, despresado…' },
     { id: 'drogueria', t: 'Droguería', icon: 'pill', ex: 'Droguería La Salud', sub: 'Medicamentos · Aseo personal · Bebés', ph: 'Ej.:\nAcetaminofén 500 mg x 10\nSuero oral x 2\nPañales etapa 3', hint: '¿Tienes fórmula médica? Mándale la foto. La droguería decide si te lo puede vender.' },
     { id: 'minimercado', t: 'Mercado', icon: 'basket', ex: 'Minimercado El Ahorro', sub: 'Mercado · Aseo · Bebidas', ph: 'Ej.:\nArroz Diana 1 kg\n6 huevos\nLeche Alquería x 2\nPan tajado' },
@@ -186,10 +192,16 @@
     { id: 'otro', t: 'Otro negocio', icon: 'store', ex: 'Ferretería El Tornillo', sub: 'Ferretería, papelería, floristería…', ph: 'Escribe lo que necesitas, uno por línea.' }
   ];
   // Fotos para elegir tipo de negocio (2026-12-11, opción 3: foto completa con el nombre encima).
-  var KIND_FOTO = { restaurante: 37024910, polleria: 6210933, carniceria: 6896527, drogueria: 15525818, minimercado: 264537, licorera: 15945604, otro: 30741854 };
+  var KIND_FOTO = { restaurante: 37024910, comida_rapida: 3356409, asadero: 31917730, pizzeria: US('1574071318508-1cdbab80d002', 300), heladeria: US('1497034825429-c343d7c6a68f', 300), panaderia: 18545412, cafeteria: US('1546173159-315724a31696', 300), polleria: 6210933, carniceria: 6896527, drogueria: 15525818, minimercado: 264537, licorera: 15945604, otro: 30741854 };
   function kindTile(x, on, action) {
-    var f = KIND_FOTO[x.id] || KIND_FOTO.otro;
-    return '<button class="kind-foto' + (on ? ' on' : '') + '" data-a="' + action + '" data-v="' + x.id + '" aria-pressed="' + on + '"><img src="' + PX(f, 300) + '" alt="" loading="lazy"><span>' + x.t + '</span><i class="kf-ck">' + ic('check', 13, { sw: 3.2 }) + '</i></button>';
+    return '<button class="kind-foto' + (on ? ' on' : '') + '" data-a="' + action + '" data-v="' + x.id + '" aria-pressed="' + on + '"><img src="' + kindFoto(x.id, 300) + '" alt="" loading="lazy"><span>' + x.t + '</span><i class="kf-ck">' + ic('check', 13, { sw: 3.2 }) + '</i></button>';
+  }
+  function kindFoto(id, w) { var f = KIND_FOTO[id] || KIND_FOTO.otro; return typeof f === 'number' ? PX(f, w || 300) : f; }
+  // Tipos en dos grupos (2026-12-13): Comida (con menú) y Tiendas (lista).
+  function kindGroups(cur, action) {
+    var ks = pickKinds(cur), food = ks.filter(function (x) { return x.food; }), shops = ks.filter(function (x) { return !x.food; });
+    return '<div class="kind-grp"><b>Comida</b><span class="badge green">Con menú y precios</span></div><div class="kinds kinds-foto">' + food.map(function (x) { return kindTile(x, x.id === cur, action); }).join('') + '</div>' +
+      '<div class="kind-grp"><b>Tiendas</b><span class="badge orange">El cliente manda su lista</span></div><div class="kinds kinds-foto">' + shops.map(function (x) { return kindTile(x, x.id === cur, action); }).join('') + '</div>';
   }
   function kindOf(r) { var k = (r && r.kind) || 'restaurante'; for (var i = 0; i < KINDS.length; i++) if (KINDS[i].id === k) return KINDS[i]; return KINDS[KINDS.length - 1]; }
   // Secciones del menú (platos, adicionales, bebidas…). Platos viejos sin sección se adivinan por el nombre.
@@ -230,12 +242,12 @@
   function listTxt(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]; }
   function menuSecs(dishes) { return allSecs(dishes).map(function (s) { return { t: secTxt(s), list: dishes.filter(function (d) { return secOf(d) === s; }) }; }).filter(function (x) { return x.list.length; }); }
   // Con menú (platos con precio): restaurante y pollería. Los demás reciben una lista escrita y ponen el precio.
-  var MENU_KINDS = ['restaurante', 'polleria'];
+  var MENU_KINDS = KINDS.filter(function (k) { return k.food; }).map(function (k) { return k.id; });
   function isShop(r) { return !!r && !!r.kind && MENU_KINDS.indexOf(r.kind) < 0; }
   // Tipos para elegir (ferretería y floristería quedan dentro de «Otro negocio»; los que ya existen se siguen viendo).
   function pickKinds(cur) { return KINDS.filter(function (x) { return !x.hide || x.id === cur; }); }
   // Pasos 021-negocios.sql: tipos nuevos y logo. Sin ese paso se guardan como antes.
-  var OLD_KIND = { polleria: 'restaurante', carniceria: 'otro' };
+  var OLD_KIND = { polleria: 'restaurante', carniceria: 'otro', comida_rapida: 'restaurante', asadero: 'restaurante', pizzeria: 'restaurante', heladeria: 'restaurante', panaderia: 'restaurante', cafeteria: 'restaurante' };
   function abreDe(r) { return (r && r.abre) || (isShop(r) ? '08:00' : '11:00'); }
   function cierraDe(r) { return (r && r.cierra) || (isShop(r) ? '20:00' : '21:00'); }
   // ---------- Horario por día (r.horario = 7 días desde el domingo; cada día ['11:00','21:00'] o null = cerrado) ----------
@@ -307,7 +319,7 @@
     return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="' + bg + '"/><circle cx="100" cy="100" r="80" fill="none" stroke="' + fg + '" stroke-opacity=".35" stroke-width="5"/><text x="100" y="100" dy=".35em" text-anchor="middle" font-family="Poppins,Arial,Helvetica,sans-serif" font-weight="700" font-size="' + (t.length > 1 ? 66 : 84) + '" fill="' + fg + '">' + t + '</text></svg>');
   }
   var RESTAURANTS = [
-    { id: 'llanero', name: 'Asadero El Llanero', short: 'El Llanero', img: IMG.asado, rating: 4.7, count: 86, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 0,
+    { id: 'llanero', kind: 'asadero', name: 'Asadero El Llanero', short: 'El Llanero', img: IMG.asado, rating: 4.7, count: 86, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 0,
       cats: ['Asados', 'Empanadas', 'Arepas', 'Jugos'], sub: 'Carne a la llanera · Pollo asado', address: 'Calle 10 # 8-24, El Centro', phone: '3100000001', nequi: '310 000 0001', davi: '311 000 0001', pagos: ['nequi', 'davi'], promo: { tipo: 'pct', valor: 10, min: 30000 },
       dishes: [
         { id: 'carne', name: 'Carne a la llanera', desc: '300 g a la brasa, yuca, papa y ají', price: 28000, img: IMG.carne, top: true, opts: [{ t: 'Término', ch: [{ n: 'Término medio', p: 0 }, { n: 'Tres cuartos', p: 0 }, { n: 'Bien asada', p: 0 }] }, { t: 'Acompañante', ch: [{ n: 'Yuca', p: 0 }, { n: 'Papa salada', p: 0 }, { n: 'Arroz', p: 0 }] }] },
@@ -316,7 +328,7 @@
         { id: 'arepa', name: 'Arepa con queso', desc: 'Asada en budare, queso costeño', price: 6000, img: IMG.arepa },
         { id: 'jugo', name: 'Jugo de maracuyá', desc: 'En agua o en leche, 16 oz', price: 5000, img: IMG.jugo }
       ] },
-    { id: 'plaza', name: 'Pizzería La Plaza', short: 'La Plaza', img: IMG.pizza2, rating: 4.6, count: 112, eta: '30–40 min', pickup: '20 min', min: 20000, fee: 3000,
+    { id: 'plaza', kind: 'pizzeria', name: 'Pizzería La Plaza', short: 'La Plaza', img: IMG.pizza2, rating: 4.6, count: 112, eta: '30–40 min', pickup: '20 min', min: 20000, fee: 3000,
       cats: ['Pizza', 'Hamburguesas', 'Jugos'], sub: 'Pizza · Lasaña · Hamburguesas', address: 'Carrera 9 # 11-05, Parque principal', phone: '3100000002', nequi: '310 000 0002', pagos: ['nequi'], zonas: [{ n: 'El Centro', fee: 2000 }, { n: 'Barrio Nuevo', fee: 3000 }, { n: 'La Esperanza', fee: 4000 }],
       dishes: [
         { id: 'pcarnes', name: 'Pizza de carnes mediana', desc: '8 porciones: jamón, salami, pollo y tocineta', price: 32000, img: IMG.pizza, top: true },
@@ -364,7 +376,7 @@
         { id: 'papa', sec: 'Adicionales', name: 'Porción de papa francesa', desc: 'Grande, para compartir', price: 6000, img: P(29150162) },
         { id: 'gaseosa', sec: 'Bebidas', name: 'Gaseosa 1,5 L', desc: 'Coca-Cola, Postobón o Colombiana', price: 7000, img: P(7414290) }
       ] },
-    { id: 'parque', name: 'Hamburguesería del Parque', short: 'Del Parque', img: P(36869509, 900), logo: LG('HP', '#1F1F1F', '#FF8A3D'), rating: 4.7, count: 241, eta: '25–40 min', pickup: '15 min', min: 15000, fee: 2500,
+    { id: 'parque', kind: 'comida_rapida', name: 'Hamburguesería del Parque', short: 'Del Parque', img: P(36869509, 900), logo: LG('HP', '#1F1F1F', '#FF8A3D'), rating: 4.7, count: 241, eta: '25–40 min', pickup: '15 min', min: 15000, fee: 2500,
       cats: ['Hamburguesas', 'Comida rápida'], sub: 'Hamburguesas · Perros · Salchipapas', address: 'Carrera 9 # 10-12, frente al parque principal', phone: '3100000007', nequi: '310 000 0007',
       horario: [['11:00', '23:30'], ['11:00', '22:00'], ['11:00', '23:00'], ['11:00', '23:00'], ['11:00', '23:00'], ['11:00', '23:30'], ['11:00', '23:30']],
       dishes: [
@@ -399,7 +411,7 @@
         { id: 'ramen', sec: 'Platos', name: 'Ramen de cerdo', desc: 'Caldo de la casa, fideos, huevo y cebollín', price: 30000, img: P(31393431) },
         { id: 'te', sec: 'Bebidas', name: 'Té frío de limón', desc: '16 oz', price: 6000, img: P(16976656) }
       ] },
-    { id: 'charro', name: 'Taquería El Charro', short: 'El Charro', img: P(28558349, 900), logo: LG('EC', '#0F7B52', '#FFF3D6'), rating: 4.5, count: 76, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 2500,
+    { id: 'charro', kind: 'comida_rapida', name: 'Taquería El Charro', short: 'El Charro', img: P(28558349, 900), logo: LG('EC', '#0F7B52', '#FFF3D6'), rating: 4.5, count: 76, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 2500,
       cats: ['Mexicana', 'Comida rápida'], sub: 'Tacos · Burritos · Nachos', address: 'Calle 10 # 11-03, Barrio San Agustín', phone: '3100000010', nequi: '310 000 0010',
       horario: [['12:00', '22:00'], ['12:00', '22:00'], ['12:00', '22:00'], ['12:00', '22:00'], ['12:00', '22:00'], ['12:00', '23:30'], ['12:00', '23:30']],
       dishes: [
@@ -421,7 +433,7 @@
         { id: 'patacon', sec: 'Adicionales', name: 'Patacón extra', desc: '2 unidades', price: 3000, img: '' },
         { id: 'jugo', sec: 'Bebidas', name: 'Jugo de lulo', desc: 'En agua o en leche, 16 oz', price: 5000, img: P(30900665) }
       ] },
-    { id: 'trigo', name: 'Panadería Trigo Dorado', short: 'Trigo Dorado', img: P(30403209, 900), logo: LG('TD', '#C8892B', '#FFF8EC'), rating: 4.9, count: 276, eta: '15–25 min', pickup: '10 min', min: 8000, fee: 1500,
+    { id: 'trigo', kind: 'panaderia', name: 'Panadería Trigo Dorado', short: 'Trigo Dorado', img: P(30403209, 900), logo: LG('TD', '#C8892B', '#FFF8EC'), rating: 4.9, count: 276, eta: '15–25 min', pickup: '10 min', min: 8000, fee: 1500,
       cats: ['Panadería'], sub: 'Pan · Pandebono · Tortas', address: 'Calle 9 # 8-30, El Centro', phone: '3100000012', nequi: '310 000 0012',
       horario: [['06:00', '20:00'], ['05:30', '20:30'], ['05:30', '20:30'], ['05:30', '20:30'], ['05:30', '20:30'], ['05:30', '21:00'], ['05:30', '21:00']],
       dishes: [
@@ -434,7 +446,7 @@
         { id: 'chocolate', sec: 'Bebidas', name: 'Chocolate caliente', desc: 'En leche, con queso', price: 4500, img: P(35210027) },
         { id: 'tinto', sec: 'Bebidas', name: 'Tinto', desc: 'Café de Colombia', price: 1500, img: P(459489) }
       ] },
-    { id: 'verde', name: 'Verde Natural', short: 'Verde Natural', img: P(38972076, 900), logo: LG('VN', '#2F7D4A', '#E8F7EC'), rating: 4.8, count: 64, eta: '20–30 min', pickup: '10 min', min: 15000, fee: 2000,
+    { id: 'verde', kind: 'cafeteria', name: 'Verde Natural', short: 'Verde Natural', img: P(38972076, 900), logo: LG('VN', '#2F7D4A', '#E8F7EC'), rating: 4.8, count: 64, eta: '20–30 min', pickup: '10 min', min: 15000, fee: 2000,
       cats: ['Saludable', 'Jugos'], sub: 'Bowls · Ensaladas · Jugos naturales', address: 'Carrera 11 # 9-07, Barrio La Esperanza', phone: '3100000013', nequi: '310 000 0013',
       horario: [['08:00', '15:00'], ['07:00', '19:00'], ['07:00', '19:00'], ['07:00', '19:00'], ['07:00', '19:00'], ['07:00', '19:00'], ['08:00', '17:00']],
       dishes: [
@@ -445,7 +457,7 @@
         { id: 'frutas', sec: 'Postres', name: 'Ensalada de frutas', desc: 'Con queso rallado y helado', price: 12000, img: P(38280506) },
         { id: 'verde', sec: 'Bebidas', name: 'Jugo verde', desc: 'Piña, pepino, apio y hierbabuena', price: 8000, img: P(17612823) }
       ] },
-    { id: 'cocofrio', name: 'Heladería Coco Frío', short: 'Coco Frío', img: P(9227980, 900), logo: LG('CF', '#E5487A', '#FFF0F5'), rating: 4.8, count: 155, eta: '15–25 min', pickup: '10 min', min: 10000, fee: 2000,
+    { id: 'cocofrio', kind: 'heladeria', name: 'Heladería Coco Frío', short: 'Coco Frío', img: P(9227980, 900), logo: LG('CF', '#E5487A', '#FFF0F5'), rating: 4.8, count: 155, eta: '15–25 min', pickup: '10 min', min: 10000, fee: 2000,
       cats: ['Postres'], sub: 'Helados · Malteadas · Waffles', address: 'Carrera 9 # 10-40, Parque principal', phone: '3100000014', nequi: '310 000 0014',
       horario: [['10:00', '22:00'], ['10:00', '21:00'], ['10:00', '21:00'], ['10:00', '21:00'], ['10:00', '21:00'], ['10:00', '22:00'], ['10:00', '22:00']],
       dishes: [
@@ -477,7 +489,7 @@
         { id: 'calzone', sec: 'Platos', name: 'Calzone de pollo y champiñones', desc: 'Con salsa napolitana', price: 23000, img: P(36642833) },
         { id: 'limonada', sec: 'Bebidas', name: 'Limonada de hierbabuena', desc: '16 oz', price: 6000, img: P(27551844) }
       ] },
-    { id: 'corrales', name: 'Parrilla Los Corrales', short: 'Los Corrales', img: P(34495394, 900), logo: LG('LC', '#5B1A0E', '#F2C14E'), rating: 4.8, count: 167, eta: '35–45 min', pickup: '25 min', min: 25000, fee: 0,
+    { id: 'corrales', kind: 'asadero', name: 'Parrilla Los Corrales', short: 'Los Corrales', img: P(34495394, 900), logo: LG('LC', '#5B1A0E', '#F2C14E'), rating: 4.8, count: 167, eta: '35–45 min', pickup: '25 min', min: 25000, fee: 0,
       cats: ['Asados'], sub: 'Costillas · Punta de anca · Chorizo', address: 'Vía a Sabanalarga, km 0,5', phone: '3100000017', nequi: '310 000 0017',
       horario: [['11:00', '20:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '21:00'], ['11:00', '22:00'], ['11:00', '22:00']],
       dishes: [
@@ -1884,9 +1896,7 @@
     return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu municipio'), '/', 'Negocios', IMG.fresh) +
       '<div class="auth-body">' + steps(shop ? SHOP_STEPS : SETUP_STEPS, 0) +
       '<div class="reg-hint mt12">' + ic('down', 14) + (shop ? 'Dos pasos para registrar tu negocio con Pido y Ido.' : 'Tres pasos para registrar tu negocio con Pido y Ido.') + ' Desliza hacia abajo.</div>' +
-      '<div class="label mt16">1. ¿Qué tipo de negocio tienes?' + REQ + '</div><div class="kinds kinds-foto">' + pickKinds(k.id).map(function (x) {
-        return kindTile(x, x.id === k.id, 'regKind');
-      }).join('') + '</div>' +
+      '<div class="label mt16">1. ¿Qué tipo de negocio tienes?' + REQ + '</div>' + kindGroups(k.id, 'regKind') +
       // Restaurantes y pollerías: qué tipo de comida (los clientes filtran por esto).
       (shop ? '' : '<div id="rgCats" class="mt16' + (err.cats ? ' cats-err' : '') + '"><div class="label">2. ¿Tu cocina es de algún estilo? <span class="muted" style="font-weight:500">(opcional)</span></div><div class="xs muted mt4">Empanadas, pizza, pollo, jugos y lo demás salen solos de los platos de tu menú.</div><div class="chips mt8">' +
         Object.keys(CAT_STYLE).map(function (c) { return [c]; }).map(function (c) { var on = (f.cats || []).indexOf(c[0]) >= 0; return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="regCat" data-v="' + esc(c[0]) + '">' + (on ? ic('check', 12, { sw: 3 }) : '') + esc(c[0]) + '</button>'; }).join('') + '</div>' +
@@ -1965,7 +1975,7 @@
     h += list.map(function (r) {
       var k = KINDS.filter(function (x) { return x.id === r.kind; })[0] || KINDS[0];
       return '<div class="card mt12' + (r.visible ? '' : ' adm-off') + '"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="b">' + esc(r.name) + '</div>' +
-        '<div class="xs muted mt4">' + esc(k.t) + ' · ' + esc(r.town || '') + ' · desde ' + new Date(r.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + '</div>' +
+        '<div class="xs muted mt4"><button class="link xs b" data-a="adminKind" data-v="' + esc(r.id) + '">' + esc(k.t) + ' ' + ic('edit', 11) + '</button> · ' + esc(r.town || '') + ' · desde ' + new Date(r.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + '</div>' +
         '<div class="xs muted">' + r.dishes + ' platos · ' + r.pedidos + ' pedidos · ' + r.entregados + ' entregados' + (r.open ? ' · abierto' : '') + '</div>' +
         (r.gratis_hasta ? '<div class="xs mt4"><b class="' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'green' : 'orange') + '">' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'Sin comisión hasta el ' + fechaLarga(String(r.gratis_hasta).slice(0, 10)) + ' · ' + gratisDias({ gratisHasta: r.gratis_hasta }) + ' días' : 'Periodo sin comisión terminado') + '</b> · <button class="link xs b" data-a="adminGratis" data-v="' + esc(r.id) + '">Ampliar</button></div>' : '') + '</div>' +
         '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Aprobar') + '</button></div>' +
@@ -2184,7 +2194,7 @@
       '<span class="over" style="right:12px;bottom:12px;background:#fff">' + etaDe(r) + '</span>' +
       (open ? '' : '<div class="closed-veil"><span>' + (estadoTxt(r).indexOf('abre ') > 0 ? capi(estadoTxt(r).replace('Cerrado · ', '')) : progOn() ? 'Cerrado · puedes programar' : 'Cerrado ahora') + '</span></div>') +
       '</div><div style="padding:12px 14px"><div class="row between"><div class="t-h3 ellipsis">' + r.name + '</div><div class="small b" style="flex:none"><span style="color:var(--orange)">★</span> ' + ratingTxt(r) + '</div></div>' +
-      '<div class="small muted mt4">' + esc(r.sub || kindOf(r).t) + (r.min && !isShop(r) ? ' · Mín. ' + fmt(r.min) : '') + (r.fee ? ' · Domicilio ' + fmt(r.fee) : '') + '</div>' +
+      '<div class="small muted mt4">' + (isShop(r) ? '' : '<span class="kp">' + esc(kindOf(r).t) + '</span>') + esc(r.sub || kindOf(r).t) + (r.min && !isShop(r) ? ' · Mín. ' + fmt(r.min) : '') + (r.fee ? ' · Domicilio ' + fmt(r.fee) : '') + '</div>' +
       (r.horario && open ? '<div class="xs mt4 row open-line" style="gap:5px">' + ic('clock', 12) + estadoTxt(r) + '</div>' : '') + '</div></a>';
   }
   function cartBar(above) {
@@ -2208,28 +2218,42 @@
     var acts = myActive(), active = acts.length === 1 ? acts[0] : null;
     var here = shownHere(), shops = here.filter(isShop), pr = prontoHere(), prShops = pr.filter(isShop), tiendas = (shops.length || prShops.length) && ui.home === 'tiendas';
     var base = here.filter(function (r) { return isShop(r) === !!tiendas; });
-    var list = base.filter(function (r) { return tiendas ? (!ui.kind || r.kind === ui.kind) : (!ui.cat || catsOf(r).indexOf(ui.cat) >= 0); });
-    var openN = base.filter(abierto).length;
+    // Tipos de comida (2026-12-13): restaurante, comida rápida, heladería… El cliente filtra con las fotos redondas.
+    var fkinds = tiendas ? [] : KINDS.filter(function (k) { return k.food && base.some(function (r) { return (r.kind || 'restaurante') === k.id; }); });
+    if (ui.fk && (tiendas || !fkinds.some(function (k) { return k.id === ui.fk; }))) ui.fk = null;
+    var fk = !tiendas && ui.fk ? kindOf({ kind: ui.fk }) : null;
+    var list = base.filter(function (r) { return tiendas ? (!ui.kind || r.kind === ui.kind) : (!ui.cat || catsOf(r).indexOf(ui.cat) >= 0) && (!fk || (r.kind || 'restaurante') === fk.id); });
+    var openN = (fk ? base.filter(function (r) { return (r.kind || 'restaurante') === fk.id; }) : base).filter(abierto).length;
     list.sort(function (a, b) { return (abierto(b) ? 1 : 0) - (abierto(a) ? 1 : 0); });
     var nAll = list.length; if (!tiendas) list = filtrar(list);
     var h = '<div class="screen has-tabs' + (cartCount() ? ' has-cta' : '') + '">' +
       '<div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="editAddress"><div class="xs muted">Entregar en</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + (S.user.address ? esc(S.user.address.split(',')[0]) + ', ' + esc(myTown()) : esc(myTown()) + ' · Agrega tu dirección') + '</span>' + ic('down', 16) + '</div></button>' +
       '<a class="icon-btn" href="#/confirmar" aria-label="Carrito" style="position:relative">' + ic('bag', 20) + (cartCount() ? '<span style="position:absolute;top:-2px;right:-2px;background:var(--cta);color:#fff;border-radius:999px;min-width:18px;height:18px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">' + cartCount() + '</span>' : '') + '</a></div>' +
       '<h1 class="t-title mt16" style="font-size:25px">' + (S.user.name ? esc(first(S.user.name)) + ', ' + (tiendas ? '¿qué necesitas hoy?' : '¿qué se te antoja hoy?') : (tiendas ? '¿Qué necesitas hoy?' : '¿Qué se te antoja hoy?')) + '</h1>' +
-      '<a class="search mt16" href="#/buscar">' + ic('search', 20) + '<span class="muted">' + (tiendas ? 'Busca droguerías, minimercados…' : 'Busca empanadas, pizza, arepas…') + '</span></a>' + (tiendas || ui.cat ? '' : retoCard(myTown())) +
+      '<a class="search mt16" href="#/buscar">' + ic('search', 20) + '<span class="muted">' + (tiendas ? 'Busca droguerías, minimercados…' : 'Busca empanadas, pizza, arepas…') + '</span></a>' + (tiendas || ui.cat || fk ? '' : retoCard(myTown())) +
       (shops.length || prShops.length ? '<div class="seg home-seg mt16"><button class="' + (tiendas ? '' : 'on') + '" data-a="homeTab" data-v="comida">' + ic('utensils', 17) + 'Comida</button><button class="' + (tiendas ? 'on' : '') + '" data-a="homeTab" data-v="tiendas">' + ic('basket', 17) + 'Tiendas</button></div>' : '');
     if (active) {
       h += '<a class="card mt16 row" href="#/pedido/' + active.id + '" style="border:2px solid var(--green)"><span class="pulse"></span><div class="grow"><div class="b">Pedido #' + active.id + ' · ' + R(active.restId).short + '</div><div class="small muted">' + statusLine(active) + '</div></div>' + ic('right', 20) + '</a>';    } else if (acts.length > 1) {
       h += '<div class="card mt16 act-card"><div class="row between act-top"><div class="b row" style="gap:8px"><span class="pulse"></span>' + acts.length + ' pedidos en curso</div><a class="small muted" href="#/pedidos">Ver todos</a></div>' + acts.map(actRow).join('') + '</div>';
     }
-    if (!ui.cat && !tiendas) h += stampCard('mt16');
+    if (!ui.cat && !tiendas && !fk) h += stampCard('mt16');
+    if (fkinds.length > 1) {
+      var nOf = function (id) { return base.filter(function (r) { return (r.kind || 'restaurante') === id; }).length; };
+      if (fk) h += '<div class="fk-bar"><div class="row between" style="align-items:baseline"><div class="t-h2" style="font-size:20px">' + esc(fk.pl || fk.t) + '</div><div class="small muted">' + nOf(fk.id) + (nOf(fk.id) === 1 ? ' lugar' : ' lugares') + ' · ' + openN + ' abiertos</div></div>' +
+        '<div class="chips scroll mt8"><button class="chip" data-a="fkPick" data-v="">Todos</button>' + [fk].concat(fkinds.filter(function (k) { return k.id !== fk.id; })).map(function (k) {
+          var on = k.id === fk.id;
+          return '<button class="chip fk-chip' + (on ? ' on' : '') + '" data-a="fkPick" data-v="' + k.id + '"><img src="' + kindFoto(k.id, 120) + '" alt="">' + esc(k.pl || k.t) + (on ? ' ' + ic('x', 14, { sw: 2.6 }) : '') + '</button>';
+        }).join('') + '</div></div>';
+      else h += '<div class="t-h2 mt20">¿Qué tipo de lugar?</div><div class="types mt8"><button class="ty on" data-a="fkPick" data-v=""><span class="c c-all">' + ic('bag', 26, { sw: 2.2 }) + '</span>Todos<small>' + base.length + '</small></button>' +
+        fkinds.map(function (k) { return '<button class="ty" data-a="fkPick" data-v="' + k.id + '"><span class="c"><img src="' + kindFoto(k.id, 160) + '" alt="" loading="lazy"></span>' + esc(k.pl || k.t) + '<small>' + nOf(k.id) + '</small></button>'; }).join('') + '</div>';
+    }
     if (tiendas) {
       var kinds = KINDS.filter(function (k) { return shops.concat(prShops).some(function (r) { return r.kind === k.id; }); });
       if (kinds.length > 1) h += '<div class="chips scroll mt16">' + kinds.map(function (k) { return '<button class="chip' + (ui.kind === k.id ? ' on' : '') + '" data-a="kindPick" data-v="' + k.id + '">' + ic(k.icon, 16) + k.t + '</button>'; }).join('') + '</div>';
-    } else h += (ui.cat ? '' : '<div class="t-h2 mt20">¿Antojo?</div><div class="xs muted">Toca una foto y te mostramos dónde lo hay</div>') + '<div class="cats ' + (ui.cat ? 'mt16' : 'mt12') + '">' + catList().map(function (c) {
+    } else if (!fk) h += (ui.cat ? '' : '<div class="t-h2 mt20">¿Antojo?</div><div class="xs muted">Toca una foto y te mostramos dónde lo hay</div>') + '<div class="cats ' + (ui.cat ? 'mt16' : 'mt12') + '">' + catList().map(function (c) {
       return '<button class="cat' + (ui.cat === c[0] ? ' on' : '') + '" data-a="cat" data-v="' + esc(c[0]) + '">' + photo(c[1]) + '<span>' + esc(c[0]) + '</span></button>';
     }).join('') + '</div>';
-    if (!ui.cat && !ui.kind) {
+    if (!ui.cat && !ui.kind && !fk) {
       var again = againList(6).filter(function (o) { return isShop(R(o.restId)) === !!tiendas; });
       if (again.length) h += '<div class="row between mt20"><div class="t-h2">Pedir de nuevo</div><a class="small muted" href="#/pedidos">Ver todos</a></div><div class="again-row mt12">' + again.map(againCard).join('') + '</div>';
       var pt = tiendas ? [] : paraTi(here);
@@ -2237,13 +2261,13 @@
       var favs = here.filter(function (r) { return isFav(r.id) && isShop(r) === !!tiendas; });
       if (favs.length) h += '<div class="t-h2 mt20">Tus favoritos</div><div class="chips scroll mt12">' + favs.map(function (r) { return '<a class="chip fav-chip" href="#/r/' + r.id + '">' + cover(r, 'fav-ph') + esc(r.short || r.name) + (abierto(r) ? '' : ' <span class="xs muted">· cerrado</span>') + '</a>'; }).join('') + '</div>';
     }
-    var filt = tiendas ? ui.kind && kindOf({ kind: ui.kind }).t : ui.cat;
-    if (!filt) h += '<div class="pido-tip mt20"><span class="pt-ic">' + ic('wallet', 20) + '</span><div><div class="b">Pides directo a los negocios de ' + esc(myTown()) + '</div><div class="small">Efectivo al recibir, o Nequi y Daviplata al pedir.</div></div></div>';
-    h += '<div class="row between mt24"><div class="t-h2">' + (filt || (tiendas ? 'Tiendas cerca' : 'Sugerencias')) + '</div><div class="small muted">' + (filt ? '<button class="link" data-a="' + (tiendas ? 'kindPick' : 'cat') + '" data-v="">Ver todos</button>' : openN + ' abiertos') + '</div></div><div class="mt12">' +
+    var filt = tiendas ? ui.kind && kindOf({ kind: ui.kind }).t : fk && ui.cat ? (fk.pl || fk.t) + ' · ' + ui.cat : fk ? 'Todos los lugares' : ui.cat;
+    if (!filt && !fk) h += '<div class="pido-tip mt20"><span class="pt-ic">' + ic('wallet', 20) + '</span><div><div class="b">Pides directo a los negocios de ' + esc(myTown()) + '</div><div class="small">Efectivo al recibir, o Nequi y Daviplata al pedir.</div></div></div>';
+    h += (fk && !ui.cat ? '<div class="mt8">' : '<div class="row between mt24"><div class="t-h2">' + (filt || (tiendas ? 'Tiendas cerca' : 'Sugerencias')) + '</div><div class="small muted">' + (filt && !(fk && !ui.cat) ? '<button class="link" data-a="' + (tiendas ? 'kindPick' : 'cat') + '" data-v="">Ver todos</button>' : openN + ' abiertos') + '</div></div><div class="mt12">') +
       (tiendas ? '<div class="note green row" style="gap:10px;margin-bottom:12px">' + ic('list', 18) + '<span>Escribe tu lista o mándale una foto. La tienda te confirma el precio.</span></div>' : nAll > 1 ? filtrosBar().replace('mt12', '') + '<div style="height:12px"></div>' : '') +
       (!list.length && nAll ? '<div class="empty">Ningún restaurante cumple esos filtros. <button class="link b" data-a="filtClear">Quitar filtros</button></div>' : '') +
-      (list.length ? list.map(restCard).join('') : nAll ? '' : '<div class="empty">' + (ui.cat && !tiendas ? 'Todavía no hay restaurantes con ' + ui.cat + '.' : ONLINE && !ui.synced ? 'Cargando restaurantes…' : tiendas ? 'Todavía no hay tiendas en Pido y Ido.' : 'Pronto vas a ver aquí los restaurantes de Villanueva.') + '</div>') + '</div>' +
-      prontoSection(pr.filter(function (p) { return tiendas ? isShop(p) && (!ui.kind || p.kind === ui.kind) : !isShop(p) && (!ui.cat || p.cats.indexOf(ui.cat) >= 0); }), tiendas) + '</div>';
+      (list.length ? list.map(restCard).join('') : nAll ? '' : '<div class="empty">' + (ui.cat && !tiendas ? 'Todavía no hay ' + (fk ? (fk.pl || fk.t).toLowerCase() : 'restaurantes') + ' con ' + ui.cat + '.' : ONLINE && !ui.synced ? 'Cargando restaurantes…' : tiendas ? 'Todavía no hay tiendas en Pido y Ido.' : 'Pronto vas a ver aquí los restaurantes de Villanueva.') + '</div>') + '</div>' +
+      prontoSection(pr.filter(function (p) { return tiendas ? isShop(p) && (!ui.kind || p.kind === ui.kind) : !isShop(p) && (!ui.cat || p.cats.indexOf(ui.cat) >= 0) && (!fk || (p.kind || 'restaurante') === fk.id); }), tiendas) + '</div>';
     return h + cartBar(true) + tabs('cliente', 'inicio');
   }
   function searchResults() {
@@ -5419,6 +5443,18 @@
       CLOUD.adminSetAuto(A2.key, !A2.auto).then(function () { ui.busy = false; A2.auto = !A2.auto; render(); toast(A2.auto ? 'Los negocios nuevos salen de una vez' : 'Los negocios nuevos esperan tu aprobación'); },
         function (e) { ui.busy = false; toast(errTxt(e)); });
     },
+    adminKind: function (el) {
+      var A2 = ui.admin, r = A2 && A2.list && A2.list.filter(function (x) { return x.id === el.dataset.v; })[0]; if (!r) return;
+      sheet('<div class="t-h2">Tipo de ' + esc(r.name) + '</div><div class="xs muted mt4">Los de Comida tienen menú; las tiendas reciben una lista.</div>' +
+        kindGroups(r.kind || 'restaurante', 'adminKindSet').replace(/data-a="adminKindSet"/g, 'data-a="adminKindSet" data-r="' + esc(r.id) + '"'));
+    },
+    adminKindSet: function (el) {
+      var A2 = ui.admin, r = A2 && A2.list && A2.list.filter(function (x) { return x.id === el.dataset.r; })[0];
+      if (!r || ui.busy) return;
+      ui.busy = true;
+      CLOUD.adminSetKind(A2.key, r.id, el.dataset.v).then(function () { ui.busy = false; r.kind = el.dataset.v; sheet(''); render(); toast(r.name + ': ' + kindOf(r).t); },
+        function (e) { ui.busy = false; toast(errTxt(e)); });
+    },
     adminToggle: function (el) {
       var A2 = ui.admin, r = A2 && A2.list && A2.list.filter(function (x) { return x.id === el.dataset.v; })[0];
       if (!r || ui.busy) return;
@@ -6390,7 +6426,8 @@
       ui.reg = { kind: p.kind, name: p.name, phone: '', addr: '', pass: '', town: p.town, pslug: p.id };
       go('/rest/registro');
     },
-    homeTab: function (el) { ui.home = el.dataset.v; ui.kind = null; ui.cat = null; render(); },
+    homeTab: function (el) { ui.home = el.dataset.v; ui.kind = null; ui.cat = null; ui.fk = null; render(); },
+    fkPick: function (el) { ui.fk = el.dataset.v && ui.fk !== el.dataset.v ? el.dataset.v : null; render(); window.scrollTo(0, 0); },
     kindPick: function (el) { ui.kind = el.dataset.v && ui.kind !== el.dataset.v ? el.dataset.v : null; render(); },
     regKind: function (el) { ui.reg = ui.reg || { name: '', phone: '', addr: '', pass: '' }; ui.reg.kind = el.dataset.v; render(); },
     regCat: function (el) { var f = ui.reg, c = f.cats || (f.cats = []), i = c.indexOf(el.dataset.v); if (i >= 0) c.splice(i, 1); else c.push(el.dataset.v); render(); },
