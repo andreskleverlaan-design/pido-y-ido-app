@@ -447,7 +447,7 @@ function renderZaken() {
       <td class="wrapc">${m.length ? `<span class="miss">${esc(m.join(', '))}</span>` : '<span class="flag g">✓ {{compleet}}</span>'}</td>
       <td>${gd ? (gd > t ? `{{gratis t/m}} ${fmtD(gd, { day: 'numeric', month: 'short', year: 'numeric' })}` : '<span class="miss">{{gratis periode voorbij}}</span>') : '–'} <button class="sbtn" data-gr="${esc(r.id)}">{{Verlengen}}</button></td>
       <td>${r.phone ? `<a href="${wa(r.phone)}" target="_blank" rel="noopener">${phoneFmt(r.phone)}</a>` : '–'}</td>
-      <td><button class="sbtn ${r.visible ? '' : 'p'}" data-vis="${esc(r.id)}">${r.visible ? '{{Verbergen}}' : '{{Goedkeuren}}'}</button></td></tr>`; }).join('') + '</tbody>';
+      <td style="white-space:nowrap"><button class="sbtn ${r.visible ? '' : 'p'}" data-vis="${esc(r.id)}">${r.visible ? '{{Verbergen}}' : '{{Goedkeuren}}'}</button> <button class="sbtn del" data-del="${esc(r.id)}" title="{{Verwijderen}}" aria-label="{{Verwijderen}}">🗑</button></td></tr>`; }).join('') + '</tbody>';
   if (!rows.length) $('z-t').innerHTML += '<tbody><tr><td colspan="9" class="empty">{{Geen zaken met dit filter.}}</td></tr></tbody>';
   TXel($('z-kpis')); TXel($('z-t'));
 }
@@ -456,6 +456,13 @@ segs('z-f', v => { zf = v; renderZaken(); });
 $('z-kpis').onclick = e => { const b = e.target.closest('[data-zf]'); if (!b) return; zf = b.dataset.zf; [...$('z-f').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.v === zf)); renderZaken(); };
 $('z-t').addEventListener('click', async e => {
   const v = e.target.closest('[data-vis]'), g = e.target.closest('[data-gr]'), row = e.target.closest('td.click');
+  const del = e.target.closest('[data-del]');
+  if (del) { e.stopPropagation(); const r = LIST.find(x => x.id === del.dataset.del);
+    const msg = L('{n} verwijderen? Dit kan niet ongedaan worden gemaakt. Het menu en de foto\'s worden gewist', { n: r.name }) + (r.pedidos ? ', ' + L('en ook {p} bestellingen (ook uit de geschiedenis van klanten)', { p: r.pedidos }) : '') + '. ' + L('Wil je hem alleen niet tonen? Gebruik dan Verbergen.');
+    if (!window.confirm(msg)) return;
+    del.disabled = true;
+    try { await borrar('negocio', r.id); LIST = LIST.filter(x => x.id !== r.id); toast(r.name + ' ' + L('is verwijderd')); renderZaken(); loadOp().then(renderOp).catch(() => {}); } catch (er) { del.disabled = false; toast(errTxt(er)); }
+    return; }
   const nm = e.target.closest('[data-nm]');
   if (nm) { e.stopPropagation(); const r = LIST.find(x => x.id === nm.dataset.nm); const n = (window.prompt(L('Nieuwe naam voor de zaak'), r.name) || '').trim();
     if (!n || n === r.name) return;
@@ -577,14 +584,25 @@ function renderDomis() {
   if (df === 'bolsa') rows = rows.filter(d => d.bolsa); if (df === 'zaak') rows = rows.filter(d => (d.negocios || []).length); if (df === 'geen') rows = rows.filter(d => !(d.negocios || []).length);
   $('d-sub').textContent = rows.length + ' ' + L('getoond') + ' · ' + L('alleen ter informatie');
   const yes = '<span style="color:var(--good)">✓</span>', no = '<span style="color:var(--muted)">–</span>';
-  $('d-t').innerHTML = `<thead><tr><th>{{Bezorger}}</th><th>{{Nummer}}</th><th>{{Voertuig}}</th><th>{{Werkt}}</th><th>{{Wijk}}</th><th>{{Bolsa}}</th><th>{{Foto}}</th><th class="r">{{Documenten}}</th><th>{{Zaken}}</th><th>{{Me interesa}}</th><th class="r">{{Bezorgd}}</th><th>{{Laatste}}</th><th>{{Aangemeld}}</th></tr></thead><tbody>` +
+  $('d-t').innerHTML = `<thead><tr><th>{{Bezorger}}</th><th>{{Nummer}}</th><th>{{Voertuig}}</th><th>{{Werkt}}</th><th>{{Wijk}}</th><th>{{Bolsa}}</th><th>{{Foto}}</th><th class="r">{{Documenten}}</th><th>{{Zaken}}</th><th>{{Me interesa}}</th><th class="r">{{Bezorgd}}</th><th>{{Laatste}}</th><th>{{Aangemeld}}</th><th></th></tr></thead><tbody>` +
     rows.map(d => `<tr><td><b>${esc(d.name || '{{Zonder naam}}')}</b></td><td class="num">${d.phone ? `<a href="${wa(d.phone)}" target="_blank" rel="noopener">${phoneFmt(d.phone)}</a>` : ''}</td><td>${esc(d.vehicle || '')}</td><td>${MODAL[d.modalidad] || no}</td><td>${esc(d.barrio || '')}</td><td>${d.bolsa ? yes : no}</td><td>${d.foto ? yes : no}</td><td class="r num">${d.docs || 0}</td>` +
       `<td>${(d.negocios || []).map(n => esc(n.name) + (n.verificado ? ' <span title="' + L('Zaak zag de documenten') + '" style="color:var(--good)">✓</span>' : '')).join(', ') || no}</td><td>${(d.interes || []).map(esc).join(', ') || no}</td>` +
-      `<td class="r num">${d.entregas || 0}</td><td>${d.ultima ? fmtD(ts(d.ultima)) : no}</td><td>${fmtD(ts(d.created_at), { day: 'numeric', month: 'short' })}</td></tr>`).join('') +
-    (rows.length ? '' : '<tr><td colspan="13" class="empty">{{Geen bezorgers met dit filter.}}</td></tr>') + '</tbody>';
+      `<td class="r num">${d.entregas || 0}</td><td>${d.ultima ? fmtD(ts(d.ultima)) : no}</td><td>${fmtD(ts(d.created_at), { day: 'numeric', month: 'short' })}</td><td><button class="sbtn del" data-deld="${esc(d.id)}" title="{{Verwijderen}}" aria-label="{{Verwijderen}}">🗑</button></td></tr>`).join('') +
+    (rows.length ? '' : '<tr><td colspan="14" class="empty">{{Geen bezorgers met dit filter.}}</td></tr>') + '</tbody>';
   TXel($('d-kpis')); TXel($('d-t'));
 }
 $('d-q').oninput = renderDomis;
+async function borrar(tipo, id) {
+  const r = await db.functions.invoke('admin-borrar', { body: { key: KEY || '', tipo, id } });
+  if (r.error) { let code = 'error'; try { code = (await r.error.context.json()).error || code; } catch (e) {} throw new Error(code); }
+  return r.data;
+}
+$('d-t').onclick = async e => {
+  const b = e.target.closest('[data-deld]'); if (!b) return; const d = DOMS.find(x => x.id === b.dataset.deld);
+  if (!window.confirm(L('{n} verwijderen? Dit kan niet ongedaan worden gemaakt. Profiel, foto en documenten worden gewist en hij verdwijnt bij alle zaken.', { n: d.name || '' }))) return;
+  b.disabled = true;
+  try { await borrar('rider', d.id); DOMS = DOMS.filter(x => x.id !== d.id); toast((d.name || '') + ' ' + L('is verwijderd')); renderDomis(); } catch (er) { b.disabled = false; toast(errTxt(er)); }
+};
 segs('d-f', v => { df = v; renderDomis(); });
 $('toDom').onclick = () => showTab('bezorgers');
 
