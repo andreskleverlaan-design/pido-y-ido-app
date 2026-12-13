@@ -157,6 +157,15 @@
     out.myInteres = [];
     if (out.myProfile) try { var mi = await cust.from('rider_interes').select('rest_id').eq('rider_id', out.myProfile); if (!mi.error) out.myInteres = (mi.data || []).map(function (x) { return x.rest_id; }); } catch (e) {}
 
+    // Estados de los negocios (042-estados.sql): vigentes 24 h. Sin la tabla: nada.
+    out.hist = [];
+    try { var hs = await cust.from('estados').select('*').gt('expires_at', new Date().toISOString()).eq('oculto', false).order('created_at'); if (!hs.error) out.hist = (hs.data || []).map(mapHist); } catch (e) {}
+    out.myHist = null;
+    if (myRest) try {
+      var hm = await rest.from('estados').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }).limit(30);
+      if (!hm.error) { out.myHist = (hm.data || []).map(mapHist); histLimpiar(out.myHist); }
+    } catch (e) {}
+
     var pins = {};
     if (mineRows.length) {
       check(await cust.from('order_pins').select('order_id,pin').in('order_id', mineRows.map(function (o) { return o.id; }))).forEach(function (p) { pins[p.order_id] = p.pin; });
@@ -369,6 +378,39 @@
     if (ownPrivate) check(await rest.from('riders').delete().eq('id', id).eq('owner', restUid));
   }
 
+  // ---------- Estados (042-estados.sql) ----------
+  function mapHist(e) {
+    return { id: e.id, restId: e.rest_id, tipo: e.tipo, media: e.media || '', path: e.path || '', texto: e.texto || '', precio: e.precio == null ? null : e.precio,
+      fondo: e.fondo || '', dur: e.dur || null, at: Date.parse(e.created_at), hasta: Date.parse(e.expires_at), oculto: !!e.oculto, vistas: e.vistas || 0 };
+  }
+  // Archivos de estados vencidos: se borran (una vez por sesión) para no pagar almacenamiento de más.
+  var limpio = false;
+  async function histLimpiar(list) {
+    if (limpio) return; limpio = true;
+    var old = list.filter(function (h) { return h.hasta < Date.now() - 3600000; });
+    if (!old.length) return;
+    var mine = old.map(function (h) { return h.path; }).filter(function (p) { return p && restUid && p.indexOf(restUid + '/') === 0; });
+    try { if (mine.length) await rest.storage.from('estados').remove(mine); } catch (e) {}
+    try { await rest.from('estados').delete().in('id', old.map(function (h) { return h.id; })); } catch (e) {}
+  }
+  async function histUpload(blob, ext, type) {
+    if (!restUid) throw new Error('no_login');
+    var path = restUid + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+    check(await rest.storage.from('estados').upload(path, blob, { contentType: type, cacheControl: '86400', upsert: false }));
+    return { path: path, url: rest.storage.from('estados').getPublicUrl(path).data.publicUrl };
+  }
+  async function histAdd(row) {
+    row.rest_id = myRest;
+    return mapHist(check(await rest.from('estados').insert(row).select().single()));
+  }
+  async function histDel(h) {
+    check(await rest.from('estados').delete().eq('id', h.id));
+    if (h.path) try { await rest.storage.from('estados').remove([h.path]); } catch (e) {}
+  }
+  async function histVisto(id) { try { await ensureCust(); await cust.rpc('estado_visto', { p_id: id }); } catch (e) {} }
+  async function adminEstados(key) { await ensureCust(); return check(await cust.rpc('admin_estados', { p_key: key })).map(function (e) { var h = mapHist(e); h.restName = e.rest_name; return h; }); }
+  async function adminEstadoOcultar(key, id, on) { await ensureCust(); return check(await cust.rpc('admin_estado_ocultar', { p_key: key, p_id: id, p_on: !!on, p_nota: '' })); }
+
   // Restaurant's own photo (cover or dish) -> public URL. Needs the 'fotos' bucket (supabase/003-fotos.sql).
   async function uploadPhoto(blob) {
     if (!restUid) throw new Error('not_logged');
@@ -498,6 +540,7 @@
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
     adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, leerCarta: leerCarta, riderMeta: riderMeta, riderEdit: riderEdit, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush, pushNative: pushNative, avisarCliente: avisarCliente, cuentaEliminar: cuentaEliminar,
+    histUpload: histUpload, histAdd: histAdd, histDel: histDel, histVisto: histVisto, adminEstados: adminEstados, adminEstadoOcultar: adminEstadoOcultar,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
 })();
