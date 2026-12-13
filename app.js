@@ -1928,19 +1928,39 @@
       '<div class="small center mt16"><a class="link" href="#/rest/clave">¿Olvidaste tu clave?</a></div></div></div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="restLoginDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Entrando…' : 'Entrar') + '</button></div>';
   }
-  // Página de Pido y Ido (#/admin/<clave>): ver todos los negocios y ocultar uno falso. 018-sin-revision.sql.
-  function scrAdmin(key) {
-    var A2 = ui.admin && ui.admin.key === key ? ui.admin : (ui.admin = { key: key, list: null, q: '', err: '' });
+  // Entrar a la administración: correo de la lista → código de 6 dígitos al correo → adentro.
+  function admLogin(A2) {
+    var paso2 = !!A2.enviado;
+    return '<div class="screen has-cta">' + topbar('Administración', '/', 'Pido y Ido · solo para ti') +
+      '<div class="card mt12">' + (paso2
+        ? '<div class="b">Revisa tu correo</div><div class="small muted mt4">Te mandamos un código a <b>' + esc(A2.em) + '</b>. Si no llega en un minuto, mira en Spam o Promociones.</div>' +
+          '<label class="label mt12" for="adCod">Código</label><input class="input" id="adCod" data-m="ui.admin.cod" data-enter="adminEntrar" inputmode="numeric" autocomplete="one-time-code" maxlength="10" value="' + esc(A2.cod || '') + '" placeholder="123456">' +
+          '<div class="small mt12"><button class="link small b" data-a="adminCodigo">Mandar otro código</button> · <button class="link small b" data-a="adminOtro">Usar otro correo</button></div>'
+        : '<div class="b">Entra con tu correo</div><div class="small muted mt4">Te mandamos un código de un solo uso. Solo los correos de Pido y Ido tienen acceso.</div>' +
+          '<label class="label mt12" for="adEm">Correo</label><input class="input" id="adEm" data-m="ui.admin.em" data-enter="adminCodigo" type="email" inputmode="email" autocomplete="email" value="' + esc(A2.em || '') + '" placeholder="tucorreo@gmail.com">') +
+      (A2.msg ? '<div class="err-msg">' + esc(A2.msg) + '</div>' : '') + '</div></div>' +
+      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="' + (paso2 ? 'adminEntrar' : 'adminCodigo') + '"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : paso2 ? 'Entrar' : 'Mandar código') + '</button></div>';
+  }
+  // Página de Pido y Ido (#/admin): ver todos los negocios y ocultar uno falso. 018-sin-revision.sql.
+  // Se entra con correo + código de un solo uso; solo 2 correos tienen acceso (037-admin-correo.sql).
+  function scrAdmin() {
+    var A2 = ui.admin || (ui.admin = { key: '', list: null, q: '', err: '' });
+    if (A2.ses == null) {
+      if (!A2.sesLoading) { A2.sesLoading = true; CLOUD.adminSesion().then(function (em) { A2.sesLoading = false; A2.ses = em || ''; render(); }, function () { A2.sesLoading = false; A2.ses = ''; render(); }); }
+      return '<div class="screen">' + topbar('Administración', '/') + '<div class="empty">Cargando…</div></div>';
+    }
+    if (!A2.ses) return admLogin(A2);
     if (!A2.list && !A2.loading && !A2.err) {
       A2.loading = true;
       CLOUD.adminSettings(key).then(function (st) { st = st || {}; A2.auto = !!st.auto_visible; if ('need_phone' in st) { A2.need = !!st.need_phone; A2.wa = !!st.whatsapp_listo; A2.cods = st.codigos_30d; A2.codsBad = st.codigos_fallidos_30d; } render(); }, function () {});
       CLOUD.adminList(key).then(function (l) { A2.loading = false; A2.list = l || []; render(); },
-        function (e) { A2.loading = false; A2.err = /not_admin/.test(String(e && e.message)) ? 'Este enlace no es válido.' : errTxt(e); render(); });
+        function (e) { var m = String(e && e.message); if (/admin_login|JWT|jwt/.test(m)) { ui.admin = null; render(); return; } A2.loading = false; A2.err = /not_admin/.test(m) ? 'El correo ' + A2.ses + ' no tiene acceso a esta página.' : errTxt(e); render(); });
     }
     var tab = A2.tab || 'neg';
     var h = '<div class="screen">' + topbar(tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : 'Negocios', '/', 'Pido y Ido · solo para ti');
-    if (A2.err) return h + '<div class="empty">' + esc(A2.err) + '</div></div>';
-    h += '<div class="chips mt4"><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button></div>';
+    if (A2.err) return h + '<div class="empty">' + esc(A2.err) + '</div><div class="center mt16"><button class="btn btn-outline btn-sm" data-a="adminSalir">Salir y entrar con otro correo</button></div></div>';
+    h += '<div class="chips mt4"><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button></div>' +
+      '<div class="xs muted mt8">Entraste como <b>' + esc(A2.ses) + '</b> · <button class="link xs b" data-a="adminSalir">Salir</button></div>';
     if (tab === 'men') return h + admMenus(A2) + '</div>';
     if (tab === 'pid') return h + admPiden(A2) + '</div>';
     if (tab === 'pag') {
@@ -4256,7 +4276,7 @@
       case 'dom': return p[1] === 'perfil' ? scrDomPerfil() : p[1] === 'negocios' ? scrDomNegocios() : p[1] === 'unirse' ? scrDomUnirse(p[2] || '') : p[1] === 'bolsa' ? scrBolsa(false) : scrDom();
       case 'wa': return scrWa(p[1]);
       case 'legal': return scrLegal(p[1]);
-      case 'admin': return ONLINE ? scrAdmin(p[1]) : scrStart();
+      case 'admin': if (p[1]) { try { history.replaceState(null, '', '#/admin'); } catch (e) {} } return ONLINE ? scrAdmin() : scrStart();
       case 'empleado': return scrEmpleado(rt.query);
       case 'cuenta': return loginOn() ? scrCuenta(rt.query) : scrPerfil();
       case 'promo': return p[1] === 'ganancias' ? scrGanancias() : scrPromo();
@@ -5348,6 +5368,25 @@
       }, function (e) { toast(/not_allowed/.test(String(e && e.message)) ? 'Inicia sesión con tu negocio.' : errTxt(e)); });
     },
     adminFind: function () { render(); },
+    adminCodigo: function () {
+      var A2 = ui.admin; if (!A2 || ui.busy) return;
+      var em = String(A2.em || '').trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { A2.msg = 'Escribe tu correo completo.'; render(); return; }
+      ui.busy = true; A2.msg = ''; render();
+      CLOUD.adminCodigo(em).then(function () { ui.busy = false; A2.em = em; A2.enviado = true; A2.cod = ''; render(); toast('Código enviado a ' + em); },
+        function (e) { ui.busy = false; var m = String(e && e.message);
+          A2.msg = /admin_no/.test(m) ? 'Este correo no tiene acceso.' : /rate|seconds|security purposes/i.test(m) ? 'Espera un minuto antes de pedir otro código.' : /not authorized|smtp|sending/i.test(m) ? 'No pudimos mandar el correo. Revisa la configuración de correo en Supabase.' : errTxt(e); render(); });
+    },
+    adminEntrar: function () {
+      var A2 = ui.admin; if (!A2 || ui.busy) return;
+      var c = String(A2.cod || '').replace(/\D/g, '');
+      if (c.length < 6) { A2.msg = 'Escribe el código que te llegó al correo.'; render(); return; }
+      ui.busy = true; A2.msg = ''; render();
+      CLOUD.adminEntrar(A2.em, c).then(function (em) { ui.busy = false; ui.admin = { key: '', list: null, q: '', err: '', ses: em || A2.em }; render(); },
+        function (e) { ui.busy = false; A2.msg = /expired|invalid|token/i.test(String(e && e.message)) ? 'Ese código no sirve o ya venció. Pide otro.' : errTxt(e); render(); });
+    },
+    adminOtro: function () { if (ui.admin) { ui.admin.enviado = false; ui.admin.cod = ''; ui.admin.msg = ''; } render(); },
+    adminSalir: function () { CLOUD.adminSalir().then(function () { ui.admin = null; render(); toast('Saliste de la administración'); }); },
     adminTab: function (el) { if (ui.admin) { ui.admin.tab = el.dataset.v; ui.admin.cli = null; } render(); },
     adminCli: function (el) { if (ui.admin) { ui.admin.cli = el.dataset.v; ui.admin.det = null; } render(); window.scrollTo(0, 0); },
     adminCliBack: function () { if (ui.admin) { ui.admin.cli = null; ui.admin.det = null; ui.admin.cl = null; } render(); },

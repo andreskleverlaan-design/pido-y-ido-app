@@ -1,6 +1,6 @@
 // Pido y Ido: leer con IA (Claude) las fotos de la carta que mandó un negocio.
 // Dos usos:
-// - Administración: { key: <clave admin>, id: <id del negocio> } lee las fotos que el negocio mandó (menu_fotos).
+// - Administración: { id: <id del negocio> } con la sesión de administración (correo + código) lee las fotos que el negocio mandó (menu_fotos).
 // - El negocio mismo: { fotos: [urls] } con su sesión; solo fotos suyas del bucket «fotos», máx. 10 lecturas por día.
 //   También { pdf: <base64> } (carta en PDF, máx. ~8 MB) o { texto: <filas> } (Excel o CSV leído en el celular).
 // Devuelve los platos como líneas «Nombre | precio | descripción | sección» para revisar antes de agregarlos.
@@ -74,7 +74,14 @@ Deno.serve(async (req) => {
       const usos = await sql`select count(*)::int as n from public.ia_usos where rest_id = ${restId} and at > now() - interval '1 day'`;
       if (usos[0].n >= 10) return json({ error: "ia_limite" }, 429);
     } else {
-      const ok = await sql`select public.admin_ok(${String(body.key || "")}) as ok`;
+      // Administración: sesión con correo + código (037-admin-correo.sql). admin_ok lee el token con auth.jwt().
+      const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      let claims = "{}";
+      try { claims = JSON.stringify(JSON.parse(atob(tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))); } catch (_) { /* sin token */ }
+      const ok = await sql.begin(async (tx: any) => {
+        await tx`select set_config('request.jwt.claims', ${claims}, true)`;
+        return await tx`select public.admin_ok(${String(body.key || "")}) as ok`;
+      });
       if (!ok[0]?.ok) return json({ error: "not_admin" }, 403);
     }
     let apiKey = Deno.env.get("ANTHROPIC_API_KEY") || "";
