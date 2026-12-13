@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Pido y Ido · Beheer</title>
 <link rel="icon" href="../favicon.ico">
-<link rel="stylesheet" href="beheer.css?v=20261213l">
+<link rel="stylesheet" href="beheer.css?v=20261213s">
 </head>
 <body>
 <header class="top">
@@ -19,6 +19,7 @@
       <button data-t="op" aria-pressed="true">Operatie</button>
       <button data-t="zaken" aria-pressed="false">Zaken <span class="cnt-b" id="tb-zaken" hidden></span></button>
       <button data-t="klanten" aria-pressed="false">Klanten</button>
+      <button data-t="bezorgers" aria-pressed="false">Bezorgers</button>
       <button data-t="betalingen" aria-pressed="false">Betalingen <span class="cnt-b" id="tb-bet" hidden></span></button>
     </nav>
     <span class="sp"></span>
@@ -93,7 +94,7 @@
       <button class="more" id="more">Meer laden</button>
     </section>
     <section class="card" aria-labelledby="h-dom">
-      <div class="card-h"><h2 id="h-dom">Bezorgers</h2><span class="sub">alleen ter informatie</span></div>
+      <div class="card-h"><h2 id="h-dom">Bezorgers</h2><span class="sub">alleen ter informatie</span><span class="sp"></span><button class="sbtn" id="toDom">Alle bezorgers bekijken →</button></div>
       <div class="speed three" id="dom"></div>
       <div class="hint">Elke zaak bewaart en kiest zijn eigen bezorgers. Pido y Ido wijst niet toe, betaalt niet en beoordeelt niet.</div>
     </section>
@@ -127,6 +128,19 @@
     </section>
   </div>
 
+  <!-- BEZORGERS -->
+  <div id="v-bezorgers" class="view" hidden>
+    <div class="kpis four" id="d-kpis"></div>
+    <section class="card">
+      <div class="card-h"><h2>Bezorgers</h2><span class="sub" id="d-sub">alleen ter informatie</span><span class="sp"></span>
+        <div class="seg" id="d-f" role="group" aria-label="Filter"><button data-v="" aria-pressed="true">Alle</button><button data-v="bolsa" aria-pressed="false">In de bolsa</button><button data-v="zaak" aria-pressed="false">Bij een zaak</button><button data-v="geen" aria-pressed="false">Nog bij geen zaak</button></div>
+      </div>
+      <div class="filters"><input id="d-q" type="search" placeholder="Zoek op naam, nummer of wijk" aria-label="Zoek bezorger"></div>
+      <div class="tbl"><table id="d-t"></table></div>
+      <div class="hint">Elke zaak bewaart en kiest zijn eigen bezorgers. Pido y Ido wijst niet toe, betaalt niet en beoordeelt niet. Foto en documenten blijven privé (alleen zaken zien ze).</div>
+    </section>
+  </div>
+
   <!-- BETALINGEN -->
   <div id="v-betalingen" class="view" hidden>
     <section class="card">
@@ -141,8 +155,8 @@
 <aside id="drawer" class="drawer" hidden aria-label="Details"></aside>
 <div id="toast" class="toast" hidden></div>
 <script src="../vendor/supabase.js"></script>
-<script src="../config.js?v=20261213l"></script>
-<script src="i18n.js?v=20261213l"></script>
-<script src="beheer.js?v=20261213l"></script>
+<script src="../config.js?v=20261213s"></script>
+<script src="i18n.js?v=20261213s"></script>
+<script src="beheer.js?v=20261213s"></script>
 </body>
 </html>

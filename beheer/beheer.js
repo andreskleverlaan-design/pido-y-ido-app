@@ -71,7 +71,7 @@ const errTxt = e => /not_admin/.test(String(e && e.message)) ? L('Geen toegang: 
 
 /* ---------- data ---------- */
 let orders = [], RESTS = [], REST = {}, BYID = {}, DOM = {}, loadedAt = 0, loadErr = '';
-let LIST = null, SET = null, CLI = null, FACT = null; // zaken / instellingen / klanten / betalingen
+let LIST = null, SET = null, CLI = null, FACT = null, DOMS = null; // zaken / instellingen / klanten / betalingen
 function mapOrder(x) {
   const lista = (x.lista || []).length ? x.lista : [{ n: x.wish ? L('Boodschappenlijst (winkel)') : L('Producten'), q: 1, p: x.subtotal || 0 }];
   return {
@@ -563,14 +563,40 @@ function renderFact() {
 $('b-t').onclick = async e => { const b = e.target.closest('[data-f]'); if (!b) return; b.disabled = true;
   try { await rpc('admin_factura_set', { p_rest: b.dataset.r, p_mes: b.dataset.m, p_estado: b.dataset.f }); toast(b.dataset.f === 'pagado' ? '{{Gemarkeerd als betaald}}' : '{{Gemarkeerd: niet aangekomen}}'); await loadFact(true); renderFact(); } catch (er) { b.disabled = false; toast(errTxt(er)); } };
 
+/* ---------- bezorgers (043-admin-domiciliarios.sql): alleen ter informatie ---------- */
+let df = '';
+async function loadDomis(force) { if (DOMS && !force) return; DOMS = (await rpc('admin_domiciliarios')) || []; }
+const MODAL = { completo: '{{Fulltime}}', horas: '{{Per uur}}' };
+function renderDomis() {
+  if (!DOMS) { $('d-t').innerHTML = TX('<tbody><tr><td class="empty">{{Laden…}}</td></tr></tbody>'); return; }
+  const wk = now() - 7 * 864e5;
+  $('d-kpis').innerHTML = [['{{Bezorgers}}', DOMS.length, '{{geregistreerd}}'], ['{{In de bolsa}}', DOMS.filter(d => d.bolsa).length, '{{zichtbaar voor zaken}}'], ['{{Bij een zaak}}', DOMS.filter(d => (d.negocios || []).length).length, '{{bewaard door minstens 1 zaak}}'], ['{{Nieuw}}', DOMS.filter(d => ts(d.created_at) >= wk).length, '{{deze week}}']]
+    .map(x => `<div class="kpi"><span class="lab">${x[0]}</span><span class="val num">${x[1]}</span><span class="foot">${x[2]}</span></div>`).join('');
+  const q = ($('d-q').value || '').toLowerCase().trim(), qd = q.replace(/\D/g, '');
+  let rows = DOMS.filter(d => !q || String(d.name || '').toLowerCase().includes(q) || String(d.barrio || '').toLowerCase().includes(q) || (qd.length >= 3 && String(d.phone || '').includes(qd)));
+  if (df === 'bolsa') rows = rows.filter(d => d.bolsa); if (df === 'zaak') rows = rows.filter(d => (d.negocios || []).length); if (df === 'geen') rows = rows.filter(d => !(d.negocios || []).length);
+  $('d-sub').textContent = rows.length + ' ' + L('getoond') + ' · ' + L('alleen ter informatie');
+  const yes = '<span style="color:var(--good)">✓</span>', no = '<span style="color:var(--muted)">–</span>';
+  $('d-t').innerHTML = `<thead><tr><th>{{Bezorger}}</th><th>{{Nummer}}</th><th>{{Voertuig}}</th><th>{{Werkt}}</th><th>{{Wijk}}</th><th>{{Bolsa}}</th><th>{{Foto}}</th><th class="r">{{Documenten}}</th><th>{{Zaken}}</th><th>{{Me interesa}}</th><th class="r">{{Bezorgd}}</th><th>{{Laatste}}</th><th>{{Aangemeld}}</th></tr></thead><tbody>` +
+    rows.map(d => `<tr><td><b>${esc(d.name || '{{Zonder naam}}')}</b></td><td class="num">${d.phone ? `<a href="${wa(d.phone)}" target="_blank" rel="noopener">${phoneFmt(d.phone)}</a>` : ''}</td><td>${esc(d.vehicle || '')}</td><td>${MODAL[d.modalidad] || no}</td><td>${esc(d.barrio || '')}</td><td>${d.bolsa ? yes : no}</td><td>${d.foto ? yes : no}</td><td class="r num">${d.docs || 0}</td>` +
+      `<td>${(d.negocios || []).map(n => esc(n.name) + (n.verificado ? ' <span title="' + L('Zaak zag de documenten') + '" style="color:var(--good)">✓</span>' : '')).join(', ') || no}</td><td>${(d.interes || []).map(esc).join(', ') || no}</td>` +
+      `<td class="r num">${d.entregas || 0}</td><td>${d.ultima ? fmtD(ts(d.ultima)) : no}</td><td>${fmtD(ts(d.created_at), { day: 'numeric', month: 'short' })}</td></tr>`).join('') +
+    (rows.length ? '' : '<tr><td colspan="13" class="empty">{{Geen bezorgers met dit filter.}}</td></tr>') + '</tbody>';
+  TXel($('d-kpis')); TXel($('d-t'));
+}
+$('d-q').oninput = renderDomis;
+segs('d-f', v => { df = v; renderDomis(); });
+$('toDom').onclick = () => showTab('bezorgers');
+
 /* ---------- tabs, gemeente, verversen ---------- */
 async function showTab(t) {
   tab = t; [...$('tabs').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t));
-  ['op', 'zaken', 'klanten', 'betalingen'].forEach(v => $('v-' + v).hidden = v !== t);
+  ['op', 'zaken', 'klanten', 'bezorgers', 'betalingen'].forEach(v => $('v-' + v).hidden = v !== t);
   try {
     if (t === 'zaken') { renderZaken(); await loadZaken(); renderZaken(); }
     if (t === 'klanten') { renderKlanten(); await loadKlanten(); renderKlanten(); }
     if (t === 'betalingen') { renderFact(); await loadFact(); renderFact(); }
+    if (t === 'bezorgers') { renderDomis(); await loadDomis(true); renderDomis(); }
   } catch (e) { toast(errTxt(e)); }
   try { history.replaceState(null, '', location.pathname + (t === 'op' ? '' : '#' + t)); } catch (e) {}
 }
@@ -597,7 +623,7 @@ async function start() {
   catch (e) { $('login').hidden = false; $('main').hidden = true; if (KEY) { $('loginE').hidden = false; $('loginE').textContent = errTxt(e); } return; }
   $('login').hidden = true; $('main').hidden = false;
   fillTowns(); fillRestSelect(); renderClock(); renderOp();
-  const h = location.hash.replace('#', ''); if (['zaken', 'klanten', 'betalingen'].includes(h)) showTab(h);
+  const h = location.hash.replace('#', ''); if (['zaken', 'klanten', 'bezorgers', 'betalingen'].includes(h)) showTab(h);
   loadFact().then(renderFact).catch(() => {}); loadZaken().then(() => { const n = LIST.filter(r => !r.visible).length; $('tb-zaken').hidden = !n; $('tb-zaken').textContent = n; }).catch(() => {});
   setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 30000);
   setInterval(renderClock, 15000);
