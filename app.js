@@ -3586,7 +3586,7 @@
   }
 
   // ---------- Domiciliario: perfil completo (031-domiciliarios.sql, 12 dic) ----------
-  var DIAS = [['lu', 'Lun'], ['ma', 'Mar'], ['mi', 'Mié'], ['ju', 'Jue'], ['vi', 'Vie'], ['sa', 'Sáb'], ['do', 'Dom']];
+  var DIAS_DOM = [['lu', 'Lun'], ['ma', 'Mar'], ['mi', 'Mié'], ['ju', 'Jue'], ['vi', 'Vie'], ['sa', 'Sáb'], ['do', 'Dom']];
   var FRANJAS = [['manana', 'Mañana'], ['mediodia', 'Mediodía'], ['tarde', 'Tarde'], ['noche', 'Noche']];
   var MODAL = { completo: 'Tiempo completo', horas: 'Por horas' };
   var DOCN = { lic: 'Licencia', soat: 'SOAT', cedula: 'Cédula' };
@@ -3597,21 +3597,21 @@
   function riderHorarioTxt(h) {
     h = h || {};
     var grupos = [];
-    DIAS.forEach(function (d, i) {
+    DIAS_DOM.forEach(function (d, i) {
       var f = FRANJAS.filter(function (x) { return (h[d[0]] || []).indexOf(x[0]) >= 0; }).map(function (x) { return x[1].toLowerCase(); }).join(', ');
       if (!f) return;
       var g = grupos[grupos.length - 1];
       if (g && g.f === f && g.to === i - 1) g.to = i; else grupos.push({ from: i, to: i, f: f });
     });
     return grupos.map(function (g) {
-      var dd = g.from === g.to ? DIAS[g.from][1] : g.to === g.from + 1 ? DIAS[g.from][1] + ' y ' + DIAS[g.to][1] : DIAS[g.from][1] + ' a ' + DIAS[g.to][1];
+      var dd = g.from === g.to ? DIAS_DOM[g.from][1] : g.to === g.from + 1 ? DIAS_DOM[g.from][1] + ' y ' + DIAS_DOM[g.to][1] : DIAS_DOM[g.from][1] + ' a ' + DIAS_DOM[g.to][1];
       return dd + ': ' + g.f;
     }).join(' · ');
   }
   // Horas «viejas» (filtros de la bolsa) sacadas del horario nuevo.
   function riderHours(rd) {
     var h = rd && rd.horario; if (!horarioN(h)) return (rd && rd.hours) || [];
-    var any = function (fr) { return DIAS.some(function (d) { return (h[d[0]] || []).indexOf(fr) >= 0; }); };
+    var any = function (fr) { return DIAS_DOM.some(function (d) { return (h[d[0]] || []).indexOf(fr) >= 0; }); };
     return [].concat(any('manana') ? ['Mañana'] : [], any('mediodia') ? ['Mediodía'] : [], any('tarde') ? ['Tarde'] : [], any('noche') ? ['Noche'] : [],
       (h.sa || []).length || (h['do'] || []).length ? ['Fines de semana'] : []);
   }
@@ -3830,7 +3830,7 @@
       (err.modalidad ? '<div class="err-msg">' + err.modalidad + '</div>' : '') +
       '<div class="label mt16">¿Qué días y a qué horas puedes trabajar?</div><div class="small muted" style="margin-top:-4px">Toca las casillas. Toca el día para marcar el día entero.</div>' +
       '<div class="hor-grid mt8' + (err.horario ? ' err' : '') + '"><span></span>' + FRANJAS.map(function (x) { return '<span class="hor-h">' + x[1] + '</span>'; }).join('') +
-      DIAS.map(function (d) { return '<button class="hor-d" data-a="horDia" data-v="' + d[0] + '">' + d[1] + '</button>' + FRANJAS.map(function (x) { var on = (f.horario[d[0]] || []).indexOf(x[0]) >= 0; return '<button class="hor-c' + (on ? ' on' : '') + '" data-a="hor" data-v="' + d[0] + '|' + x[0] + '" aria-label="' + d[1] + ' ' + x[1] + '">' + (on ? ic('check', 14, { sw: 3 }) : '') + '</button>'; }).join(''); }).join('') + '</div>' +
+      DIAS_DOM.map(function (d) { return '<button class="hor-d" data-a="horDia" data-v="' + d[0] + '">' + d[1] + '</button>' + FRANJAS.map(function (x) { var on = (f.horario[d[0]] || []).indexOf(x[0]) >= 0; return '<button class="hor-c' + (on ? ' on' : '') + '" data-a="hor" data-v="' + d[0] + '|' + x[0] + '" aria-label="' + d[1] + ' ' + x[1] + '">' + (on ? ic('check', 14, { sw: 3 }) : '') + '</button>'; }).join(''); }).join('') + '</div>' +
       (err.horario ? '<div class="err-msg">' + err.horario + '</div>' : '') +
       '<div class="label mt16">Documentos (opcional)</div><div class="small muted" style="margin-top:-4px">' + (f.vehicle === 'Moto' ? 'Si quieres, sube la foto de tu licencia de conducción y del SOAT de la moto.' : 'Si quieres, sube la foto de tu cédula.') + ' Solo los negocios los pueden ver. Pido y Ido no los pide ni los revisa: cada negocio los mira contigo en persona.</div>' +
       '<div class="row mt8" style="gap:10px">' + req.map(function (k) { return upTile(k, DOCN[k]); }).join('') + '</div>' +
@@ -6161,7 +6161,7 @@
       if (!horarioN(f.horario)) err.horario = 'Marca al menos un día y una hora.';
       ui.signupErr = err;
       if (Object.keys(err).length) { render(); toast('Revisa los datos marcados'); return; }
-      var hor = {}; DIAS.forEach(function (d) { var l = FRANJAS.map(function (x) { return x[0]; }).filter(function (x) { return (f.horario[d[0]] || []).indexOf(x) >= 0; }); if (l.length) hor[d[0]] = l; });
+      var hor = {}; DIAS_DOM.forEach(function (d) { var l = FRANJAS.map(function (x) { return x[0]; }).filter(function (x) { return (f.horario[d[0]] || []).indexOf(x) >= 0; }); if (l.length) hor[d[0]] = l; });
       var prev = S.myProfile && S.riders[S.myProfile];
       var docPaths = {}; req.forEach(function (k) { docPaths[k] = f.docs[k].path; });
       var prof = { name: f.name.trim(), phone: ph, barrio: f.barrio.trim(), vehicle: f.vehicle, modalidad: f.modalidad, horario: hor, hours: riderHours({ horario: hor }),
