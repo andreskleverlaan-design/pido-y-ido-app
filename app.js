@@ -146,6 +146,11 @@
     flower: '<circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5"/>',
     wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
     list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+    play: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    video: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3.5v11L16 14"/>',
+    vol: '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+    mute: '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>',
         megaphone: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
     fire: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.4 1.5 1.7 2.8 3.5 2.8z"/>'
   };
@@ -2089,12 +2094,13 @@
         function (e) { A2.loading = false; A2.err = /not_admin/.test(String(e && e.message)) ? 'Este enlace no es válido.' : errTxt(e); render(); });
     }
     var tab = A2.tab || 'vivo';
-    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : 'Negocios', '/', 'Pido y Ido · solo para ti');
+    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : 'Negocios', '/', 'Pido y Ido · solo para ti');
     if (A2.err) return h + '<div class="empty">' + esc(A2.err) + '</div></div>';
-    h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button></div>';
+    h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button><button class="chip' + (tab === 'est' ? ' on' : '') + '" data-a="adminTab" data-v="est">Estados</button></div>';
     if (tab === 'vivo') return h + admVivo(A2) + '</div>';
     if (tab === 'men') return h + admMenus(A2) + '</div>';
     if (tab === 'pid') return h + admPiden(A2) + '</div>';
+    if (tab === 'est') return h + admEstados(A2) + '</div>';
     if (tab === 'pag') {
       if (!A2.pagos && !A2.pagLoading) { A2.pagLoading = true; CLOUD.adminFacturas(key).then(function (l) { A2.pagLoading = false; A2.pagos = l || []; render(); }, function (e) { A2.pagLoading = false; A2.pagos = []; A2.pagErr = errTxt(e); render(); }); }
       if (!A2.pagos) return h + '<div class="empty">Cargando…</div></div>';
@@ -2345,7 +2351,7 @@
       (isShop(r) ? '<span class="over kind-over">' + ic(kindOf(r).icon, 14, { sw: 2.2 }) + kindOf(r).t + '</span>' : '') +
       (r.fee === 0 ? '<span class="over" style="left:12px;top:12px;background:var(--green);color:#fff">Domicilio gratis</span>' : '') +
       (promoOn(r) ? '<span class="over promo-over" style="left:12px;' + (r.fee === 0 ? 'top:44px' : 'top:12px') + '">' + ic('gift', 13, { sw: 2.4 }) + esc(promoTxt(r, true)) + '</span>' : '') +
-      '<span class="over" style="right:12px;bottom:12px;background:#fff">' + etaDe(r) + '</span>' +
+      '<span class="over" style="right:12px;bottom:12px;background:#fff">' + etaDe(r) + '</span>' + histOver(r) +
       (open ? '' : '<div class="closed-veil"><span>' + (estadoTxt(r).indexOf('abre ') > 0 ? capi(estadoTxt(r).replace('Cerrado · ', '')) : progOn() ? 'Cerrado · puedes programar' : 'Cerrado ahora') + '</span></div>') +
       '</div><div style="padding:12px 14px"><div class="row between"><div class="t-h3 ellipsis">' + r.name + '</div><div class="small b" style="flex:none"><span style="color:var(--orange)">★</span> ' + ratingTxt(r) + '</div></div>' +
       '<div class="small muted mt4">' + (isShop(r) ? '' : '<span class="kp">' + esc(kindOf(r).t) + '</span>') + esc(r.sub || kindOf(r).t) + (r.min && !isShop(r) ? ' · Mín. ' + fmt(r.min) : '') + (r.fee ? ' · Domicilio ' + fmt(r.fee) : '') + '</div>' +
@@ -2385,7 +2391,7 @@
       '<div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="editAddress"><div class="xs muted">Entregar en</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + (S.user.address ? esc(S.user.address.split(',')[0]) + ', ' + esc(myTown()) : esc(myTown()) + ' · Agrega tu dirección') + '</span>' + ic('down', 16) + '</div></button>' +
       '<a class="icon-btn" href="#/confirmar" aria-label="Carrito" style="position:relative">' + ic('bag', 20) + (cartCount() ? '<span style="position:absolute;top:-2px;right:-2px;background:var(--cta);color:#fff;border-radius:999px;min-width:18px;height:18px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">' + cartCount() + '</span>' : '') + '</a></div>' +
       '<h1 class="t-title mt16" style="font-size:25px">' + (S.user.name ? esc(first(S.user.name)) + ', ' + (tiendas ? '¿qué necesitas hoy?' : '¿qué se te antoja hoy?') : (tiendas ? '¿Qué necesitas hoy?' : '¿Qué se te antoja hoy?')) + '</h1>' +
-      '<a class="search mt16" href="#/buscar">' + ic('search', 20) + '<span class="muted">' + (tiendas ? 'Busca droguerías, minimercados…' : 'Busca empanadas, pizza, arepas…') + '</span></a>' + (tiendas || ui.cat || fk ? '' : retoCard(myTown())) +
+      '<a class="search mt16" href="#/buscar">' + ic('search', 20) + '<span class="muted">' + (tiendas ? 'Busca droguerías, minimercados…' : 'Busca empanadas, pizza, arepas…') + '</span></a>' + (ui.cat || fk ? '' : histRow()) + (tiendas || ui.cat || fk ? '' : retoCard(myTown())) +
       (shops.length || prShops.length ? '<div class="seg home-seg mt16"><button class="' + (tiendas ? '' : 'on') + '" data-a="homeTab" data-v="comida">' + ic('utensils', 17) + 'Comida</button><button class="' + (tiendas ? 'on' : '') + '" data-a="homeTab" data-v="tiendas">' + ic('basket', 17) + 'Tiendas</button></div>' : '');
     if (active) {
       h += '<a class="card mt16 row" href="#/pedido/' + active.id + '" style="border:2px solid var(--green)"><span class="pulse"></span><div class="grow"><div class="b">Pedido #' + active.id + ' · ' + R(active.restId).short + '</div><div class="small muted">' + statusLine(active) + '</div></div>' + ic('right', 20) + '</a>';    } else if (acts.length > 1) {
@@ -2533,6 +2539,7 @@
       '<a class="icon-btn back" href="#/inicio" aria-label="Volver">' + ic('back', 22) + '</a>' + favBtn(r) + '<button class="icon-btn share-btn" data-a="shareRest" data-r="' + r.id + '" aria-label="Compartir">' + ic('share', 19) + '</button></div>' +
       '<div class="card raised info-card">' + (r.logo ? '<div class="info-logo">' + photo(r.logo, '', 'width:100%;height:100%', 200) + '</div>' : '') + '<h1 class="t-title" style="font-size:24px">' + r.name + '</h1><div class="small muted mt4"><span style="color:var(--orange)">★</span> ' + ratingTxt(r) + ' · ' + etaDe(r) + ' · Mín. ' + fmt(r.min) + '</div>' +
       (promoOn(r) ? '<div class="promo-note mt12">' + ic('gift', 16, { sw: 2.2 }) + '<span><b>' + esc(promoTxt(r, true)) + '</b> ' + esc(promoTxt(r).slice(promoTxt(r, true).length)) + '</span></div>' : '') +
+      histPill(r) +
       (extraMin(r) && abierto(r) ? '<div class="xs muted mt8">' + ic('clock', 12) + ' Hoy tienen mucho trabajo: tardan un poco más de lo normal.</div>' : '') +
       '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + (r.fee ? fmt(r.fee) : 'gratis') + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + r.pickup + '</button></div>' +
       horarioLine(r) +
@@ -4150,6 +4157,7 @@
       '<a class="neg-hero mt16" href="#/r/' + esc(r.id) + '">' + cover(r, '', 'position:absolute;inset:0;width:100%;height:100%', 900) + '<div class="cover-fade"></div>' +
         '<div class="cover-txt"><div class="xs" style="opacity:.85">Así te ven los clientes · toca para ver</div><div class="t-h2" style="color:#fff">' + esc(r.name) + '</div><div class="xs" style="opacity:.9">' + esc(r.sub || '') + '</div></div></a>' +
       '<div class="neg-h">Tu ' + (shop ? 'tienda' : 'restaurante') + '</div><div class="card neg-list">' +
+        row('/rest/negocio/estado', 'play', 'Tu estado <span class="badge-new">Nuevo</span>', histHubTxt(r)) +
         row('/rest/negocio/fotos', 'camera', 'Fotos y logo', own ? 'Foto de portada' + (r.logo ? ' y logo' : ' · falta el logo') : 'Usas una foto de ejemplo: sube una tuya', !own) +
         row('/rest/negocio/datos', 'store', 'Datos ' + (shop ? 'de la tienda' : 'del restaurante'), esc([r.address, r.phone ? 'WhatsApp ' + phoneFmt(r.phone) : ''].filter(Boolean).join(' · ') || 'Nombre, dirección, WhatsApp, Nequi')) +
         row('/rest/negocio/domicilios', 'bike', 'Domicilios', 'Hasta ' + String(r.radius || 3).replace('.', ',') + ' km · ' + (r.fee ? fmt(r.fee) : 'domicilio gratis') + (shop || !r.min ? '' : ' · mínimo ' + fmt(r.min)) + ' · ' + esc(r.eta || '') + (z ? ' · ' + z + (z === 1 ? ' barrio' : ' barrios') + ' con otro precio' : ''), !hasLoc(r)) +
@@ -4400,6 +4408,7 @@
         if (ONLINE && !CLOUD.restUid() && ui.synced) return scrRestLogin();
         if (ONLINE && !S.restId) return scrRestRegistro();
         if (esStaff() && ['menu', 'negocio', 'facturacion', 'mes', 'equipo', 'qr'].indexOf(p[1]) >= 0) return scrRest(rt.query);
+        if (p[1] === 'negocio' && p[2] === 'estado') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } return scrHistRest(); }
         if (p[1] === 'menu' || p[1] === 'negocio') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } if (p[1] === 'menu' && isShop(R(S.restId)) && madeRest(R(S.restId))) { try { history.replaceState(null, '', '#/rest/negocio'); } catch (e) {} return scrRestMenu('negocio'); } return scrRestMenu(p[1], p[2]); }
         if (p[1] === 'resenas') return scrRestResenas();
         if (p[1] === 'cifras') return scrRestCifras(rt.query);
@@ -7166,6 +7175,7 @@
     S.myRiders = {}; if (d.myRest) S.myRiders[d.myRest] = d.myRiders;
     S.rmeta = S.rmeta || {}; if (d.myRest && d.riderMeta) S.rmeta[d.myRest] = d.riderMeta;
     S.myProfile = d.myProfile;
+    S.hist = d.hist || []; if (d.myHist) S.myHist = d.myHist;
     S.verif = d.verif || {}; S.buscas = d.buscas || []; S.myBusca = d.myBusca || null; S.interesados = d.interesados || []; S.myInteres = d.myInteres || [];
     // Un negocio nuevo me guardó: aviso (notificación del celular + mensaje en pantalla).
     var prevR = S.riderRests;
@@ -7258,6 +7268,305 @@
   })();
 
   // ---------- Events ----------
+  // ---------- Estados de los negocios (042-estados.sql, pedido de Fecleron 2026-12-13) ----------
+  // Un negocio sube un video corto (máx. 15 s), una foto con oferta o solo un texto. Sale arriba en el inicio
+  // de los clientes (círculos, como los estados de WhatsApp) durante 24 horas. Máximo 3 a la vez.
+  var HIST_MAX = 3, HIST_SEG = 15, HIST_MB = 15, HIST_FOTO_MS = 6000;
+  var HIST_TIPOS = ['video/mp4', 'video/quicktime', 'video/webm'];
+  var FONDOS = [['naranja', 'linear-gradient(160deg,#FF9A5C 0%,#FF6B2C 50%,#D9480F 100%)'], ['verde', 'linear-gradient(160deg,#3D7A5E 0%,#1F4D3A 100%)'], ['rojo', 'linear-gradient(160deg,#F0604D 0%,#B5261C 100%)'], ['oscuro', 'linear-gradient(160deg,#3A3A3A 0%,#111 100%)']];
+  function fondoCss(f) { for (var i = 0; i < FONDOS.length; i++) if (FONDOS[i][0] === f) return FONDOS[i][1]; return FONDOS[0][1]; }
+  function demoHistSeed() {
+    var t = now(), H = 3600000;
+    return [
+      { id: 'd1', restId: 'llanero', tipo: 'foto', media: IMG.asado, texto: '¡Hoy mamona al carbón! Porción con yuca y papa salada', precio: 25000, at: t - 2 * H, hasta: t + 22 * H, vistas: 41 },
+      { id: 'd2', restId: 'plaza', tipo: 'texto', texto: '2x1 en pizzas medianas todo el martes 🍕', fondo: 'naranja', at: t - 5 * H, hasta: t + 19 * H, vistas: 63 },
+      { id: 'd3', restId: 'crispy', tipo: 'foto', media: IMG.pollo, texto: 'Combo familiar: pollo entero + papas + gaseosa 1,5 L', precio: 39900, at: t - 1 * H, hasta: t + 23 * H, vistas: 18 },
+      { id: 'd4', restId: 'cocofrio', tipo: 'texto', texto: 'Llegó el helado de arequipe. Pídelo ya, que vuela', fondo: 'verde', at: t - 8 * H, hasta: t + 16 * H, vistas: 27 }
+    ];
+  }
+  function histSrc() {
+    if (ONLINE) return S.hist || [];
+    if (!S.demoHist) { S.demoHist = demoHistSeed(); save(); }
+    if (!ui.histHyd) { ui.histHyd = true; S.demoHist = S.demoHist.filter(function (h) { return !h.tmp; }); }
+    return S.demoHist;
+  }
+  function histVig(h) { return h && !h.oculto && h.hasta > now(); }
+  function histDe(rid) { return histSrc().filter(function (h) { return h.restId === rid && histVig(h); }).sort(function (a, b) { return a.at - b.at; }); }
+  function histVisto(h) { return !!(S.histV && S.histV[h.id]); }
+  function histNuevo(rid) { return histDe(rid).some(function (h) { return !histVisto(h); }); }
+  // Negocios de mi municipio con estado: los que tienen algo nuevo primero, luego el más reciente.
+  function histRests() {
+    return shownHere().filter(function (r) { return histDe(r.id).length; }).sort(function (a, b) {
+      var na = histNuevo(a.id) ? 1 : 0, nb = histNuevo(b.id) ? 1 : 0;
+      if (na !== nb) return nb - na;
+      var la = histDe(a.id), lb = histDe(b.id);
+      return lb[lb.length - 1].at - la[la.length - 1].at;
+    });
+  }
+  function histAvatar(r, cls) { return '<span class="hist-ring' + (histNuevo(r.id) ? '' : ' seen') + (cls ? ' ' + cls : '') + '"><span class="hist-in">' + cover(r, 'thumb', 'width:100%;height:100%') + '</span></span>'; }
+  function histRow() {
+    var rs = histRests(); if (!rs.length) return '';
+    return '<div class="hist-row mt16">' + rs.map(function (r) {
+      return '<button class="hist-it" data-a="histOpen" data-v="' + esc(r.id) + '">' + histAvatar(r) + '<span class="hist-n">' + esc(r.short || r.name) + '</span></button>';
+    }).join('') + '</div>';
+  }
+  // Pastilla en la tarjeta del negocio y en su menú.
+  function histOver(r) { return histDe(r.id).length ? '<span class="over hist-over' + (histNuevo(r.id) ? '' : ' seen') + '">' + ic('play', 11, { fill: 1, sw: 0 }) + 'Estado</span>' : ''; }
+  function histPill(r) {
+    var l = histDe(r.id); if (!l.length) return '';
+    return '<button class="hist-pill mt12" data-a="histOpen" data-v="' + esc(r.id) + '" data-solo="1">' + histAvatar(r, 'sm') + '<span class="grow"><b>Mira su estado de hoy</b><span class="xs muted" style="display:block">' + esc(histDesc(l[l.length - 1])) + '</span></span>' + ic('right', 18) + '</button>';
+  }
+  function histDesc(h) { return h.texto ? h.texto : h.tipo === 'video' ? 'Un video nuevo' : 'Una foto nueva'; }
+  function histMedia(h, preview) {
+    if (h.tipo === 'video') return '<video class="hv-vid" src="' + esc(h.media) + '" playsinline webkit-playsinline preload="auto"' + (preview ? ' muted loop autoplay' : '') + '></video>';
+    if (h.tipo === 'foto') return '<div class="hv-photo" style="background-image:url(\'' + esc(imgSrc(h.media, 900)).replace(/'/g, '%27') + '\')"></div><img class="hv-img" src="' + esc(imgSrc(h.media, 900)) + '" alt="">';
+    return '<div class="hv-text" style="background:' + fondoCss(h.fondo) + '"><div class="hv-tt">' + esc(h.texto) + '</div>' + (h.precio ? '<div class="hv-price big">' + fmt(h.precio) + '</div>' : '') + '</div>';
+  }
+  function histCaption(h) {
+    if (h.tipo === 'texto') return '';
+    return (h.texto ? '<div class="hv-cap">' + esc(h.texto) + '</div>' : '') + (h.precio ? '<div class="hv-price">Hoy ' + fmt(h.precio) + '</div>' : '');
+  }
+
+  // ---- Visor a pantalla completa ----
+  var HV = null;
+  function histOpen(rid, solo) {
+    var list = solo ? [rid] : histRests().map(function (r) { return r.id; });
+    if (list.indexOf(rid) < 0) list = [rid];
+    var hs = histDe(rid); if (!hs.length) return;
+    var i0 = 0; for (var k = 0; k < hs.length; k++) if (!histVisto(hs[k])) { i0 = k; break; }
+    HV = { list: list, ri: list.indexOf(rid), i: i0, paused: false, el: document.createElement('div'), muted: false };
+    HV.el.id = 'hist-view'; HV.el.className = 'hv-bg';
+    document.body.appendChild(HV.el); document.body.classList.add('hv-open');
+    histBind(HV.el); histShow();
+  }
+  function histClose() {
+    if (!HV) return;
+    cancelAnimationFrame(HV.raf); var v = HV.el.querySelector('video'); if (v) try { v.pause(); } catch (e) {}
+    HV.el.remove(); document.body.classList.remove('hv-open'); HV = null; safeRender();
+  }
+  function histCur() { return HV ? histDe(HV.list[HV.ri])[HV.i] : null; }
+  function histShow() {
+    var h = histCur(); if (!h) return histClose();
+    var r = R(h.restId), all = histDe(r.id);
+    S.histV = S.histV || {}; if (!S.histV[h.id]) { S.histV[h.id] = now(); save(); if (ONLINE && CLOUD.histVisto && h.restId !== S.restId) CLOUD.histVisto(h.id); }
+    HV.el.innerHTML = '<div class="hv">' + '<div class="hv-media">' + histMedia(h) + '</div><div class="hv-shade"></div>' +
+      '<div class="hv-top"><div class="hv-bars">' + all.map(function (x, k) { return '<i><b style="width:' + (k < HV.i ? 100 : 0) + '%"></b></i>'; }).join('') + '</div>' +
+      '<div class="hv-head"><a class="hv-who" href="#/r/' + esc(r.id) + '" data-a="histPedir">' + cover(r, 'thumb', 'width:36px;height:36px;border-radius:50%') + '<span><b>' + esc(r.name) + '</b><span>' + ago(h.at) + '</span></span></a>' +
+      (h.tipo === 'video' ? '<button class="hv-btn" data-a="histMute" aria-label="Sonido">' + ic(HV.muted ? 'mute' : 'vol', 20) + '</button>' : '') +
+      '<button class="hv-btn" data-a="histClose" aria-label="Cerrar">' + ic('x', 24, { sw: 2.4 }) + '</button></div></div>' +
+      '<div class="hv-bot">' + histCaption(h) +
+      '<a class="btn btn-primary btn-xl btn-block mt12" href="#/r/' + esc(r.id) + '" data-a="histPedir">' + ic('bag', 19) + (isShop(r) ? ' Pedir aquí' : ' Ver menú y pedir') + '</a>' +
+      '<button class="hv-rep" data-a="histReport">Reportar este estado</button></div></div>';
+    HV.t0 = performance.now(); HV.dur = h.tipo === 'video' ? (h.dur || HIST_SEG) * 1000 : HIST_FOTO_MS; HV.acc = 0;
+    var v = HV.el.querySelector('video');
+    if (v) {
+      v.muted = HV.muted;
+      var p = v.play(); if (p && p.catch) p.catch(function () { v.muted = true; HV && (HV.muted = true); var b = HV && HV.el.querySelector('[data-a="histMute"]'); if (b) b.innerHTML = ic('mute', 20); v.play().catch(function () {}); });
+      v.addEventListener('ended', function () { histNext(); });
+      v.addEventListener('loadedmetadata', function () { if (HV && isFinite(v.duration)) HV.dur = v.duration * 1000; });
+    }
+    cancelAnimationFrame(HV.raf); histTick();
+  }
+  function histTick() {
+    if (!HV) return;
+    var bar = HV.el.querySelectorAll('.hv-bars b')[HV.i], v = HV.el.querySelector('video'), f;
+    if (v) f = v.duration ? v.currentTime / v.duration : 0;
+    else { if (!HV.paused) { HV.acc += performance.now() - HV.t0; } HV.t0 = performance.now(); f = HV.acc / HV.dur; if (f >= 1) return histNext(); }
+    if (bar) bar.style.width = Math.min(100, f * 100) + '%';
+    HV.raf = requestAnimationFrame(histTick);
+  }
+  function histNext() {
+    if (!HV) return;
+    var all = histDe(HV.list[HV.ri]);
+    if (HV.i < all.length - 1) { HV.i++; return histShow(); }
+    if (HV.ri < HV.list.length - 1) { HV.ri++; HV.i = 0; var hs = histDe(HV.list[HV.ri]); for (var k = 0; k < hs.length; k++) if (!histVisto(hs[k])) { HV.i = k; break; } return histShow(); }
+    histClose();
+  }
+  function histPrev() {
+    if (!HV) return;
+    if (HV.i > 0) { HV.i--; return histShow(); }
+    if (HV.ri > 0) { HV.ri--; HV.i = Math.max(0, histDe(HV.list[HV.ri]).length - 1); return histShow(); }
+    histShow();
+  }
+  function histPause(on) {
+    if (!HV) return; HV.paused = on; var v = HV.el.querySelector('video');
+    if (v) try { on ? v.pause() : v.play().catch(function () {}); } catch (e) {}
+    HV.el.classList.toggle('hv-held', on);
+  }
+  // Tocar a la izquierda = anterior, a la derecha = siguiente, dejar el dedo = pausa, deslizar hacia abajo = cerrar.
+  function histBind(el) {
+    var x0, y0, t0, held, tm;
+    el.addEventListener('pointerdown', function (ev) {
+      if (ev.target.closest('a,button')) return;
+      x0 = ev.clientX; y0 = ev.clientY; t0 = now(); held = false;
+      clearTimeout(tm); tm = setTimeout(function () { held = true; histPause(true); }, 220);
+    });
+    el.addEventListener('pointerup', function (ev) {
+      clearTimeout(tm); if (x0 == null) return;
+      var dx = ev.clientX - x0, dy = ev.clientY - y0; x0 = null;
+      if (held) { histPause(false); if (dy > 90) histClose(); return; }
+      if (dy > 90) return histClose();
+      if (Math.abs(dx) > 60) return dx < 0 ? histNext() : histPrev();
+      var w = el.getBoundingClientRect().width; (ev.clientX - el.getBoundingClientRect().left) < w * 0.3 ? histPrev() : histNext();
+    });
+    el.addEventListener('pointercancel', function () { clearTimeout(tm); x0 = null; if (held) histPause(false); });
+  }
+  document.addEventListener('keydown', function (ev) { if (!HV) return; if (ev.key === 'Escape') histClose(); else if (ev.key === 'ArrowRight') histNext(); else if (ev.key === 'ArrowLeft') histPrev(); });
+  window.addEventListener('hashchange', function () { if (HV) histClose(); });
+
+  // ---- Panel del negocio: Mi negocio > Tu estado ----
+  function histMine() {
+    var rid = S.restId;
+    if (ONLINE) return (S.myHist || []).filter(function (h) { return h.restId === rid; });
+    return histSrc().filter(function (h) { return h.restId === rid; });
+  }
+  function histHubTxt(r) {
+    var act = histMine().filter(histVig), v = act.reduce(function (a, h) { return a + (h.vistas || 0); }, 0);
+    return act.length ? '<b style="color:var(--green)">' + act.length + (act.length === 1 ? ' activo' : ' activos') + '</b> · ' + v + (v === 1 ? ' vista' : ' vistas') : 'Ninguno hoy. Muestra un video corto o la oferta del día';
+  }
+  function histThumb(h) {
+    if (h.tipo === 'video') return '<div class="hs-th"><video src="' + esc(h.media) + '#t=0.5" muted playsinline preload="metadata"></video><span class="hs-play">' + ic('play', 14, { fill: 1, sw: 0 }) + '</span></div>';
+    if (h.tipo === 'foto') return '<div class="hs-th">' + photo(h.media, '', 'width:100%;height:100%', 200) + '</div>';
+    return '<div class="hs-th hs-tx" style="background:' + fondoCss(h.fondo) + '"><span>' + esc(h.texto) + '</span></div>';
+  }
+  function quedan(t) { var m = Math.max(0, Math.round((t - now()) / 60000)); return m >= 60 ? 'quedan ' + Math.round(m / 60) + ' h' : 'quedan ' + m + ' min'; }
+  function scrHistRest() {
+    var r = R(S.restId);
+    if (ui.hc) return scrHistNuevo(r);
+    var act = histMine().filter(histVig).sort(function (a, b) { return b.at - a.at; }), lleno = act.length >= HIST_MAX;
+    var h = '<div class="screen has-tabs">' + topbar('Tu estado', '/rest/negocio', esc(r.name));
+    h += '<div class="hs-intro mt8"><div class="hs-demo">' + histAvatar(r) + '</div><div class="grow"><div class="b">Sale arriba en el inicio de Pido y Ido</div><div class="small muted mt4">Como un estado de WhatsApp: los clientes de ' + esc(townOf(r) || myTown()) + ' lo ven por <b>24 horas</b> y después se borra solo. Máximo ' + HIST_MAX + ' a la vez.</div></div></div>';
+    if (act.length) h += '<div class="neg-h">Activos ahora</div><div class="card neg-list">' + act.map(function (x) {
+      return '<div class="hs-item">' + histThumb(x) + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(x.texto || (x.tipo === 'video' ? 'Video' : 'Foto')) + '</div>' +
+        '<div class="xs muted mt4">' + { video: 'Video', foto: 'Foto', texto: 'Texto' }[x.tipo] + (x.precio ? ' · ' + fmt(x.precio) : '') + ' · ' + quedan(x.hasta) + '</div>' +
+        '<div class="xs b mt4 row" style="gap:4px;color:var(--green)">' + ic('eye', 13) + (x.vistas || 0) + ((x.vistas || 0) === 1 ? ' persona lo vio' : ' personas lo vieron') + '</div></div>' +
+        '<div class="col" style="gap:6px"><button class="btn btn-soft btn-sm" data-a="histVer" data-v="' + esc(x.id) + '">Ver</button><button class="btn btn-ghost btn-sm red-txt" data-a="histBorrar" data-v="' + esc(x.id) + '">Borrar</button></div></div>';
+    }).join('') + '</div>';
+    h += '<div class="neg-h">' + (act.length ? 'Agregar otro' : 'Publica tu primer estado') + '</div>';
+    if (lleno) h += '<div class="note amber">Ya tienes ' + HIST_MAX + ' estados activos. Borra uno o espera a que se venza.</div>';
+    else h += '<div class="hs-new">' +
+      '<label class="hs-opt">' + '<span class="hs-ic" style="background:#FFE9DE;color:var(--cta)">' + ic('video', 24) + '</span><b>Video</b><span>Hasta ' + HIST_SEG + ' segundos</span><input type="file" accept="video/mp4,video/quicktime,video/webm,video/*" data-file="histVideo"></label>' +
+      '<label class="hs-opt">' + '<span class="hs-ic" style="background:#E3EFE8;color:var(--green)">' + ic('camera', 24) + '</span><b>Foto + oferta</b><span>El plato del día, un combo</span><input type="file" accept="image/*" data-file="histFoto"></label>' +
+      '<button class="hs-opt" data-a="histTexto"><span class="hs-ic" style="background:#FFF1E0;color:#C9521F">' + ic('edit', 24) + '</span><b>Solo texto</b><span>Un aviso rápido</span></button></div>';
+    h += '<div class="card flat mt16 small"><div class="b">Ideas que funcionan</div><ul class="hs-tips"><li>El plato del día con su precio</li><li>«2x1 hasta las 8 pm» o «domicilio gratis hoy»</li><li>Un video de la parrilla, el horno o la fruta fresca</li><li>«Volvimos a abrir» o «hoy cerramos temprano»</li></ul>' +
+      '<div class="xs muted mt8">Solo fotos y videos tuyos, sin groserías y sin mostrar a nadie sin su permiso. Pido y Ido puede quitar un estado que no cumpla.</div></div>';
+    return h + '</div>' + tabs('rest', 'negocio');
+  }
+  function histPreview(c) {
+    var h = { tipo: c.tipo, media: c.url, texto: (c.texto || '').trim() || (c.tipo === 'texto' ? 'Escribe tu aviso…' : ''), precio: +String(c.precio || '').replace(/\D/g, '') || null, fondo: c.fondo };
+    var r = R(S.restId);
+    return '<div class="hv-media">' + histMedia(h, true) + '</div><div class="hv-shade"></div>' +
+      '<div class="hv-top"><div class="hv-bars"><i><b style="width:35%"></b></i></div><div class="hv-head"><span class="hv-who">' + cover(r, 'thumb', 'width:30px;height:30px;border-radius:50%') + '<span><b>' + esc(r.name) + '</b><span>ahora</span></span></span></div></div>' +
+      '<div class="hv-bot">' + histCaption(h) + '<span class="btn btn-primary btn-block mt8" style="height:40px;font-size:14px">' + ic('bag', 16) + ' Ver menú y pedir</span></div>';
+  }
+  function scrHistNuevo(r) {
+    var c = ui.hc, busy = !!ui.hcBusy;
+    var h = '<div class="screen has-cta">' + topbar(c.tipo === 'video' ? 'Nuevo video' : c.tipo === 'foto' ? 'Nueva foto con oferta' : 'Nuevo aviso', null, 'Así lo ven tus clientes', '<button class="icon-btn" data-a="histCancel" aria-label="Cancelar">' + ic('x', 22) + '</button>');
+    h += '<div class="hs-phone mt8"><div class="hv" id="hcPrev">' + histPreview(c) + '</div></div>';
+    h += '<div class="label mt16">' + (c.tipo === 'texto' ? 'Tu aviso' : 'Texto (opcional)') + '</div><textarea class="input" rows="2" maxlength="120" data-m="ui.hc.texto" data-hc="1" placeholder="' + (c.tipo === 'texto' ? 'Ej.: ¡Hoy domicilio gratis hasta las 8 pm!' : 'Ej.: Mamona al carbón con yuca y papa') + '">' + esc(c.texto || '') + '</textarea>' +
+      '<div class="xs muted mt4" id="hcN">' + (c.texto || '').length + ' / 120</div>';
+    h += '<div class="label mt12">Precio de la oferta (opcional)</div><input class="input" inputmode="numeric" data-m="ui.hc.precio" data-hc="1" placeholder="Ej.: 25000" value="' + esc(c.precio || '') + '">';
+    if (c.tipo === 'texto') h += '<div class="label mt12">Color</div><div class="row mt8" style="gap:10px">' + FONDOS.map(function (f) { return '<button class="hs-sw' + ((c.fondo || 'naranja') === f[0] ? ' on' : '') + '" style="background:' + f[1] + '" data-a="histFondo" data-v="' + f[0] + '" aria-label="' + f[0] + '"></button>'; }).join('') + '</div>';
+    if (c.tipo === 'video') h += '<div class="xs muted mt12">' + ic('clock', 12) + ' ' + Math.round(c.dur || 0) + ' segundos · ' + (c.size / 1048576).toFixed(1).replace('.', ',') + ' MB</div>';
+    h += '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="histPublicar"' + (busy ? ' disabled' : '') + '>' + (busy ? ic('refresh', 19) + (c.tipo === 'video' ? ' Subiendo el video…' : ' Publicando…') : ic('send', 19) + ' Publicar por 24 horas') + '</button></div>';
+    return h + '</div>';
+  }
+  function histRefreshPrev() {
+    var p = document.getElementById('hcPrev'); if (p && ui.hc) p.innerHTML = histPreview(ui.hc);
+    var n = document.getElementById('hcN'); if (n && ui.hc) n.textContent = (ui.hc.texto || '').length + ' / 120';
+  }
+  function histPickVideo(file) {
+    var type = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : /\.webm$/i.test(file.name) ? 'video/webm' : 'video/mp4');
+    if (HIST_TIPOS.indexOf(type) < 0) return toast('Ese tipo de video no sirve. Grábalo con la cámara del celular (MP4 o MOV).');
+    if (file.size > HIST_MB * 1048576) return toast('El video pesa ' + Math.round(file.size / 1048576) + ' MB. Máximo ' + HIST_MB + ' MB: grábalo más corto.');
+    var url = URL.createObjectURL(file), v = document.createElement('video');
+    v.preload = 'metadata'; v.muted = true;
+    v.onloadedmetadata = function () {
+      var d = v.duration;
+      if (!isFinite(d) || d > HIST_SEG + 0.6) { URL.revokeObjectURL(url); return toast(isFinite(d) ? 'El video dura ' + Math.round(d) + ' segundos. Máximo ' + HIST_SEG + ': recórtalo en tu celular y súbelo otra vez.' : 'No pudimos leer ese video. Prueba con otro.'); }
+      ui.hc = { tipo: 'video', file: file, type: type, url: url, dur: d, size: file.size, texto: '', precio: '' }; render(); scrollTo(0, 0);
+    };
+    v.onerror = function () { URL.revokeObjectURL(url); toast('Este celular no puede abrir ese video. Prueba grabarlo de nuevo.'); };
+    v.src = url;
+  }
+  function histPickFoto(file) {
+    shrinkPhoto(file, 'list').then(function (x) { ui.hc = { tipo: 'foto', blob: x.blob, url: x.dataUrl, texto: '', precio: '' }; render(); scrollTo(0, 0); }, function () { toast('No pudimos abrir esa foto.'); });
+  }
+  function histErr(e) {
+    var m = String(e && e.message || '');
+    if (/max_estados/.test(m)) return 'Ya tienes ' + HIST_MAX + ' estados activos. Borra uno primero.';
+    if (/estados|bucket|not found|relation|schema cache|row-level|policy/i.test(m)) return 'Los estados se activan muy pronto. Inténtalo más tarde.';
+    if (/size|exceeded|too large|413/i.test(m)) return 'El archivo es muy pesado. Máximo ' + HIST_MB + ' MB.';
+    return 'No se pudo publicar. Revisa tu internet e inténtalo otra vez.';
+  }
+  function histPublicar() {
+    var c = ui.hc; if (!c || ui.hcBusy) return;
+    var texto = String(c.texto || '').trim().slice(0, 120), precio = +String(c.precio || '').replace(/\D/g, '') || null;
+    if (c.tipo === 'texto' && !texto) return toast('Escribe tu aviso');
+    if (precio && precio > 5000000) return toast('Revisa el precio');
+    var row = { tipo: c.tipo, texto: texto, precio: precio, fondo: c.tipo === 'texto' ? (c.fondo || 'naranja') : '', dur: c.tipo === 'video' ? Math.round(c.dur * 10) / 10 : null, media: '', path: '' };
+    ui.hcBusy = true; render();
+    var up = !ONLINE ? Promise.resolve({ url: c.url, path: '' })
+      : c.tipo === 'video' ? CLOUD.histUpload(c.file, c.type === 'video/quicktime' ? 'mov' : c.type === 'video/webm' ? 'webm' : 'mp4', c.type)
+      : c.tipo === 'foto' ? CLOUD.histUpload(c.blob, 'jpg', 'image/jpeg') : Promise.resolve({ url: '', path: '' });
+    up.then(function (m) {
+      row.media = m.url; row.path = m.path;
+      if (!ONLINE) { var t = now(); return Object.assign({ id: 'd' + t, restId: S.restId, at: t, hasta: t + 24 * 3600000, vistas: 0, tmp: c.tipo === 'video' }, row); }
+      return CLOUD.histAdd(row);
+    }).then(function (h) {
+      ui.hcBusy = false; ui.hc = null;
+      if (ONLINE) { S.myHist = [h].concat(S.myHist || []); S.hist = (S.hist || []).concat([h]); } else S.demoHist.push(h);
+      save(); go('/rest/negocio/estado'); render(); toast('¡Publicado! Tus clientes lo ven arriba en el inicio por 24 horas.');
+    }, function (e) { ui.hcBusy = false; render(); toast(histErr(e)); });
+  }
+  function histBorrar(id) {
+    var h = histMine().filter(function (x) { return String(x.id) === String(id); })[0]; if (!h) return;
+    if (!confirmSheetOk(id)) return;
+    var done = function () {
+      if (ONLINE) { S.myHist = (S.myHist || []).filter(function (x) { return x.id !== h.id; }); S.hist = (S.hist || []).filter(function (x) { return x.id !== h.id; }); }
+      else S.demoHist = S.demoHist.filter(function (x) { return x.id !== h.id; });
+      save(); sheet(null); render(); toast('Estado borrado');
+    };
+    if (!ONLINE) return done();
+    CLOUD.histDel(h).then(done, function () { toast('No se pudo borrar. Revisa tu internet.'); });
+  }
+  // Borrar pide una segunda confirmación (sin ventanas del navegador).
+  function confirmSheetOk(id) {
+    if (ui.histDelOk === String(id)) { ui.histDelOk = null; return true; }
+    ui.histDelOk = String(id);
+    sheet('<div class="t-h2">¿Borrar este estado?</div><div class="small muted mt8">Los clientes ya no lo van a ver.</div><div class="row mt16" style="gap:8px"><button class="btn btn-ghost grow" data-a="closeSheet">No</button><button class="btn btn-primary grow" data-a="histBorrar" data-v="' + esc(id) + '">Sí, borrar</button></div>');
+    return false;
+  }
+
+  // ---- Beheer: pestaña Estados ----
+  function admEstados(A2) {
+    if (!A2.est && !A2.estLoading) { A2.estLoading = true; CLOUD.adminEstados(A2.key).then(function (l) { A2.estLoading = false; A2.est = l || []; render(); }, function (e) { A2.estLoading = false; A2.est = []; A2.estErr = /admin_estados|schema cache|function/i.test(String(e && e.message)) ? 'Falta el paso 042-estados.sql en la base de datos.' : errTxt(e); render(); }); }
+    if (!A2.est) return '<div class="empty">Cargando…</div>';
+    var h = A2.estErr ? '<div class="note red mt12">' + esc(A2.estErr) + '</div>' : '';
+    h += '<div class="xs muted mt8">Estados de las últimas 48 horas. «Quitar» lo esconde enseguida para todos los clientes.</div>';
+    if (!A2.est.length) return h + '<div class="empty">Ningún negocio ha publicado un estado todavía.</div>';
+    return h + A2.est.map(function (x) {
+      var vig = x.hasta > now();
+      return '<div class="card mt12 hs-item" style="padding:12px">' + histThumb(x) + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(x.restName || '') + '</div>' +
+        '<div class="small clamp2">' + esc(x.texto || (x.tipo === 'video' ? 'Video sin texto' : 'Foto sin texto')) + (x.precio ? ' · ' + fmt(x.precio) : '') + '</div>' +
+        '<div class="xs muted mt4">' + ago(x.at) + ' · ' + (x.oculto ? '<b class="red-txt">Quitado</b>' : vig ? quedan(x.hasta) : 'vencido') + ' · ' + x.vistas + ' vistas' + (x.media ? ' · <a href="' + esc(x.media) + '" target="_blank" rel="noopener" style="text-decoration:underline">abrir</a>' : '') + '</div></div>' +
+        '<button class="btn btn-sm ' + (x.oculto ? 'btn-soft' : 'btn-ghost red-txt') + '" data-a="admEstado" data-v="' + x.id + '" data-on="' + (x.oculto ? '0' : '1') + '">' + (x.oculto ? 'Mostrar' : 'Quitar') + '</button></div>';
+    }).join('');
+  }
+  Object.assign(A, {
+    histOpen: function (el) { histOpen(el.dataset.v, !!el.dataset.solo); },
+    histClose: function () { histClose(); },
+    histPedir: function (el) { var h = histCur(); var rid = h ? h.restId : null; histClose(); if (rid) go('/r/' + rid); },
+    histMute: function (el) { if (!HV) return; HV.muted = !HV.muted; var v = HV.el.querySelector('video'); if (v) { v.muted = HV.muted; if (!HV.muted) v.play().catch(function () {}); } el.innerHTML = ic(HV.muted ? 'mute' : 'vol', 20); },
+    histReport: function () { var h = histCur(); if (!h) return; var r = R(h.restId); histPause(true); window.open(waLink(supportWa(), 'Hola Pido y Ido, quiero reportar un estado de ' + r.name + ' (n.º ' + h.id + ').'), '_blank'); },
+    histTexto: function () { ui.hc = { tipo: 'texto', texto: '', precio: '', fondo: 'naranja' }; render(); scrollTo(0, 0); },
+    histFondo: function (el) { if (!ui.hc) return; ui.hc.fondo = el.dataset.v; document.querySelectorAll('.hs-sw').forEach(function (b) { b.classList.toggle('on', b === el); }); histRefreshPrev(); },
+    histCancel: function () { if (ui.hc && ui.hc.tipo === 'video' && ui.hc.url) try { URL.revokeObjectURL(ui.hc.url); } catch (e) {} ui.hc = null; ui.hcBusy = false; render(); },
+    histPublicar: function () { histPublicar(); },
+    histVer: function (el) { var h = histMine().filter(function (x) { return String(x.id) === el.dataset.v; })[0]; if (!h) return; HV = null; histOpen(h.restId, true); if (HV) { var l = histDe(h.restId); for (var k = 0; k < l.length; k++) if (l[k].id === h.id) { HV.i = k; histShow(); } } },
+    histBorrar: function (el) { histBorrar(el.dataset.v); },
+    admEstado: function (el) { var A2 = ui.admin; if (!A2) return; CLOUD.adminEstadoOcultar(A2.key, +el.dataset.v, el.dataset.on === '1').then(function () { A2.est = null; render(); toast(el.dataset.on === '1' ? 'Estado quitado' : 'Estado visible otra vez'); }, function (e) { toast(errTxt(e)); }); }
+  });
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-a]');
     if (!el) return;
@@ -7274,6 +7583,7 @@
     var t = ev.target;
     if (t.dataset.m) { setPath(t.dataset.m, t.value); t.classList.remove('err'); if (ui.signupErr && /^ui\.signup\./.test(t.dataset.m)) delete ui.signupErr[t.dataset.m.slice(10)]; }
     if (t.dataset.pin) { var bx = t.parentNode.querySelectorAll('.pin-boxes i'); t.value = t.value.replace(/\D/g, '').slice(0, bx.length || 4); for (var k = 0; k < bx.length; k++) { bx[k].textContent = t.value[k] || ''; bx[k].className = k === t.value.length ? 'cur' : ''; } if (t.dataset.full && t.value.length === bx.length) A[t.dataset.full](t); }
+    if (t.dataset.hc) histRefreshPrev();
     if (t.dataset.price) { ui.choose['p' + t.dataset.price] = t.value.replace(/\D/g, ''); t.classList.remove('err'); }
     if (t.dataset.wish) {
       var wr = t.dataset.wish;
@@ -7288,6 +7598,8 @@
   document.addEventListener('change', function (ev) {
     var t = ev.target;
     if (t.dataset.aChange === 'zona') { S.co.zona = t.value; save(); render(); return; }
+    if (t.dataset.file === 'histVideo' && t.files && t.files[0]) { histPickVideo(t.files[0]); t.value = ''; return; }
+    if (t.dataset.file === 'histFoto' && t.files && t.files[0]) { histPickFoto(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'menuFoto' && t.files && t.files.length) { uploadMenuFotos(t.files); t.value = ''; return; }
     if (t.dataset.file === 'menuDoc' && t.files && t.files.length) { sheet(null); cartaDoc(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'menuIA' && t.files && t.files.length) { sheet(null); cartaIA(t.files); t.value = ''; return; }
