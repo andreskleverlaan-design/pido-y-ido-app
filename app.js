@@ -2095,7 +2095,7 @@
       '<div class="chips scroll mt4">' + tabsL.map(function (t) { return '<a class="chip' + (t[0] === which ? ' on' : '') + '" href="#/legal/' + t[0] + '">' + t[1] + '</a>'; }).join('') + '</div>';
     if (which === 'privacidad') {
       h += sec('Quién trata tus datos', 'Responsable: ' + quien + '. Contacto para todo lo relacionado con tus datos: ' + contacto + '. Esta política cumple la Ley 1581 de 2012 y el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015).') +
-        sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones, reseñas y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código de WhatsApp vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, números de Nequi y Daviplata y sus domiciliarios (nombre y celular).<br><b>Domiciliarios:</b> lo que tú publicas (nombre, celular, barrio, vehículo, si trabajas tiempo completo o por horas, tu horario, tu foto y la foto de tus documentos: licencia y SOAT, o cédula), los negocios que te guardaron o que marcaron que vieron tus documentos, y los avisos a los que dijiste «Me interesa». Tu foto y tus documentos están en una carpeta privada: solo los ven los negocios, nunca otros domiciliarios ni clientes. Si borras tu perfil, borramos también las fotos.') +
+        sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones, reseñas y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código de WhatsApp vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, números de Nequi y Daviplata y sus domiciliarios (nombre y celular).<br><b>Domiciliarios:</b> lo que tú publicas (nombre, celular, barrio, vehículo, si trabajas tiempo completo o por horas, tu horario, tu foto y, si decides subirla, la foto de tus documentos: licencia y SOAT, o cédula), los negocios que te guardaron o que marcaron que vieron tus documentos, y los avisos a los que dijiste «Me interesa». Tu foto y tus documentos están en una carpeta privada: solo los ven los negocios, nunca otros domiciliarios ni clientes. Si borras tu perfil, borramos también las fotos.') +
         sec('Para qué los usamos', 'Solo para: (1) que el negocio reciba, prepare y entregue tu pedido; (2) mostrarte el estado del pedido y tu historial; (3) el premio de cliente fiel, cuando esté activo; (4) atender reclamos; (5) calcular la comisión de los negocios, si la hay; (6) evitar fraudes y pedidos falsos: Pido y Ido revisa el historial de pedidos de cada número (entregados, cancelados, sin pagar y reclamos) y puede bloquear un número que abusa; (7) mandarte por WhatsApp el código para confirmar tu número; (8) mandarte avisos del estado de tu pedido. No vendemos tus datos ni te enviamos publicidad sin tu permiso.') +
         sec('Quién más los ve', 'El negocio al que le pides ve tu nombre, celular, dirección y pedido. Para cuidarse de pedidos falsos, el negocio también ve si tu número tiene pedidos sin pagar o sin recibir en Pido y Ido (solo cuántos, no en qué negocio). El domiciliario que el negocio elige ve tu nombre, dirección y el valor a cobrar. Tu reseña sale en la app con tu primer nombre. Solo los negocios ven el perfil de la bolsa; otros domiciliarios y los clientes no. Cada negocio responde por usar los datos que recibe solo para tu pedido.<br>Los datos se guardan con proveedores de tecnología (Supabase, servidores en la Unión Europea; Meta/WhatsApp, que recibe tu número para mandarte el código; Google Firebase, que entrega los avisos de la app de iPhone y Android; y GitHub para la página), que solo los guardan por encargo nuestro. Al aceptar, autorizas esa transmisión internacional.') +
         sec('En tu celular', 'La app guarda en tu celular tu carrito, tu sesión y tus preferencias, para que no tengas que escribirlas otra vez. No usamos cookies de publicidad ni de rastreo. Si nos das permiso de <b>ubicación</b>, la usamos solo para marcar tu dirección en el mapa. Si activas los <b>avisos</b>, guardamos un código de tu celular para mandarte avisos de tus pedidos; los apagas cuando quieras en la configuración del celular.') +
@@ -2133,7 +2133,7 @@
     } else {
       h += sec('Qué es la bolsa', 'La bolsa de domiciliarios es un tablero de anuncios gratis: publicas tu perfil y los negocios de tu municipio te escriben por WhatsApp. ' + quien + ' opera la app. <b>Pido y Ido no es tu empleador ni tu contratante: no te asigna pedidos, no te paga, no te califica y no fija tus tarifas, horarios ni zonas.</b> Al publicar tu perfil aceptas estos términos.') +
         sec('Tu acuerdo con cada negocio', 'El pago, el horario y la forma de trabajar los acuerdas directamente con cada negocio. Lo que pide la ley (por ejemplo, seguridad social) también es entre tú y el negocio. Puedes trabajar con los negocios que quieras, también fuera de Pido y Ido.') +
-        sec('Tu perfil', 'Debes ser mayor de 18 años y publicar datos reales. Para completar tu perfil subes tu foto y la foto de tus documentos: licencia y SOAT vigentes si manejas moto, o tu cédula si vas en bici. Solo los negocios ven tu perfil y tus documentos. Puedes cambiar o borrar tu perfil cuando quieras desde Mi perfil.') +
+        sec('Tu perfil', 'Debes ser mayor de 18 años y publicar datos reales. Para completar tu perfil subes tu foto. Subir la foto de tus documentos (licencia y SOAT si manejas moto, cédula si vas en bici) es opcional: Pido y Ido no los pide ni los revisa. Cada negocio decide qué documentos quiere ver y los revisa contigo en persona; si manejas moto, la ley exige licencia y SOAT vigentes. Solo los negocios ven tu perfil y tus documentos. Puedes cambiar o borrar tu perfil cuando quieras desde Mi perfil.') +
         sec('«Verificado por» un negocio', 'Pido y Ido no revisa documentos ni recomienda a nadie. Cada negocio que vio tus documentos originales en persona lo puede marcar, y otros negocios ven «Verificado por» ese negocio. No es una calificación ni una aprobación de Pido y Ido.') +
         sec('Negocios que buscan domiciliarios', 'Los negocios pueden publicar un aviso. Si marcas «Me interesa», ese negocio ve tu perfil y decide si te escribe. Pido y Ido no elige a nadie ni promete trabajo.') +
         sec('Cuando un negocio te manda un pedido', 'El negocio te puede mandar un enlace con el pedido. Tú decides libremente: «Acepto» o «No puedo», sin ninguna consecuencia. Los botones Recogido y Entregado y el código del cliente solo sirven para que el cliente sepa dónde va su pedido y para confirmar la entrega; Pido y Ido no los usa para evaluarte.') +
@@ -3443,6 +3443,7 @@
     return '<div class="verif ' + (cls || '') + '">' + ic('check', 13, { sw: 3 }) + ' Verificado por ' + esc(yList(v)) + '</div>';
   }
   function docBadges(rd) {
+    if (!(rd.docs || []).length) return '<span class="badge grey">Sin documentos subidos</span>';
     return (rd.docs || []).map(function (d) { return '<span class="badge green">' + ic('check', 12, { sw: 3 }) + ' ' + esc(d) + '</span>'; }).join('');
   }
   function riderDatos(rd) {
@@ -3498,7 +3499,7 @@
     var prof = S.myProfile && S.riders[S.myProfile];
     var h = '<div class="screen has-tabs">' + topbar('Buscan domiciliarios', '/dom') +
       '<div class="small muted" style="margin-top:-8px">Si te interesa, toca <b>Me interesa</b>. El negocio ve tu perfil y, si le sirve, te escribe por WhatsApp. Pido y Ido no asigna trabajos.</div>';
-    if (!prof || !prof.board) return h + '<div class="card mt16 center"><div class="t-h3">Primero completa tu perfil</div><div class="small muted mt4">Con foto, documentos y horario. Así el negocio sabe quién eres.</div><a class="btn btn-primary btn-block mt12" href="#/dom/perfil">Completar mi perfil</a></div></div>' + tabs('dom', 'msgs');
+    if (!prof || !prof.board) return h + '<div class="card mt16 center"><div class="t-h3">Primero completa tu perfil</div><div class="small muted mt4">Con tu foto y tu horario. Así el negocio sabe quién eres.</div><a class="btn btn-primary btn-block mt12" href="#/dom/perfil">Completar mi perfil</a></div></div>' + tabs('dom', 'msgs');
     var l = buscas(), mine = myInteres();
     h += l.length ? l.map(function (b) {
       var r = R(b.restId); if (!r) return '';
@@ -3523,7 +3524,7 @@
     if (!j.info) return top + '<h1 class="mt12" style="font-size:24px">Este enlace ya no sirve</h1></div><div class="pad mt16"><div class="small muted">Puede que ya lo hayas usado. Si ya tienes perfil, ábrelo aquí.</div><a class="btn btn-primary btn-block mt16" href="#/dom/perfil">Mi perfil</a></div></div>';
     var i = j.info;
     return top + '<h1 class="mt12" style="font-size:26px;line-height:1.2;letter-spacing:-.4px">' + esc(i.rest_name || 'Un negocio') + ' te agregó a su grupo de domiciliarios</h1></div>' +
-      '<div class="pad mt16"><div class="t-h3">Hola ' + esc(first(i.name)) + ', completa tu registro</div><div class="small muted mt4">Agrega tu foto, tus documentos y tu horario. El negocio te escribe por WhatsApp cuando tenga un pedido para ti.</div>' +
+      '<div class="pad mt16"><div class="t-h3">Hola ' + esc(first(i.name)) + ', completa tu registro</div><div class="small muted mt4">Agrega tu foto y tu horario (tus documentos, si quieres). El negocio te escribe por WhatsApp cuando tenga un pedido para ti.</div>' +
       '<div class="note grey mt16"><b style="color:var(--text)">Pido y Ido no es tu empleador ni te asigna pedidos.</b> El pago y el horario los acuerdas con cada negocio.</div>' +
       '<button class="btn btn-primary btn-xl btn-block mt16" data-a="joinGo">Completar mi registro</button></div></div>';
   }
@@ -3585,7 +3586,7 @@
   function vincTxt(rd, name) {
     if (rd.board) return 'Hola ' + first(rd.name) + ', te escribo de ' + name + '. Te agregamos a nuestro grupo de domiciliarios en Pido y Ido. Cuando tengamos un pedido para ti te escribimos por aquí, con un enlace para marcar Recogido y Entregado. También lo ves en la app: ' + webBase() + '#/dom';
     return 'Hola ' + first(rd.name) + ', ' + name + ' te agregó a su grupo de domiciliarios en Pido y Ido. Cuando tengamos un pedido para ti te escribimos por aquí, con un enlace para marcar Recogido y Entregado.' +
-      ((ONLINE ? rd.joinToken : true) ? ' Completa tu registro (foto, documentos y horario) en este enlace: ' + joinLink(rd) : '');
+      ((ONLINE ? rd.joinToken : true) ? ' Completa tu registro (foto y horario) en este enlace: ' + joinLink(rd) : '');
   }
   function verifBtn(id) {
     var on = !!rmeta(id).verificado;
@@ -3603,14 +3604,14 @@
   function scrDomPerfil() {
     var prof = S.myProfile && S.riders[S.myProfile];
     if (prof && !ui.editProfile) {
-      var falta = !riderFoto(prof) || !prof.modalidad || !horarioN(prof.horario) || docReq(prof.vehicle).some(function (k) { return !(prof.docPaths || {})[k] && !(prof.docData || {})[k]; });
+      var falta = !riderFoto(prof) || !prof.modalidad || !horarioN(prof.horario), sinDocs = !docReq(prof.vehicle).some(function (k) { return (prof.docPaths || {})[k] || (prof.docData || {})[k]; });
       return '<div class="screen has-tabs">' + topbar('Mi perfil') + '<div class="card center"><div style="display:flex;justify-content:center">' + riderAv(prof, 80) + '</div>' +
         '<div class="t-h2 mt12">' + esc(prof.name) + '</div><div class="small muted">' + esc(prof.vehicle) + ' · ' + esc(prof.barrio || '') + ' · ' + phoneFmt(prof.phone) + '</div>' +
         riderDatos(prof) +
         '<div class="chips mt12" style="justify-content:center;gap:6px">' + docBadges(prof) + '</div>' +
         (riderVerif(prof.id).length ? '<div style="display:flex;justify-content:center">' + verifLine(prof.id, 'mt8') + '</div>' : '') +
-        (falta ? '<div class="note amber mt16">Completa tu perfil: falta ' + yList([].concat(!riderFoto(prof) ? ['tu foto'] : [], !prof.modalidad ? ['tiempo completo o por horas'] : [], !horarioN(prof.horario) ? ['tu horario'] : [], docReq(prof.vehicle).some(function (k) { return !(prof.docPaths || {})[k] && !(prof.docData || {})[k]; }) ? ['tus documentos'] : [])) + '.</div><button class="btn btn-primary btn-block mt12" data-a="editRiderProfile">Completar ahora</button>'
-          : '<div class="note green mt16">' + (prof.board ? 'Tu perfil está en la bolsa. Solo los negocios lo ven, otros domiciliarios no.' : 'Tu perfil está guardado. Solo lo ven los negocios que te agregaron.') + '</div>') + '</div>' +
+        (falta ? '<div class="note amber mt16">Completa tu perfil: falta ' + yList([].concat(!riderFoto(prof) ? ['tu foto'] : [], !prof.modalidad ? ['tiempo completo o por horas'] : [], !horarioN(prof.horario) ? ['tu horario'] : [])) + '.</div><button class="btn btn-primary btn-block mt12" data-a="editRiderProfile">Completar ahora</button>'
+          : '<div class="note green mt16">' + (prof.board ? 'Tu perfil está en la bolsa. Solo los negocios lo ven, otros domiciliarios no.' : 'Tu perfil está guardado. Solo lo ven los negocios que te agregaron.') + '</div>' + (sinDocs ? '<div class="small muted mt8">Tus documentos son opcionales. Si los subes, los negocios los pueden ver antes de escribirte.</div>' : '')) + '</div>' +
         riderRestsCard(prof) +
         (prof.board ? '<a class="btn btn-outline btn-block mt12" href="#/dom/negocios">Negocios que buscan domiciliarios</a>' : '') +
         (falta ? '' : '<button class="btn btn-ghost btn-block mt8" data-a="editRiderProfile">Editar mi perfil</button>') + '<button class="btn btn-ghost btn-block" data-a="unpublish" style="color:#A1291B">Borrar mi perfil</button></div>' + tabs('dom', 'perfil');
@@ -3641,7 +3642,7 @@
       '<div class="hor-grid mt8' + (err.horario ? ' err' : '') + '"><span></span>' + FRANJAS.map(function (x) { return '<span class="hor-h">' + x[1] + '</span>'; }).join('') +
       DIAS.map(function (d) { return '<button class="hor-d" data-a="horDia" data-v="' + d[0] + '">' + d[1] + '</button>' + FRANJAS.map(function (x) { var on = (f.horario[d[0]] || []).indexOf(x[0]) >= 0; return '<button class="hor-c' + (on ? ' on' : '') + '" data-a="hor" data-v="' + d[0] + '|' + x[0] + '" aria-label="' + d[1] + ' ' + x[1] + '">' + (on ? ic('check', 14, { sw: 3 }) : '') + '</button>'; }).join(''); }).join('') + '</div>' +
       (err.horario ? '<div class="err-msg">' + err.horario + '</div>' : '') +
-      '<div class="label mt16">Documentos (obligatorio)</div><div class="small muted" style="margin-top:-4px">' + (f.vehicle === 'Moto' ? 'Foto de tu licencia de conducción y del SOAT de la moto.' : 'Foto de tu cédula.') + ' Solo los negocios los pueden ver. Pido y Ido no los revisa: el negocio los mira contigo en persona.</div>' +
+      '<div class="label mt16">Documentos (opcional)</div><div class="small muted" style="margin-top:-4px">' + (f.vehicle === 'Moto' ? 'Si quieres, sube la foto de tu licencia de conducción y del SOAT de la moto.' : 'Si quieres, sube la foto de tu cédula.') + ' Solo los negocios los pueden ver. Pido y Ido no los pide ni los revisa: cada negocio los mira contigo en persona.</div>' +
       '<div class="row mt8" style="gap:10px">' + req.map(function (k) { return upTile(k, DOCN[k]); }).join('') + '</div>' +
       (err.docs ? '<div class="err-msg">' + err.docs + '</div>' : '') +
       (linked ? '<label class="row mt16" style="gap:10px;align-items:flex-start"><input type="checkbox" data-a="boardTog"' + (f.board ? ' checked' : '') + ' style="width:20px;height:20px;margin-top:2px"><span class="small"><b>Mostrarme también en la bolsa</b><br><span class="muted">Así otros negocios de tu municipio te pueden encontrar.</span></span></label>' : '') +
@@ -5945,14 +5946,13 @@
     publish: function () {
       var f = ui.signup, err = {}, ph = String(f.phone || '').replace(/\D/g, '');
       if (ph.length === 12 && ph.indexOf('57') === 0) ph = ph.slice(2);
-      var req = docReq(f.vehicle), faltan = req.filter(function (k) { return !f.docs[k]; });
+      var req = docReq(f.vehicle).filter(function (k) { return f.docs[k]; }); // Documentos opcionales (13-12): solo los que subió.
       if (!f.foto) err.foto = 'Sube tu foto de perfil.';
       if (!f.name.trim()) err.name = 'Escribe tu nombre.';
       if (ph.length !== 10) err.phone = err.phone || 'El WhatsApp debe tener 10 números.';
       if (!f.barrio.trim()) err.barrio = 'Escribe tu barrio.';
       if (!f.modalidad) err.modalidad = 'Elige tiempo completo o por horas.';
       if (!horarioN(f.horario)) err.horario = 'Marca al menos un día y una hora.';
-      if (faltan.length) err.docs = 'Falta la foto de: ' + faltan.map(function (k) { return DOCN[k]; }).join(' y ') + '.';
       ui.signupErr = err;
       if (Object.keys(err).length) { render(); toast('Revisa los datos marcados'); return; }
       var hor = {}; DIAS.forEach(function (d) { var l = FRANJAS.map(function (x) { return x[0]; }).filter(function (x) { return (f.horario[d[0]] || []).indexOf(x) >= 0; }); if (l.length) hor[d[0]] = l; });
@@ -6001,7 +6001,7 @@
     riderLink: function (el) {
       var rd = S.riders[el.dataset.v], r = R(S.restId); if (!rd) return;
       var txt = vincTxt(rd, r ? r.name : 'mi negocio');
-      sheet('<div class="t-h2">Enlace para ' + esc(first(riderNm(rd))) + '</div><div class="small muted mt4">Con este enlace completa su registro: foto, documentos y horario.</div><div class="wa-preview mt16">' + esc(txt) + '</div>' +
+      sheet('<div class="t-h2">Enlace para ' + esc(first(riderNm(rd))) + '</div><div class="small muted mt4">Con este enlace completa su registro: foto y horario (documentos opcionales).</div><div class="wa-preview mt16">' + esc(txt) + '</div>' +
         '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" data-a="waGo" href="' + waLink(rd.phone, txt) + '">' + ic('msg', 18) + ' Mandar por WhatsApp</a><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cerrar</button>');
     },
     buscaForm: function () {
