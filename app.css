@@ -1035,3 +1035,9 @@ body.flash-new .new-alert { animation: flashBar 1s ease-in-out infinite; }
 .kind-grp+.kinds-foto{grid-template-columns:repeat(4,1fr);gap:8px}
 .kind-grp+.kinds-foto .kind-foto span{font-size:12px;left:6px;right:6px;bottom:6px}
 .ty.cero .c img{opacity:.55;filter:grayscale(.3)}
+/* #/admin «En vivo»: barras de pedidos por día/hora */
+.vivo-bars{display:flex;align-items:flex-end;gap:2px;height:120px;padding-bottom:18px;position:relative}
+.vivo-bars .vb{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative;cursor:pointer;min-width:0}
+.vivo-bars .vb i{display:block;width:100%;max-width:22px;background:var(--green);border-radius:4px 4px 0 0}
+.vivo-bars .vb em{position:absolute;bottom:-18px;font-style:normal;font-size:10px;color:var(--muted);white-space:nowrap}
+.adm-stats b small{font-size:12px;font-weight:600;color:var(--muted)}
