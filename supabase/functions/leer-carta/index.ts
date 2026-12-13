@@ -2,6 +2,7 @@
 // Dos usos:
 // - Administración: { key: <clave admin>, id: <id del negocio> } lee las fotos que el negocio mandó (menu_fotos).
 // - El negocio mismo: { fotos: [urls] } con su sesión; solo fotos suyas del bucket «fotos», máx. 10 lecturas por día.
+//   También { pdf: <base64> } (carta en PDF, máx. ~8 MB) o { texto: <filas> } (Excel o CSV leído en el celular).
 // Devuelve los platos como líneas «Nombre | precio | descripción | sección» para revisar antes de agregarlos.
 // La clave de Claude: secreto ANTHROPIC_API_KEY (Edge Functions > Secrets) o, si no está, Supabase Vault «pyi_anthropic».
 import Anthropic from "npm:@anthropic-ai/sdk";
@@ -38,13 +39,14 @@ const schema = {
   additionalProperties: false,
 };
 
-const PROMPT = `Estas fotos son la carta de un restaurante de un municipio de Colombia. Pasa la carta a una lista de platos para una app de domicilios.
+const PROMPT = `Esto (fotos, un PDF o las filas de un Excel) es la carta de un restaurante de un municipio de Colombia. Pasa la carta a una lista de platos para una app de domicilios.
 - Un elemento por plato o producto que se pueda pedir, con su precio en pesos colombianos como número entero (ej.: "25.000" o "25 mil" = 25000).
 - Si un plato tiene varios tamaños o presentaciones con distinto precio, haz un elemento por cada uno (ej.: "Pizza hawaiana mediana", "Pizza hawaiana grande").
 - descripcion: lo que dice la carta del plato, corto (máx. 120 caracteres). Vacío si no dice nada. No inventes ingredientes.
 - seccion: la sección de la carta tal como aparece (ej.: "Asados", "Bebidas"). Si no hay secciones, usa una de: ${SECCIONES.join(", ")}.
 - Escribe los nombres bien (mayúscula inicial, tildes), sin cambiar lo que son.
 - Si un precio no se lee o falta, no lo adivines: deja el plato fuera y nómbralo en «dudas».
+- Si viene una tabla (Excel o CSV), cada fila suele ser un producto: usa las columnas de nombre, precio, descripción y categoría que tenga; ignora filas de títulos, totales o columnas como costo, código o inventario.
 - dudas: una frase corta en español con lo que no se pudo leer; vacío si todo se leyó bien.`;
 
 const limpio = (s: string, n: number) => String(s || "").replace(/[|\n\r]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
@@ -54,7 +56,10 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json().catch(() => ({}));
     let fotos: string[] = [], nombre = "", restId = "";
-    if (Array.isArray(body.fotos)) {
+    const pdf = typeof body.pdf === "string" && /^[A-Za-z0-9+/=]+$/.test(body.pdf.slice(0, 200)) ? body.pdf : "";
+    const texto = typeof body.texto === "string" ? body.texto.slice(0, 40000) : "";
+    if (pdf.length > 11_500_000) return json({ error: "muy_grande" }, 413);
+    if (Array.isArray(body.fotos) || pdf || texto) {
       // El negocio: quién es sale del token (la puerta de Supabase ya revisó la firma).
       const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
       let uid = "";
@@ -64,8 +69,8 @@ Deno.serve(async (req) => {
       if (!rr.length) return json({ error: "not_owner" }, 403);
       restId = rr[0].id; nombre = rr[0].name;
       const pre = (Deno.env.get("SUPABASE_URL") || "") + "/storage/v1/object/public/fotos/" + uid + "/";
-      fotos = body.fotos.map(String).filter((u: string) => u.startsWith(pre)).slice(0, 6);
-      if (!fotos.length) return json({ error: "sin_fotos" }, 400);
+      fotos = (Array.isArray(body.fotos) ? body.fotos : []).map(String).filter((u: string) => u.startsWith(pre)).slice(0, 6);
+      if (!fotos.length && !pdf && !texto.trim()) return json({ error: "sin_fotos" }, 400);
       const usos = await sql`select count(*)::int as n from public.ia_usos where rest_id = ${restId} and at > now() - interval '1 day'`;
       if (usos[0].n >= 10) return json({ error: "ia_limite" }, 429);
     } else {
@@ -93,6 +98,8 @@ Deno.serve(async (req) => {
         role: "user",
         content: [
           ...fotos.map((url) => ({ type: "image" as const, source: { type: "url" as const, url } })),
+          ...(pdf ? [{ type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: pdf } }] : []),
+          ...(texto.trim() ? [{ type: "text" as const, text: `Filas de la carta (Excel/CSV, columnas separadas por tabulador):\n${texto}` }] : []),
           { type: "text" as const, text: `Negocio: ${nombre}\n\n${PROMPT}` },
         ],
       }],
@@ -103,7 +110,7 @@ Deno.serve(async (req) => {
     const platos = (out.platos || [])
       .filter((p: any) => p && p.nombre && p.precio > 0)
       .map((p: any) => ({ nombre: limpio(p.nombre, 60), precio: Math.round(p.precio), descripcion: limpio(p.descripcion, 140), seccion: limpio(p.seccion, 30) }));
-    if (restId) await sql`insert into public.ia_usos (rest_id, fotos, platos) values (${restId}, ${fotos.length}, ${platos.length})`;
+    if (restId) await sql`insert into public.ia_usos (rest_id, fotos, platos) values (${restId}, ${fotos.length + (pdf ? 1 : 0) + (texto.trim() ? 1 : 0)}, ${platos.length})`;
     const lineas = platos.map((p: any) => [p.nombre, p.precio, p.descripcion, p.seccion].join(" | "));
     return json({ platos, lineas: lineas.join("\n"), n: platos.length, dudas: limpio(out.dudas, 300) });
   } catch (e) {
