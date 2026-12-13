@@ -1,4 +1,4 @@
--- 038-operacion.sql · Página de administración, pestaña «En vivo»: toda la operación en una sola llamada.
+-- 038-operacion.sql · Página de administración, pestaña «En vivo» y la página grande /operacion/: toda la operación en una sola llamada.
 -- Solo lectura. Solo para administradores (admin_ok: correo + código, o la clave antigua).
 -- Domiciliarios: solo informativo (cuántos guardó cada negocio). Pido y Ido no asigna, no paga ni califica domiciliarios.
 create or replace function public.admin_operacion(p_key text, p_dias integer default 30)
@@ -8,7 +8,7 @@ create or replace function public.admin_operacion(p_key text, p_dias integer def
  set search_path to 'public'
 as $function$
 declare
-  d integer := least(greatest(coalesce(p_dias, 30), 1), 90);
+  d integer := least(greatest(coalesce(p_dias, 30), 1), 130);
 begin
   if not public.admin_ok(p_key) then raise exception 'not_admin'; end if;
   return jsonb_build_object(
@@ -22,12 +22,14 @@ begin
         'issue', o.issue, 'issue_done', o.issue_done_at is not null, 'rating', o.rating, 'zona', o.zona,
         'cliente', o.customer->>'name', 'rider', o.rider->>'name', 'rider_ok', o.rider_ok,
         'items', (select coalesce(sum(coalesce((i->>'qty')::int, 1)), 0) from jsonb_array_elements(case when jsonb_typeof(o.items) = 'array' then o.items else '[]'::jsonb end) i),
-        'wish', o.wish is not null)
+        'wish', o.wish is not null, 'delivered_by', o.delivered_by, 'issue_at', o.issue_at, 'issue_done_at', o.issue_done_at,
+        'lista', (select coalesce(jsonb_agg(jsonb_build_object('n', i->>'name', 'q', coalesce((i->>'qty')::int, 1), 'p', coalesce((i->>'price')::int, 0))), '[]'::jsonb)
+                  from jsonb_array_elements(case when jsonb_typeof(o.items) = 'array' then o.items else '[]'::jsonb end) i))
       order by o.created_at desc)
       from (select * from public.orders
             where created_at > now() - make_interval(days => d)
                or status in ('recibido', 'preparando', 'listo', 'en_camino')
-            order by created_at desc limit 1500) o), '[]'::jsonb),
+            order by created_at desc limit 4000) o), '[]'::jsonb),
     'negocios', coalesce((select jsonb_agg(jsonb_build_object(
         'id', r.id, 'name', r.name, 'town', r.town, 'kind', r.kind, 'visible', r.aprobado, 'open', r.open,
         'pausa_hasta', r.pausa_hasta, 'horario', r.horario, 'abre', r.abre, 'cierra', r.cierra, 'cerrado_dias', r.cerrado_dias,
