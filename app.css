@@ -1041,3 +1041,15 @@ body.flash-new .new-alert { animation: flashBar 1s ease-in-out infinite; }
 .vivo-bars .vb i{display:block;width:100%;max-width:22px;background:var(--green);border-radius:4px 4px 0 0}
 .vivo-bars .vb em{position:absolute;bottom:-18px;font-style:normal;font-size:10px;color:var(--muted);white-space:nowrap}
 .adm-stats b small{font-size:12px;font-weight:600;color:var(--muted)}
+/* Kit para redes (#/kit/<id>) */
+.kit-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kit-it{padding:10px;display:flex;flex-direction:column}
+.kit-it .btn{margin-top:auto}
+.kit-pv{border-radius:10px;overflow:hidden;background:var(--input);display:flex;align-items:center;justify-content:center;aspect-ratio:1/1}
+.kit-pv img{width:100%;height:100%;object-fit:contain;display:block}
+.kit-pv.kit-story{aspect-ratio:9/16}
+.kit-pv.kit-fb{aspect-ratio:1200/630}
+.kit-pv.kit-poster{aspect-ratio:1240/1754}
+.kit-wait{color:var(--muted);opacity:.5;animation:kitpulse 1.2s ease-in-out infinite}
+@keyframes kitpulse{50%{opacity:.15}}
+.kit-cap{font-size:14px;line-height:1.45;white-space:normal;word-break:break-word}

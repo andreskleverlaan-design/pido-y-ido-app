@@ -146,7 +146,8 @@
     flower: '<circle cx="12" cy="12" r="3"/><path d="M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5"/>',
     wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
     list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
-        fire: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.4 1.5 1.7 2.8 3.5 2.8z"/>'
+        megaphone: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+    fire: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.4 1.5 1.7 2.8 3.5 2.8z"/>'
   };
   function ic(name, size, opts) {
     opts = opts || {};
@@ -2132,7 +2133,8 @@
         '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Aprobar') + '</button></div>' +
         (r.visible ? '' : '<div class="xs amber-t b mt4">En revisión: los clientes no lo ven.</div>') +
         (r.phone ? '<a class="link small mt8" style="display:inline-block" target="_blank" rel="noopener" href="' + waLink(r.phone) + '">' + ic('msg', 14) + ' ' + phoneFmt(r.phone) + '</a>' : '') +
-        (r.phone && r.visible && A2.recien && A2.recien[r.id] ? '<a class="btn btn-green btn-sm btn-block mt8" target="_blank" rel="noopener" href="' + waLink(r.phone, activoTxt(r)) + '">' + ic('msg', 15) + ' Avisarle por WhatsApp que ya está activo</a>' : '') + '</div>';
+        (r.phone && r.visible && A2.recien && A2.recien[r.id] ? '<a class="btn btn-green btn-sm btn-block mt8" target="_blank" rel="noopener" href="' + waLink(r.phone, activoTxt(r)) + '">' + ic('msg', 15) + ' Avisarle por WhatsApp que ya está activo</a>' : '') +
+        (r.visible ? '<a class="link xs mt8" style="display:inline-block;margin-left:12px" href="#/kit/' + esc(r.id) + '">' + ic('megaphone', 13) + ' Kit para redes</a>' : '') + '</div>';
     }).join('');
     return h + '</div>';
   }
@@ -2140,7 +2142,7 @@
   function activoTxt(r) {
     var f = r.falta, shop = isShop(r), k = KINDS.filter(function (x) { return x.id === r.kind; })[0] || KINDS[0];
     var t = 'Hola, te escribimos de Pido y Ido 👋\n¡Tu negocio *' + r.name + '* ya está verificado! 🎉\n\n';
-    if (!f) return t + 'Entra a tu panel y toca «Abierto» para empezar a recibir pedidos: https://pidoyido.co/#/rest';
+    if (!f) return t + 'Entra a tu panel y toca «Abierto» para empezar a recibir pedidos: https://pidoyido.co/#/rest\n\n📣 Imágenes para tus redes y un póster: https://pidoyido.co/#/kit/' + r.id;
     var need = [], rec = [];
     if (shop) { if (!f.loc) need.push('Poner tu negocio en el mapa (Mi negocio › Domicilios). Sin esto no sales en la app.'); }
     else if (r.dishes < MIN_DISHES) need.push('Subir al menos ' + MIN_DISHES + ' platos con su precio (Menú). Hoy tienes ' + r.dishes + '. Sin esto no sales en la app.');
@@ -2160,6 +2162,7 @@
     if (!need.length && !rec.length) t += 'Ya tienes todo listo. ¡Que lleguen muchos pedidos! 🛵\n\n';
     var cats = (f.cats || []).join(', ');
     t += 'Revisa que tu tipo de negocio esté bien: *' + k.t + (cats ? ' · ' + cats : '') + '*. Si no, cámbialo en Mi negocio › Datos.\n\n';
+    t += '📣 *Cuéntale a tus clientes:* aquí tienes imágenes listas para tu Instagram, tu Facebook y tu estado, y un póster para imprimir: https://pidoyido.co/#/kit/' + r.id + '\n\n';
     return t + 'Entra a tu panel: https://pidoyido.co/#/rest\n¿Dudas? Respóndenos por aquí.';
   }
   // ---------- Cuenta del cliente: número confirmado con código por WhatsApp (019-cuenta-whatsapp.sql) ----------
@@ -4155,6 +4158,7 @@
       '</div>' +
       (esStaff() ? '' : '<div class="neg-h">Más</div><div class="card neg-list">' +
         row('/rest/qr', 'qr', 'Mi código QR', 'Para tus mesas, tus bolsas y WhatsApp') +
+        row('/kit/' + r.id, 'megaphone', 'Kit para redes', 'Imágenes para Instagram, Facebook y un póster') +
         row('/rest/equipo', 'users', 'Tu equipo', 'Empleados con su propia clave') +
         row('/rest/resenas', 'star', 'Reseñas', 'Lo que dicen tus clientes') + '</div>') +
       '<div class="neg-h">Ayuda</div><div class="card neg-list">' +
@@ -4381,6 +4385,7 @@
       case 'sugerir': return scrSugerir(rt.query);
       case 'alcalde': return scrAlcalde();
       case 'hoja': return scrHoja(p[1]);
+      case 'kit': return scrKit(p[1]);
       case 'pueblo': return scrPueblo(false);
       case 'confirmar': return scrConfirmar();
       case 'pedido': return scrPedido(p[1]);
@@ -4440,6 +4445,7 @@
     if (document.getElementById('secTabs')) { secMark.last = -1; window.dispatchEvent(new Event('scroll')); }
     if (rt.parts[0] === 'promo' && !rt.parts[1]) drawQR();
     if (rt.parts[0] === 'rest' && rt.parts[1] === 'qr') drawRestQR();
+    if (rt.parts[0] === 'kit') drawKit(rt.parts[1]);
     if (rt.parts[0] === 'wa') { setTimeout(function () { window.scrollTo(0, document.body.scrollHeight); }, 30); }
     if (rt.parts[0] === 'buscar' && !same) { var q = document.getElementById('q'); if (q && !('ontouchstart' in window)) q.focus(); }
     if (same && active) { var el = document.getElementById(active); if (el && el.tagName === 'INPUT' && el.type !== 'file') { el.focus(); try { var v = el.value.length; el.setSelectionRange(v, v); } catch (e) {} } }
@@ -4610,6 +4616,256 @@
       var u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(u); }, 4000); toast('Imagen descargada');
     })();
+  }
+
+  // ---------- Kit para redes (Instagram, Facebook, estado, póster) ----------
+  // Cada negocio nuevo recibe imágenes listas para publicar: se dibujan aquí en el celular (canvas), sin servidor.
+  // El enlace pidoyido.co/#/kit/<id> va en el WhatsApp de «ya estás activo». Toma el nombre, foto, logo y pagos de ese momento.
+  var KIT = {
+    post: { t: 'Publicación', s: 'Instagram y Facebook · cuadrada', W: 1080, H: 1080, out: 1, file: 'publicacion' },
+    story: { t: 'Historia y estado', s: 'Instagram, Facebook y estado de WhatsApp', W: 1080, H: 1920, out: 1, file: 'historia' },
+    fb: { t: 'Facebook horizontal', s: 'Para tu página o grupos del municipio', W: 1200, H: 630, out: 1, file: 'facebook' },
+    poster: { t: 'Póster A4', s: 'PDF para imprimir en cualquier papelería', W: 1240, H: 1754, out: 2, file: 'poster-a4' }
+  };
+  var kitCache = {};
+  function kitKey(r, k) { return [k, r.id, r.name, r.img || '', String(r.logo || '').length + String(r.logo || '').slice(-24), kitPayTxt(r), r.kind].join('|'); }
+  function kitLink(r, src) { return 'https://pidoyido.co/#/r/' + r.id + (src ? '?src=' + src : ''); }
+  function kitPayTxt(r) {
+    var m = (Array.isArray(r.pagos) || r.nequi) ? payOpts(r) : [], n = m.map(function (k) { return k === 'davi' ? 'Daviplata' : 'Nequi'; });
+    return 'Efectivo al recibir' + (n.length ? ', o ' + n.join(' y ') + ' al pedir' : '');
+  }
+  function kitCaption(r) {
+    var t = townOf(r), tag = String(t).normalize('NFD').replace(/[̀-ͯ\s]/g, '');
+    return '¡Ya estamos en Pido y Ido! 🛵\n\nAhora puedes pedir ' + (isShop(r) ? 'a ' : 'de ') + r.name + ' a domicilio desde tu celular, sin descargar nada.\n' +
+      '💵 ' + kitPayTxt(r) + '.\n\nPide aquí 👉 ' + kitLink(r, 'redes') + '\n\n#' + tag + ' #PidoYIdo #Domicilios' + tag;
+  }
+  function kitImg(src, cors) {
+    return new Promise(function (ok) {
+      if (!src) return ok(null);
+      var i = new Image(); if (cors) i.crossOrigin = 'anonymous';
+      i.onload = function () { ok(i); }; i.onerror = function () { ok(null); };
+      i.src = src;
+    });
+  }
+  // Foto o logo del negocio. Con su propia dirección (?kit) para que el navegador la pida con permiso de usarla en el dibujo.
+  function kitPhoto(src, w) {
+    if (!src) return Promise.resolve(null);
+    src = imgSrc(src, w);
+    if (/^data:/.test(src)) return kitImg(src, false);
+    return kitImg(src + (src.indexOf('?') >= 0 ? '&' : '?') + 'kit=1', true);
+  }
+  function kitMake(r, kind, scale) {
+    var K = KIT[kind], s = scale || 1, W = K.W, H = K.H, G = '#1F4D3A', O = '#FF6B2C', BG = '#FAF8F5', INK = '#1A1A1A';
+    var c = document.createElement('canvas'); c.width = Math.round(W * s); c.height = Math.round(H * s);
+    var x = c.getContext('2d'); x.scale(s, s);
+    function rr(px, py, w, h, rad) { x.beginPath(); x.moveTo(px + rad, py); x.arcTo(px + w, py, px + w, py + h, rad); x.arcTo(px + w, py + h, px, py + h, rad); x.arcTo(px, py + h, px, py, rad); x.arcTo(px, py, px + w, py, rad); x.closePath(); }
+    function font(w, sz, fam) { x.font = w + ' ' + sz + 'px ' + (fam === 'i' ? 'Inter, Arial, sans-serif' : 'Poppins, Arial, sans-serif'); }
+    function wrap(t, maxW) {
+      var words = String(t).split(/\s+/), lines = [], cur = '';
+      words.forEach(function (wd) { var tr = cur ? cur + ' ' + wd : wd; if (x.measureText(tr).width > maxW && cur) { lines.push(cur); cur = wd; } else cur = tr; });
+      if (cur) lines.push(cur); return lines;
+    }
+    // Texto en máximo `max` líneas: baja la letra hasta que quepa. Devuelve [líneas, tamaño].
+    function fitLines(t, w, sz, fam, maxW, max) {
+      for (; sz > 14; sz -= 2) { font(w, sz, fam); var L = wrap(t, maxW); if (L.length <= max && L.every(function (l) { return x.measureText(l).width <= maxW; })) return [L, sz]; }
+      font(w, sz, fam); return [wrap(t, maxW).slice(0, max), sz];
+    }
+    function text(lines, px, py, lh) { lines.forEach(function (l, i) { x.fillText(l, px, py + i * lh); }); return py + (lines.length - 1) * lh; }
+    function qr(text, px, py, size, col) {
+      var q = makeQR(text), n = q.getModuleCount(), cell = size / n;
+      x.fillStyle = '#fff'; x.fillRect(px, py, size, size); x.fillStyle = col || G;
+      for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) if (q.isDark(i, j)) x.fillRect(px + j * cell, py + i * cell, cell + 0.6, cell + 0.6);
+    }
+    var MASK = null; // Pido e Ido: cuando el negocio todavía no tiene foto, ellos llenan el espacio.
+    function photoIn(im, px, py, w, h, rad) {
+      x.save(); rr(px, py, w, h, rad || 0); x.clip();
+      if (im) { var k = Math.max(w / im.width, h / im.height), iw = im.width * k, ih = im.height * k; x.drawImage(im, px + (w - iw) / 2, py + (h - ih) / 2, iw, ih); }
+      else { var g = x.createLinearGradient(px, py, px + w, py + h); g.addColorStop(0, '#FFB38A'); g.addColorStop(1, O); x.fillStyle = g; x.fillRect(px, py, w, h);
+        x.fillStyle = 'rgba(255,255,255,.16)'; x.beginPath(); x.arc(px + w * .85, py + h * .2, h * .5, 0, 7); x.fill(); x.beginPath(); x.arc(px + w * .1, py + h, h * .45, 0, 7); x.fill();
+        if (MASK) { var mw = Math.min(w * .72, h * .78 * 900 / 590), mh = mw * 590 / 900; x.drawImage(MASK, px + (w - mw) / 2, py + (h - mh) / 2 - h * .04, mw, mh); } }
+      x.restore();
+    }
+    function initials(n) { return String(n).replace(/[^\wÁÉÍÓÚÑáéíóúñ ]/g, '').split(/\s+/).filter(function (w) { return w.length > 2 || /^[A-ZÁÉÍÓÚÑ]/.test(w); }).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase() || 'P'; }
+    function logoAt(im, cx, cy, rad) {
+      x.save(); x.shadowColor = 'rgba(0,0,0,.22)'; x.shadowBlur = rad * .35; x.shadowOffsetY = rad * .08;
+      x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, rad, 0, 7); x.fill(); x.restore();
+      var ir = rad * .9; x.save(); x.beginPath(); x.arc(cx, cy, ir, 0, 7); x.clip();
+      if (im) { var k = Math.max(2 * ir / im.width, 2 * ir / im.height); x.drawImage(im, cx - im.width * k / 2, cy - im.height * k / 2, im.width * k, im.height * k); }
+      else { x.fillStyle = G; x.fillRect(cx - ir, cy - ir, 2 * ir, 2 * ir); x.fillStyle = '#fff'; x.textAlign = 'center'; font('700', ir * .8); x.fillText(initials(r.name), cx, cy + ir * .28); }
+      x.restore();
+    }
+    function pill(t, px, py, sz, bg, fg, align) {
+      font('700', sz); var w = x.measureText(t).width + sz * 1.3, h = sz * 1.9; if (align === 'center') px -= w / 2;
+      x.fillStyle = bg; rr(px, py, w, h, h / 2); x.fill(); x.fillStyle = fg; x.textAlign = 'left'; x.fillText(t, px + sz * .65, py + h * .66);
+    }
+    function blob(cx, cy, rad, col) { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, rad, 0, 7); x.fill(); }
+    var icon = logo(100, 'icon').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+    var light = icon.replace('stroke="#fff"', 'stroke="#1F4D3A"').replace('rx="24" fill="#1F4D3A"', 'rx="24" fill="#fff"');
+    function svgImg(svg) { return kitImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), false); }
+    var fonts = document.fonts && document.fonts.load ? Promise.all(['700 40px Poppins', '600 40px Poppins', '500 40px Inter', '600 40px Inter', '700 40px Inter'].map(function (f) { return document.fonts.load(f).catch(function () {}); })) : Promise.resolve();
+    var pw = kind === 'fb' ? 700 : 1000;
+    return Promise.all([fonts, svgImg(light), svgImg(icon), kitPhoto(r.img, pw), kitPhoto(r.logo, 300), kitImg(BASE + 'img/pido-y-ido.svg', false)]).then(function (res) {
+      var LI = res[1], DI = res[2], PH = res[3], LG = res[4], MAS = res[5]; MASK = MAS;
+      function brand(px, py, size, onDark, align) {
+        font('600', Math.round(size * .62)); var tw = x.measureText('Pido y Ido').width, tot = size * 1.22 + tw;
+        if (align === 'center') px -= tot / 2; else if (align === 'right') px -= tot;
+        var im = onDark ? LI : DI; if (im) x.drawImage(im, px, py, size, size);
+        x.textAlign = 'left'; x.fillStyle = onDark ? '#fff' : G; x.fillText('Pido', px + size * 1.22, py + size * .76);
+        var a = x.measureText('Pido ').width; x.fillStyle = onDark ? '#FFD9C7' : O; x.fillText('y', px + size * 1.22 + a, py + size * .76);
+        var b = x.measureText('y ').width; x.fillStyle = onDark ? '#fff' : G; x.fillText('Ido', px + size * 1.22 + a + b, py + size * .76);
+      }
+      function mascots(px, py, w) { if (MAS) x.drawImage(MAS, px, py, w, w * 590 / 900); }
+      var pay = kitPayTxt(r), sub = isShop(r) ? 'Haz tu pedido a domicilio desde tu celular' : 'Pídenos a domicilio desde tu celular';
+      x.textBaseline = 'alphabetic';
+      if (kind === 'post') {
+        x.fillStyle = BG; x.fillRect(0, 0, W, H);
+        photoIn(PH, 0, 0, W, 600);
+        var g = x.createLinearGradient(0, 0, 0, 220); g.addColorStop(0, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 220);
+        pill('¡NUEVO EN PIDO Y IDO!', 56, 52, 34, O, '#fff');
+        logoAt(LG, 160, 600, 100);
+        var nm = fitLines(r.name, '700', 66, 'p', 640, 2); x.fillStyle = G; x.textAlign = 'left';
+        var y = text(nm[0], 60, 770, nm[1] * 1.06);
+        font('600', 32, 'i'); x.fillStyle = INK; x.fillText(sub, 60, y + 58);
+        var pl = fitLines(pay, '500', 26, 'i', 640, 1); x.fillStyle = '#6B6B6B'; x.fillText(pl[0][0], 60, y + 104);
+        x.save(); x.shadowColor = 'rgba(31,77,58,.18)'; x.shadowBlur = 30; x.shadowOffsetY = 8; x.fillStyle = '#fff'; rr(762, 640, 262, 300, 28); x.fill(); x.restore();
+        qr(kitLink(r, 'ig'), 788, 664, 210);
+        x.textAlign = 'center'; font('700', 26); x.fillStyle = O; x.fillText('Escanea y pide', 893, 912);
+        x.fillStyle = G; x.fillRect(0, 980, W, 100);
+        brand(56, 1003, 54, true);
+        x.textAlign = 'right'; font('600', 34); x.fillStyle = O; x.fillText('pidoyido.co', W - 56, 1043);
+      } else if (kind === 'story') {
+        x.fillStyle = BG; x.fillRect(0, 0, W, H);
+        x.fillStyle = O; x.fillRect(0, 0, W, 900);
+        blob(W - 40, 120, 300, 'rgba(255,255,255,.12)'); blob(60, 860, 220, 'rgba(255,255,255,.10)');
+        brand(W / 2, 200, 78, true, 'center');
+        x.textAlign = 'center'; font('700', 92); x.fillStyle = '#fff'; x.fillText('¡Ya estamos en', W / 2, 420); x.fillText('Pido y Ido!', W / 2, 520);
+        x.save(); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 50; x.shadowOffsetY = 16; x.fillStyle = '#fff'; rr(80, 600, W - 160, 640, 48); x.fill(); x.restore();
+        photoIn(PH, 96, 616, W - 192, 608, 36);
+        logoAt(LG, W / 2, 1240, 116);
+        var ns = fitLines(r.name, '700', 76, 'p', W - 160, 2); x.textAlign = 'center'; x.fillStyle = G;
+        var y2 = text(ns[0], W / 2, 1440, ns[1] * 1.06);
+        font('600', 38, 'i'); x.fillStyle = INK; x.fillText(sub, W / 2, y2 + 66);
+        var by = y2 + 110;
+        x.save(); x.shadowColor = 'rgba(31,77,58,.16)'; x.shadowBlur = 30; x.shadowOffsetY = 8; x.fillStyle = '#fff'; rr(150, by, W - 300, 230, 32); x.fill(); x.restore();
+        qr(kitLink(r, 'historia'), 176, by + 22, 186);
+        x.textAlign = 'left'; font('700', 38); x.fillStyle = O; x.fillText('Escanea y pide', 392, by + 92);
+        font('600', 32, 'i'); x.fillStyle = G; x.fillText('o entra a pidoyido.co', 392, by + 140);
+        font('500', 24, 'i'); x.fillStyle = '#6B6B6B'; var pl2 = fitLines(pay, '500', 24, 'i', 520, 2); text(pl2[0], 392, by + 182, 30);
+      } else if (kind === 'fb') {
+        x.fillStyle = BG; x.fillRect(0, 0, W, H);
+        photoIn(PH, 0, 0, 560, H);
+        blob(W + 20, -30, 220, 'rgba(255,107,44,.10)');
+        logoAt(LG, 560, 120, 78);
+        pill('¡NUEVO EN PIDO Y IDO!', 680, 64, 24, O, '#fff');
+        var nf = fitLines(r.name, '700', 58, 'p', 470, 2); x.textAlign = 'left'; x.fillStyle = G;
+        var y3 = text(nf[0], 680, 200, nf[1] * 1.06);
+        font('600', 28, 'i'); x.fillStyle = INK; x.fillText('Ya nos puedes pedir', 680, y3 + 54); x.fillText('a domicilio por Pido y Ido', 680, y3 + 90);
+        var pl3 = fitLines(pay, '500', 21, 'i', 300, 2); x.fillStyle = '#6B6B6B'; text(pl3[0], 680, y3 + 136, 28);
+        x.save(); x.shadowColor = 'rgba(31,77,58,.16)'; x.shadowBlur = 24; x.shadowOffsetY = 6; x.fillStyle = '#fff'; rr(988, 364, 176, 220, 22); x.fill(); x.restore();
+        qr(kitLink(r, 'fb'), 1001, 377, 150);
+        x.textAlign = 'center'; font('700', 20); x.fillStyle = O; x.fillText('Escanea y pide', 1076, 562);
+        brand(680, 540, 44, false);
+      } else {
+        x.fillStyle = BG; x.fillRect(0, 0, W, H);
+        x.fillStyle = O; x.fillRect(0, 0, W, 760);
+        blob(W - 60, 80, 320, 'rgba(255,255,255,.12)'); blob(40, 700, 200, 'rgba(255,255,255,.10)');
+        brand(110, 90, 84, true);
+        x.textAlign = 'left'; var hl = fitLines('¡Ya estamos en Pido y Ido!', '700', 96, 'p', 640, 2); x.fillStyle = '#fff'; text(hl[0], 110, 300, hl[1] * 1.04);
+        mascots(760, 150, 440);
+        x.save(); x.shadowColor = 'rgba(31,77,58,.22)'; x.shadowBlur = 60; x.shadowOffsetY = 18; x.fillStyle = '#fff'; rr(110, 470, W - 220, 470, 52); x.fill(); x.restore();
+        photoIn(PH, 126, 486, W - 252, 438, 40);
+        logoAt(LG, 250, 940, 120);
+        var np = fitLines(r.name, '700', 76, 'p', W - 480, 2); x.textAlign = 'left'; x.fillStyle = G;
+        var y4 = text(np[0], 400, 1030, np[1] * 1.06);
+        font('600', 38, 'i'); x.fillStyle = INK; x.fillText(isShop(r) ? 'Ahora también a domicilio' : 'Ahora nos pides a domicilio', 400, y4 + 60);
+        var qy = Math.max(1130, y4 + 90), QS = 360;
+        x.save(); x.shadowColor = 'rgba(31,77,58,.16)'; x.shadowBlur = 40; x.shadowOffsetY = 10; x.fillStyle = '#fff'; rr(110, qy, QS, QS, 36); x.fill(); x.restore();
+        x.strokeStyle = O; x.lineWidth = 8; rr(110, qy, QS, QS, 36); x.stroke();
+        qr(kitLink(r, 'poster'), 145, qy + 35, QS - 70);
+        var steps = ['Escanea el código con la cámara', isShop(r) ? 'Escribe o manda foto de tu lista' : 'Elige lo que se te antoja', 'Te lo llevamos a tu casa'];
+        steps.forEach(function (st, i) {
+          var sy = qy + 20 + i * 118; blob(570, sy + 36, 34, i === 2 ? G : O);
+          x.textAlign = 'center'; font('700', 36); x.fillStyle = '#fff'; x.fillText(String(i + 1), 570, sy + 49);
+          x.textAlign = 'left'; var sl = fitLines(st, '600', 34, 'i', 500, 2); x.fillStyle = INK; text(sl[0], 624, sl[0].length > 1 ? sy + 28 : sy + 48, 42);
+        });
+        var pl4 = fitLines(pay + '. Sin descargar nada.', '500', 28, 'i', W - 220, 1); x.textAlign = 'center'; x.fillStyle = '#6B6B6B'; x.fillText(pl4[0][0], W / 2, qy + QS + 52);
+        x.fillStyle = G; x.fillRect(0, H - 110, W, 110);
+        brand(110, H - 84, 58, true);
+        x.textAlign = 'right'; font('600', 40); x.fillStyle = O; x.fillText('pidoyido.co', W - 110, H - 40);
+      }
+      return c;
+    });
+  }
+  // PDF de una página A4 con la imagen JPEG del póster (para la papelería).
+  function kitPdf(jpg, w, h) {
+    var enc = function (s) { var u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; };
+    var PW = 595.28, PH = 841.89, parts = [], len = 0, offs = [];
+    function add(p) { if (typeof p === 'string') p = enc(p); parts.push(p); len += p.length; }
+    function obj(n, body, stream) { offs[n] = len; add(n + ' 0 obj\n' + body + '\n'); if (stream) { add('stream\n'); add(stream); add('\nendstream\n'); } add('endobj\n'); }
+    var cs = 'q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q';
+    add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+    obj(4, '<< /Type /XObject /Subtype /Image /Width ' + w + ' /Height ' + h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>', jpg);
+    obj(5, '<< /Length ' + cs.length + ' >>', cs);
+    var xr = len, t = 'xref\n0 6\n0000000000 65535 f \n';
+    for (var i = 1; i <= 5; i++) t += ('000000000' + offs[i]).slice(-10) + ' 00000 n \n';
+    add(t + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xr + '\n%%EOF\n');
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+  function kitSlug(r) { return String(r.name).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || r.id; }
+  function kitDownload(r, kind) {
+    var K = KIT[kind];
+    toast('Preparando la imagen…');
+    kitMake(r, kind, K.out).then(function (c) {
+      var name = 'pidoyido-' + kitSlug(r) + '-' + K.file;
+      try { c.toDataURL(); } catch (e) { return toast('No se pudo usar tu foto. Intenta otra vez más tarde.'); }
+      if (kind === 'poster') {
+        c.toBlob(function (b) {
+          if (!b) return toast('No se pudo crear el PDF');
+          b.arrayBuffer().then(function (buf) {
+            var pdf = kitPdf(new Uint8Array(buf), c.width, c.height), f = null;
+            try { f = new File([pdf], name + '.pdf', { type: 'application/pdf' }); } catch (e) {}
+            if (f && navigator.canShare && navigator.canShare({ files: [f] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) { navigator.share({ files: [f], title: name }).catch(function () {}); return; }
+            var u = URL.createObjectURL(pdf), a = document.createElement('a'); a.href = u; a.download = name + '.pdf'; document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function () { URL.revokeObjectURL(u); }, 4000); toast('Póster descargado');
+          });
+        }, 'image/jpeg', 0.92);
+        return;
+      }
+      c.toBlob(function (b) { if (!b) return toast('No se pudo crear la imagen'); rqGive(b, name + '.png'); }, 'image/png');
+    });
+  }
+  function scrKit(id) {
+    var r = R(id);
+    if (ONLINE && !r.id) return ui.synced ? '<div class="screen">' + topbar('Kit para redes', '/inicio') + '<div class="empty">No encontramos este negocio.</div></div>' : scrLoading('Kit para redes');
+    var mine = S.restId === r.id, cap = kitCaption(r);
+    return '<div class="screen">' + topbar('Kit para redes', mine ? '/rest/negocio' : '/r/' + r.id, esc(r.name)) +
+      '<div class="muted">Cuéntales a tus clientes que ya estás en Pido y Ido. Descarga estas imágenes y publícalas en tu Instagram, tu Facebook y tu estado de WhatsApp.</div>' +
+      (mine && !r.logo ? '<a class="note soft mt12" style="display:block" href="#/rest/negocio/fotos">Sube tu logo y una foto tuya en <b>Mi negocio › Fotos y logo</b>, así salen aquí. ' + ic('right', 14) + '</a>' : '') +
+      '<div class="kit-grid mt16">' + Object.keys(KIT).map(function (k) {
+        var d = KIT[k], src = kitCache[r.id + ':' + k] || '';
+        return '<div class="card flat kit-it"><div class="kit-pv kit-' + k + '">' + (src ? '<img src="' + src + '" alt="' + esc(d.t) + '">' : '<span class="kit-wait">' + ic('fire', 22) + '</span>') + '</div>' +
+          '<div class="b mt8">' + d.t + '</div><div class="xs muted">' + d.s + '</div>' +
+          '<button class="btn btn-soft btn-sm btn-block mt8" data-a="kitDl" data-r="' + esc(r.id) + '" data-v="' + k + '">' + ic('download', 16) + (k === 'poster' ? ' Descargar PDF' : ' Descargar') + '</button></div>';
+      }).join('') + '</div>' +
+      '<div class="t-h3 mt24">Texto para tu publicación</div><div class="small muted mt4">Cópialo y pégalo debajo de la imagen.</div>' +
+      '<div class="card flat mt8 kit-cap">' + esc(cap).replace(/\n/g, '<br>') + '</div>' +
+      '<div class="row mt8" style="gap:8px"><button class="btn btn-outline grow" data-a="kitCopy" data-r="' + esc(r.id) + '">' + ic('copy', 18) + ' Copiar texto</button>' +
+      '<a class="btn btn-primary grow" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(cap) + '">' + ic('share', 18) + ' WhatsApp</a></div>' +
+      '<div class="xs muted mt12" style="text-align:center">Las imágenes usan tu nombre, foto y logo de hoy. Si los cambias, vuelve aquí y descárgalas otra vez.</div></div>';
+  }
+  function drawKit(id) {
+    var r = R(id); if (!r || !r.id) return;
+    Object.keys(KIT).forEach(function (k) {
+      var key = kitKey(r, k); if (kitCache[key]) return;
+      kitCache[key] = 'data:,';
+      kitMake(r, k, k === 'poster' ? 0.4 : k === 'fb' ? 0.5 : 0.45).then(function (c) {
+        try { kitCache[key] = c.toDataURL('image/jpeg', 0.85); } catch (e) { delete kitCache[key]; return; }
+        var el = document.querySelector('.kit-' + k); if (el && parse().parts[0] === 'kit') el.innerHTML = '<img src="' + kitCache[key] + '" alt="">';
+      });
+    });
   }
 
   // ---------- Actions ----------
@@ -5828,6 +6084,7 @@
         (esStaff() ? '' : hd('Mi negocio', 'Lo que ven tus clientes') +
           (ONLINE ? row(madeRest(r) ? '#/rest/negocio' : '#/rest/menu', '', 'store', isShop(r) ? 'Mi tienda' : 'Mi negocio', 'Fotos, datos, domicilios, horario, promoción') : row('', 'pickRestList', 'swap', 'Ver otro negocio de la demo', '')) +
           row('#/rest/qr', '', 'qr', 'Mi código QR', 'Para tus mesas, tus bolsas y WhatsApp') +
+          row('#/kit/' + r.id, '', 'megaphone', 'Kit para redes', 'Imágenes para Instagram, Facebook y un póster') +
           row('#/rest/equipo', '', 'users', 'Tu equipo', 'Empleados con su propia clave')) +
         hd('Mis números', 'Cómo te va') +
         row('#/rest/cifras', '', 'chart', 'Tus cifras', 'Lo más pedido, horas y clientes que vuelven') +
@@ -6501,6 +6758,8 @@
         render();
       }, function (err) { ui.busy = false; e.msg = /rider_picked|function/i.test(String(err && err.message)) ? 'Falta un paso en la base de datos (014-entrega.sql).' : errTxt(err); render(); });
     },
+    kitDl: function (el) { kitDownload(R(el.dataset.r), el.dataset.v); },
+    kitCopy: function (el) { copyTxt(kitCaption(R(el.dataset.r)), 'Texto copiado'); },
     rqCopy: function () { copyTxt(restLink(R(S.restId)), 'Enlace copiado'); },
     rqDl: function (el) {
       var k = el.dataset.v, r = R(S.restId); toast('Preparando la imagen…');
