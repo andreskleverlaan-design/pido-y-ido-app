@@ -1977,6 +1977,8 @@
     var h = '<div class="row between mt12" style="gap:8px;flex-wrap:nowrap"><div class="chips" style="flex-wrap:nowrap">' + [['hoy', 'Hoy'], ['7', '7 días'], ['30', '30 días']].map(function (x) {
       return '<button class="chip' + (per === x[0] ? ' on' : '') + '" data-a="admVivoPer" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<button class="link xs" style="white-space:nowrap" data-a="admVivoAct">' + (A2.opLoading ? 'Actualizando…' : horaCo(A2.opAt || t)) + ' ↻</button></div>';
+    // Versión grande para el computador (beheer/): misma clave, más detalle (13-12).
+    h += '<a class="btn btn-outline btn-sm btn-block mt12" target="_blank" rel="noopener" href="' + (location.pathname.indexOf('/live/') >= 0 ? '../' : '') + 'beheer/#k=' + encodeURIComponent(A2.key || '') + '">' + ic('right', 15) + ' Abrir en el computador (versión completa)</a>';
     // Números grandes
     h += '<div class="adm-stats mt12">' + [
       [act.length, 'en curso ahora'], [ps.length, 'pedidos'], [ent.length + (ps.length ? ' <small>(' + Math.round(ent.length * 100 / ps.length) + '%)</small>' : ''), 'entregados'],
