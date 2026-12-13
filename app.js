@@ -2489,7 +2489,7 @@
     if (!xs.length) return '';
     return '<div class="t-h3 mt16">¿Le agregas algo?</div><div class="xs muted">Opcional</div><div class="extras mt8">' + xs.map(function (x) {
       var q = dishQty(r, x);
-      return '<div class="extra-row' + (q ? ' on' : '') + '"><span class="grow"><span class="b" style="display:block">' + esc(x.name) + '</span><span class="xs muted">' + (x.price ? '+ ' + fmt(x.price) : 'Gratis') + '</span></span>' +
+      return '<div class="extra-row' + (q ? ' on' : '') + '">' + (x.img ? '<img class="extra-ph" src="' + esc(imgSrc(x.img, 120)) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : '') + '<span class="grow"><span class="b" style="display:block">' + esc(x.name) + '</span><span class="xs muted">' + (x.price ? '+ ' + fmt(x.price) : 'Gratis') + '</span></span>' +
         (q ? '<button class="qbtn" data-a="xDec" data-r="' + r.id + '" data-d="' + x.id + '" data-p="' + d.id + '" aria-label="Quitar">' + ic('minus', 16) + '</button><span class="b" style="min-width:18px;text-align:center">' + q + '</span>' : '') +
         '<button class="qbtn add" data-a="xAdd" data-r="' + r.id + '" data-d="' + x.id + '" data-p="' + d.id + '" aria-label="Agregar ' + esc(x.name) + '">' + ic('plus', 16) + '</button></div>';
     }).join('') + '</div>';
