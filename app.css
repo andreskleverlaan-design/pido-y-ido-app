@@ -1034,3 +1034,4 @@ body.flash-new .new-alert { animation: flashBar 1s ease-in-out infinite; }
 .kind-grp .badge{padding:3px 8px;font-size:11px}
 .kind-grp+.kinds-foto{grid-template-columns:repeat(4,1fr);gap:8px}
 .kind-grp+.kinds-foto .kind-foto span{font-size:12px;left:6px;right:6px;bottom:6px}
+.ty.cero .c img{opacity:.55;filter:grayscale(.3)}
