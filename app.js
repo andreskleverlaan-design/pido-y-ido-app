@@ -203,7 +203,17 @@
     return '<div class="kind-grp"><b>Comida</b><span class="badge green">Con menú y precios</span></div><div class="kinds kinds-foto">' + food.map(function (x) { return kindTile(x, x.id === cur, action); }).join('') + '</div>' +
       '<div class="kind-grp"><b>Tiendas</b><span class="badge orange">El cliente manda su lista</span></div><div class="kinds kinds-foto">' + shops.map(function (x) { return kindTile(x, x.id === cur, action); }).join('') + '</div>';
   }
-  function kindOf(r) { var k = (r && r.kind) || 'restaurante'; for (var i = 0; i < KINDS.length; i++) if (KINDS[i].id === k) return KINDS[i]; return KINDS[KINDS.length - 1]; }
+  function kindOf(r) {
+    var k = (r && r.kind) || 'restaurante', x = KINDS[KINDS.length - 1];
+    for (var i = 0; i < KINDS.length; i++) if (KINDS[i].id === k) { x = KINDS[i]; break; }
+    // «Otro negocio»: el dueño (o quien lo sugirió) escribe qué es, por ejemplo «Papelería».
+    var t = x.id === 'otro' && r && String(r.tipo || '').trim();
+    if (!t) return x;
+    var o = {}; for (var y in x) o[y] = x[y]; o.t = o.pl = t; return o;
+  }
+  function tipoField(path, val, err) {
+    return '<div class="field mt12"><label class="label" for="tipoOtro">¿Qué tipo de negocio es?' + REQ + '</label><input class="input' + (err ? ' err' : '') + '" id="tipoOtro" data-m="' + path + '" data-dirty="1" maxlength="40" value="' + esc(val || '') + '" placeholder="Ej.: Papelería, Óptica, Tienda de ropa"></div>';
+  }
   // Secciones del menú (platos, adicionales, bebidas…). Platos viejos sin sección se adivinan por el nombre.
   // El orden es el de una carta: entradas, platos fuertes, combos, adicionales, bebidas, postres. 'Platos' se muestra como «Platos fuertes».
   var SECS = ['Entradas', 'Platos', 'Combos', 'Adicionales', 'Bebidas', 'Postres'];
@@ -1046,7 +1056,7 @@
   PRONTO = PRONTO.concat(PRONTO2.map(function (x) { return { id: x[5], kind: x[1], name: x[2], sub: x[3] || kindOf({ kind: x[1] }).t, cats: x[4], town: TOWNS2[x[0]] }; }));
   // Businesses customers suggested (online: approved ones from Supabase; demo: the ones you suggested on this phone)
   var EXTRA = [], SK = 'pyi-sug';
-  function extraFrom(r) { return { id: r.slug, kind: r.kind, name: r.name, sub: kindOf(r).t, cats: [], town: r.town || 'Villanueva', extra: true }; }
+  function extraFrom(r) { return { id: r.slug, kind: r.kind, tipo: r.tipo || '', name: r.name, sub: kindOf(r).t, cats: [], town: r.town || 'Villanueva', extra: true }; }
   if (!ONLINE) try { EXTRA = (JSON.parse(localStorage.getItem(SK) || '[]') || []).map(extraFrom); } catch (e) { EXTRA = []; }
   // Kind corrected by the admin («Cambiar» in Lo piden), stored per slug in Supabase (pronto_kinds, via pronto_meta).
   function fixKind(p) {
@@ -1126,7 +1136,7 @@
       '<div class="card"><div class="field"><label class="label" for="sg1">Nombre del negocio</label><input class="input' + (err === 'name' ? ' err' : '') + '" id="sg1" data-m="ui.sug.name" value="' + esc(f.name) + '" maxlength="80" placeholder="Ej.: Asadero Los Compadres" autocomplete="off"></div>' +
       '<div class="label mt12">¿Qué es?</div><div class="kinds kinds-foto">' + pickKinds().map(function (x) {
         return kindTile(x, x.id === f.kind, 'sugKind');
-      }).join('') + '</div>' +
+      }).join('') + '</div>' + (f.kind === 'otro' ? tipoField('ui.sug.tipo', f.tipo, err === 'tipo') : '') +
       '<div class="field mt12"><label class="label" for="sg2">Municipio</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns">' + towns.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist></div>' +
       '<div class="field"><label class="label" for="sg3">Algo más (opcional)</label><textarea class="input" id="sg3" data-m="ui.sug.note" rows="2" maxlength="300" placeholder="Dónde queda, qué venden…">' + esc(f.note) + '</textarea></div></div>' +
       '<div class="small muted mt12">No pongas teléfonos ni datos personales. Revisamos cada sugerencia antes de mostrarla.</div>' +
@@ -1409,7 +1419,7 @@
       var name = (META.names || {})[x.slug] || (p && p.name) || s.name || x.slug, town = (p && p.town) || s.town || x.town || 'Villanueva';
       var match = !x.rest_id && RESTAURANTS.filter(function (r) { return townOf(r) === town && sameBiz(name, r.name); })[0];
       var stt = x.rest_id ? 'unido' : s.status === 'nuevo' && !p ? 'nueva' : x.invitado_at ? 'inv' : x.votes >= at ? 'listo' : 'falta';
-      return { x: x, p: p, s: s, name: name, town: town, sub: (p && p.sub) || (sk ? kindOf({ kind: sk }).t : ''), kind: (p && p.kind) || sk || 'restaurante', linked: linked, match: match, st: stt };
+      return { x: x, p: p, s: s, name: name, town: town, sub: (p && p.sub) || (sk ? kindOf({ kind: sk, tipo: s.tipo }).t : ''), kind: (p && p.kind) || sk || 'restaurante', linked: linked, match: match, st: stt };
     }).sort(function (a, b) { return b.x.votes - a.x.votes; });
     var listos = rows.filter(function (r) { return r.st === 'listo'; }), nuevas = rows.filter(function (r) { return r.st === 'nueva'; }), unidos = rows.filter(function (r) { return r.st === 'unido'; });
     var tot = rows.reduce(function (s, r) { return s + (+r.x.votes || 0); }, 0);
@@ -1908,7 +1918,7 @@
     return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu municipio'), '/', 'Negocios', IMG.fresh) +
       '<div class="auth-body">' + steps(shop ? SHOP_STEPS : SETUP_STEPS, 0) +
       '<div class="reg-hint mt12">' + ic('down', 14) + (shop ? 'Dos pasos para registrar tu negocio con Pido y Ido.' : 'Tres pasos para registrar tu negocio con Pido y Ido.') + ' Desliza hacia abajo.</div>' +
-      '<div class="label mt16">1. ¿Qué tipo de negocio tienes?' + REQ + '</div>' + kindGroups(k.id, 'regKind') +
+      '<div class="label mt16">1. ¿Qué tipo de negocio tienes?' + REQ + '</div>' + kindGroups(k.id, 'regKind') + (k.id === 'otro' ? tipoField('ui.reg.tipo', f.tipo, err.tipo) : '') +
       // Restaurantes y pollerías: qué tipo de comida (los clientes filtran por esto).
       (shop ? '' : '<div id="rgCats" class="mt16' + (err.cats ? ' cats-err' : '') + '"><div class="label">2. ¿Tu cocina es de algún estilo? <span class="muted" style="font-weight:500">(opcional)</span></div><div class="xs muted mt4">Empanadas, pizza, pollo, jugos y lo demás salen solos de los platos de tu menú.</div><div class="chips mt8">' +
         Object.keys(CAT_STYLE).map(function (c) { return [c]; }).map(function (c) { var on = (f.cats || []).indexOf(c[0]) >= 0; return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="regCat" data-v="' + esc(c[0]) + '">' + (on ? ic('check', 12, { sw: 3 }) : '') + esc(c[0]) + '</button>'; }).join('') + '</div>' +
@@ -3967,7 +3977,7 @@
     if (kind === 'dish') { var il = document.getElementById('dIlus'); if (il && ui.dish) ui.dish.ilus = il.checked; var w = document.getElementById('dishPh'); if (w) w.innerHTML = dishPick(); }
     else render();
   }
-  var RM_KEYS = ['name', 'sub', 'address', 'phone', 'nequi', 'davi', 'fee', 'min', 'eta', 'img', 'logo', 'cats', 'lat', 'lng', 'radius', 'kind', 'abre', 'cierra', 'hor'];
+  var RM_KEYS = ['name', 'sub', 'address', 'phone', 'nequi', 'davi', 'fee', 'min', 'eta', 'img', 'logo', 'cats', 'lat', 'lng', 'radius', 'kind', 'tipo', 'abre', 'cierra', 'hor'];
   // Horario por día solo cuando la base de datos ya tiene el paso 012-horario.sql.
   function horOn() { return !ONLINE || RESTAURANTS.some(function (r) { return r.horOk; }); }
   function horDe(r) { return r.hor !== undefined ? r.hor : r.horario ? JSON.parse(JSON.stringify(r.horario)) : DIAS.map(function () { return [abreDe(r), cierraDe(r)]; }); }
@@ -4000,6 +4010,7 @@
     // 035-daviplata.sql: Daviplata aparte; el cliente solo ve los medios con número.
     if (!ONLINE || R(S.restId).pagosOk) { fields.davi = String(f.davi || '').trim(); fields.pagos = [fields.nequi ? 'nequi' : '', fields.davi ? 'davi' : ''].filter(Boolean); }
     if ((f.kind || 'restaurante') !== (R(S.restId).kind || 'restaurante')) fields.kind = f.kind;
+    if (f.kind === 'otro') { var tp = String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (tp.length < 3) { fail('Escribe qué tipo de negocio es (ej.: Papelería)'); return; } if (tp !== (R(S.restId).tipo || '')) fields.tipo = tp; }
     if ((f.logo || '') !== (R(S.restId).logo || '')) fields.logo = f.logo || '';
     ui.busy = true; ui.autoMsg = '';
     if (auto) { var sb0 = document.getElementById('saveBar'); if (sb0) sb0.innerHTML = '<button class="btn btn-block save-done" disabled>' + ic('refresh', 18) + 'Guardando…</button>'; } else render();
@@ -4154,7 +4165,7 @@
   }
   function scrRestMenu(part, sub) {
     var r = R(S.restId);
-    var f = ui.rm && ui.rm.id === r.id ? ui.rm : (ui.rm = { id: r.id, kind: r.kind || 'restaurante', name: r.name, sub: r.sub, address: r.address, phone: r.phone, nequi: r.nequi, davi: payNum(r, 'davi'), fee: r.fee, min: r.min, eta: r.eta, etaA: etaParts(r.eta)[0], etaB: etaParts(r.eta)[1], img: r.img, logo: r.logo || '', cats: r.cats.slice(), lat: r.lat, lng: r.lng, radius: r.radius || 3, abre: abreDe(r), cierra: cierraDe(r), hor: horOn() ? horDe(r) : undefined });
+    var f = ui.rm && ui.rm.id === r.id ? ui.rm : (ui.rm = { id: r.id, kind: r.kind || 'restaurante', tipo: r.tipo || '', name: r.name, sub: r.sub, address: r.address, phone: r.phone, nequi: r.nequi, davi: payNum(r, 'davi'), fee: r.fee, min: r.min, eta: r.eta, etaA: etaParts(r.eta)[0], etaB: etaParts(r.eta)[1], img: r.img, logo: r.logo || '', cats: r.cats.slice(), lat: r.lat, lng: r.lng, radius: r.radius || 3, abre: abreDe(r), cierra: cierraDe(r), hor: horOn() ? horDe(r) : undefined });
     var shop = isShop(f), k = kindOf(f), word = shop ? 'tienda' : 'restaurante';
     var dirty = rmDirty(r, f), made = madeRest(r);
     var cIntro = (made ? '' : '<div class="note green mt16 row" style="gap:10px;align-items:flex-start">' + ic('store', 18) + '<span>Llena los datos de tu ' + word + (shop ? '' : ', agrega tu menú') + ' y al final toca <b>Crear mi negocio</b>. Puedes guardar en cualquier momento con el botón verde de abajo.</span></div>') +
@@ -4167,7 +4178,7 @@
         '<div class="row mt8" style="gap:8px"><label class="btn btn-soft btn-sm" style="position:relative;overflow:hidden">' + ic('camera', 15) + (f.logo ? ' Cambiar logo' : ' Subir logo') + '<input type="file" accept="image/*" data-file="logoImg" style="position:absolute;inset:0;opacity:0"></label>' +
         (f.logo ? '<button class="btn btn-ghost btn-sm" data-a="rmLogoDel">Quitar</button>' : '') + '</div></div></div>' + '';
     var cDatos = '<h2 class="t-h2 mt24" id="rmDatos">Datos ' + (shop ? 'de la tienda' : 'del restaurante') + '</h2><div class="card mt12">' +
-      '<div class="label">Tipo de negocio' + REQ + '</div><div class="chips" style="margin-bottom:14px">' + pickKinds(k.id).map(function (x) { return '<button class="chip sm' + (x.id === k.id ? ' on' : '') + '" data-a="rmSet" data-k="kind" data-v="' + x.id + '">' + ic(x.icon, 14) + x.t + '</button>'; }).join('') + '</div>' +
+      '<div class="label">Tipo de negocio' + REQ + '</div><div class="chips" style="margin-bottom:14px">' + pickKinds(k.id).map(function (x) { return '<button class="chip sm' + (x.id === k.id ? ' on' : '') + '" data-a="rmSet" data-k="kind" data-v="' + x.id + '">' + ic(x.icon, 14) + x.t + '</button>'; }).join('') + '</div>' + (k.id === 'otro' ? tipoField('ui.rm.tipo', f.tipo) : '') +
       '<div class="field"><label class="label" for="rm1">Nombre' + REQ + '</label><input class="input" id="rm1" data-m="ui.rm.name" data-dirty="1" value="' + esc(f.name) + '"></div>' +
       '<div class="field"><label class="label" for="rm2">Qué vendes (corto)</label><input class="input" id="rm2" data-m="ui.rm.sub" data-dirty="1" value="' + esc(f.sub) + '" placeholder="' + esc(k.sub) + '"></div>' +
       fieldIc('rm3', 'Dirección ' + (shop ? 'de la tienda' : 'del restaurante') + REQ, 'pin', '<input class="input" id="rm3" data-m="ui.rm.address" data-dirty="1" value="' + esc(f.address) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">', 'Con barrio. Los clientes la ven en tu página.') +
@@ -6528,6 +6539,8 @@
       var name = String(f.name || '').replace(/\s+/g, ' ').trim(), town = String(f.town || '').replace(/\s+/g, ' ').trim();
       if (name.length < 3 || /\d{6,}|https?:|www\./i.test(name)) { ui.sugErr = 'name'; render(); toast('Escribe el nombre del negocio, sin teléfonos ni enlaces.'); return; }
       if (town.length < 3) { ui.sugErr = 'town'; render(); toast('¿En qué municipio queda?'); return; }
+      var tipo = f.kind === 'otro' ? String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
+      if (f.kind === 'otro' && tipo.length < 3) { ui.sugErr = 'tipo'; render(); toast('Escribe qué tipo de negocio es (ej.: Papelería).'); return; }
       ui.sugErr = '';
       if (name === name.toLowerCase()) name = name.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
       town = town.replace(/\b\w/g, function (c) { return c.toUpperCase(); });
@@ -6536,7 +6549,7 @@
       if (known) { vote(known.id); ui.sug = null; toast('Ya estaba en la lista. Sumamos tu voto.'); go('/negocio/' + known.id); return; }
       var id = (slug(name) + (town.toLowerCase() !== 'villanueva' ? '-' + slug(town) : '')).slice(0, 80).replace(/-$/, '');
       if (id.length < 2) { ui.sugErr = 'name'; render(); return; }
-      var row = { slug: id, name: name, kind: f.kind, town: town, note: String(f.note || '').trim().slice(0, 300) };
+      var row = { slug: id, name: name, kind: f.kind, tipo: tipo, town: town, note: String(f.note || '').trim().slice(0, 300) };
       if (!ONLINE) {
         try { var l = JSON.parse(localStorage.getItem(SK) || '[]') || []; l.push(row); localStorage.setItem(SK, JSON.stringify(l)); } catch (e) {}
         EXTRA.push(extraFrom(row)); vote(id); ui.sug = null; toast('¡Gracias! En la demo aparece de una vez.'); go('/negocio/' + id); return;
@@ -6681,18 +6694,19 @@
   function regLive() {
     var f = ui.reg || {}, logged = !!CLOUD.restUid(), err = {}, ph = String(f.phone || '').replace(/\D/g, '');
     if (!String(f.name || '').trim()) err.name = 1;
+    if (f.kind === 'otro' && String(f.tipo || '').trim().length < 3) err.tipo = 1;
     if (!logged && ph.length !== 10) err.phone = 1;
     if (String(f.addr || '').trim().length < 5) err.addr = 1;
     if (String(f.town || '').trim().length < 3) err.town = 1;
     if (!logged && String(f.pass || '').length < 6) err.pass = 1;
     if (!f.legal) err.legal = 1;
     ui.regErr = err;
-    ui.regMsg = err.name ? 'Escribe el nombre del negocio.' : err.cats ? 'Elige qué tipo de comida vendes.' : err.phone ? 'El WhatsApp debe tener 10 números.' : err.addr ? 'Escribe la dirección.' : err.town ? '¿En qué municipio queda tu negocio?' : err.pass ? 'La clave debe tener mínimo 6 letras o números.' : err.legal ? 'Para seguir, acepta los términos y la política de datos.' : '';
+    ui.regMsg = err.tipo ? 'Escribe qué tipo de negocio es (ej.: Papelería).' : err.name ? 'Escribe el nombre del negocio.' : err.cats ? 'Elige qué tipo de comida vendes.' : err.phone ? 'El WhatsApp debe tener 10 números.' : err.addr ? 'Escribe la dirección.' : err.town ? '¿En qué municipio queda tu negocio?' : err.pass ? 'La clave debe tener mínimo 6 letras o números.' : err.legal ? 'Para seguir, acepta los términos y la política de datos.' : '';
     if (ui.regMsg || ui.busy) {
       render();
       // Lleva al primer dato que falta (en el celular el formulario es largo).
-      var firstErr = ['name', 'cats', 'phone', 'addr', 'town', 'pass', 'legal'].filter(function (k) { return err[k]; })[0];
-      var el = firstErr && document.getElementById({ name: 'rg1', cats: 'rgCats', phone: 'rg2', addr: 'rg3', town: 'rgT', pass: 'rg4', legal: 'rgLegal' }[firstErr]);
+      var firstErr = ['tipo', 'name', 'cats', 'phone', 'addr', 'town', 'pass', 'legal'].filter(function (k) { return err[k]; })[0];
+      var el = firstErr && document.getElementById({ tipo: 'tipoOtro', name: 'rg1', cats: 'rgCats', phone: 'rg2', addr: 'rg3', town: 'rgT', pass: 'rg4', legal: 'rgLegal' }[firstErr]);
       if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (el.tagName === 'INPUT') setTimeout(function () { el.focus(); }, 350); }
       return;
     }
@@ -6703,6 +6717,7 @@
     var tw = String(f.town || '').replace(/\s+/g, ' ').trim(), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase(); })[0];
     data.town = known || tw.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
     if ((f.kind || 'restaurante') !== 'restaurante') data.kind = f.kind;
+    if (f.kind === 'otro') data.tipo = String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     // Sin el paso 021 la base no conoce «polleria» / «carniceria»: se guarda con el tipo de antes.
     var create = function (d) { return CLOUD.restUid() ? CLOUD.createRest(d) : CLOUD.restSignup(ph, f.pass, d); };
     var withOld = function (e) {

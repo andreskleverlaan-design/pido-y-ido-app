@@ -70,7 +70,7 @@
 
   function mapRest(r) {
     return {
-      id: r.id, owner: r.owner, kind: r.kind || 'restaurante', name: r.name, short: r.short || r.name, sub: r.sub || '', img: r.img || '', cats: r.cats || [],
+      id: r.id, owner: r.owner, kind: r.kind || 'restaurante', tipo: r.tipo || '', name: r.name, short: r.short || r.name, sub: r.sub || '', img: r.img || '', cats: r.cats || [],
       eta: r.eta, pickup: r.pickup, min: r.min, fee: r.fee, address: r.address, phone: r.phone, nequi: r.nequi || r.phone, davi: r.davi || '',
       // 035-daviplata.sql: medios por transferencia que acepta el negocio. null = los dos (como antes).
       pagos: Array.isArray(r.pagos) ? r.pagos : null, pagosOk: Object.prototype.hasOwnProperty.call(r, 'pagos'),
@@ -446,7 +446,7 @@
   }
   // "Pronto en Pido y Ido": one request per person (anonymous customer account) per business
   async function voteBiz(slug) { await ensureCust(); return check(await cust.rpc('vote_pronto', { p_slug: slug })); }
-  async function suggestBiz(x) { await ensureCust(); return check(await cust.rpc('suggest_biz', { p_slug: x.slug, p_name: x.name, p_kind: x.kind, p_town: x.town, p_note: x.note || '' })); }
+  async function suggestBiz(x) { await ensureCust(); return check(await cust.rpc('suggest_biz', { p_slug: x.slug, p_name: x.name, p_kind: x.kind, p_town: x.town, p_note: x.note || '', p_tipo: x.tipo || '' })); }
   async function bizExtra() { await ensureCust(); return check(await cust.rpc('pronto_extra')) || []; }
   // 030-pidelo-alcalde.sql
   async function logInvite(slug, town, via) { await ensureCust(); return check(await cust.rpc('log_invite', { p_slug: slug, p_town: town || '', p_via: via })); }
