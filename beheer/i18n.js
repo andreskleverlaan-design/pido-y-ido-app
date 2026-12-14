@@ -1,6 +1,13 @@
 /* Vertalingen voor beheer.js (de code is in het Nederlands geschreven). Ontbreekt een zin, dan blijft het Nederlands. */
 window.I18N = {
 "en": {
+"In de gratis periode": "In the free period",
+"wat ze met 5% commissie zouden betalen · nu te betalen: $0": "what they would pay with 5% commission · to pay now: $0",
+"5% van de bezorgde bestellingen (zonder bezorgkosten, na korting). De eerste 3 maanden betaalt een zaak niets.": "5% of delivered orders (without delivery fee, after discount). For the first 3 months a business pays nothing.",
+"Verkocht": "Sold",
+"Zou zijn (5%)": "Would be (5%)",
+"Te betalen": "To pay",
+"Geen zaken meer in de gratis periode.": "No businesses in the free period anymore.",
 "Verwijderen": "Delete",
 "{n} verwijderen? Dit kan niet ongedaan worden gemaakt. Het menu en de foto's worden gewist": "Delete {n}? This cannot be undone. The menu and photos will be erased",
 "en ook {p} bestellingen (ook uit de geschiedenis van klanten)": "and also {p} orders (also from customers' history)",
@@ -372,6 +379,13 @@ window.I18N = {
 "“Abrir en el computador”": "“Abrir en el computador”"
 },
 "es": {
+"In de gratis periode": "En periodo gratis",
+"wat ze met 5% commissie zouden betalen · nu te betalen: $0": "lo que pagarían con 5 % de comisión · a pagar ahora: $0",
+"5% van de bezorgde bestellingen (zonder bezorgkosten, na korting). De eerste 3 maanden betaalt een zaak niets.": "5 % de los pedidos entregados (sin domicilio, después del descuento). Los primeros 3 meses el negocio no paga nada.",
+"Verkocht": "Vendido",
+"Zou zijn (5%)": "Sería (5 %)",
+"Te betalen": "A pagar",
+"Geen zaken meer in de gratis periode.": "Ya no hay negocios en periodo gratis.",
 "Verwijderen": "Eliminar",
 "{n} verwijderen? Dit kan niet ongedaan worden gemaakt. Het menu en de foto's worden gewist": "¿Eliminar {n}? No se puede deshacer. Se borran el menú y las fotos",
 "en ook {p} bestellingen (ook uit de geschiedenis van klanten)": "y también {p} pedidos (también del historial de los clientes)",
