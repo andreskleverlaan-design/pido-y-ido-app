@@ -12,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       ios:
-        description: "También construir y subir la app de iPhone a TestFlight"
+        description: "También la app de iPhone (GitHub casi nunca da Mac: usa Codemagic, ver codemagic.yaml)"
         type: boolean
-        default: true
+        default: false
       version:
         description: "Versión que ve la gente (ej. 1.0, 1.1)"
         type: string
