@@ -567,6 +567,26 @@ function renderFact() {
     : '<tbody><tr><td class="empty">{{Nog geen zaak heeft een betaling gemeld. Alle zaken zitten nog in hun gratis periode.}}</td></tr></tbody>';
   TXel($('b-t'));
 }
+// Zaken in hun gratis periode: wat ze met 5% zouden betalen, per maand. Te betalen blijft $0.
+const PCT_LATER = 5;
+const gratisEind = r => r.gratis_hasta ? ts(r.gratis_hasta + 'T00:00:00-05:00') + D : (r.created_at ? (d => { d.setMonth(d.getMonth() + 3); return d.getTime(); })(new Date(r.created_at)) : 0);
+const ymCo = t => new Date(t - 5 * 36e5).toISOString().slice(0, 7);
+function renderGratis() {
+  const t = now(), nowYm = ymCo(t);
+  const rs = RESTS.filter(r => gratisEind(r) > t && (!town() || r.town === town())).sort((a, b) => a.name.localeCompare(b.name));
+  const rows = []; let totW = 0, totN = 0, totB = 0;
+  rs.forEach(r => {
+    const os = orders.filter(o => o.rest === r.id && o.status === 'entregado'), by = {};
+    os.forEach(o => { const k = ymCo(o.created); (by[k] = by[k] || { n: 0, b: 0 }); by[k].n++; by[k].b += Math.max(0, o.sub - o.disc); });
+    if (!by[nowYm]) by[nowYm] = { n: 0, b: 0 };
+    Object.keys(by).sort().reverse().forEach(k => { const x = by[k], w = x.b * PCT_LATER / 100; totW += w; totN += x.n; totB += x.b;
+      rows.push(`<tr><td><b>${esc(r.name)}</b></td><td>${fmtD(Date.parse(k + '-15T12:00:00Z'), { month: 'long', year: 'numeric' })}</td><td class="r num">${x.n}</td><td class="r num">${money(x.b)}</td><td class="r num" style="color:var(--muted)">${money(w)}</td><td class="r num"><b>$0</b></td><td>{{gratis t/m}} ${fmtD(gratisEind(r) - (r.gratis_hasta ? D : 0), { day: 'numeric', month: 'short', year: 'numeric' })}</td></tr>`); });
+  });
+  $('b-g').innerHTML = rs.length ? `<thead><tr><th>{{Zaak}}</th><th>{{Maand}}</th><th class="r">{{Bezorgd}}</th><th class="r">{{Verkocht}}</th><th class="r">{{Zou zijn (5%)}}</th><th class="r">{{Te betalen}}</th><th>{{Gratis periode}}</th></tr></thead><tbody>` + rows.join('') +
+    `<tr style="border-top:2px solid var(--line)"><td><b>{{Totaal}}</b></td><td></td><td class="r num"><b>${totN}</b></td><td class="r num"><b>${money(totB)}</b></td><td class="r num" style="color:var(--muted)"><b>${money(totW)}</b></td><td class="r num"><b>$0</b></td><td></td></tr></tbody>`
+    : '<tbody><tr><td class="empty">{{Geen zaken meer in de gratis periode.}}</td></tr></tbody>';
+  TXel($('b-g'));
+}
 $('b-t').onclick = async e => { const b = e.target.closest('[data-f]'); if (!b) return; b.disabled = true;
   try { await rpc('admin_factura_set', { p_rest: b.dataset.r, p_mes: b.dataset.m, p_estado: b.dataset.f }); toast(b.dataset.f === 'pagado' ? '{{Gemarkeerd als betaald}}' : '{{Gemarkeerd: niet aangekomen}}'); await loadFact(true); renderFact(); } catch (er) { b.disabled = false; toast(errTxt(er)); } };
 
@@ -613,7 +633,7 @@ async function showTab(t) {
   try {
     if (t === 'zaken') { renderZaken(); await loadZaken(); renderZaken(); }
     if (t === 'klanten') { renderKlanten(); await loadKlanten(); renderKlanten(); }
-    if (t === 'betalingen') { renderFact(); await loadFact(); renderFact(); }
+    if (t === 'betalingen') { renderGratis(); renderFact(); await loadFact(); renderFact(); }
     if (t === 'bezorgers') { renderDomis(); await loadDomis(true); renderDomis(); }
   } catch (e) { toast(errTxt(e)); }
   try { history.replaceState(null, '', location.pathname + (t === 'op' ? '' : '#' + t)); } catch (e) {}
@@ -631,6 +651,7 @@ async function refresh() {
   if (document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName)) return; // niet storen tijdens typen
   renderTrend(); renderEnd(); renderHours(); renderRests(); renderAll();
   if (cur && cur.k === 'o' && !drawer.hidden) { const sc = drawer.scrollTop; openOrder(cur.id, true); drawer.scrollTop = sc; }
+  if (tab === 'betalingen') renderGratis();
   if (tab === 'betalingen' || !FACT) loadFact(true).then(renderFact).catch(() => {});
   if (!LIST || tab === 'zaken') loadZaken(true).then(() => { if (tab === 'zaken' && !(document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName))) renderZaken(); else { const n = LIST.filter(r => !r.visible).length; $('tb-zaken').hidden = !n; $('tb-zaken').textContent = n; } }).catch(() => {});
 }

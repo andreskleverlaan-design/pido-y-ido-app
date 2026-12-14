@@ -1412,6 +1412,34 @@
     }
   }
 
+  // ---------- Admin › Pagos: negocios en su periodo gratis. Lo que pagarían con el PLAN_PCT_LUEGO % y, abajo, el total a pagar: $0.
+  function admGratis(A2) {
+    if (!A2.pagOp && !A2.pagOpLoading) {
+      A2.pagOpLoading = true;
+      CLOUD.adminOperacion(A2.key, 130).then(function (d) { A2.pagOpLoading = false; A2.pagOp = d || {}; render(); }, function () { A2.pagOpLoading = false; A2.pagOp = {}; render(); });
+    }
+    var h = '<div class="t-h3 mt24">En periodo gratis</div><div class="xs muted mt4">Lo que pagarían con ' + PLAN_PCT_LUEGO + ' % de comisión sobre los pedidos entregados (sin domicilio). Los primeros 3 meses no pagan nada.</div>';
+    if (!A2.pagOp) return h + '<div class="empty">Cargando…</div>';
+    var t = now(), ymCo = function (x) { return new Date(new Date(x).getTime() - 5 * 3600000).toISOString().slice(0, 7); }, nowYm = ymCo(t);
+    var fin = function (r) { if (r.gratis_hasta) return new Date(r.gratis_hasta + 'T23:59:59-05:00').getTime(); if (!r.created_at) return 0; var d = new Date(r.created_at); d.setMonth(d.getMonth() + 3); return d.getTime(); };
+    var rs = (A2.pagOp.negocios || []).filter(function (r) { return fin(r) > t; }).sort(function (a, b) { return String(a.name).localeCompare(b.name); });
+    if (!rs.length) return h + '<div class="empty">Ya no hay negocios en periodo gratis.</div>';
+    var totW = 0, totB = 0, totN = 0;
+    h += rs.map(function (r) {
+      var by = {};
+      (A2.pagOp.pedidos || []).forEach(function (o) { if (o.rest_id !== r.id || o.status !== 'entregado') return; var k = ymCo(o.created_at); by[k] = by[k] || { n: 0, b: 0 }; by[k].n++; by[k].b += Math.max(0, (o.subtotal || 0) - (o.discount || 0)); });
+      if (!by[nowYm]) by[nowYm] = { n: 0, b: 0 };
+      return '<div class="card mt12"><div class="row between"><div class="b">' + esc(r.name) + '</div><span class="st g">Gratis hasta ' + new Date(fin(r)).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: 'America/Bogota' }) + '</span></div>' +
+        Object.keys(by).sort().reverse().map(function (k) {
+          var x = by[k], w = x.b * PLAN_PCT_LUEGO / 100; totW += w; totB += x.b; totN += x.n;
+          return '<div class="row between mt8 small"><span>' + capi(ymTxt(k)) + ' · ' + x.n + ' entregado' + (x.n === 1 ? '' : 's') + ' · ' + fmt(x.b) + '</span><span><span class="muted">sería ' + fmt(w) + '</span> · <b>$0</b></span></div>';
+        }).join('') + '</div>';
+    }).join('');
+    return h + '<div class="card mt12" style="border:2px solid var(--green)"><div class="row between"><span class="b">Total</span><span class="muted small">' + totN + ' entregados · ' + fmt(totB) + '</span></div>' +
+      '<div class="row between mt8"><span class="small">Sería con ' + PLAN_PCT_LUEGO + ' %</span><span class="muted">' + fmt(totW) + '</span></div>' +
+      '<div class="row between mt4"><span class="b">A pagar ahora</span><b style="font-size:18px">$0</b></div></div>';
+  }
+
   // ---------- Admin: domiciliarios (043-admin-domiciliarios.sql). Solo información:
   // cada negocio guarda y escoge los suyos; Pido y Ido no asigna, no paga ni califica.
   function admDomis(A2) {
@@ -2149,7 +2177,7 @@
         var e = { enviado: ['amber', 'Por revisar'], pagado: ['green', 'Pagado'], no_llego: ['red', 'No llegó'] }[x.estado] || ['grey', x.estado];
         return '<div class="card mt12"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="b">' + esc(x.name) + '</div><div class="xs muted mt4">' + capi(ymTxt(x.mes)) + ' ' + x.mes.slice(0, 4) + ' · ' + fmt(x.monto) + ' · ' + (MT[x.metodo] || x.metodo) + (x.referencia ? ' · ' + esc(x.referencia) : '') + '</div></div><span class="badge ' + e[0] + '">' + e[1] + '</span></div>' +
           (x.estado === 'enviado' ? '<div class="row mt12" style="gap:8px"><button class="btn btn-green btn-sm grow" data-a="adminPago" data-r="' + esc(x.rest_id) + '" data-ym="' + esc(x.mes) + '" data-v="pagado">Sí llegó</button><button class="btn btn-ghost btn-sm grow" data-a="adminPago" data-r="' + esc(x.rest_id) + '" data-ym="' + esc(x.mes) + '" data-v="no_llego">No llegó</button></div>' : '') + '</div>';
-      }).join('') : '<div class="empty">Todavía nadie ha avisado un pago.</div>') + '</div>';
+      }).join('') : '<div class="empty">Todavía nadie ha avisado un pago.</div>') + admGratis(A2) + '</div>';
     }
     if (tab === 'cli') {
       if (A2.need != null) h += '<div class="card mt12 row" style="gap:12px"><div class="grow"><div class="b">Pedir número confirmado</div><div class="xs muted mt4">' +
@@ -5831,7 +5859,7 @@
       }, function (e) { ui.busy = false; sheet(''); toast(/not_admin/.test(String(e && e.message)) ? 'Solo la administración puede eliminar.' : 'No se pudo eliminar: ' + errTxt(e)); });
     },
     admDomF: function (el) { if (ui.admin) ui.admin.domF = el.dataset.v; render(); },
-    adminTab: function (el) { if (ui.admin) { ui.admin.tab = el.dataset.v; ui.admin.cli = null; if (el.dataset.v === 'dom') ui.admin.domis = null; } render(); },
+    adminTab: function (el) { if (ui.admin) { ui.admin.tab = el.dataset.v; ui.admin.cli = null; if (el.dataset.v === 'dom') ui.admin.domis = null; if (el.dataset.v === 'pag') ui.admin.pagOp = null; } render(); },
     adminCli: function (el) { if (ui.admin) { ui.admin.cli = el.dataset.v; ui.admin.det = null; } render(); window.scrollTo(0, 0); },
     adminCliBack: function () { if (ui.admin) { ui.admin.cli = null; ui.admin.det = null; ui.admin.cl = null; } render(); },
     adminNeed: function () {
