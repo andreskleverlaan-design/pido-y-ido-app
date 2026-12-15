@@ -2682,7 +2682,7 @@
       (promoOn(r) ? '<div class="promo-note mt12">' + ic('gift', 16, { sw: 2.2 }) + '<span><b>' + esc(promoTxt(r, true)) + '</b> ' + esc(promoTxt(r).slice(promoTxt(r, true).length)) + '</span></div>' : '') +
       histPill(r) +
       (extraMin(r) && abierto(r) ? '<div class="xs muted mt8">' + ic('clock', 12) + ' Hoy tienen mucho trabajo: tardan un poco más de lo normal.</div>' : '') +
-      '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + (r.fee ? fmt(r.fee) : 'gratis') + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + r.pickup + '</button></div>' +
+      '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + (r.fee ? fmt(r.fee) : 'gratis') + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + pickupDe(r) + '</button></div>' +
       horarioLine(r) +
       (open ? '' : '<div class="note amber mt12"><b>' + punto(estadoTxt(r)) + '</b> ' + (progOn() ? 'Puedes pedir y programarlo para más tarde.' : 'Puedes mirar el menú, pero no recibe pedidos.') + '</div>') +
       (S.ref && S.ref.restId === r.id ? '<div class="note green mt12">Llegaste con el enlace de un vecino que recomienda este restaurante.</div>' : '') +
@@ -2729,7 +2729,7 @@
     var h = '<div class="screen flush has-cta"><div class="hero">' + cover(r, '', 'height:232px;width:100%') +
       '<a class="icon-btn back" href="#/inicio" aria-label="Volver">' + ic('back', 22) + '</a>' + favBtn(r) + '<button class="icon-btn share-btn" data-a="shareRest" data-r="' + r.id + '" aria-label="Compartir">' + ic('share', 19) + '</button></div>' +
       '<div class="card raised info-card"><span class="badge green">' + ic(k.icon, 13, { sw: 2.4 }) + ' ' + k.t + '</span><h1 class="t-title mt8" style="font-size:24px">' + esc(r.name) + '</h1><div class="small muted mt4"><span style="color:var(--orange)">★</span> ' + ratingTxt(r) + ' · ' + r.eta + (r.sub ? ' · ' + esc(r.sub) : '') + '</div>' +
-      '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + (r.fee ? fmt(r.fee) : 'gratis') + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + r.pickup + '</button></div>' +
+      '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + (r.fee ? fmt(r.fee) : 'gratis') + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + pickupDe(r) + '</button></div>' +
       horarioLine(r) +
       (open ? '' : '<div class="note amber mt12"><b>' + punto(estadoTxt(r)) + '</b> ' + (progOn() ? 'Puedes enviar tu lista y programarla para más tarde.' : 'No recibe pedidos en este momento.') + '</div>') +
       (S.ref && S.ref.restId === r.id ? '<div class="note green mt12">Llegaste con el enlace de un vecino que recomienda esta tienda.</div>' : '') +
@@ -2786,7 +2786,7 @@
     var later = wantsLater(r), day = (co.day === 1 && s1.length) || !s0.length ? 1 : 0, list = day ? s1 : s0;
     var rec = S.cart.mode === 'rec';
     var h = '<div class="card mt12"><div class="row b" style="gap:8px;margin-bottom:12px"><span class="orange">' + ic('clock', 18) + '</span>¿Para cuándo?</div>' +
-      '<button class="radio-row' + (later ? '' : ' on') + (open ? '' : ' off') + '" data-a="whenNow"' + (open ? '' : ' disabled') + '><span class="ring"></span><span class="grow"><span class="b" style="display:block">Lo antes posible</span><span class="small muted">' + (open ? (rec ? 'Listo en ' + esc(r.pickup) : 'Llega en ' + esc(r.eta)) : (r.horario ? estadoTxt(r) : 'Ahora está cerrado')) + '</span></span></button>' +
+      '<button class="radio-row' + (later ? '' : ' on') + (open ? '' : ' off') + '" data-a="whenNow"' + (open ? '' : ' disabled') + '><span class="ring"></span><span class="grow"><span class="b" style="display:block">Lo antes posible</span><span class="small muted">' + (open ? (rec ? 'Listo en ' + esc(pickupDe(r)) + ' · lo prepara ' + esc(r.short) : 'Llega en ' + esc(r.eta)) : (r.horario ? estadoTxt(r) : 'Ahora está cerrado')) + '</span></span></button>' +
       '<button class="radio-row' + (later ? ' on' : '') + '" data-a="whenLater"><span class="ring"></span><span class="grow"><span class="b" style="display:block">Para más tarde</span><span class="small muted">' + (later && co.when ? capi(cuandoCo(co.when)) : 'Elige día y hora') + '</span></span></button>';
     if (later) {
       if (!all.length) return h + '<div class="note amber mt8">No quedan horas para programar hoy ni mañana.' + (r.horario ? ' ' + punto(estadoTxt(r)) : ' Horario: ' + horarioTxt(r) + '.') + '</div></div>';
@@ -2913,7 +2913,7 @@
         '<div class="grow">' + phoneField(true) + '</div></div>' + cuentaNote()) +
         '<label class="label mt12" for="note">' + (shop ? 'Nota para la tienda' : 'Nota para la cocina') + '</label><input class="input" id="note" data-m="co.note" value="' + esc(co.note) + '" placeholder="' + (shop ? 'Ej.: si no hay, me llaman' : 'Ej.: carne término medio, sin ají') + '"></div>';
     } else {
-      h += '<div class="card"><div class="row b" style="gap:8px"><span class="orange">' + ic('store', 18) + '</span>Recoges en ' + (shop ? 'la tienda' : 'el restaurante') + '</div><div class="small muted mt4">' + r.address + ' · listo en ' + r.pickup + '</div>' +
+      h += '<div class="card"><div class="row b" style="gap:8px"><span class="orange">' + ic('store', 18) + '</span>Recoges en ' + (shop ? 'la tienda' : 'el restaurante') + '</div><div class="small muted mt4">' + r.address + ' · listo en ' + esc(pickupDe(r)) + '</div>' +
         (datosOn() ? '' : '<div class="row mt12" style="gap:10px"><div class="grow"><label class="label" for="nm">Tu nombre</label><input class="input" id="nm" data-m="user.name" value="' + esc(S.user.name) + '"></div>' +
         '<div class="grow">' + phoneField(false) + '</div></div>' + cuentaNote()) +
         '<label class="label mt12" for="note">' + (shop ? 'Nota para la tienda' : 'Nota para la cocina') + '</label><input class="input" id="note" data-m="co.note" value="' + esc(co.note) + '" placeholder="' + (shop ? 'Ej.: paso a las 5 p. m.' : 'Ej.: sin cebolla') + '"></div>';
@@ -3002,7 +3002,7 @@
     if (sf && o.status === 'preparando' && sf - now() > 45 * 60000) return [horaCo(sf), capi(diaCo(sf)) + ' · ' + R(o.restId).short + ' ya lo aceptó'];
     if (sf && o.status === 'preparando') { var lf = Math.max(5, Math.round((sf - now()) / 60000)); return [lf + ' min', o.mode === 'rec' ? 'Para que esté listo (' + horaCo(sf) + ')' : 'Aprox. para que llegue (' + horaCo(sf) + ')']; }
     if (o.status === 'recibido') return o.vistoAt ? ['Recibido', (o.wish ? 'La tienda ya vio tu lista' : 'El restaurante ya vio tu pedido') + ' ✓'] : ['Esperando', o.wish ? 'Que la tienda confirme el precio' : 'Que el restaurante acepte tu pedido'];
-    if (o.status === 'preparando') { var left = Math.max(5, Math.round((o.etaMin || 30) - (now() - o.acceptedAt) / 60000)); return [left + ' min', o.mode === 'rec' ? 'Para que esté listo' : 'Aprox. para que llegue']; }
+    if (o.status === 'preparando') { var left = Math.max(5, Math.round((o.etaMin || 30) - (now() - o.acceptedAt) / 60000)); return o.mode === 'rec' ? [horaCo(o.acceptedAt + (o.etaMin || 30) * 60000), 'En unos ' + left + ' min · te avisamos cuando esté listo'] : [left + ' min', 'Aprox. para que llegue']; }
     if (o.status === 'listo') return o.mode === 'rec' ? ['¡Listo!', 'Ya puedes ir a recogerlo'] : ['10–15 min', 'Ya está listo, sale en un momento'];
     if (o.status === 'en_camino') { var m = Math.max(2, 12 - Math.round((now() - (o.sentAt || now())) / 60000)); return [Math.max(1, m - 4) + '–' + m + ' min', 'Tu pedido va en camino']; }
     if (o.status === 'entregado') return ['Entregado', 'A las ' + hora(o.deliveredAt)];
@@ -3079,7 +3079,7 @@
       return h;
     }
     var progHead = o.scheduledFor && (o.status === 'recibido' || (o.status === 'preparando' && o.scheduledFor - now() > 45 * 60000));
-    h += '<div class="small mt12" style="opacity:.85">' + (progHead ? (o.mode === 'rec' ? 'Programado para recoger' : 'Programado para') : o.status === 'en_camino' || o.status === 'preparando' ? 'Llega en' : '') + '</div><div class="eta">' + e[0] + '</div><div style="opacity:.9">' + e[1] + '</div></div>';
+    h += '<div class="small mt12" style="opacity:.85">' + (progHead ? (o.mode === 'rec' ? 'Programado para recoger' : 'Programado para') : o.status === 'preparando' && o.mode === 'rec' && !o.scheduledFor ? esc(r.short) + ' lo tiene listo ' + (horaCo(o.acceptedAt + (o.etaMin || 30) * 60000).indexOf('1:') === 0 ? 'a la' : 'a las') : o.status === 'en_camino' || o.status === 'preparando' ? 'Llega en' : '') + '</div><div class="eta">' + e[0] + '</div><div style="opacity:.9">' + e[1] + '</div></div>';
     var priced = o.wish && ['preparando', 'listo', 'en_camino'].indexOf(o.status) >= 0;
     // Nequi / Daviplata: un paso propio para el pago, aparte del estado del pedido (pay_ok de 015-cierre.sql).
     var cells = steps.map(function (s, i) {
@@ -3601,6 +3601,13 @@
   }
   // Nota del cliente bien visible (feedback 12-12).
   function cliNote(o) { return o && o.note ? '<div class="cli-note mt8"><span class="cn-ic">📝</span><span><b>Nota del cliente</b>' + esc(o.note) + '</span></div>' : ''; }
+  // Recoger: el negocio elige a qué hora estará listo; parte de su propio tiempo para recoger.
+  function listoPick(o) {
+    var b = pickupMax(R(o.restId)), opts = [b - 5, b, b + 10, b + 20].filter(function (m, i, a) { return m >= 5 && a.indexOf(m) === i; }), cur = etaElegida(o);
+    return '<div class="label mt12">¿A qué hora estará listo?</div><div class="chips">' + opts.map(function (m) {
+      return '<button class="chip sm' + (cur === m ? ' on' : '') + '" data-a="etaPick" data-id="' + o.id + '" data-v="' + m + '">' + horaCo(now() + m * 60000) + ' <span class="xs" style="opacity:.7">· ' + m + ' min</span></button>';
+    }).join('') + '</div><div class="xs muted mt4">El cliente ve «Listo ' + aLasCo(now() + cur * 60000) + '» y sabe cuándo venir.</div>';
+  }
   function restOrderCard(o) {
     var items = o.wish ? '<div class="wish-box">' + (o.wishImg ? wishPic(o, true) : '') + '<div class="grow"><div class="xs muted b" style="text-transform:uppercase;letter-spacing:.4px">Lista del cliente</div><div class="wish-txt mt4">' + esc(o.wish === '(Ver la foto)' ? 'Ver la foto' : o.wish) + '</div></div></div>'
       : (function () { var nums = unitNums(o.items); return o.items.map(function (i, k) { return '<div class="row between" style="padding:3px 0;align-items:flex-start"><span><b>' + i.qty + '×</b> ' + unitPill(nums[k]) + esc(i.b || i.name) + lineXtra(i) + '</span><span>' + fmt(i.qty * i.price) + '</span></div>'; }).join(''); })();
@@ -3617,15 +3624,15 @@
         items + note + '<div class="divider"></div>' + cust +
         (o.wish ? '<div class="label mt12" for="wp' + o.id + '">Valor de los productos</div><div class="input-ic">' + ic('wallet', 18) + '<span class="pre money">$</span><input class="input" id="wp' + o.id + '" inputmode="numeric" autocomplete="off" data-price="' + o.id + '" value="' + esc(ui.choose['p' + o.id] || '') + '" placeholder="Ej.: 23000"></div>' +
           '<div class="xs muted mt4">' + (o.fee && o.mode === 'dom' ? 'Se suma el domicilio de ' + fmt(o.fee) + '. ' : '') + 'El cliente ve el precio en su app y puede cancelar si no está de acuerdo.</div>' : '') +
-        (sf ? '' : '<div class="label mt12">' + (o.wish ? 'Tiempo para alistarlo' : 'Tiempo de preparación') + (o.mode === 'dom' ? ' y entrega' : '') + '</div><div class="chips">' + [20, 30, 45].map(function (m) { var on = (ui.choose['eta' + o.id] || 30) === m; return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="etaPick" data-id="' + o.id + '" data-v="' + m + '">' + m + ' min</button>'; }).join('') + '</div>') +
-        '<div class="row mt12" style="gap:10px"><button class="btn btn-outline" style="flex:1" data-a="reject" data-id="' + o.id + '">Rechazar</button><button class="btn btn-primary" style="flex:1.6" data-a="accept" data-id="' + o.id + '">' + (o.wish ? 'Aceptar con este precio' : sf ? 'Aceptar para ' + (diaCo(sf) === 'hoy' ? '' : diaCo(sf) + ' ') + horaCo(sf) : 'Aceptar · ' + (ui.choose['eta' + o.id] || 30) + ' min') + '</button></div>' +
+        (sf ? '' : o.mode === 'rec' ? listoPick(o) : '<div class="label mt12">' + (o.wish ? 'Tiempo para alistarlo' : 'Tiempo de preparación') + ' y entrega</div><div class="chips">' + [20, 30, 45].map(function (m) { var on = etaElegida(o) === m; return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="etaPick" data-id="' + o.id + '" data-v="' + m + '">' + m + ' min</button>'; }).join('') + '</div>') +
+        '<div class="row mt12" style="gap:10px"><button class="btn btn-outline" style="flex:1" data-a="reject" data-id="' + o.id + '">Rechazar</button><button class="btn btn-primary" style="flex:1.6" data-a="accept" data-id="' + o.id + '">' + (o.wish ? 'Aceptar con este precio' : sf ? 'Aceptar para ' + (diaCo(sf) === 'hoy' ? '' : diaCo(sf) + ' ') + horaCo(sf) : o.mode === 'rec' ? 'Aceptar · listo ' + horaCo(now() + etaElegida(o) * 60000) : 'Aceptar · ' + etaElegida(o) + ' min') + '</button></div>' +
         '<div class="xs muted center mt8">Responde ' + aLasCo(noRespAt(o)).replace(/^a la/, 'antes de la') + ' o se cancela solo.</div></div></div>';
     }
     var head = '<div class="row between"><span class="b">#' + o.id + ' · ' + esc(first(o.customer.name)) + '</span>' + statusBadge(o) + '</div>' + (progTag(o) ? '<div class="mt4">' + progTag(o) + '</div>' : '') + '<div class="small muted mt4">' + esc(itemsTxt(o)) + ' · ' + fmt(o.total) + '</div>' + restPayNotes(o) + (['preparando', 'listo'].indexOf(o.status) >= 0 ? cliNote(o) : '');
     if (o.status === 'preparando') {
       var mins = Math.round((now() - o.acceptedAt) / 60000);
       var left = sf ? Math.round((sf - now()) / 60000) : 0;
-      return '<div class="order-card' + (sf && left > 45 ? ' later' : '') + '"><div class="ob">' + head + '<div class="xs muted mt4">' + (sf ? (o.mode === 'rec' ? 'Listo para recoger ' : 'Entregar ') + cuandoCo(sf) + (left >= 720 ? '' : left > 0 ? ' · faltan ' + (left >= 60 ? Math.floor(left / 60) + ' h ' + (left % 60) + ' min' : left + ' min') : ' · ¡ya es la hora!') : 'Aceptado ' + ago(o.acceptedAt) + ' · ' + mins + ' de ' + o.etaMin + ' min') + '</div>' + note + riderLine(o) +
+      return '<div class="order-card' + (sf && left > 45 ? ' later' : '') + '"><div class="ob">' + head + '<div class="xs muted mt4">' + (sf ? (o.mode === 'rec' ? 'Listo para recoger ' : 'Entregar ') + cuandoCo(sf) + (left >= 720 ? '' : left > 0 ? ' · faltan ' + (left >= 60 ? Math.floor(left / 60) + ' h ' + (left % 60) + ' min' : left + ' min') : ' · ¡ya es la hora!') : (o.mode === 'rec' ? 'El cliente viene por él ' + aLasCo(o.acceptedAt + o.etaMin * 60000) + ' · ' + mins + ' de ' + o.etaMin + ' min' : 'Aceptado ' + ago(o.acceptedAt) + ' · ' + mins + ' de ' + o.etaMin + ' min')) + '</div>' + note + riderLine(o) +
         (o.mode === 'dom' && !o.riderId ? '<div class="next-step mt12">' + ic('bike', 18) + '<span><b>Siguiente paso: elige quién lo lleva.</b> Se abre tu WhatsApp con el pedido listo para tu domiciliario' + (o.pay !== 'ef' && o.payOk !== true ? '. Antes revisa que te llegó el pago.' : '.') + '</span></div>' +
           '<a class="btn btn-primary btn-sm btn-block mt8" href="#/rest/enviar/' + o.id + '">' + ic('bike', 16) + ' Elegir domiciliario</a><button class="btn btn-ghost btn-xs btn-block mt4" data-a="ready" data-id="' + o.id + '">' + ic('check', 14) + ' Ya está listo (elijo después)</button>'
           : '<button class="btn btn-green btn-sm btn-block mt12" data-a="ready" data-id="' + o.id + '">' + ic('check', 18) + ' Listo' + (o.mode === 'dom' ? (riderOf(o) ? ', avisar a ' + esc(callName(riderOf(o).name)) : ', sale ya') : ' para recoger') + '</button>') + closeBits(o) + '</div></div>';
@@ -4200,11 +4207,11 @@
     if (kind === 'dish') { var il = document.getElementById('dIlus'); if (il && ui.dish) ui.dish.ilus = il.checked; var w = document.getElementById('dishPh'); if (w) w.innerHTML = dishPick(); }
     else render();
   }
-  var RM_KEYS = ['name', 'sub', 'address', 'phone', 'nequi', 'davi', 'fee', 'min', 'eta', 'img', 'logo', 'cats', 'lat', 'lng', 'radius', 'kind', 'tipo', 'abre', 'cierra', 'hor'];
+  var RM_KEYS = ['name', 'sub', 'address', 'phone', 'nequi', 'davi', 'fee', 'min', 'eta', 'pickup', 'img', 'logo', 'cats', 'lat', 'lng', 'radius', 'kind', 'tipo', 'abre', 'cierra', 'hor'];
   // Horario por día solo cuando la base de datos ya tiene el paso 012-horario.sql.
   function horOn() { return !ONLINE || RESTAURANTS.some(function (r) { return r.horOk; }); }
   function horDe(r) { return r.hor !== undefined ? r.hor : r.horario ? JSON.parse(JSON.stringify(r.horario)) : DIAS.map(function () { return [abreDe(r), cierraDe(r)]; }); }
-  function rmVal(r, k) { var v = k === 'radius' ? +(r.radius || 3) : k === 'fee' || k === 'min' ? +(r[k] || 0) : k === 'eta' ? etaOf(r) : k === 'kind' ? (r.kind || 'restaurante') : k === 'abre' ? abreDe(r) : k === 'cierra' ? cierraDe(r) : k === 'hor' ? (horOn() ? horDe(r) : '') : k === 'davi' ? payNum(r, 'davi') : r[k]; return JSON.stringify(v == null ? '' : v); }
+  function rmVal(r, k) { var v = k === 'radius' ? +(r.radius || 3) : k === 'fee' || k === 'min' ? +(r[k] || 0) : k === 'eta' ? etaOf(r) : k === 'pickup' ? (r.pkA != null ? (+r.pkA === +r.pkB ? +r.pkA : (+r.pkA || 0) + '–' + (+r.pkB || 0)) + ' min' : r.pickup || '15 min') : k === 'kind' ? (r.kind || 'restaurante') : k === 'abre' ? abreDe(r) : k === 'cierra' ? cierraDe(r) : k === 'hor' ? (horOn() ? horDe(r) : '') : k === 'davi' ? payNum(r, 'davi') : r[k]; return JSON.stringify(v == null ? '' : v); }
   function madeRest(r) { return !real(r) || !!r.open || !!(S.made && S.made[r.id]) || S.orders.some(function (o) { return o.restId === r.id; }); }
   // Revisa y guarda los datos del negocio. then() corre al guardar bien.
   // Revisa y guarda los datos del negocio. then() corre al guardar bien. auto = guardado automático (sin avisos).
@@ -4218,8 +4225,10 @@
     if (!(fee >= 0 && fee <= 50000)) { fail('El domicilio debe ser entre $0 y $50.000'); return; }
     if (!(min >= 0 && min <= 500000)) { fail('Revisa el pedido mínimo'); return; }
     if (!(ea >= 5 && eb >= ea && eb <= 180)) { fail('Tiempo de entrega: por ejemplo de 30 a 40 minutos'); return; }
+    var pa = Math.round(num(f.pkA)), pb = Math.round(num(f.pkB));
+    if (!(pa >= 5 && pb >= pa && pb <= 120)) { fail('Tiempo para recoger: por ejemplo de 15 a 20 minutos'); return; }
     var fields = { name: f.name.trim(), short: shortName(f.name), sub: String(f.sub || '').trim(), address: String(f.address || '').trim(),
-      phone: String(f.phone || '').replace(/\D/g, ''), nequi: String(f.nequi || '').trim(), fee: fee, min: min, eta: ea + '–' + eb + ' min', img: f.img, cats: f.cats.slice(), radius_km: rad };
+      phone: String(f.phone || '').replace(/\D/g, ''), nequi: String(f.nequi || '').trim(), fee: fee, min: min, eta: ea + '–' + eb + ' min', pickup: (pa === pb ? pa : pa + '–' + pb) + ' min', img: f.img, cats: f.cats.slice(), radius_km: rad };
     if (horOn()) {
       var bad = [1, 2, 3, 4, 5, 6, 0].filter(function (i) { return f.hor[i] && hm(f.hor[i][1]) < hm(f.hor[i][0]) + 60; })[0];
       if (bad != null) { fail(capi(DIAS[bad]) + ': la hora de cerrar debe ser al menos 1 hora después de abrir'); return; }
@@ -4339,6 +4348,7 @@
   }
   // "18–30 min" -> [18, 30]
   function etaParts(t) { var m = String(t || '').match(/(\d+)\D+(\d+)/); return m ? [+m[1], +m[2]] : [30, 40]; }
+  function pkParts(t) { var m = String(t || '15 min').match(/(\d+)(?:\D+(\d+))?/); return m ? [+m[1], +(m[2] || m[1])] : [15, 15]; }
   function etaOf(f) { return f.etaA != null ? (+f.etaA || 0) + '–' + (+f.etaB || 0) + ' min' : f.eta; }
   function saveBtn(dirty) {
     if (dirty && ui.autoMsg) return '<button class="btn btn-block save-warn" data-a="rmSave">' + ic('info', 18) + '<span class="sv-t"><b>Sin guardar</b><span>' + esc(ui.autoMsg) + '</span></span></button>';
@@ -4395,7 +4405,7 @@
         row('/rest/negocio/estado', 'play', 'Tu estado <span class="badge-new">Nuevo</span>', histHubTxt(r)) +
         row('/rest/negocio/fotos', 'camera', 'Fotos y logo', own ? 'Foto de portada' + (r.logo ? ' y logo' : ' · falta el logo') : 'Usas una foto de ejemplo: sube una tuya', !own) +
         row('/rest/negocio/datos', 'store', 'Datos ' + (shop ? 'de la tienda' : 'del restaurante'), esc([r.address, r.phone ? 'WhatsApp ' + phoneFmt(r.phone) : ''].filter(Boolean).join(' · ') || 'Nombre, dirección, WhatsApp, Nequi')) +
-        row('/rest/negocio/domicilios', 'bike', 'Domicilios', 'Hasta ' + String(r.radius || 3).replace('.', ',') + ' km · ' + (r.fee ? fmt(r.fee) : 'domicilio gratis') + (shop || !r.min ? '' : ' · mínimo ' + fmt(r.min)) + ' · ' + esc(r.eta || '') + (z ? ' · ' + z + (z === 1 ? ' barrio' : ' barrios') + ' con otro precio' : ''), !hasLoc(r)) +
+        row('/rest/negocio/domicilios', 'bike', 'Domicilios y tiempos', 'Hasta ' + String(r.radius || 3).replace('.', ',') + ' km · ' + (r.fee ? fmt(r.fee) : 'domicilio gratis') + (shop || !r.min ? '' : ' · mínimo ' + fmt(r.min)) + ' · ' + esc(r.eta || '') + ' · recoger ' + esc(r.pickup || '15 min') + (z ? ' · ' + z + (z === 1 ? ' barrio' : ' barrios') + ' con otro precio' : ''), !hasLoc(r)) +
         row('/rest/negocio/horario', 'clock', 'Horarios y días cerrados', (hoy ? 'Hoy ' + hmTxt(hoy[0]) + ' a ' + hmTxt(hoy[1]) : 'Hoy no abres') + (cd ? ' · ' + cd + (cd === 1 ? ' día cerrado' : ' días cerrados') : '')) +
         (shop ? '' : row('/rest/negocio/costos', 'bag', 'Costos adicionales <span class="badge-new">Nuevo</span>', (function () { var g = gastosOf(r); return g.length ? esc(g.map(function (x) { return x.n + ' ' + fmt(x.p); }).join(' · ')) : 'Icopor, bolsa, vaso… se suman solos a cada pedido'; })())) +
         (shop || !(r.gemOk || !ONLINE) ? '' : row('/rest/negocio/promocion', 'gift', 'Promoción', promoOn(r) ? '<b style="color:var(--green)">Activa:</b> ' + esc(promoTxt(r)) : 'Ninguna. Atrae clientes nuevos con un descuento')) +
@@ -4413,7 +4423,7 @@
   }
   function scrRestMenu(part, sub) {
     var r = R(S.restId);
-    var f = ui.rm && ui.rm.id === r.id ? ui.rm : (ui.rm = { id: r.id, kind: r.kind || 'restaurante', tipo: r.tipo || '', name: r.name, sub: r.sub, address: r.address, phone: r.phone, nequi: r.nequi, davi: payNum(r, 'davi'), fee: r.fee, min: r.min, eta: r.eta, etaA: etaParts(r.eta)[0], etaB: etaParts(r.eta)[1], img: r.img, logo: r.logo || '', cats: r.cats.slice(), lat: r.lat, lng: r.lng, radius: r.radius || 3, abre: abreDe(r), cierra: cierraDe(r), hor: horOn() ? horDe(r) : undefined });
+    var f = ui.rm && ui.rm.id === r.id ? ui.rm : (ui.rm = { id: r.id, kind: r.kind || 'restaurante', tipo: r.tipo || '', name: r.name, sub: r.sub, address: r.address, phone: r.phone, nequi: r.nequi, davi: payNum(r, 'davi'), fee: r.fee, min: r.min, eta: r.eta, etaA: etaParts(r.eta)[0], etaB: etaParts(r.eta)[1], pkA: pkParts(r.pickup)[0], pkB: pkParts(r.pickup)[1], img: r.img, logo: r.logo || '', cats: r.cats.slice(), lat: r.lat, lng: r.lng, radius: r.radius || 3, abre: abreDe(r), cierra: cierraDe(r), hor: horOn() ? horDe(r) : undefined });
     var shop = isShop(f), k = kindOf(f), word = shop ? 'tienda' : 'restaurante';
     var dirty = rmDirty(r, f), made = madeRest(r);
     var cIntro = (made ? '' : '<div class="note green mt16 row" style="gap:10px;align-items:flex-start">' + ic('store', 18) + '<span>Llena los datos de tu ' + word + (shop ? '' : ', agrega tu menú') + ' y al final toca <b>Crear mi negocio</b>. Puedes guardar en cualquier momento con el botón verde de abajo.</span></div>') +
@@ -4461,7 +4471,13 @@
       '<div class="field" style="margin-bottom:0"><div class="label">Tiempo de entrega</div><div class="row" style="gap:8px;align-items:center">' +
       '<div class="input-ic num-in grow"><span class="pre">de</span><input class="input" id="rmEa" data-m="ui.rm.etaA" data-dirty="1" inputmode="numeric" value="' + esc(f.etaA) + '" aria-label="Mínimo de minutos"></div>' +
       '<div class="input-ic num-in grow"><span class="pre">a</span><input class="input" id="rmEb" data-m="ui.rm.etaB" data-dirty="1" inputmode="numeric" value="' + esc(f.etaB) + '" aria-label="Máximo de minutos"><span class="unit">min</span></div></div>' +
-      '<div class="chips mt8">' + [[20, 30], [30, 40], [40, 60]].map(function (v) { return '<button class="chip sm' + (+f.etaA === v[0] && +f.etaB === v[1] ? ' on' : '') + '" data-a="rmEta" data-v="' + v[0] + '-' + v[1] + '">' + v[0] + '–' + v[1] + ' min</button>'; }).join('') + '</div></div></div>' + '';
+      '<div class="chips mt8">' + [[20, 30], [30, 40], [40, 60]].map(function (v) { return '<button class="chip sm' + (+f.etaA === v[0] && +f.etaB === v[1] ? ' on' : '') + '" data-a="rmEta" data-v="' + v[0] + '-' + v[1] + '">' + v[0] + '–' + v[1] + ' min</button>'; }).join('') + '</div>' +
+      '<div class="xs muted mt4">Preparar y llevarlo hasta la casa del cliente.</div></div>' +
+      '<div class="field mt16" style="margin-bottom:0"><div class="label">Tiempo para recoger</div><div class="row" style="gap:8px;align-items:center">' +
+      '<div class="input-ic num-in grow"><span class="pre">de</span><input class="input" id="rmPa" data-m="ui.rm.pkA" data-dirty="1" inputmode="numeric" value="' + esc(f.pkA) + '" aria-label="Mínimo de minutos para recoger"></div>' +
+      '<div class="input-ic num-in grow"><span class="pre">a</span><input class="input" id="rmPb" data-m="ui.rm.pkB" data-dirty="1" inputmode="numeric" value="' + esc(f.pkB) + '" aria-label="Máximo de minutos para recoger"><span class="unit">min</span></div></div>' +
+      '<div class="chips mt8">' + [[10, 15], [15, 20], [20, 30], [30, 45]].map(function (v) { return '<button class="chip sm' + (+f.pkA === v[0] && +f.pkB === v[1] ? ' on' : '') + '" data-a="rmPk" data-v="' + v[0] + '-' + v[1] + '">' + v[0] + '–' + v[1] + ' min</button>'; }).join('') + '</div>' +
+      '<div class="xs muted mt4">Lo que tardas en tenerlo listo cuando el cliente pasa a recoger. Al aceptar cada pedido puedes elegir otra hora. En Hora pico sube solo.</div></div></div>' + '';
     var cZonas = r.gemOk || !ONLINE ? zonasCard(r, word) : '';
     var cPromo = (r.gemOk || !ONLINE) && !shop ? promoCard(r) : '';
     var cHor = (horOn() ? horEditor(f) : progOn() ? '<h2 class="t-h2 mt24" id="rmHor">Horarios</h2><div class="card mt12"><div class="row" style="gap:10px">' +
@@ -4476,7 +4492,7 @@
     if (made && part === 'menu' && !shop) return '<div class="screen has-tabs">' + restHeader(r) + cMenu + '</div>' + tabs('rest', 'menu');
     if (made && part) {
       if (!sub) return scrNegocioHub(r, f, shop);
-      var P = { fotos: ['Fotos y logo', cFotos, 1], datos: [shop ? 'Datos de la tienda' : 'Datos del restaurante', cDatos + (shop ? cComo : ''), 1], domicilios: ['Domicilios', cDom + cZonas, 1],
+      var P = { fotos: ['Fotos y logo', cFotos, 1], datos: [shop ? 'Datos de la tienda' : 'Datos del restaurante', cDatos + (shop ? cComo : ''), 1], domicilios: ['Domicilios y tiempos', cDom + cZonas, 1],
         promocion: ['Promoción', cPromo, 0], costos: ['Costos adicionales', shop ? '' : gastosCard(r), 0], horario: ['Horarios y días cerrados', cHor + cCer, 1] }[sub];
       if (!P) return scrNegocioHub(r, f, shop);
       return '<div class="screen has-tabs' + (P[2] ? ' has-cta' : '') + ' neg-sub">' + topbar(P[0], '/rest/negocio', esc(r.name)) + P[1].replace(/^<h2 class="t-h2 mt24"[^>]*>[^<]*<\/h2>/, '') + '</div>' +
@@ -5201,6 +5217,16 @@
     var m = String(r.eta || '').match(/(\d+)\D+(\d+)/);
     return m ? (+m[1] + x) + '–' + (+m[2] + x) + ' min' : r.eta;
   }
+  // Tiempo para recoger que pone el negocio (Mi negocio > Domicilios y tiempos); «Hora pico» lo sube igual que el domicilio.
+  function pickupDe(r) {
+    var x = extraMin(r), m = String(r.pickup || '15 min').match(/(\d+)(?:\D+(\d+))?/);
+    if (!m) return r.pickup || '15 min';
+    var a = +m[1] + x, b = m[2] ? +m[2] + x : 0;
+    return b ? a + '–' + b + ' min' : a + ' min';
+  }
+  function pickupMax(r) { var m = pickupDe(r).match(/(\d+)\D*(\d+)?/); return m ? +(m[2] || m[1]) : 15; }
+  // Minutos que propone la tarjeta de aceptar: recoger = el tiempo del negocio; domicilio = 30.
+  function etaElegida(o) { return ui.choose['eta' + o.id] || (o.mode === 'rec' ? pickupMax(R(o.restId)) : 30); }
   function cerradoHoy(r, t) { return !!r && (r.cerradoDias || []).indexOf(hoyCo(t)) >= 0; }
   // Promoción propia del negocio: {tipo: 'pct'|'monto'|'envio', valor, min, codigo, hasta}.
   function promoOn(r) { var p = r && r.promo; return !!p && ['pct', 'monto', 'envio'].indexOf(p.tipo) >= 0 && !isShop(r) && (!p.hasta || p.hasta >= hoyCo()); }
@@ -5358,7 +5384,7 @@
     var r = R(S.restId), x = extraMin(r), pz = enPausa(r);
     var b = function (a, v, t, s, on) { return '<button class="radio-row' + (on ? ' on' : '') + '" data-a="' + a + '" data-v="' + v + '"><span class="ring"></span><span class="grow"><span class="b" style="display:block">' + t + '</span><span class="small muted">' + s + '</span></span></button>'; };
     return '<div class="t-h2">Hora pico</div><div class="muted mt4 small">Los clientes ven el tiempo nuevo antes de pedir. Vuelve a lo normal solo en 3 horas, o cuando tú digas.</div><div class="mt12">' +
-      b('llenoSet', 'x0', 'Todo normal', 'Tus tiempos de siempre: ' + esc(r.eta), !x && !pz) +
+      b('llenoSet', 'x0', 'Todo normal', 'Tus tiempos de siempre: ' + esc(r.eta) + ' · recoger ' + esc(r.pickup || '15 min'), !x && !pz) +
       b('llenoSet', 'x15', '+15 minutos', 'Los clientes ven ' + esc(etaDe(Object.assign({}, r, { extraMin: 15, extraHasta: now() + 1e7 }))), x === 15 && !pz) +
       b('llenoSet', 'x30', '+30 minutos', 'Los clientes ven ' + esc(etaDe(Object.assign({}, r, { extraMin: 30, extraHasta: now() + 1e7 }))), x === 30 && !pz) +
       '<div class="label mt16">Pausa: no recibir pedidos un rato</div>' +
@@ -6615,7 +6641,7 @@
     accept: function (el) {
       var o = order(el.dataset.id); if (!o) return;
       if (o.wish) return acceptPriced(o);
-      o.status = 'preparando'; o.etaMin = o.scheduledFor ? Math.max(5, Math.round((o.scheduledFor - now()) / 60000)) : ui.choose['eta' + o.id] || 30; o.acceptedAt = now(); save();
+      o.status = 'preparando'; o.etaMin = o.scheduledFor ? Math.max(5, Math.round((o.scheduledFor - now()) / 60000)) : etaElegida(o); o.acceptedAt = now(); save();
       if (ONLINE) push(CLOUD.updateOrder(o.dbId, { status: 'preparando', eta_min: o.etaMin, accepted_at: new Date().toISOString() }));
       ui.rtab = 'preparando'; render(); toast(o.scheduledFor ? 'Aceptado para ' + cuandoCo(o.scheduledFor) + ' · queda en Preparando' : 'Aceptado. ' + first(o.customer.name) + ' ya lo ve en su pedido');
     },
@@ -7042,6 +7068,7 @@
       render();
     },
     horCopy: function () { var h = ui.rm.hor, mon = h[1] || [abreDe(ui.rm), cierraDe(ui.rm)]; for (var i = 0; i < 7; i++) if (h[i]) h[i] = mon.slice(); render(); toast('Mismo horario todos los días abiertos'); },
+    rmPk: function (el) { var v = el.dataset.v.split('-'); ui.rm.pkA = +v[0]; ui.rm.pkB = +v[1]; render(); },
     rmEta: function (el) { var v = el.dataset.v.split('-'); ui.rm.etaA = +v[0]; ui.rm.etaB = +v[1]; render(); },
     rmSave: function () { if (ui.rm && !rmDirty(R(S.restId), ui.rm)) { toast('Todo está guardado'); return; } rmSaveDo(); },
     // Primera vez: guarda todo, revisa que no falte nada y abre el negocio.
@@ -7322,7 +7349,7 @@
   };
   // Shop sets the price of a free order and accepts it.
   function acceptPriced(o) {
-    var amount = +String(ui.choose['p' + o.id] || '').replace(/\D/g, ''), eta = o.scheduledFor ? Math.min(240, Math.max(5, Math.round((o.scheduledFor - now()) / 60000))) : ui.choose['eta' + o.id] || 30;
+    var amount = +String(ui.choose['p' + o.id] || '').replace(/\D/g, ''), eta = o.scheduledFor ? Math.min(240, Math.max(5, Math.round((o.scheduledFor - now()) / 60000))) : etaElegida(o);
     if (!amount || amount < 500) { toast('Escribe el valor de los productos (ej.: 23000)'); var x = document.getElementById('wp' + o.id); if (x) { x.classList.add('err'); x.focus(); } return; }
     var apply = function () {
       o.subtotal = amount; o.total = amount + (o.fee || 0); o.status = 'preparando'; o.etaMin = eta; o.acceptedAt = now();
