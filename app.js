@@ -1785,14 +1785,18 @@
       promo: [['enlace', 'qr', 'Mi enlace', '/promo'], ['ganancias', 'chart', 'Ganancias', '/promo/ganancias'], ['salir', 'swap', 'Cambiar rol', '/']]
     }[kind];
     var dot = '';
-    return (kind === 'rest' ? newOrderBanner() : '') + '<nav class="tabbar">' + T.map(function (t) {
+    // Computador (pantalla ancha): la barra de abajo se vuelve menú lateral (negocio) o barra de arriba (cliente); tb-brand/tb-foot solo se ven ahí.
+    var rr = kind === 'rest' && S.restId && R(S.restId);
+    var brand = '<a class="tb-brand" href="#' + T[0][3] + '">' + logo(30, 'icon') + '<span><b>Pido y Ido</b>' + (rr ? '<small>' + esc(rr.name) + '</small>' : '') + '</span></a>';
+    var foot = kind === 'rest' ? '<div class="tb-foot">' + ic('phone', 14) + ' También funciona en tu celular</div>' : '';
+    return (kind === 'rest' ? newOrderBanner() : '') + '<nav class="tabbar tb-' + kind + '">' + brand + T.map(function (t) {
       var on = t[0] === active;
       var badge = '';
       if (kind === 'cliente' && t[0] === 'pedidos') { var n = S.orders.filter(function (o) { return o.mine && ['recibido', 'preparando', 'listo', 'en_camino'].indexOf(o.status) >= 0; }).length; if (n) badge = '<span class="dot">' + n + '</span>'; }
       if (kind === 'dom' && t[0] === 'msgs') { var k = riderNewCount(); if (k) badge = '<span class="dot">' + k + '</span>'; }
       if (kind === 'rest' && t[0] === 'pedidos') { var m = S.orders.filter(function (o) { return o.restId === S.restId && o.status === 'recibido'; }).length; if (m) badge = '<span class="dot">' + m + '</span>'; }
       return '<a href="#' + t[3] + '" class="' + (on ? 'on' : '') + '">' + ic(t[1], 24, { fill: false, sw: on ? 2.4 : 2 }) + badge + '<span>' + t[2] + '</span></a>';
-    }).join('') + dot + '</nav>';
+    }).join('') + dot + foot + '</nav>';
   }
   // Cerrados sin venta: no cuentan comisión ni gastan el premio.
   var CLOSED_BAD = ['rechazado', 'cancelado', 'no_entregado', 'sin_respuesta'];
@@ -2497,7 +2501,7 @@
     h += (fk && !ui.cat ? '<div class="mt8">' : '<div class="row between mt24"><div class="t-h2">' + (filt || (tiendas ? 'Tiendas cerca' : 'Sugerencias')) + '</div><div class="small muted">' + (filt && !(fk && !ui.cat) ? '<button class="link" data-a="' + (tiendas ? 'kindPick' : 'cat') + '" data-v="">Ver todos</button>' : openN + ' abiertos') + '</div></div><div class="mt12">') +
       (tiendas ? '<div class="note green row" style="gap:10px;margin-bottom:12px">' + ic('list', 18) + '<span>Escribe tu lista o mándale una foto. La tienda te confirma el precio.</span></div>' : nAll > 1 ? filtrosBar().replace('mt12', '') + '<div style="height:12px"></div>' : '') +
       (!list.length && nAll ? '<div class="empty">Ningún restaurante cumple esos filtros. <button class="link b" data-a="filtClear">Quitar filtros</button></div>' : '') +
-      (list.length ? list.map(restCard).join('') : nAll ? '' : '<div class="empty">' + (fk && !ui.cat ? 'Todavía no hay ' + (fk.pl || fk.t).toLowerCase() + ' en ' + esc(myTown()) + ' en Pido y Ido. ¿Conoces una? Invítala: inscribirse es gratis.' : ui.cat && !tiendas ? 'Todavía no hay ' + (fk ? (fk.pl || fk.t).toLowerCase() : 'restaurantes') + ' con ' + ui.cat + '.' : ONLINE && !ui.synced ? 'Cargando restaurantes…' : tiendas ? 'Todavía no hay tiendas en Pido y Ido.' : 'Pronto vas a ver aquí los restaurantes de Villanueva.') + '</div>') + '</div>' +
+      (list.length ? '<div class="rest-grid">' + list.map(restCard).join('') + '</div>' : nAll ? '' : '<div class="empty">' + (fk && !ui.cat ? 'Todavía no hay ' + (fk.pl || fk.t).toLowerCase() + ' en ' + esc(myTown()) + ' en Pido y Ido. ¿Conoces una? Invítala: inscribirse es gratis.' : ui.cat && !tiendas ? 'Todavía no hay ' + (fk ? (fk.pl || fk.t).toLowerCase() : 'restaurantes') + ' con ' + ui.cat + '.' : ONLINE && !ui.synced ? 'Cargando restaurantes…' : tiendas ? 'Todavía no hay tiendas en Pido y Ido.' : 'Pronto vas a ver aquí los restaurantes de Villanueva.') + '</div>') + '</div>' +
       prontoSection(pr.filter(function (p) { return tiendas ? isShop(p) && (!ui.kind || p.kind === ui.kind) : !isShop(p) && (!ui.cat || p.cats.indexOf(ui.cat) >= 0) && (!fk || (p.kind || 'restaurante') === fk.id); }), tiendas) + '</div>';
     return h + cartBar(true) + tabs('cliente', 'inicio');
   }
@@ -3227,6 +3231,7 @@
         var n = t[0] === 'hechos' ? groups.hechos.filter(function (o) { return o.issue && !o.issueDoneAt; }).length : groups[t[0]].length;
         return '<button class="chip' + (ui.rtab === t[0] ? ' on' : '') + '" data-a="rtab" data-v="' + t[0] + '">' + t[1] + (n ? ' <span class="cnt">' + n + '</span>' : '') + '</button>';
       }).join('') + '</div><div class="mt12">';
+    if (ancho()) return h.replace(/<div class="chips scroll mt16">[\s\S]*$/, '') + restBoard(r, groups) + '</div>' + tabs('rest', 'pedidos');
     var list = groups[ui.rtab];
     if (!list.length) {
       var emptyTxt = { nuevos: 'No hay pedidos nuevos. Cuando llegue uno, aparece aquí' + (waOn() ? ' (y Pido y Ido te avisa por WhatsApp).' : '.'), preparando: 'Nada en preparación.', camino: 'Ningún pedido en camino.', hechos: 'Todavía no hay pedidos terminados.' }[ui.rtab];
@@ -3237,6 +3242,30 @@
     h += list.map(function (o) { return restOrderCard(o); }).join('');
     return h + '</div></div>' + tabs('rest', 'pedidos');
   }
+  // ---------- Computador: pedidos en columnas (como un tablero de cocina) ----------
+  // En pantalla ancha (computador, tablet acostada) se ven Nuevos, Preparando y En camino a la vez, sin cambiar de pestaña.
+  function ancho() { return !!(window.matchMedia && matchMedia('(min-width:1100px)').matches); }
+  function restBoard(r, groups) {
+    var hechos = ui.rtab === 'hechos', abiertos = groups.hechos.filter(function (o) { return o.issue && !o.issueDoneAt; }).length;
+    var h = '<div class="board-head mt24"><div class="t-h2">' + (hechos ? 'Pedidos terminados' : 'Pedidos en curso') + '</div><div class="chips">' +
+      '<button class="chip' + (hechos ? '' : ' on') + '" data-a="rtab" data-v="nuevos">En curso</button>' +
+      '<button class="chip' + (hechos ? ' on' : '') + '" data-a="rtab" data-v="hechos">Terminados' + (abiertos ? ' <span class="cnt">' + abiertos + '</span>' : '') + '</button></div></div>';
+    if (hechos) {
+      return h + (groups.hechos.length ? '<div class="board-done mt12">' + groups.hechos.map(function (o) { return restOrderCard(o); }).join('') + '</div>' :
+        '<div class="empty"><div class="ic">' + ic('receipt', 26) + '</div>Todavía no hay pedidos terminados.</div>');
+    }
+    var cols = [['nuevos', 'Nuevos', 'acéptalos rápido'], ['preparando', 'Preparando', 'por hora de entrega'], ['camino', 'En camino', 'con tu domiciliario']];
+    return h + '<div class="board mt12">' + cols.map(function (c) {
+      var list = groups[c[0]];
+      var vacio = c[0] === 'nuevos' ? (ONLINE ? 'No hay pedidos nuevos. Deja esta pantalla abierta: suena cuando llega uno. <button class="link b" data-a="probarSonido">' + ic('bell', 13) + ' Probar sonido</button>' :
+        'Modo demo: haz un pedido como cliente y vuelve aquí.<a class="btn btn-outline btn-block mt8" href="#/r/' + r.id + '">Pedir como cliente</a>') : c[0] === 'preparando' ? 'Nada en preparación.' : 'Ningún pedido en camino.';
+      return '<section class="board-col bc-' + c[0] + '"><div class="board-col-h"><span class="b">' + c[1] + '</span>' + (list.length ? '<span class="cnt">' + list.length + '</span>' : '') + '<span class="xs muted grow" style="text-align:right">' + c[2] + '</span></div>' +
+        (list.length ? list.map(function (o) { return restOrderCard(o); }).join('') : '<div class="board-empty small muted">' + vacio + '</div>') + '</section>';
+    }).join('') + '</div>';
+  }
+  // Al pasar de celular a computador (o girar la tablet) se redibuja con el diseño que toca.
+  try { matchMedia('(min-width:1100px)').addEventListener('change', function () { if (!document.querySelector('#sheet-root .sheet')) render(); }); } catch (e) {}
+
   // ---------- Resumen del mes (lo que Pido y Ido le trajo al negocio) ----------
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   // Comisión: los primeros 3 meses 0% (decisión 1-dic-2026). Si después hace falta una, se acuerda con los negocios; la cifra vive en restaurants.comision_pct.
@@ -3640,7 +3669,7 @@
     return '<div class="screen has-tabs">' + restHeader(r) + '<div class="row between mt20"><h1 class="t-title" style="font-size:22px">Mis domiciliarios</h1><button class="link" data-a="toBolsa">Buscar más</button></div>' +
       '<div class="small muted mt4">Tu propia lista. Tú eliges a quién mandar cada pedido; el pago lo acuerdan ustedes.</div>' +
       (ids.length ? '<div class="stats mt12"><div class="stat"><div class="xs muted">Hoy trabajan</div><div class="v">' + nHoy + '<span class="small muted"> de ' + ids.length + '</span></div></div><div class="stat"><div class="xs muted">Domicilios hoy</div><div class="v">' + tot.n + '</div></div><div class="stat"><div class="xs muted">En domicilios</div><div class="v">' + fmt(tot.fee) + '</div></div></div>' : '') +
-      (ids.length ? ids.map(function (rid) {
+      (ids.length ? '<div class="rider-grid">' + ids.map(function (rid) {
         var rd = S.riders[rid], c = avColor(rid), m = rmeta(rid), on = hoyTrabaja(rid), k = riderCuentas(rid);
         var sinReg = !rd.board && (!ONLINE ? !rd.modalidad : rd.owner === CLOUD.restUid());
         return '<div class="card mt12 rider-card' + (on ? ' on' : '') + '"><div class="row" style="gap:10px">' + riderAv(rd, 40, riderNm(rd)) + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(riderNm(rd)) + '</div><div class="small muted ellipsis">' + esc(rd.vehicle || 'Moto') + ' · ' + phoneFmt(rd.phone) + (MODAL[rd.modalidad] ? ' · ' + MODAL[rd.modalidad] : '') + '</div></div>' + riderStatus(rid, true) + '</div>' +
@@ -3652,7 +3681,7 @@
           '<div class="row mt12" style="gap:8px"><a class="btn btn-soft btn-sm grow" target="_blank" rel="noopener" href="' + waLink(rd.phone, 'Hola ' + first(riderNm(rd)) + ', te escribo de ' + r.name + '.') + '">' + ic('msg', 15) + ' WhatsApp</a>' +
           '<button class="btn btn-ghost btn-sm grow" data-a="riderCuenta" data-v="' + rid + '">' + ic('receipt', 15) + ' Cuentas</button>' +
           '<button class="btn btn-ghost btn-sm" data-a="riderEditForm" data-v="' + rid + '" aria-label="Editar">' + ic('edit', 15) + '</button></div></div>';
-      }).join('') : '<div class="card mt12"><div class="empty">Aún no tienes domiciliarios guardados.</div></div>') +
+      }).join('') + '</div>' : '<div class="card mt12"><div class="empty">Aún no tienes domiciliarios guardados.</div></div>') +
       '<button class="dashed-btn mt12" data-a="addRiderForm">' + ic('plus', 18) + ' Guardar un domiciliario</button>' +
       (ids.length ? '' : '<div class="note amber mt16">Consejo de prueba: guarda tu propio número como domiciliario. Al enviarle un pedido te llega el mensaje de verdad a WhatsApp.</div>') +
       (esStaff() ? '' : buscaSec()) +
@@ -4529,8 +4558,16 @@
       html = '<div class="screen"><div class="empty" style="padding-top:80px"><div class="t-h2">Algo no cargó bien</div><div class="small muted mt8">Tu sesión sigue abierta. Vuelve a intentarlo.</div>' +
         '<button class="btn btn-primary mt16" onclick="location.reload()">Volver a cargar</button><div class="mt12"><a class="link" href="#/' + (S.role === 'rest' && S.restId ? 'rest' : '') + '">Ir al inicio</a></div></div></div>';
     }
+    // Computador: las subpantallas del negocio (elegir domiciliario, cifras, reseñas…) mantienen el menú lateral. En el celular no se ve.
+    if (rt.parts[0] === 'rest' && S.restId && S.role !== 'cliente' && html.indexOf('class="tabbar') < 0 && ['registro', 'login', 'clave'].indexOf(rt.parts[1]) < 0) {
+      try { var tb = tabs('rest', { mes: 'fact', qr: 'negocio', bolsa: 'riders' }[rt.parts[1]] || 'pedidos'); html += tb.slice(tb.indexOf('<nav')).replace('class="tabbar ', 'class="tabbar tb-desk '); } catch (e) {}
+    }
     document.getElementById('app').innerHTML = html;
     document.getElementById('app').classList.toggle('alert-on', !!document.getElementById('newAlert'));
+    var nav = document.querySelector('#app .tabbar'), nk = nav ? (nav.className.match(/tb-(?!desk)(\w+)/) || [])[1] || 'x' : '';
+    document.body.className = document.body.className.replace(/\bnav-\w+\b/g, '').trim();
+    if (nk) document.body.classList.add('nav-' + nk);
+    document.body.setAttribute('data-pg', rt.parts[0] || 'inicio');
     if (rt.parts[0] === 'rest' && (rt.parts[1] === 'menu' || rt.parts[1] === 'negocio') && ui.rm && !ui.busy && R(S.restId) && rmDirty(R(S.restId), ui.rm)) autoSave();
     if (same) window.scrollTo(0, y); else { window.scrollTo(0, 0); sheet(null); }
     ui.lastRoute = key;
