@@ -1125,3 +1125,85 @@ body.hv-open{overflow:hidden}
 .kit-wait{color:var(--muted);opacity:.5;animation:kitpulse 1.2s ease-in-out infinite}
 @keyframes kitpulse{50%{opacity:.15}}
 .kit-cap{font-size:14px;line-height:1.45;white-space:normal;word-break:break-word}
+
+/* ===== Computador / pantalla grande (15-12-2026) =====
+   El mismo sitio se adapta: en el celular nada cambia. Desde 1024 px el panel del negocio (y de domiciliario/promotor)
+   tiene menú a la izquierda y usa todo el ancho; el cliente tiene barra arriba y listas en cuadrícula. */
+.tabbar .tb-brand,.tabbar .tb-foot{display:none}
+@media (max-width:1023px){.tabbar.tb-desk{display:none}}
+.board,.board-done{display:block}
+@media (min-width:1024px){
+  body{background:var(--bg)}
+  /* Menú lateral (negocio, domiciliario, promotor) */
+  body.nav-rest #app,body.nav-dom #app,body.nav-promo #app{max-width:none;margin:0 0 0 248px;box-shadow:none}
+  body.nav-rest .screen,body.nav-dom .screen,body.nav-promo .screen{max-width:960px;margin:0 auto;padding:32px 40px 48px}
+  body.nav-rest .screen.has-tabs,body.nav-dom .screen.has-tabs,body.nav-promo .screen.has-tabs{padding-bottom:48px}
+  body.nav-rest .screen.has-cta,body.nav-dom .screen.has-cta{padding-bottom:120px}
+  body.nav-rest .alert-on .screen{padding-top:96px}
+  .tabbar.tb-rest,.tabbar.tb-dom,.tabbar.tb-promo{top:0;left:0;bottom:0;transform:none;width:248px;max-width:none;height:auto;flex-direction:column;padding:22px 14px 18px;gap:4px;border-top:0;border-right:1px solid var(--border2);box-shadow:none;background:#fff}
+  .tabbar.tb-rest a,.tabbar.tb-dom a,.tabbar.tb-promo a{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;height:46px;padding:0 14px;border-radius:12px;font-size:15px;font-weight:600;color:#4A4A4A}
+  .tabbar.tb-rest a:hover,.tabbar.tb-dom a:hover,.tabbar.tb-promo a:hover{background:var(--track)}
+  .tabbar.tb-rest a.on,.tabbar.tb-dom a.on,.tabbar.tb-promo a.on{background:var(--tint);color:var(--cta)}
+  .tabbar.tb-rest a.on::before,.tabbar.tb-dom a.on::before,.tabbar.tb-promo a.on::before{display:none}
+  .tabbar.tb-rest a .dot,.tabbar.tb-dom a .dot{position:static;margin-left:auto;order:3}
+  .tabbar .tb-brand{display:flex;align-items:center;gap:10px;height:auto!important;padding:0 8px 22px!important;margin-bottom:10px;border-bottom:1px solid var(--divider);border-radius:0!important;background:none!important}
+  .tabbar .tb-brand span{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+  .tabbar .tb-brand b{font-family:var(--head);font-size:17px;color:var(--text);letter-spacing:-.2px}
+  .tabbar .tb-brand small{font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
+  .tabbar .tb-foot{display:flex;align-items:center;gap:6px;margin-top:auto;padding:12px 8px 0;font-size:12px;color:var(--muted);border-top:1px solid var(--divider)}
+  /* Avisos y hojas: centrados en la zona de trabajo, no en una columna de celular */
+  body.nav-rest .new-alert{left:calc(50% + 124px);max-width:640px}
+  body.nav-rest .cta-wrap,body.nav-dom .cta-wrap{left:calc(50% + 124px);max-width:880px}
+  .sheet-bg{align-items:center;padding:24px}
+  .sheet{max-width:560px;border-radius:24px;padding:10px 24px 24px;max-height:86vh}
+  .sheet .grab{display:none}
+  /* Panel: resumen arriba en una fila */
+  body.nav-rest .stats{grid-template-columns:repeat(3,minmax(0,220px))}
+  body.nav-rest .hoy-card{flex-direction:row}
+  body.nav-rest .hoy-card .hoy-btn{flex:1}
+  body.nav-rest .rider-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px;align-items:start}
+  body.nav-rest .rider-grid .rider-card{margin-top:0}
+  /* Tablero de pedidos */
+  .board-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+  .board-col{background:#F3EFEA;border-radius:20px;padding:12px;min-height:240px}
+  .board-col-h{display:flex;align-items:center;gap:8px;padding:4px 6px 12px}
+  .board-col-h .b{font-family:var(--head);font-size:16px}
+  .board-col-h .cnt{background:var(--cta);color:#fff;border-radius:999px;min-width:22px;height:22px;padding:0 7px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+  .bc-preparando .board-col-h .cnt{background:var(--green)}
+  .bc-camino .board-col-h .cnt{background:#4A4A4A}
+  .bc-nuevos{background:#FFF1EA}
+  .board-col > * + *{margin-top:12px}
+  .board-empty{background:#fff;border:1.5px dashed var(--dashed);border-radius:16px;padding:22px 16px;text-align:center}
+  .board-done{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;align-items:start}
+  .board-done > *{margin-top:0!important}
+  /* Cliente: barra arriba, contenido más ancho */
+  body.nav-cliente .tabbar.tb-cliente{top:0;bottom:auto;left:0;transform:none;max-width:none;height:68px;padding:0 max(32px,calc(50% - 560px));gap:4px;border-top:0;border-bottom:1px solid var(--border2);box-shadow:none;align-items:center;justify-content:flex-end}
+  body.nav-cliente .tabbar.tb-cliente a{flex:none;flex-direction:row;gap:8px;height:44px;padding:0 16px;border-radius:999px;font-size:15px;font-weight:600;color:#4A4A4A}
+  body.nav-cliente .tabbar.tb-cliente a:hover{background:var(--track)}
+  body.nav-cliente .tabbar.tb-cliente a.on{background:var(--tint);color:var(--cta)}
+  body.nav-cliente .tabbar.tb-cliente a.on::before{display:none}
+  body.nav-cliente .tabbar.tb-cliente a .dot{position:static;order:3}
+  body.nav-cliente .tabbar.tb-cliente .tb-brand{display:flex;align-items:center;gap:10px;margin-right:auto;padding:0!important;background:none!important}
+  body.nav-cliente .tabbar.tb-cliente .tb-brand b{font-family:var(--head);font-size:19px;color:var(--text)}
+  body.nav-cliente #app{max-width:1120px;box-shadow:none;padding-top:68px}
+  body.nav-cliente .screen{padding:28px 32px 48px}
+  body.nav-cliente .cta-wrap{max-width:560px}
+  body.nav-cliente .tabbar .tb-brand{border-bottom:0;margin:0}
+  .rest-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+  .rest-grid .rest-card+.rest-card{margin-top:0}
+  .rest-grid .rest-card{transition:transform .15s,box-shadow .15s}
+  .rest-grid .rest-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-r)}
+  /* Menú de un negocio (cliente): más ancho, platos en dos columnas */
+  body[data-pg="r"] #app{max-width:1040px;box-shadow:none}
+  body[data-pg="r"] .hero{height:300px}
+  body[data-pg="r"] .info-card{margin:-60px 32px 0;max-width:640px}
+  body[data-pg="r"] .pad{padding-left:32px;padding-right:32px}
+  body[data-pg="r"] .sec-tabs{padding-left:32px;padding-right:32px}
+  body[data-pg="r"] .sec-block > .mt12{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+  body[data-pg="r"] .sec-block .dish+.dish{margin-top:0}
+  body[data-pg="r"] .cta-wrap{max-width:560px}
+  /* Pantallas sencillas (entrar, registrarse, pagar, seguir el pedido): columna centrada como tarjeta */
+  body:not([class*="nav-"]):not([data-pg="r"]) #app{box-shadow:0 0 0 1px var(--border2),0 20px 60px rgba(26,26,26,.06)}
+}
+@media (min-width:1100px){ body.nav-rest .screen:has(.board){max-width:1480px} }
