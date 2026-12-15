@@ -522,6 +522,7 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .compare{border:1.5px solid var(--border)}
 /* Horario por día */
 .open-line{color:var(--green);font-weight:600}
+.closed-line{color:var(--muted);font-weight:600}
 .hor-line summary{list-style:none;cursor:pointer;flex-wrap:wrap}
 .hor-line summary::-webkit-details-marker{display:none}
 .hor-line[open] summary svg:last-child{transform:rotate(180deg)}
@@ -1217,3 +1218,6 @@ body.hv-open{overflow:hidden}
   body:not([class*="nav-"]):not([data-pg="r"]) #app{box-shadow:0 0 0 1px var(--border2),0 20px 60px rgba(26,26,26,.06)}
 }
 @media (min-width:1100px){ body.nav-rest .screen:has(.board){max-width:1480px} }
+/* Abierto en la foto de la tarjeta (15-12) */
+.rest-card .open-over{display:inline-flex;align-items:center;gap:6px}
+.rest-card .open-over .dot-on{width:8px;height:8px;border-radius:50%;background:#1E9E5A;box-shadow:0 0 0 3px rgba(30,158,90,.18)}
