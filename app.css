@@ -1272,6 +1272,58 @@ body.hv-open{overflow:hidden}
 .kg-plus svg{color:#fff!important}
 .kg-otra .input{margin:2px 12px 0;width:calc(100% - 24px);background:#fff}
 @media (min-width:700px){.kg-t{font-size:14px}}
+
+/* Productos por peso o unidad (pollería, carnicería, fruver) 2026-12-15 */
+.tienda-st{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.st-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:600}
+.st-pill:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.st-pill.on{background:var(--gtint);color:var(--green)}
+.st-pill.off{background:var(--track);color:var(--muted)}
+.t-search{display:flex;align-items:center;gap:10px;height:50px;padding:0 16px;border-radius:999px;background:#fff;border:1.5px solid var(--border);color:var(--muted)}
+.t-search input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:15px;height:100%}
+.t-search:focus-within{border-color:var(--orange)}
+.emo-chips .chip{height:42px;padding:0 14px 0 10px}
+.emo-chips .chip em{font-style:normal;font-size:20px;line-height:1}
+.emo-chips .chip.on{background:var(--cta);border-color:var(--cta)}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pcard{position:relative;background:#fff;border-radius:18px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.pcard[hidden],.sec-block[hidden]{display:none}
+.pcard.off{opacity:.6}
+.pc-img{position:relative;display:block;width:100%;aspect-ratio:4/3;background:linear-gradient(135deg,#F7E6DA,#F2D3BE);overflow:hidden}
+.pc-img img{width:100%;height:100%;object-fit:cover}
+.pc-img img.broken{visibility:hidden}
+.pc-emo{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px}
+.pc-emo.big{font-size:90px}
+.pc-n{position:absolute;top:8px;left:8px;min-width:26px;height:26px;padding:0 8px;border-radius:999px;background:var(--green);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.pc-off{position:absolute;left:8px;bottom:8px;background:rgba(26,26,26,.75);color:#fff;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px}
+.pc-txt{display:flex;flex-direction:column;text-align:left;padding:10px 12px 12px;padding-right:52px;flex:1;min-width:0}
+.pc-name{font-weight:700;font-size:15px;line-height:1.2}
+.pc-desc{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-price{margin-top:8px;font-size:12px;color:var(--muted)}
+.pc-price b{font-family:var(--head);font-size:16px;color:var(--text)}
+.pc-sub{font-size:12px;color:var(--muted)}
+.pc-add{position:absolute;right:10px;bottom:12px;width:38px;height:38px;border-radius:50%;background:var(--cta);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px -6px rgba(232,90,30,.8)}
+.pc-add:disabled{background:var(--track);color:var(--muted);box-shadow:none}
+.p-big{font-size:15px;color:var(--muted)}
+.p-big b{font-family:var(--head);font-size:30px;color:var(--text);letter-spacing:-.5px}
+.cant-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:8px}
+.cant-chips button{min-height:52px;border-radius:16px;border:1.5px solid var(--border);background:#fff;font-weight:600;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.cant-chips button small{font-size:11px;font-weight:500;color:var(--muted);margin-top:2px}
+.cant-chips button.on{background:var(--cta);border-color:var(--cta);color:#fff}
+.cant-chips button.on small{color:rgba(255,255,255,.85)}
+.p-step{display:flex;align-items:center;justify-content:center;gap:0;margin-left:auto;margin-right:auto;width:fit-content;border-radius:999px;background:var(--track);padding:4px}
+.p-step button{width:48px;height:48px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow)}
+.p-step button:disabled{opacity:.4}
+.p-step span{min-width:150px;text-align:center;font-family:var(--head);font-weight:700;font-size:19px;padding:0 8px}
+.p-total{display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:16px;background:var(--gsoft);color:var(--green);font-weight:600}
+.p-total span{color:var(--text)}
+.p-total b{font-family:var(--head);font-size:24px;color:var(--cta)}
+.pc-fb{z-index:0}
+.pc-img img{position:relative;z-index:1}
+.g-in{display:flex;align-items:center;justify-content:center;gap:2px;margin:0 10px;height:44px;padding:0 14px;background:#fff;border-radius:12px;cursor:text}
+.g-in:focus-within{box-shadow:0 0 0 2px var(--orange)}
+.g-in input{width:64px;border:0;background:none;height:100%;text-align:right;font-family:var(--head);font-weight:700;font-size:19px;outline:0;padding:0}
+.p-step .g-in span{min-width:0;padding:0;font-family:var(--head);font-weight:700;font-size:19px}
 /* 049 · Agregar algo a un pedido en curso */
 .add-tag{display:inline-block;font-size:10.5px;font-weight:700;color:#B8430F;background:#FFE9DD;border-radius:999px;padding:1px 7px;vertical-align:1px;letter-spacing:.2px}
 .add-box{background:#FFF4EC;border:2px solid var(--orange);border-radius:14px;padding:12px;animation:addPulse 1.6s ease-in-out 3}
