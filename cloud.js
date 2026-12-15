@@ -71,7 +71,7 @@
   function mapRest(r) {
     return {
       id: r.id, owner: r.owner, kind: r.kind || 'restaurante', tipo: r.tipo || '', name: r.name, short: r.short || r.name, sub: r.sub || '', img: r.img || '', cats: r.cats || [],
-      eta: r.eta, pickup: r.pickup, min: r.min, fee: r.fee, gastos: Array.isArray(r.gastos) ? r.gastos : [], address: r.address, phone: r.phone, nequi: r.nequi || r.phone, davi: r.davi || '',
+      eta: r.eta, pickup: r.pickup, min: r.min, fee: r.fee, gastos: Array.isArray(r.gastos) ? r.gastos : [], address: r.address, phone: r.phone, nequi: r.nequi || r.phone, davi: r.davi || '', licencia: r.licencia || '',
       // 035-daviplata.sql: medios por transferencia que acepta el negocio. null = los dos (como antes).
       pagos: Array.isArray(r.pagos) ? r.pagos : null, pagosOk: Object.prototype.hasOwnProperty.call(r, 'pagos'),
       dishes: Array.isArray(r.dishes) ? r.dishes : [], open: r.open, createdAt: r.created_at ? Date.parse(r.created_at) : null, logo: r.logo || '', logoOk: Object.prototype.hasOwnProperty.call(r, 'logo'),
@@ -92,7 +92,7 @@
       subtotal: o.subtotal, fee: o.fee, empaque: o.empaque || 0, gastos: Array.isArray(o.gastos) ? o.gastos : [], total: o.total, mode: o.mode, note: o.note || '', pay: o.pay, cashGiven: o.cash_given,
       pin: pin || '', status: o.status, etaMin: o.eta_min, rejectReason: o.reject_reason, riderId: o.rider_id, rider: o.rider,
       discount: o.discount || 0, paidClaimAt: ms(o.paid_claim_at),
-      geo: o.geo, ref: o.ref_slug ? { slug: o.ref_slug } : null, rating: o.rating, tags: o.tags || [], wish: o.wish || '', wishImg: o.wish_img || '',
+      geo: o.geo, ref: o.ref_slug ? { slug: o.ref_slug } : null, rating: o.rating, tags: o.tags || [], wish: o.wish || '', wishImg: o.wish_img || '', wishLines: Array.isArray(o.wish_lines) ? o.wish_lines : null,
       scheduledFor: ms(o.scheduled_for), createdAt: ms(o.created_at), acceptedAt: ms(o.accepted_at), sentAt: ms(o.sent_at), deliveredAt: ms(o.delivered_at),
       riderKey: o.rider_key || '', pickedAt: ms(o.picked_at), riderOk: o.rider_ok || '', riderOkRider: o.rider_ok_rider || '', riderOkAt: ms(o.rider_ok_at), deliveredBy: o.delivered_by || '',
       phoneOk: !!o.phone_ok, readyAt: ms(o.ready_at), payOk: o.pay_ok == null ? null : !!o.pay_ok, flags: 0,
@@ -495,7 +495,15 @@
     var c = asRest && restUid ? rest : cust;
     return check(await c.storage.from('listas').createSignedUrl(path, 3600)).signedUrl;
   }
-  async function priceOrder(dbId, amount, eta) { return check(await rest.rpc('price_order', { p_id: dbId, p_amount: amount, p_eta: eta })); }
+  // 053-lista-por-producto.sql: con lines se guarda la lista por producto. Sin ese paso, solo el total (como antes).
+  async function priceOrder(dbId, amount, eta, lines) {
+    if (lines && lines.length) {
+      var r = await rest.rpc('price_order', { p_id: dbId, p_amount: amount, p_eta: eta, p_lines: lines });
+      if (!r.error) return r.data;
+      if (!/p_lines|function|schema cache/i.test(String(r.error.message))) return check(r);
+    }
+    return check(await rest.rpc('price_order', { p_id: dbId, p_amount: amount, p_eta: eta }));
+  }
 
   // ---------- rider board profile ----------
   var signCache = {};
