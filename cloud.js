@@ -71,7 +71,7 @@
   function mapRest(r) {
     return {
       id: r.id, owner: r.owner, kind: r.kind || 'restaurante', tipo: r.tipo || '', name: r.name, short: r.short || r.name, sub: r.sub || '', img: r.img || '', cats: r.cats || [],
-      eta: r.eta, pickup: r.pickup, min: r.min, fee: r.fee, address: r.address, phone: r.phone, nequi: r.nequi || r.phone, davi: r.davi || '',
+      eta: r.eta, pickup: r.pickup, min: r.min, fee: r.fee, gastos: Array.isArray(r.gastos) ? r.gastos : [], address: r.address, phone: r.phone, nequi: r.nequi || r.phone, davi: r.davi || '',
       // 035-daviplata.sql: medios por transferencia que acepta el negocio. null = los dos (como antes).
       pagos: Array.isArray(r.pagos) ? r.pagos : null, pagosOk: Object.prototype.hasOwnProperty.call(r, 'pagos'),
       dishes: Array.isArray(r.dishes) ? r.dishes : [], open: r.open, createdAt: r.created_at ? Date.parse(r.created_at) : null, logo: r.logo || '', logoOk: Object.prototype.hasOwnProperty.call(r, 'logo'),
@@ -89,7 +89,7 @@
   function mapOrder(o, mine, pin) {
     return {
       id: pad(o.id), dbId: o.id, restId: o.rest_id, mine: !!mine, customer: o.customer || {}, items: o.items || [],
-      subtotal: o.subtotal, fee: o.fee, total: o.total, mode: o.mode, note: o.note || '', pay: o.pay, cashGiven: o.cash_given,
+      subtotal: o.subtotal, fee: o.fee, empaque: o.empaque || 0, gastos: Array.isArray(o.gastos) ? o.gastos : [], total: o.total, mode: o.mode, note: o.note || '', pay: o.pay, cashGiven: o.cash_given,
       pin: pin || '', status: o.status, etaMin: o.eta_min, rejectReason: o.reject_reason, riderId: o.rider_id, rider: o.rider,
       discount: o.discount || 0, paidClaimAt: ms(o.paid_claim_at),
       geo: o.geo, ref: o.ref_slug ? { slug: o.ref_slug } : null, rating: o.rating, tags: o.tags || [], wish: o.wish || '', wishImg: o.wish_img || '',
@@ -127,7 +127,7 @@
     return v;
   }
   // Todos los negocios sin el menú (liviano) + el menú solo de mi municipio y de los negocios que hacen falta (mis pedidos, el que estoy viendo).
-  var LITE = 'id,owner,name,short,sub,img,cats,eta,pickup,min,fee,address,phone,nequi,davi,pagos,open,rating_sum,rating_count,created_at,lat,lng,radius_km,kind,tipo,town,abre,cierra,horario,aprobado,logo,pausa_hasta,extra_min,extra_hasta,cerrado_dias,zonas,promo,gratis_hasta,n_platos';
+  var LITE = 'id,owner,name,short,sub,img,cats,eta,pickup,min,fee,address,phone,nequi,davi,pagos,open,rating_sum,rating_count,created_at,gastos,lat,lng,radius_km,kind,tipo,town,abre,cierra,horario,aprobado,logo,pausa_hasta,extra_min,extra_hasta,cerrado_dias,zonas,promo,gratis_hasta,n_platos';
   async function loadRests(town, need, force) {
     need = need.filter(function (x, i) { return x && need.indexOf(x) === i; }).sort();
     var key = town + '|' + need.join(',') + '|' + custUid, g = gen;
