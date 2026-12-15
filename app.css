@@ -1320,3 +1320,18 @@ body.hv-open{overflow:hidden}
 .p-total b{font-family:var(--head);font-size:24px;color:var(--cta)}
 .pc-fb{z-index:0}
 .pc-img img{position:relative;z-index:1}
+/* Lista por producto (053): la tienda marca Hay / No hay / Cambio y pone precio por línea */
+.wl{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.wl-row{background:var(--track);border-radius:14px;padding:10px 12px}
+.wl-row.wl-no .wl-t{color:var(--muted);text-decoration:line-through}
+.seg.seg-sm{height:38px;padding:3px;flex:0 0 auto}
+.seg.seg-sm button{flex:0 0 auto;padding:0 10px;font-size:13px}
+.seg.seg-sm button.on[data-v="no"]{color:#C0392B}
+.seg.seg-sm button.on[data-v="cambio"]{color:var(--orange)}
+.input.input-sm{height:38px;font-size:14px;padding:0 12px;background:#fff}
+.wl-p{flex:1;min-width:110px}
+.wl-p .pre{left:12px}
+.input-ic.wl-p .pre.money+.input{padding-left:26px}
+.wl-del{width:38px;height:38px;box-shadow:none;background:#fff;flex:0 0 auto}
+.wl-c{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:6px 0;border-top:1px solid var(--divider)}
+.wl-c:first-child{border-top:0}
