@@ -2431,7 +2431,7 @@
       (isShop(r) ? '<span class="over kind-over">' + ic(kindOf(r).icon, 14, { sw: 2.2 }) + kindOf(r).t + '</span>' : '') +
       (r.fee === 0 ? '<span class="over" style="left:12px;top:12px;background:var(--green);color:#fff">Domicilio gratis</span>' : '') +
       (promoOn(r) ? '<span class="over promo-over" style="left:12px;' + (r.fee === 0 ? 'top:44px' : 'top:12px') + '">' + ic('gift', 13, { sw: 2.4 }) + esc(promoTxt(r, true)) + '</span>' : '') +
-      '<span class="over open-over" style="right:12px;bottom:12px;background:#fff">' + (open ? '<i class="dot-on"></i>Abierto · ' : '') + etaDe(r) + '</span>'  /* «Abierto» en la foto (persona 15-12) */ + histOver(r) +
+      '<span class="over open-over" style="right:12px;bottom:12px;background:#fff">' + (open ? '<i class="dot-on"></i>Abierto' : etaDe(r)) + '</span>'  /* «Abierto» en la foto (persona 15-12) */ + histOver(r) +
       (open ? '' : '<div class="closed-veil"><span>' + (estadoTxt(r).indexOf('abre ') > 0 ? capi(estadoTxt(r).replace('Cerrado · ', '')) : progOn() ? 'Cerrado · puedes programar' : 'Cerrado ahora') + '</span></div>') +
       '</div><div style="padding:12px 14px"><div class="row between"><div class="t-h3 ellipsis">' + r.name + '</div><div class="small b" style="flex:none"><span style="color:var(--orange)">★</span> ' + ratingTxt(r) + '</div></div>' +
       '<div class="small muted mt4">' + (isShop(r) ? '' : '<span class="kp">' + esc(kindOf(r).t) + '</span>') + esc(r.sub || kindOf(r).t) + (r.min && !isShop(r) ? ' · Mín. ' + fmt(r.min) : '') + (r.fee ? ' · Domicilio ' + fmt(r.fee) : '') + '</div>' +
