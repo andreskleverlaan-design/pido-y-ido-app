@@ -2924,7 +2924,7 @@
     if (o.status === 'preparando' && o.mode === 'dom' && riderOf(o) && o.readyAt) return 'Lo están preparando · ' + callName(riderOf(o).name) + ' lo recoge ' + aLasCo(o.readyAt);
     if (o.status === 'listo') return o.mode === 'rec' ? 'Listo para recoger' : riderOf(o) ? 'Listo, ' + callName(riderOf(o).name) + ' ya viene por él' : 'Listo, buscando quién lo lleva';
     if (o.status === 'sin_respuesta') return 'No respondieron a tiempo';
-    if (o.status === 'no_entregado') return canceloNeg(o) ? 'Cancelado por el negocio' : 'Cerrado sin entregar';
+    if (o.status === 'no_entregado') return 'Cerrado sin entregar';
     if (o.status === 'en_camino') return 'Va en camino';
     if (o.status === 'entregado') return 'Entregado ' + ago(o.deliveredAt);
     if (o.status === 'rechazado') return 'No pudieron aceptarlo';
@@ -2984,10 +2984,10 @@
     var sw = others.length > 1 && others.indexOf(o) >= 0 ? '<div class="ord-switch">' + others.map(function (x) { return '<a class="' + (x === o ? 'on' : '') + '" href="#/pedido/' + x.id + '">' + stageDot(x) + esc(R(x.restId).short) + '</a>'; }).join('') + '</div>' : '';
     var h = '<div class="screen flush has-tabs"><div class="status-head ' + stageOf(o) + '">' + sw + '<div class="row between"><div class="small" style="opacity:.85">Pedido #' + o.id + ' · ' + r.name + '</div><a href="#/pedidos" class="small b" style="opacity:.9">Mis pedidos</a></div>';
     if (o.status === 'rechazado' || o.status === 'sin_respuesta' || o.status === 'no_entregado') {
-      var ttl = o.status === 'rechazado' ? 'No pudieron aceptar tu pedido' : o.status === 'sin_respuesta' ? r.short + ' no respondió a tiempo' : canceloNeg(o) ? r.short + ' canceló tu pedido' : 'Pedido cerrado sin entregar';
+      var ttl = o.status === 'rechazado' ? 'No pudieron aceptar tu pedido' : o.status === 'sin_respuesta' ? r.short + ' no respondió a tiempo' : 'Pedido cerrado sin entregar';
       var why = o.status === 'rechazado' ? esc(o.rejectReason || 'El restaurante está muy lleno ahora.') + ' No se cobró nada.'
         : o.status === 'sin_respuesta' ? 'Nadie aceptó tu pedido en ' + NO_RESP_MIN + ' minutos, así que lo cerramos. No se cobró nada.'
-        : (canceloNeg(o) ? (function (m) { return m ? 'Motivo: ' + esc(m.charAt(0).toUpperCase() + m.slice(1)) : ''; })(String(o.rejectReason).replace(/^Tuvimos que cancelarlo[:.]?\s*/, '')) : esc(r.short) + ' cerró el pedido: ' + esc(o.rejectReason || 'No se entregó.')) + (o.pay !== 'ef' && o.paidClaimAt ? ' Si ya transferiste, escríbeles para que te devuelvan el dinero.' : canceloNeg(o) ? ' No pagas nada.' : ' Si crees que es un error, habla con ' + esc(r.short) + '.');
+        : esc(r.short) + ' cerró el pedido: ' + esc(o.rejectReason || 'No se entregó.') + (o.pay !== 'ef' && o.paidClaimAt ? ' Si ya transferiste, escríbeles para que te devuelvan el dinero.' : ' Si crees que es un error, habla con ' + esc(r.short) + '.');
       h += '<h1 class="mt12" style="font-size:28px">' + esc(ttl) + '</h1><div class="small mt8" style="opacity:.85">' + why + '</div></div>' +
         '<div class="pad" style="margin-top:-40px"><div class="card raised"><a class="btn btn-primary btn-block" href="#/inicio">' + (isShop(r) ? 'Ver otras tiendas' : 'Pedir en otro restaurante') + '</a></div></div></div>' + tabs('cliente', 'pedidos');
       return h;
@@ -3507,14 +3507,11 @@
     return '<div class="pay-check mt8"><div class="xs b">' + (o.paidClaimAt ? 'El cliente dice que ya transfirió ' + fmt(o.total) + '. Revisa tu ' + app + '.' : 'Paga ' + fmt(o.total) + ' por ' + app + '. Revisa tu ' + app + '.') + '</div>' +
       '<div class="row mt8" style="gap:8px"><button class="btn btn-green btn-xs" style="flex:1" data-a="payOk" data-id="' + o.id + '" data-v="1">' + ic('check', 14, { sw: 2.6 }) + 'Pago recibido</button><button class="btn btn-outline btn-xs" style="flex:1" data-a="payOk" data-id="' + o.id + '" data-v="0">No ha llegado</button></div></div>';
   }
-  // El negocio canceló el pedido (en Preparando o con «No se entregó» > «Tuvimos que cancelarlo»), 2026-12-15.
-  function canceloNeg(o) { return o.status === 'no_entregado' && /^Tuvimos que cancelarlo/.test(o.rejectReason || ''); }
   // Cerrar un pedido que no se entregó + aviso de cierre automático.
   function closeBits(o) {
     var at = autoAt(o), left = at - now();
     return (left < 3600000 ? '<div class="xs muted mt8">' + ic('clock', 12, { sw: 2.4 }) + ' Si no lo cierras, ' + aLasCo(at) + ' cuenta como entregado.</div>' : '') +
-      (o.status === 'preparando' ? '<button class="btn btn-ghost btn-xs mt8" data-a="cancelNegAsk" data-id="' + o.id + '">' + ic('x', 14) + ' Cancelar pedido</button>'
-        : '<button class="btn btn-ghost btn-xs mt8" data-a="noEntAsk" data-id="' + o.id + '">No se entregó</button>');
+      '<button class="btn btn-ghost btn-xs mt8" data-a="noEntAsk" data-id="' + o.id + '">No se entregó</button>';
   }
   // Nota del cliente bien visible (feedback 12-12).
   function cliNote(o) { return o && o.note ? '<div class="cli-note mt8"><span class="cn-ic">📝</span><span><b>Nota del cliente</b>' + esc(o.note) + '</span></div>' : ''; }
@@ -6460,19 +6457,11 @@
         return '<button class="radio-row" data-a="noEntDo" data-id="' + id + '" data-v="' + x + '"><span class="ring"></span><span class="grow">' + x + '</span></button>';
       }).join('') + '</div><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Volver, sí se entregó</button>');
     },
-    // Cancelar un pedido que ya está en Preparando (feedback negocio 14-12): el cliente ve «X canceló tu pedido» con el motivo.
-    cancelNegAsk: function (el) {
-      var id = el.dataset.id, o = order(id); if (!o) return;
-      var rs = ['Se nos acabó un producto', 'No alcanzamos a prepararlo', 'No tenemos domiciliario ahora', 'El cliente pidió cancelarlo', 'Otro motivo'];
-      sheet('<div class="t-h2">¿Cancelar el pedido #' + o.id + '?</div><div class="small muted mt4">Se cierra sin comisión. El cliente ve que lo cancelaste y el motivo.' + (o.pay !== 'ef' && o.payOk === true ? ' <b>Ya te pagó por ' + (o.pay === 'nequi' ? 'Nequi' : 'Daviplata') + ': devuélvele el dinero.</b>' : '') + '</div><div class="mt12">' + rs.map(function (x) {
-        return '<button class="radio-row" data-a="noEntDo" data-id="' + id + '" data-v="' + (x === 'Otro motivo' ? 'Tuvimos que cancelarlo' : 'Tuvimos que cancelarlo: ' + x.charAt(0).toLowerCase() + x.slice(1)) + '"><span class="ring"></span><span class="grow">' + x + '</span></button>';
-      }).join('') + '</div><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Volver, no cancelar</button>');
-    },
     noEntDo: function (el) {
       var o = order(el.dataset.id); if (!o) return;
       o.status = 'no_entregado'; o.rejectReason = el.dataset.v + '.'; save();
       if (ONLINE) push(CLOUD.notDelivered(o.dbId, o.rejectReason));
-      sheet(null); ui.rtab = 'hechos'; render(); toast('Pedido #' + o.id + (canceloNeg(o) ? ' cancelado. Le avisamos al cliente.' : ' cerrado sin entregar'));
+      sheet(null); ui.rtab = 'hechos'; render(); toast('Pedido #' + o.id + ' cerrado sin entregar');
     },
     choose: function (el) { ui.choose['r' + el.dataset.id] = el.dataset.v; render(); },
     sendRider: function (el) {
