@@ -4551,8 +4551,28 @@
       default: return scrStart();
     }
   }
+  // Cliente: el negocio aceptó mi pedido = sonido + aviso verde, una vez por pedido (persona, 15-12).
+  // Funciona en línea y en el demo (mismo celular). Solo cuenta un cambio de «recibido» a aceptado que vimos pasar
+  // (no suena al abrir la app). Si en ese momento estás en el panel del negocio, suena cuando vuelves a la parte del cliente.
+  var acepPrev = null, acepPend = [];
+  function avisoAceptado() {
+    var now2 = {}, ACEP = ['preparando', 'listo', 'en_camino', 'entregado'];
+    (S.orders || []).forEach(function (o) {
+      if (!o.mine) return; now2[o.id] = o.status;
+      if (acepPrev && acepPrev[o.id] === 'recibido' && ACEP.indexOf(o.status) >= 0 && acepPend.indexOf(o.id) < 0) acepPend.push(o.id);
+    });
+    acepPrev = now2;
+    var zona = parse().parts[0];
+    if (!acepPend.length || zona === 'rest' || zona === 'dom' || zona === 'admin') return;
+    var o = S.orders.filter(function (x) { return x.id === acepPend[acepPend.length - 1]; })[0]; acepPend = [];
+    if (!o) return;
+    var rr = R(o.restId);
+    beep('ok'); setTimeout(function () { beep('ok'); }, 700);
+    bigAlert('¡' + (rr ? rr.short || rr.name : 'El negocio') + ' aceptó tu pedido!', 'Ya lo están preparando.', 'si');
+  }
   function render() {
     ui.pendingRender = false;
+    try { avisoAceptado(); } catch (e) {}
     var rt = parse();
     var key = location.hash;
     var same = key === ui.lastRoute;
@@ -7344,7 +7364,6 @@
   }
   // Tocar la pantalla de pedidos = el negocio ya vio los pedidos nuevos.
   document.addEventListener('pointerdown', function () { if (location.hash === '#/rest' || location.hash === '#/rest/') setTimeout(markSeen, 0); }, { capture: true, passive: true });
-  var custEsperando = null;
   function applyCloud(d) {
     Array.prototype.splice.apply(RESTAURANTS, [0, RESTAURANTS.length].concat(d.restaurants));
     S.restCache = d.restaurants;
@@ -7397,15 +7416,6 @@
       S.vistoAv = S.vistoAv || []; if (S.vistoAv.indexOf(o.id) >= 0) return; S.vistoAv.push(o.id); S.vistoAv = S.vistoAv.slice(-40); save();
       var rr = R(o.restId); toast((rr ? rr.short || rr.name : 'El restaurante') + ' recibió tu pedido');
     });
-    // Cliente: el negocio aceptó mi pedido = sonido + aviso verde, una vez por pedido (persona, 15-12).
-    // Solo cuenta si en la sincronización anterior el pedido todavía esperaba respuesta (no suena al abrir la app).
-    var esperando = d.orders.filter(function (o) { return o.mine && o.status === 'recibido'; }).map(function (o) { return o.id; });
-    if (custEsperando) d.orders.forEach(function (o) {
-      if (!o.mine || custEsperando.indexOf(o.id) < 0 || ['preparando', 'listo', 'en_camino', 'entregado'].indexOf(o.status) < 0) return;
-      var rr = R(o.restId), nt = '¡' + (rr ? rr.short || rr.name : 'El negocio') + ' aceptó tu pedido!';
-      beep('ok'); bigAlert(nt, 'Ya lo están preparando.', 'si');
-    });
-    custEsperando = esperando;
     flashUpd();
     document.title = fresh.length ? '(' + fresh.length + ') Pido y Ido' : 'Pido y Ido';
   }
