@@ -8,6 +8,8 @@
 // 4) { recordar: true } cada minuto desde la base de datos (047-recordatorios.sql): recordatorios y aviso a la administración.
 // 5) { probar: true } aviso de prueba al negocio que llama.
 // 6) { agregar: <pedido> } el cliente quiere agregar algo (049); { agregado: <pedido> } el negocio respondió.
+// 7) { seguidores: "estado" | "oferta", texto } el negocio publicó un estado o una oferta (056-seguir.sql): aviso a quienes lo siguen.
+//    Máximo 1 al día por negocio, 3 al día por cliente, solo de 7 a. m. a 9 p. m. (hora de Colombia). Llega por app nativa y página instalada.
 // Se despliega con verify_jwt = false (el reloj no tiene token). Cada rama solo avisa una vez por pedido, así que llamarla de más no hace daño.
 // Claves VAPID: Supabase Vault «pyi_vapid» (se crean solas).
 // Firebase: JSON de la cuenta de servicio en el secreto FCM_SERVICE_ACCOUNT o en Vault «pyi_fcm». Sin eso, los avisos nativos se saltan.
@@ -66,7 +68,7 @@ async function fcmAccess(a: SA) {
   fcmTok = { t: d.access_token, exp: Date.now() + (d.expires_in || 3600) * 1000 };
   return fcmTok.t;
 }
-async function fcmSend(tokens: string[], title: string, body: string, url: string, tag: string) {
+async function fcmSend(tokens: string[], title: string, body: string, url: string, tag: string, suave = false) {
   if (!tokens.length) return 0;
   const a = await fcmAccount();
   if (!a) return 0;
@@ -78,8 +80,8 @@ async function fcmSend(tokens: string[], title: string, body: string, url: strin
       method: "POST", headers: { Authorization: "Bearer " + at, "Content-Type": "application/json" },
       body: JSON.stringify({ message: {
         token, notification: { title, body }, data: { url, tag },
-        android: { priority: "HIGH", ttl: "900s", notification: { sound: "default", tag, channel_id: "pedidos" } },
-        apns: { headers: { "apns-priority": "10" }, payload: { aps: { sound: "default", "thread-id": tag } } },
+        android: { priority: suave ? "NORMAL" : "HIGH", ttl: suave ? "43200s" : "900s", notification: { sound: "default", tag, channel_id: "pedidos" } },
+        apns: { headers: { "apns-priority": suave ? "5" : "10" }, payload: { aps: { sound: "default", "thread-id": tag } } },
       } }),
     });
     if (r.ok) { sent++; return; }
@@ -133,6 +135,56 @@ async function alAdmin(title: string, text: string, tag: string) {
   }
   sent += await fcmSend(subs.filter((s) => s.token).map((s) => s.token), title, text, "/#/admin", tag);
   return sent;
+}
+// A los seguidores de un negocio (056-seguir.sql). Lo pide el dueño o un empleado del negocio.
+async function aSeguidores(uid: string, tipo: string, texto: string) {
+  const rr = await sql`select id from public.restaurants where owner = ${uid}
+    union select rest_id from public.rest_staff where uid = ${uid} limit 1`;
+  if (!rr.length) return { error: "not_owner" };
+  const restId = rr[0].id;
+  const hora = Number((await sql`select extract(hour from now() at time zone 'America/Bogota')::int as h`)[0].h);
+  if (hora < 7 || hora >= 21) return { sent: 0, motivo: "noche" };
+  if (tipo === "estado") {
+    const e = await sql`select 1 from public.estados where rest_id = ${restId} and not oculto and created_at > now() - interval '15 minutes' limit 1`;
+    if (!e.length) return { sent: 0, motivo: "sin_estado" };
+  }
+  // 1 al día por negocio (día de Colombia). Se marca antes de mandar, así dos llamadas seguidas no avisan dos veces.
+  const r = await sql`update public.restaurants set seguir_aviso_at = now()
+    where id = ${restId} and aprobado is not false
+      and (seguir_aviso_at is null or (seguir_aviso_at at time zone 'America/Bogota')::date < (now() at time zone 'America/Bogota')::date)
+    returning coalesce(nullif(short, ''), name) as nombre`;
+  if (!r.length) return { sent: 0, motivo: "ya_hoy" };
+  // Seguidores con avisos, que hoy no hayan recibido ya 3 avisos de otros negocios.
+  const quienes = await sql`update public.seguidores s set aviso_at = now()
+    where s.rest_id = ${restId} and s.avisos
+      and (select count(*) from public.seguidores x where x.uid = s.uid and x.aviso_at > now() - interval '20 hours') < 3
+    returning s.uid`;
+  if (!quienes.length) return { sent: 0, seguidores: 0 };
+  const uids = quienes.map((q) => q.uid);
+  const nombre = String(r[0].nombre || "Un negocio que sigues");
+  const limpio = String(texto || "").replace(/\s+/g, " ").trim().slice(0, 110);
+  const title = tipo === "oferta" ? "🎁 " + nombre + " tiene una oferta" : nombre + " publicó algo nuevo";
+  const body = limpio || (tipo === "oferta" ? "Toca para verla antes de que se acabe." : "Mira su estado de hoy. Solo dura 24 horas.");
+  const url = "/#/r/" + restId, tag = "pyi-s" + restId;
+  let sent = 0;
+  const web = await sql`select endpoint, p256dh, auth from public.push_cli where uid = any(${uids}::uuid[])`;
+  if (web.length) {
+    await vapid();
+    const payload = JSON.stringify({ title, body, tag, url, suave: true });
+    await Promise.all(web.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 43200, urgency: "normal" });
+        sent++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await sql`delete from public.push_cli where endpoint = ${s.endpoint}`;
+        else console.error("push cli", code, String(e));
+      }
+    }));
+  }
+  const nat = await sql`select token from public.push_native where uid = any(${uids}::uuid[])`;
+  sent += await fcmSend(nat.map((t) => t.token), title, body, url, tag, true);
+  return { sent, seguidores: uids.length };
 }
 const num = (id: number) => "#" + String(id).padStart(4, "0");
 async function pedidoNuevo(id: number) {
@@ -258,6 +310,14 @@ Deno.serve(async (req) => {
       if (!rr.length) return json({ error: "not_owner" }, 403);
       const sent = await alNegocio(rr[0].id, "Aviso de prueba ✅", "Así te suena un pedido nuevo en Pido y Ido.", "pyi-prueba");
       return json({ sent });
+    }
+
+    // 056: el negocio publicó un estado o una oferta.
+    if (body.seguidores) {
+      const uid = await quien(req);
+      if (!uid) return json({ error: "not_logged" }, 401);
+      const tipo = body.seguidores === "oferta" ? "oferta" : "estado";
+      return json(await aSeguidores(uid, tipo, String(body.texto || "")));
     }
 
     // Pedido nuevo: aviso al negocio.

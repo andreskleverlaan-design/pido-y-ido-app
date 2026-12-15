@@ -12,11 +12,12 @@ self.addEventListener('fetch', function (e) {
   }));
 });
 // Avisos push (026-gemakken.sql + Edge Function avisos-push): pedido nuevo aunque la app esté cerrada.
+// suave = aviso a un seguidor (056-seguir.sql): sin quedarse fijo en pantalla y con una sola vibración.
 self.addEventListener('push', function (e) {
   var d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'Pido y Ido', body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || '¡Pedido nuevo!', {
     body: d.body || 'Abre Pido y Ido para aceptarlo.', icon: d.icon || '/icons/icon-192.png', badge: '/icons/icon-192.png',
-    tag: d.tag || 'pyi-pedido', renotify: true, requireInteraction: true, vibrate: [300, 120, 300, 120, 300], data: { url: d.url || '/#/rest' }
+    tag: d.tag || 'pyi-pedido', renotify: !d.suave, requireInteraction: !d.suave, vibrate: d.suave ? [120] : [300, 120, 300, 120, 300], data: { url: d.url || '/#/rest' }
   }));
 });
 self.addEventListener('notificationclick', function (e) {
