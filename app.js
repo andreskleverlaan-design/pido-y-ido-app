@@ -583,7 +583,10 @@
   var NO_REST = { id: '', name: 'Restaurante', short: 'Restaurante', img: '', rating: 0, count: 0, eta: '30–40 min', pickup: '15 min', min: 0, fee: 0, cats: [], sub: '', address: '', phone: '', nequi: '', dishes: [] };
   function R(id) { for (var i = 0; i < RESTAURANTS.length; i++) if (RESTAURANTS[i].id === id) return RESTAURANTS[i]; return ONLINE ? NO_REST : RESTAURANTS[0]; }
   // restaurants customers can order from (online: only those with a menu)
-  function shown() { return RESTAURANTS.filter(function (r) { return !ONLINE || (r.aprobado !== false && (isShop(r) ? hasLoc(r) : (r.lite ? r.nPlatos : r.dishes.length) >= MIN_DISHES)); }); }
+  // Demo (15 dic): un negocio que tú registras en la demo sigue las mismas reglas que en la app real (revisión, mínimo de platos, abrir).
+  function nuevoDemo(r) { return !ONLINE && !!(r && r.demoNew); }
+  function real(r) { return ONLINE || nuevoDemo(r); }
+  function shown() { return RESTAURANTS.filter(function (r) { return !real(r) || (r.aprobado !== false && (isShop(r) ? hasLoc(r) : (r.lite ? r.nPlatos : r.dishes.length) >= MIN_DISHES)); }); }
   // Un restaurante sale en la app con 3 platos o más.
   var MIN_DISHES = 3;
   // Campos obligatorios: asterisco rojo (feedback 12-12).
@@ -1644,6 +1647,7 @@
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   S = load();
   // Demo: negocios nuevos en el código salen abiertos también en celulares que ya tenían la demo guardada.
+  if (!ONLINE && S.demoNew) S.demoNew.forEach(function (r) { if (!RESTAURANTS.some(function (x) { return x.id === r.id; })) RESTAURANTS.unshift(r); });
   if (!ONLINE && S.open) RESTAURANTS.forEach(function (r) { if (S.open[r.id] === undefined) S.open[r.id] = true; });
   if (ONLINE && S.restCache && S.restCache.length) Array.prototype.splice.apply(RESTAURANTS, [0, RESTAURANTS.length].concat(S.restCache));
   else if (ONLINE) RESTAURANTS.length = 0;
@@ -1958,7 +1962,7 @@
       '</div>';
   }
   function scrRestRegistro() {
-    if (ONLINE) return scrRestRegistroLive();
+    return scrRestRegistroLive();
     var f = ui.reg || (ui.reg = { name: '', phone: '', addr: '' });
     return '<div class="screen has-cta" style="padding-bottom:calc(170px + var(--safe-b))">' + topbar('Registra tu restaurante', '/', '0% de comisión los primeros 3 meses') +
       '<div class="muted small" style="margin-top:-6px">En 10 minutos recibes pedidos. Nosotros pasamos tu menú a la app con una foto de la carta.</div>' +
@@ -1988,7 +1992,7 @@
   var SETUP_STEPS = ['Cuenta', 'Menú', 'Ubicación', 'Abrir'], SHOP_STEPS = ['Cuenta', 'Tu tienda', 'Ubicación', 'Abrir'];
   function scrRestRegistroLive() {
     var f = ui.reg || (ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: '' });
-    var logged = !!CLOUD.restUid(), err = ui.regErr || {}, k = kindOf(f), shop = isShop(f);
+    var logged = ONLINE && !!CLOUD.restUid(), err = ui.regErr || {}, k = kindOf(f), shop = isShop(f);
     var perks = [['gift', '<span><b>0% de comisión</b> los primeros 3 meses. Sin mensualidad ni contrato</span>'], ['bell', 'Cada pedido nuevo te llega como notificación al celular'], ['bike', 'Despachas con tus propios domiciliarios'], shop ? ['list', 'Sin menú: el cliente escribe su lista y tú pones el precio'] : ['clock', 'Listo en 10 minutos, sin papeleo']];
     return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu municipio'), '/', 'Negocios', IMG.fresh) +
       '<div class="auth-body">' + steps(shop ? SHOP_STEPS : SETUP_STEPS, 0) +
@@ -2009,7 +2013,8 @@
       (ui.regMsg ? '<div class="err-msg">' + esc(ui.regMsg) + '</div>' : '') +
       (ui.regExists ? '<div class="row mt8" style="gap:8px;flex-wrap:wrap"><a class="btn btn-green btn-sm" href="#/rest/login">Iniciar sesión</a><a class="btn btn-outline btn-sm" href="#/rest/clave">Recuperar mi clave</a></div>' : '') + '</div>' +
       '<div id="rgLegal">' + legalCheck(!!f.legal, 'regLegal', 'Acepto los <a class="link" href="#/legal/negocios">términos para negocios</a> y la <a class="link" href="#/legal/privacidad">política de datos</a>.', err.legal) + '</div>' +
-      (logged ? '' : '<div class="small muted center mt16">¿Ya tienes cuenta? <a class="link" href="#/rest/login">Inicia sesión</a></div>') + '</div></div>' +
+      (logged ? '' : ONLINE ? '<div class="small muted center mt16">¿Ya tienes cuenta? <a class="link" href="#/rest/login">Inicia sesión</a></div>' :
+        '<div class="demo-bar mt16"><b>Modo demo</b>Tu negocio queda solo en este celular. Después de registrarte armas tu menú, Pido y Ido lo aprueba (en la demo lo apruebas tú) y puedes pedirle como cliente.<button class="btn btn-ghost btn-sm mt8" data-a="demoEjemplo">O mira un negocio de ejemplo</button></div>') + '</div></div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="regDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : logged ? 'Crear mi negocio' : 'Crear mi cuenta') + (ui.busy ? '' : ic('right', 20)) + '</button></div>';
   }
   function scrRestLogin() {
@@ -3115,7 +3120,7 @@
   function restHeader(r) {
     var open = S.open[r.id];
     return '<div class="row">' + cover(r, 'thumb s44') + '<button class="grow" style="text-align:left" data-a="pickRest"><div class="xs muted">' + (isShop(r) ? 'Panel de tu ' + kindOf(r).t.toLowerCase() : 'Panel del restaurante') + '</div><div class="b row" style="gap:4px"><span class="clamp2">' + esc(r.name) + '</span>' + ic('down', 16) + '</div></button>' +
-      (ONLINE && r.aprobado === false ? '<button class="badge amber" style="padding:8px 12px;font-size:12px" data-a="reviewInfo" aria-label="En revisión: todavía no puedes abrir">En revisión</button>' :
+      (real(r) && r.aprobado === false ? '<button class="badge amber" style="padding:8px 12px;font-size:12px" data-a="reviewInfo" aria-label="En revisión: todavía no puedes abrir">En revisión</button>' :
       open && enPausa(r) ? '<button class="toggle" data-a="llenoSheet" style="background:var(--amber);color:var(--amber-t);box-shadow:inset 0 0 0 1.5px #F2DDB0" aria-label="En pausa: no recibes pedidos. Toca para cambiar"><span style="line-height:1.1;text-align:left">En pausa<span style="display:block;font-size:10px;font-weight:600">hasta ' + hora(r.pausaHasta).replace(/\s*[ap]\.\s*m\.?$/, '') + '</span></span>' +
         '<span class="tr" style="background:#E0A43A;--k:11px"></span></button>'
       : '<button class="toggle" data-a="toggleOpen" style="background:' + (open ? 'var(--gtint)' : 'var(--track)') + ';color:' + (open ? 'var(--green)' : 'var(--muted)') + '">' + (open ? (extraMin(r) ? '<span style="line-height:1.1;text-align:left">Abierto<span style="display:block;font-size:10px;font-weight:600">+' + extraMin(r) + ' min</span></span>' : 'Abierto') : 'Cerrado') +
@@ -3142,7 +3147,7 @@
   // 018-sin-revision.sql: los negocios salen de una vez; Pido y Ido puede ocultar uno desde #/admin.
   // Verificación (033, feedback 12-12): negocio nuevo = «En revisión» hasta que Pido y Ido lo aprueba; después «Activo».
   function hiddenCard(r) {
-    if (!ONLINE) return '';
+    if (!real(r)) return '';
     S.aprobPrev = S.aprobPrev || {};
     if (r.aprobado === false && S.aprobPrev[r.id] !== false) { S.aprobPrev[r.id] = false; save(); }
     if (r.aprobado !== false && S.aprobPrev[r.id] === false) {
@@ -3156,10 +3161,11 @@
         '<button class="link small b mt8" data-a="aprobOk" data-v="' + esc(r.id) + '">Entendido</button></div></div>';
     }
     var st = function (on, done, t, s2) { return '<div class="verif-st' + (done ? ' done' : on ? ' on' : '') + '"><span class="dot">' + (done ? ic('check', 12, { sw: 3 }) : '') + '</span><div><div class="b small">' + t + '</div><div class="xs muted">' + s2 + '</div></div></div>'; };
-    return '<div class="card mt12 verif"><div class="row between"><span class="b">Verificación de tu negocio</span><span class="badge amber">En revisión</span></div>' +
+    return '<div class="card mt12 verif-card"><div class="row between"><span class="b">Verificación de tu negocio</span><span class="badge amber">En revisión</span></div>' +
       '<div class="mt12">' + st(true, true, 'Registro', 'Recibimos tus datos.') + st(true, false, 'Revisión de Pido y Ido', 'Revisamos que tu negocio exista y que los datos estén bien. Normalmente en 1 día hábil.') + st(false, false, 'Activo', 'Te avisamos aquí y por WhatsApp. Entonces podrás abrir y recibir pedidos.') + '</div>' +
       '<div class="xs muted mt8">Mientras tanto, completa tu menú, tus fotos y tu horario. Los clientes todavía no ven tu negocio.</div>' +
-      '<button class="btn btn-ghost btn-sm mt8" data-a="reviewInfo">' + ic('msg', 15) + ' Escribirnos</button></div>';
+      (nuevoDemo(r) ? '<div class="demo-bar mt12"><b>Modo demo</b>En la vida real Pido y Ido revisa tu negocio (normalmente en 1 día hábil). Aquí lo apruebas tú:<button class="btn btn-green btn-sm mt8" data-a="demoAprobar">Aprobar mi negocio (como Pido y Ido)</button></div>'
+        : '<button class="btn btn-ghost btn-sm mt8" data-a="reviewInfo">' + ic('msg', 15) + ' Escribirnos</button>') + '</div>';
   }
   function recoveryCard() {
     if (!ONLINE || S.hasRecovery !== false) return '';
@@ -3224,7 +3230,7 @@
       '<div class="stat"><div class="xs muted">Ventas</div><div class="v">$' + Math.round((base[1] + today.reduce(function (a, o) { return a + o.total; }, 0)) / 1000) + 'k</div><div class="xs muted">COP</div></div>' +
       '<div class="stat"><div class="xs muted">Promedio</div><div class="v">' + avgMin + '</div><div class="xs muted">min</div></div></div>' +
       '<div class="chips scroll mt12 rest-links"><a class="chip sm" href="#/rest/resenas">' + ic('star', 14) + ' Reseñas' + (restRating(r).count ? ' · ' + ratingTxt(r).split(' ')[0] : '') + '</a><a class="chip sm" href="#/rest/cifras">' + ic('chart', 14) + ' Tus cifras</a>' + (esStaff() ? '' : '<a class="chip sm" href="#/rest/equipo">' + ic('users', 14) + ' Tu equipo</a>') + '</div>' +
-      hiddenCard(r) + (ONLINE && !esStaff() ? setupCard(r) : '') + (esStaff() ? '' : recoveryCard()) + pausaAutoCard(r) + notifCard() + (S.open[r.id] ? hoyCard(r) : '') +
+      hiddenCard(r) + (real(r) && !esStaff() ? setupCard(r) : '') + (esStaff() ? '' : recoveryCard()) + pausaAutoCard(r) + notifCard() + (S.open[r.id] ? hoyCard(r) : '') +
       (S.open[r.id] && r.horario && !enHorario(r, now()) ? '<div class="note grey mt12"><b style="color:var(--text)">Fuera de tu horario.</b> Los clientes ven: «' + estadoTxt(r) + '». Pueden programar pedidos para cuando abras. <a href="#/rest/menu" class="b orange">Cambiar horario</a></div>' : '') +
       (S.open[r.id] || (ONLINE && !setupDone(r)) ? '' : '<div class="note amber mt12"><b>Estás cerrado.</b> ' + (ONLINE ? 'Cuando quieras recibir pedidos, toca <b>Abierto</b> arriba.' : 'Los clientes ven tu menú, pero no pueden pedir.') + '</div>') +
       '<div class="chips scroll mt16">' + [['nuevos', 'Nuevos'], ['preparando', 'Preparando'], ['camino', 'En camino'], ['hechos', 'Terminados']].map(function (t) {
@@ -4107,7 +4113,7 @@
   function horOn() { return !ONLINE || RESTAURANTS.some(function (r) { return r.horOk; }); }
   function horDe(r) { return r.hor !== undefined ? r.hor : r.horario ? JSON.parse(JSON.stringify(r.horario)) : DIAS.map(function () { return [abreDe(r), cierraDe(r)]; }); }
   function rmVal(r, k) { var v = k === 'radius' ? +(r.radius || 3) : k === 'fee' || k === 'min' ? +(r[k] || 0) : k === 'eta' ? etaOf(r) : k === 'kind' ? (r.kind || 'restaurante') : k === 'abre' ? abreDe(r) : k === 'cierra' ? cierraDe(r) : k === 'hor' ? (horOn() ? horDe(r) : '') : k === 'davi' ? payNum(r, 'davi') : r[k]; return JSON.stringify(v == null ? '' : v); }
-  function madeRest(r) { return !ONLINE || !!r.open || !!(S.made && S.made[r.id]) || S.orders.some(function (o) { return o.restId === r.id; }); }
+  function madeRest(r) { return !real(r) || !!r.open || !!(S.made && S.made[r.id]) || S.orders.some(function (o) { return o.restId === r.id; }); }
   // Revisa y guarda los datos del negocio. then() corre al guardar bien.
   // Revisa y guarda los datos del negocio. then() corre al guardar bien. auto = guardado automático (sin avisos).
   function rmSaveDo(then, auto) {
@@ -6217,12 +6223,16 @@
     resetAsk: function () {
       sheet('<div class="t-h2">¿Reiniciar la demo?</div><div class="muted mt8">Se borran los pedidos, domiciliarios y cambios que hiciste en este celular, y vuelven los datos de ejemplo.</div><button class="btn btn-primary btn-block mt16" data-a="reset">Sí, reiniciar</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>');
     },
-    reset: function () { S = seed(); ui.rate = null; ui.signup = null; ui.choose = {}; save(); sheet(null); go('/'); toast('Demo reiniciada'); },
+    demoAprobar: function () { var r = R(S.restId); if (!nuevoDemo(r)) return; r.aprobado = true; save(); render(); },
+    demoEjemplo: function () { ui.reg = null; S.restId = 'llanero'; S.role = 'rest'; save(); go('/rest'); },
+    reset: function () { for (var i = RESTAURANTS.length - 1; i >= 0; i--) if (RESTAURANTS[i].demoNew) RESTAURANTS.splice(i, 1); S = seed(); ui.rate = null; ui.signup = null; ui.choose = {}; save(); sheet(null); go('/'); toast('Demo reiniciada'); },
     rolePick: function (el) { ui.rolePick = el.dataset.v; render(); },
     // Portada: un toque en la opción entra directo (antes: marcar y luego el botón).
     startGo: function (el) {
       var r = roleById(el.dataset.v), firstTime = !(S.seen || {})[r.id];
       S.role = r.id; S.seen = S.seen || {}; S.seen[r.id] = true; ui.rolePick = null; save();
+      // Demo: «Tengo un negocio» empieza con el registro, hasta que registras uno propio (después vas a su panel).
+      if (!ONLINE && r.id === 'rest' && !el.dataset.to) { var mio = (S.demoNew || [])[(S.demoNew || []).length - 1]; if (mio) { S.restId = mio.id; save(); go('/rest'); } else go('/rest/registro'); return; }
       go(el.dataset.to || (firstTime && r.first && !(r.id === 'rider' && S.myProfile) ? r.first : r.home));
     },
     roleGo: function () {
@@ -6232,12 +6242,7 @@
       go(firstTime && r.first && !(r.id === 'rider' && S.myProfile) ? r.first : r.home);
     },
     login: function () { toast('En la demo no necesitas cuenta. Elige cómo quieres usar la app.'); },
-    regDo: function () {
-      if (ONLINE) return regLive();
-      var f = ui.reg || {};
-      if (f.name && f.name.trim()) toast('¡Bienvenido, ' + f.name.trim() + '! Así se ve tu panel.');
-      ui.reg = null; go('/rest?r=llanero');
-    },
+    regDo: function () { return regLive(); },
     install: function () {
       var e = ui.installEvt; if (!e) return render();
       ui.installEvt = null;
@@ -6253,11 +6258,12 @@
       var row = function (href, a, icon, t, s2, red) { return (href ? '<a class="acct-row" href="' + href + '">' : '<button class="acct-row" data-a="' + a + '">') + '<span class="pi"' + (red ? ' style="background:#FDECEA;color:#A1291B"' : '') + '>' + ic(icon, 18) + '</span><span class="grow"><span class="b" style="display:block' + (red ? ';color:#A1291B' : '') + '">' + t + '</span>' + (s2 ? '<span class="xs muted">' + s2 + '</span>' : '') + '</span>' + (href ? '</a>' : '</button>'); };
       // «Mi perfil» del negocio (feedback 12-12: no quedaba claro para qué sirve). Secciones con título y una línea de explicación.
       var hd = function (t, s2) { return '<div class="acct-h">' + t + (s2 ? '<span>' + s2 + '</span>' : '') + '</div>'; };
-      var verif = !ONLINE ? '' : r.aprobado === false ? '<span class="badge amber">En revisión</span>' : '<span class="badge green">Activo</span>';
+      var verif = !real(r) ? '' : r.aprobado === false ? '<span class="badge amber">En revisión</span>' : '<span class="badge green">Activo</span>';
       sheet('<div class="t-h2">Mi perfil</div><div class="xs muted mt4">Tu cuenta, tu negocio y la ayuda, en un solo lugar.</div>' +
         '<div class="card flat mt12 row" style="gap:12px">' + cover(r, 'thumb s44') + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.name) + '</div><div class="xs muted">' + (ONLINE ? 'Entras con el WhatsApp ' + phoneFmt(r.phone) + (esStaff() ? ' · empleado' : ' · dueño') : 'Demo') + '</div></div>' + verif + '</div>' +
         (esStaff() ? '' : hd('Mi negocio', 'Lo que ven tus clientes') +
-          (ONLINE ? row(madeRest(r) ? '#/rest/negocio' : '#/rest/menu', '', 'store', isShop(r) ? 'Mi tienda' : 'Mi negocio', 'Fotos, datos, domicilios, horario, promoción') : row('', 'pickRestList', 'swap', 'Ver otro negocio de la demo', '')) +
+          (real(r) ? row(madeRest(r) ? '#/rest/negocio' : '#/rest/menu', '', 'store', isShop(r) ? 'Mi tienda' : 'Mi negocio', 'Fotos, datos, domicilios, horario, promoción') : '') +
+          (ONLINE ? '' : row('', 'pickRestList', 'swap', 'Ver otro negocio de la demo', '') + row('#/rest/registro', '', 'plus', 'Registrar un negocio nuevo', 'Haz todo el camino desde el principio')) +
           row('#/rest/qr', '', 'qr', 'Mi código QR', 'Para tus mesas, tus bolsas y WhatsApp') +
           row('#/kit/' + r.id, '', 'megaphone', 'Kit para redes', 'Imágenes para Instagram, Facebook y un póster') +
           row('#/rest/equipo', '', 'users', 'Tu equipo', 'Empleados con su propia clave')) +
@@ -6333,15 +6339,15 @@
     pickRestList: function () { sheet(null); A.pickRest(); },
     pickRest: function () {
       if (ONLINE) { A.restAcct(); return; }
-      sheet('<div class="t-h2">¿Qué negocio eres?</div><div class="small muted mt4">En la demo puedes ver el panel de cualquiera.</div><div class="mt12">' + RESTAURANTS.map(function (r) {
-        return '<button class="radio-row' + (S.restId === r.id ? ' on' : '') + '" data-a="setRest" data-v="' + r.id + '">' + cover(r, 'thumb s44') + '<span class="grow b">' + r.name + '</span><span class="ring"></span></button>';
+      sheet('<div class="t-h2">¿Qué negocio eres?</div><div class="small muted mt4">En la demo puedes ver el panel de cualquiera.</div><a class="btn btn-primary btn-block mt12" href="#/rest/registro" data-a="closeSheet">' + ic('plus', 18) + 'Registrar un negocio nuevo</a><div class="mt12">' + RESTAURANTS.map(function (r) {
+        return '<button class="radio-row' + (S.restId === r.id ? ' on' : '') + '" data-a="setRest" data-v="' + esc(r.id) + '">' + cover(r, 'thumb s44') + '<span class="grow b">' + esc(r.name) + (nuevoDemo(r) ? ' <span class="badge ' + (r.aprobado === false ? 'amber">En revisión' : 'green">Tuyo') + '</span>' : '') + '</span><span class="ring"></span></button>';
       }).join('') + '</div>');
     },
     setRest: function (el) { S.restId = el.dataset.v; save(); sheet(null); render(); },
     toggleOpen: function () {
-      if (ONLINE && R(S.restId).aprobado === false) { toast('Podrás abrir cuando Pido y Ido verifique tu negocio'); return; }
-      if (ONLINE && !S.open[S.restId] && isShop(R(S.restId)) && !hasLoc(R(S.restId))) { toast('Primero marca tu tienda en el mapa'); go('/rest/menu'); return; }
-      if (ONLINE && !S.open[S.restId] && !isShop(R(S.restId)) && R(S.restId).dishes.length < MIN_DISHES) { toast('Agrega mínimo ' + MIN_DISHES + ' platos para salir en la app'); go('/rest/menu'); return; }
+      if (real(R(S.restId)) && R(S.restId).aprobado === false) { toast('Podrás abrir cuando Pido y Ido verifique tu negocio'); return; }
+      if (real(R(S.restId)) && !S.open[S.restId] && isShop(R(S.restId)) && !hasLoc(R(S.restId))) { toast('Primero marca tu tienda en el mapa'); go('/rest/menu'); return; }
+      if (real(R(S.restId)) && !S.open[S.restId] && !isShop(R(S.restId)) && R(S.restId).dishes.length < MIN_DISHES) { toast('Agrega mínimo ' + MIN_DISHES + ' platos para salir en la app'); go('/rest/menu'); return; }
       var nv = !S.open[S.restId];
       if (ONLINE && R(S.restId).gemOk) { push(restEstado({ open: nv })); toast(nv ? 'Abierto: ya recibes pedidos' : 'Cerrado: no recibes pedidos'); return; }
       S.open[S.restId] = nv; R(S.restId).open = nv; R(S.restId).pausaHasta = null; save(); render(); toast(nv ? 'Abierto: ya recibes pedidos' : 'Cerrado: no recibes pedidos');
@@ -6785,9 +6791,9 @@
     crearNegocio: function () {
       var r = R(S.restId), f = ui.rm, shop = isShop(f || r);
       if (!f || ui.busy) return;
-      var falta = !String(f.name || '').trim() ? 'Escribe el nombre de tu negocio' : String(f.address || '').trim().length < 5 ? 'Escribe la dirección' : !hasLoc(f) ? 'Marca tu ' + (shop ? 'tienda' : 'restaurante') + ' en el mapa' : !shop && !(f.cats || []).length ? 'Elige qué tipo de comida vendes' : !shop && r.dishes.length < MIN_DISHES ? 'Agrega ' + (MIN_DISHES - r.dishes.length) + (MIN_DISHES - r.dishes.length === 1 ? ' plato más' : ' platos más') + ' (mínimo ' + MIN_DISHES + ')' : '';
+      var falta = !String(f.name || '').trim() ? 'Escribe el nombre de tu negocio' : String(f.address || '').trim().length < 5 ? 'Escribe la dirección' : !hasLoc(f) ? 'Marca tu ' + (shop ? 'tienda' : 'restaurante') + ' en el mapa' : !shop && !(f.cats || []).length && !autoCats(r.dishes).length ? 'Elige qué tipo de comida vendes' : !shop && r.dishes.length < MIN_DISHES ? 'Agrega ' + (MIN_DISHES - r.dishes.length) + (MIN_DISHES - r.dishes.length === 1 ? ' plato más' : ' platos más') + ' (mínimo ' + MIN_DISHES + ')' : '';
       if (falta) { toast(falta); return; }
-      if (ONLINE && r.aprobado === false) {
+      if (real(r) && r.aprobado === false) {
         var rev = function () { S.made = S.made || {}; S.made[r.id] = true; save(); go('/rest'); setTimeout(function () { toast('¡Listo! Tu negocio está en revisión. Te avisamos cuando esté Activo.'); }, 200); };
         if (rmDirty(r, f)) rmSaveDo(rev); else rev(); return;
       }
@@ -7125,8 +7131,17 @@
   }
   function push(p) { if (p && p.then) p.then(function () { sync(); }, function (e) { console.warn(e); toast(errTxt(e)); sync(true); }); }
   function shortName(n) { return String(n || '').trim().replace(/^(asadero|restaurante|pizzería|pizzeria|cafetería|cafeteria|droguería|drogueria|farmacia|minimercado|supermercado|tienda|licorera|floristería|floristeria|ferretería|ferreteria)\s+/i, ''); }
+  // Demo: el negocio nuevo se guarda en este celular, «En revisión» y cerrado, como en la app real.
+  function demoCrear(d) {
+    var r = Object.assign({ kind: 'restaurante', tipo: '', logo: '', rating: 0, count: 0, eta: '30–40 min', pickup: '15 min', min: 0, fee: 0, radius: 3, lat: null, lng: null,
+      pagos: ['nequi'], davi: '', zonas: [], cerradoDias: [], promo: null, menuFotos: [] }, d, { demoNew: true, aprobado: false, open: false, createdAt: now() });
+    S.demoNew = (S.demoNew || []).concat([r]);
+    RESTAURANTS.unshift(r);
+    S.open[r.id] = false; S.restId = r.id; S.myRiders = S.myRiders || {}; S.myRiders[r.id] = ['jairo']; save();
+    return Promise.resolve({});
+  }
   function regLive() {
-    var f = ui.reg || {}, logged = !!CLOUD.restUid(), err = {}, ph = String(f.phone || '').replace(/\D/g, '');
+    var f = ui.reg || {}, logged = ONLINE && !!CLOUD.restUid(), err = {}, ph = String(f.phone || '').replace(/\D/g, '');
     if (!String(f.name || '').trim()) err.name = 1;
     if (f.kind === 'otro' && String(f.tipo || '').trim().length < 3) err.tipo = 1;
     if (!logged && ph.length !== 10) err.phone = 1;
@@ -7153,7 +7168,7 @@
     if ((f.kind || 'restaurante') !== 'restaurante') data.kind = f.kind;
     if (f.kind === 'otro') data.tipo = String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     // Sin el paso 021 la base no conoce «polleria» / «carniceria»: se guarda con el tipo de antes.
-    var create = function (d) { return CLOUD.restUid() ? CLOUD.createRest(d) : CLOUD.restSignup(ph, f.pass, d); };
+    var create = function (d) { return !ONLINE ? demoCrear(d) : CLOUD.restUid() ? CLOUD.createRest(d) : CLOUD.restSignup(ph, f.pass, d); };
     var withOld = function (e) {
       if (!/kind/.test(String(e && e.message)) || !OLD_KIND[data.kind]) throw e;
       var d = Object.assign({}, data, { kind: OLD_KIND[data.kind] }); if (d.kind === 'restaurante') delete d.kind;
@@ -7163,12 +7178,12 @@
     ui.busy = true; render();
     var res;
     var pslug = f.pslug;
-    create(data).catch(withOld).then(function (r) { res = r; if (pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); return sync(true); }).then(function () {
+    create(data).catch(withOld).then(function (r) { res = r; if (ONLINE && pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); return sync(true); }).then(function () {
       ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; S.role = 'rest'; if (String(f.phone || '').replace(/\D/g, '').length >= 10) S.lastRestPhone = String(f.phone).replace(/\D/g, '').slice(-10); S.seen = S.seen || {}; S.seen.rest = true; save();
       // Ya tenía cuenta y negocio con ese número: entra directo a su panel.
       if (res && res.existing) { go('/rest'); toast('Ya tenías cuenta con este número. Entraste a tu negocio.'); return; }
       go('/rest/menu'); toast(shop ? '¡Bienvenido! Ahora marca tu tienda en el mapa.' : '¡Bienvenido! Ahora agrega tus primeros ' + MIN_DISHES + ' platos.');
-      if (!logged) setTimeout(function () { A.recoveryNew(); }, 600);
+      if (!logged && ONLINE) setTimeout(function () { A.recoveryNew(); }, 600);
     }, function (e) { ui.busy = false; ui.regExists = /exists_wrong_pass/.test(String(e && e.message)); ui.regMsg = /kind/.test(String(e && e.message)) ? 'Las tiendas se activan muy pronto. Escríbele a Pido y Ido.' : errTxt(e); render(); });
   }
   var syncing = null, lastSig = '', seenNew = null;
