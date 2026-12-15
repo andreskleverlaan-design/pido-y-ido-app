@@ -2065,7 +2065,7 @@
     var perks = [['gift', '<span><b>0% de comisión</b> los primeros 3 meses. Sin mensualidad ni contrato</span>'], ['bell', 'Cada pedido nuevo te llega como notificación al celular'], ['bike', 'Despachas con tus propios domiciliarios'], shop ? ['list', 'Sin menú: el cliente escribe su lista y tú pones el precio'] : ['clock', 'Listo en 10 minutos, sin papeleo']];
     return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu municipio'), '/', 'Negocios', IMG.fresh) +
       '<div class="auth-body">' + steps(shop ? SHOP_STEPS : SETUP_STEPS, 0) +
-      '<div class="reg-hint mt12">' + ic('down', 14) + (shop ? 'Dos pasos para registrar tu negocio con Pido y Ido.' : 'Tres pasos para registrar tu negocio con Pido y Ido.') + ' Desliza hacia abajo.</div>' +
+      '<div class="reg-hint mt12">' + ic('down', 14) + 'Paso 1 de 4: tu cuenta. Responde estas ' + (shop ? '2' : '3') + ' preguntas y desliza hacia abajo.</div>' +
       '<div class="label mt16">1. ¿Qué tipo de negocio tienes?' + REQ + '</div>' + kindGroups(k.id, 'regKind', { tipo: { path: 'ui.reg.tipo', val: f.tipo, err: err.tipo } }) +
       // Restaurantes y pollerías: qué tipo de comida (los clientes filtran por esto).
       (shop ? '' : '<div id="rgCats" class="mt16' + (err.cats ? ' cats-err' : '') + '"><div class="label">2. ¿Tu cocina es de algún estilo? <span class="muted" style="font-weight:500">(opcional)</span></div><div class="xs muted mt4">Empanadas, pizza, pollo, jugos y lo demás salen solos de los platos de tu menú.</div><div class="chips mt8">' +
