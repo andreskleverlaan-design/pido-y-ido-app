@@ -522,6 +522,32 @@
   async function restMonth(ym) { if (!restUid) throw new Error('no_rest'); return check(await rest.rpc('rest_resumen_mes', { p_mes: ym })); }
   async function promoOrders() { await ensureCust(); return check(await cust.rpc('promo_orders')); }
 
+  // ---------- Vendedores (044-vendedores.sql): cuenta propia con WhatsApp + clave, aparte de negocio y cliente ----------
+  var vend = mk('pyi-vend'), vendUid = null;
+  function vendEmail(phone) { return 'v' + String(phone).replace(/\D/g, '').slice(-10) + '@pidoyido.app'; }
+  async function vendCheck() { var s = (await vend.auth.getSession()).data.session; vendUid = s && s.user && !s.user.is_anonymous ? s.user.id : null; return vendUid; }
+  async function vendLogin(phone, pass) { var r = await vend.auth.signInWithPassword({ email: vendEmail(phone), password: pass }); check(r); vendUid = r.data.user.id; return vendUid; }
+  async function vendSignup(phone, pass, d) {
+    if (!vendUid) {
+      var r = await vend.auth.signUp({ email: vendEmail(phone), password: pass });
+      if (r.error && /already|exists|registered/i.test(r.error.message || '')) {
+        var li = await vend.auth.signInWithPassword({ email: vendEmail(phone), password: pass });
+        if (li.error) throw new Error('exists_wrong_pass');
+        vendUid = li.data.user.id;
+      } else { check(r); if (!r.data.session) throw new Error('confirm_email_on'); vendUid = r.data.user.id; }
+    }
+    return check(await vend.rpc('vend_registrar', { p_nombre: d.nombre, p_phone: d.phone || '', p_town: d.town, p_nequi: d.nequi || '' }));
+  }
+  async function vendLogout() { try { await vend.auth.signOut({ scope: 'local' }); } catch (e) {} vendUid = null; }
+  async function vendEstado() { if (!vendUid) throw new Error('not_logged'); return check(await vend.rpc('vend_estado')); }
+  async function vendRanking() { return check(await vend.rpc('vend_ranking')) || []; }
+  async function vendBuscar(q) { return check(await vend.rpc('vend_buscar', { p_q: q })) || []; }
+  async function vendEditar(nequi, town) { return check(await vend.rpc('vend_editar', { p_nequi: nequi, p_town: town })); }
+  async function vendInfo(code) { await ensureCust(); return check(await cust.rpc('vend_info', { p_codigo: code })); }
+  async function vendAsignar(code) { if (!restUid) return 'no_rest'; return check(await rest.rpc('vend_asignar', { p_codigo: code })); }
+  async function adminVendedores(key) { await ensureCust(); return check(await cust.rpc('admin_vendedores', { p_key: key })) || []; }
+  async function adminVendSet(key, accion, restId, codigo) { await ensureCust(); return check(await cust.rpc('admin_vend_set', { p_key: key, p_accion: accion, p_rest: restId || '', p_codigo: codigo || '' })); }
+
   // ---------- live updates ----------
   function live(onChange) {
     var t = null;
@@ -549,6 +575,7 @@
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
     adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, leerCarta: leerCarta, riderMeta: riderMeta, riderEdit: riderEdit, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush, pushNative: pushNative, avisarCliente: avisarCliente, cuentaEliminar: cuentaEliminar,
     histUpload: histUpload, histAdd: histAdd, histDel: histDel, histVisto: histVisto, adminEstados: adminEstados, adminEstadoOcultar: adminEstadoOcultar,
+    vendCheck: vendCheck, vendLogin: vendLogin, vendSignup: vendSignup, vendLogout: vendLogout, vendEstado: vendEstado, vendRanking: vendRanking, vendBuscar: vendBuscar, vendEditar: vendEditar, vendInfo: vendInfo, vendAsignar: vendAsignar, adminVendedores: adminVendedores, adminVendSet: adminVendSet, vendUid: function () { return vendUid; },
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
 })();
