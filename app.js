@@ -1992,6 +1992,7 @@
   var SETUP_STEPS = ['Cuenta', 'Menú', 'Ubicación', 'Abrir'], SHOP_STEPS = ['Cuenta', 'Tu tienda', 'Ubicación', 'Abrir'];
   function scrRestRegistroLive() {
     var f = ui.reg || (ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: '' });
+    if (!ONLINE && !f.demoFill) demoFill(f);
     var logged = ONLINE && !!CLOUD.restUid(), err = ui.regErr || {}, k = kindOf(f), shop = isShop(f);
     var perks = [['gift', '<span><b>0% de comisión</b> los primeros 3 meses. Sin mensualidad ni contrato</span>'], ['bell', 'Cada pedido nuevo te llega como notificación al celular'], ['bike', 'Despachas con tus propios domiciliarios'], shop ? ['list', 'Sin menú: el cliente escribe su lista y tú pones el precio'] : ['clock', 'Listo en 10 minutos, sin papeleo']];
     return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu municipio'), '/', 'Negocios', IMG.fresh) +
@@ -7083,7 +7084,7 @@
     homeTab: function (el) { ui.home = el.dataset.v; ui.kind = null; ui.cat = null; ui.fk = null; saveFiltros(); render(); },
     fkPick: function (el) { ui.fk = el.dataset.v && ui.fk !== el.dataset.v ? el.dataset.v : null; saveFiltros(); render(); window.scrollTo(0, 0); },
     kindPick: function (el) { ui.kind = el.dataset.v && ui.kind !== el.dataset.v ? el.dataset.v : null; render(); },
-    regKind: function (el) { ui.reg = ui.reg || { name: '', phone: '', addr: '', pass: '' }; ui.reg.kind = el.dataset.v; render(); },
+    regKind: function (el) { ui.reg = ui.reg || { name: '', phone: '', addr: '', pass: '' }; ui.reg.kind = el.dataset.v; if (!ONLINE) demoFill(ui.reg); render(); },
     regCat: function (el) { var f = ui.reg, c = f.cats || (f.cats = []), i = c.indexOf(el.dataset.v); if (i >= 0) c.splice(i, 1); else c.push(el.dataset.v); render(); },
     wishImgDel: function () { S.cart.wishImg = ''; ui.wishPrev = null; save(); render(); }
   };
@@ -7156,10 +7157,38 @@
   }
   function push(p) { if (p && p.then) p.then(function () { sync(); }, function (e) { console.warn(e); toast(errTxt(e)); sync(true); }); }
   function shortName(n) { return String(n || '').trim().replace(/^(asadero|restaurante|pizzería|pizzeria|cafetería|cafeteria|droguería|drogueria|farmacia|minimercado|supermercado|tienda|licorera|floristería|floristeria|ferretería|ferreteria)\s+/i, ''); }
+  // Demo (15 dic): todo viene lleno con un ejemplo, para pasar por el registro solo tocando. Al cambiar el tipo cambia el nombre de ejemplo.
+  function demoFill(f) {
+    var k = kindOf(f);
+    var ej = (f.kind === 'otro' ? 'Mi negocio' : k.t) + ' de prueba';
+    if (!f.name || f.name === f.demoFill) f.name = ej;
+    f.demoFill = ej;
+    if (!f.phone) f.phone = '3101234567';
+    if (!f.town) f.town = 'Villanueva';
+    if (!f.addr) f.addr = 'Calle 10 # 8-24, El Centro';
+    if (!f.pass) f.pass = 'demo123';
+    if (f.kind === 'otro' && !f.tipo) f.tipo = 'Papelería';
+    f.legal = true;
+  }
+  var DEMO_PLATOS = {
+    polleria: [['Pollo asado entero', 'Con papa salada, arepa y guacamole', 38000, IMG.pollo], ['Medio pollo asado', 'Con papa salada y arepa', 21000, IMG.pollo], ['Cuarto de pollo broaster', 'Con papas a la francesa', 13000, IMG.pollo], ['Jugo de maracuyá', 'En agua o en leche', 5000, IMG.jugo]],
+    asadero: [['Carne a la llanera', '300 g a la brasa, yuca y ají', 28000, IMG.carne], ['Mamona por libra', 'Ternera a la llanera', 32000, IMG.asado], ['Empanadas x3', 'De carne, con ají', 9000, IMG.emp]],
+    comida_rapida: [['Hamburguesa sencilla', 'Carne, queso, lechuga y papas', 16000, IMG.burger], ['Perro caliente', 'Salchicha, queso y papita', 10000, IMG.burger], ['Salchipapa', 'Para compartir', 14000, IMG.burger]],
+    pizzeria: [['Pizza hawaiana mediana', 'Jamón y piña', 32000, IMG.pizza], ['Pizza pepperoni mediana', 'Con mucho queso', 34000, IMG.pizza], ['Lasaña de carne', 'Con pan de ajo', 22000, IMG.pizza]],
+    heladeria: [['Copa de helado', '3 bolas con salsa y galleta', 12000, IMG.jugo], ['Malteada de fresa', 'Con crema', 11000, IMG.jugo], ['Postre de tres leches', 'Porción', 7000, IMG.jugo]],
+    panaderia: [['Pandebonos x6', 'Recién horneados', 7200, IMG.emp], ['Almojábanas x4', 'Calientitas', 6000, IMG.emp], ['Torta de chocolate', 'Porción', 6500, IMG.emp]],
+    cafeteria: [['Jugo de mango', 'En agua o en leche', 5000, IMG.jugo], ['Café con leche', 'Grande', 3500, IMG.jugo], ['Desayuno con arepa', 'Huevos, arepa y chocolate', 12000, IMG.arepa]],
+    restaurante: [['Almuerzo del día', 'Sopa, seco, jugo y postre', 15000, IMG.almuerzo], ['Bandeja llanera', 'Carne, arroz, maduro y huevo', 24000, IMG.carne], ['Pescado frito', 'Con patacón y ensalada', 26000, IMG.pescado]]
+  };
   // Demo: el negocio nuevo se guarda en este celular, «En revisión» y cerrado, como en la app real.
   function demoCrear(d) {
     var r = Object.assign({ kind: 'restaurante', tipo: '', logo: '', rating: 0, count: 0, eta: '30–40 min', pickup: '15 min', min: 0, fee: 0, radius: 3, lat: null, lng: null,
       pagos: ['nequi'], davi: '', zonas: [], cerradoDias: [], promo: null, menuFotos: [] }, d, { demoNew: true, aprobado: false, open: false, createdAt: now() });
+    // Ejemplo para pasar rápido: ubicación en el centro, «qué vendes» y, si es de comida, unos platos (los puedes cambiar).
+    var k = kindOf(r), pl = k.food ? (DEMO_PLATOS[r.kind] || DEMO_PLATOS.restaurante) : [];
+    if (!hasLoc(r)) { r.lat = TOWN.lat + (Math.random() - 0.5) * 0.004; r.lng = TOWN.lng + (Math.random() - 0.5) * 0.004; }
+    if (!r.sub) r.sub = k.sub;
+    if (!r.dishes.length) r.dishes = pl.map(function (x, i) { return { id: 'ej' + i, name: x[0], desc: x[1], price: x[2], img: x[3] }; });
     S.demoNew = (S.demoNew || []).concat([r]);
     RESTAURANTS.unshift(r);
     S.open[r.id] = false; S.restId = r.id; S.myRiders = S.myRiders || {}; S.myRiders[r.id] = ['jairo']; save();
@@ -7207,7 +7236,7 @@
       ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; S.role = 'rest'; if (String(f.phone || '').replace(/\D/g, '').length >= 10) S.lastRestPhone = String(f.phone).replace(/\D/g, '').slice(-10); S.seen = S.seen || {}; S.seen.rest = true; save();
       // Ya tenía cuenta y negocio con ese número: entra directo a su panel.
       if (res && res.existing) { go('/rest'); toast('Ya tenías cuenta con este número. Entraste a tu negocio.'); return; }
-      go('/rest/menu'); toast(shop ? '¡Bienvenido! Ahora marca tu tienda en el mapa.' : '¡Bienvenido! Ahora agrega tus primeros ' + MIN_DISHES + ' platos.');
+      go('/rest/menu'); toast(!ONLINE ? '¡Listo! Llenamos un ejemplo. Baja y toca «Crear mi negocio».' : shop ? '¡Bienvenido! Ahora marca tu tienda en el mapa.' : '¡Bienvenido! Ahora agrega tus primeros ' + MIN_DISHES + ' platos.');
       if (!logged && ONLINE) setTimeout(function () { A.recoveryNew(); }, 600);
     }, function (e) { ui.busy = false; ui.regExists = /exists_wrong_pass/.test(String(e && e.message)); ui.regMsg = /kind/.test(String(e && e.message)) ? 'Las tiendas se activan muy pronto. Escríbele a Pido y Ido.' : errTxt(e); render(); });
   }
