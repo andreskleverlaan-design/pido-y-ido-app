@@ -4,6 +4,7 @@
 -- · Preparando: queda «pendiente» hasta que el negocio toque Aceptar o No se puede (puede que ya esté cocinando).
 -- Al aceptar se suman las líneas (marcadas con add = 1, 2, 3), el subtotal (base de la comisión), el total y el efectivo.
 -- Si el cliente ya había transferido por Nequi/Daviplata, pago_extra = lo que falta transferir y el paso de pago se abre otra vez.
+-- El empaque (050-empaque.sql, si existe) se mantiene en el total; no entra en la base de la comisión.
 -- Si el pedido sale (en camino) con algo pendiente, se rechaza solo.
 
 alter table public.orders add column if not exists agregar jsonb;                        -- pendiente: {n, lines, sub, cash, at}
@@ -76,7 +77,7 @@ returns void language plpgsql set search_path = 'public' as $$
 declare o public.orders; v_total integer; v_pagado boolean;
 begin
   select * into o from public.orders where id = p_id for update;
-  v_total := greatest(o.subtotal + p_sub + o.fee - coalesce(o.discount, 0) - coalesce(o.promo_desc, 0), 0);
+  v_total := greatest(o.subtotal + p_sub + o.fee + coalesce((to_jsonb(o)->>'empaque')::integer, 0) - coalesce(o.discount, 0) - coalesce(o.promo_desc, 0), 0);
   v_pagado := o.pay <> 'ef' and (o.paid_claim_at is not null or o.pay_ok is true);
   update public.orders set
     items = coalesce(items, '[]'::jsonb) || p_lines,
@@ -107,7 +108,7 @@ begin
   select * into r from public.restaurants where id = o.rest_id;
   v := public.pedido_lineas(r, p->'items', v_n);
   v_sub := (v->>'sub')::integer;
-  v_total := greatest(o.subtotal + v_sub + o.fee - coalesce(o.discount, 0) - coalesce(o.promo_desc, 0), 0);
+  v_total := greatest(o.subtotal + v_sub + o.fee + coalesce((to_jsonb(o)->>'empaque')::integer, 0) - coalesce(o.discount, 0) - coalesce(o.promo_desc, 0), 0);
   if o.status = 'recibido' then
     perform public.pedido_sumar(o.id, v->'lines', v_sub, (p->>'cash_given')::integer);
     update public.orders set agregados = agregados || jsonb_build_array(jsonb_build_object('n', v_n, 'sub', v_sub, 'estado', 'ok', 'at', now(), 'directo', true))

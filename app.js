@@ -2980,7 +2980,7 @@
   var ADD_MAX = 3;
   function addOk(o) { return !!o && o.mine && !o.wish && (o.status === 'recibido' || o.status === 'preparando') && !o.agregar && (o.agregados || []).length < ADD_MAX && !isShop(R(o.restId)); }
   function addTarget() { var id = S.cart && S.cart.addTo; return id ? order(id) : null; }
-  function addTotal(o, sub) { return Math.max((o.subtotal || 0) + sub + (o.fee || 0) - (o.discount || 0) - (o.promoDesc || 0), 0); }
+  function addTotal(o, sub) { return Math.max((o.subtotal || 0) + sub + (o.fee || 0) + (o.empaque || 0) - (o.discount || 0) - (o.promoDesc || 0), 0); }
   function addLast(o) { var l = o.agregados || []; return l.length ? l[l.length - 1] : null; }
   // Lo mismo que hace el servidor (demo y mientras llega la respuesta).
   function addMerge(o, lines, sub, cash) {
