@@ -26,16 +26,16 @@ create policy "riders: ver" on public.riders for select
 insert into storage.buckets (id, name, public) values ('domis', 'domis', false) on conflict (id) do nothing;
 drop policy if exists domis_insert_own on storage.objects;
 create policy domis_insert_own on storage.objects for insert to authenticated
-  with check (bucket_id = 'domis' and (storage.foldername(name))[1] = (select auth.uid())::text);
+  with check (bucket_id = 'domis' and (storage.foldername(objects.name))[1] = (select auth.uid())::text);
 drop policy if exists domis_delete_own on storage.objects;
 create policy domis_delete_own on storage.objects for delete to authenticated
-  using (bucket_id = 'domis' and (storage.foldername(name))[1] = (select auth.uid())::text);
+  using (bucket_id = 'domis' and (storage.foldername(objects.name))[1] = (select auth.uid())::text);
 drop policy if exists domis_ver on storage.objects;
 create policy domis_ver on storage.objects for select to authenticated
   using (bucket_id = 'domis' and (
-    (storage.foldername(name))[1] = (select auth.uid())::text
+    (storage.foldername(objects.name))[1] = (select auth.uid())::text
     or exists (select 1 from public.riders rd
-      where rd.owner::text = (storage.foldername(name))[1]
+      where rd.owner::text = (storage.foldername(objects.name))[1]
         and ((rd.board and exists (select 1 from public.my_rest_ids()))
           or exists (select 1 from public.rest_riders rr where rr.rider_id = rd.id and rr.rest_id in (select public.my_rest_ids()))))));
 
