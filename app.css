@@ -1211,3 +1211,4 @@ body.hv-open{overflow:hidden}
 /* Abierto en la foto de la tarjeta (15-12) */
 .rest-card .open-over{display:inline-flex;align-items:center;gap:6px}
 .rest-card .open-over .dot-on{width:8px;height:8px;border-radius:50%;background:#1E9E5A;box-shadow:0 0 0 3px rgba(30,158,90,.18)}
+.eta-line{color:var(--text);font-weight:600}
