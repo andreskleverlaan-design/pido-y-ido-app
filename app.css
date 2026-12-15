@@ -1320,3 +1320,7 @@ body.hv-open{overflow:hidden}
 .p-total b{font-family:var(--head);font-size:24px;color:var(--cta)}
 .pc-fb{z-index:0}
 .pc-img img{position:relative;z-index:1}
+.g-in{display:flex;align-items:baseline;justify-content:center;gap:4px;min-width:150px;padding:0 8px}
+.g-in input{width:84px;border:0;background:#fff;border-radius:12px;height:40px;text-align:center;font-family:var(--head);font-weight:700;font-size:19px;outline:0}
+.g-in input:focus{box-shadow:0 0 0 2px var(--orange)}
+.g-in span{font-family:var(--head);font-weight:700;font-size:17px}
