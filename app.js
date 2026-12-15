@@ -583,7 +583,7 @@
   var NO_REST = { id: '', name: 'Restaurante', short: 'Restaurante', img: '', rating: 0, count: 0, eta: '30–40 min', pickup: '15 min', min: 0, fee: 0, cats: [], sub: '', address: '', phone: '', nequi: '', dishes: [] };
   function R(id) { for (var i = 0; i < RESTAURANTS.length; i++) if (RESTAURANTS[i].id === id) return RESTAURANTS[i]; return ONLINE ? NO_REST : RESTAURANTS[0]; }
   // restaurants customers can order from (online: only those with a menu)
-  function shown() { return RESTAURANTS.filter(function (r) { return !ONLINE || (r.aprobado !== false && (isShop(r) ? hasLoc(r) : r.dishes.length >= MIN_DISHES)); }); }
+  function shown() { return RESTAURANTS.filter(function (r) { return !ONLINE || (r.aprobado !== false && (isShop(r) ? hasLoc(r) : (r.lite ? r.nPlatos : r.dishes.length) >= MIN_DISHES)); }); }
   // Un restaurante sale en la app con 3 platos o más.
   var MIN_DISHES = 3;
   // Campos obligatorios: asterisco rojo (feedback 12-12).
@@ -1531,7 +1531,7 @@
     'Granada': [3.546, -73.707], 'Paz de Ariporo': [5.88, -71.892], 'Puerto López': [4.084, -72.957], 'Saravena': [6.953, -71.873], 'Tame': [6.461, -71.73], 'Tauramena': [5.017, -72.748] };
   var TOWN_DEP = { 'Villanueva': 'Casanare', 'Acacías': 'Meta', 'Aguazul': 'Casanare', 'Arauca': 'Arauca', 'Chiquinquirá': 'Boyacá', 'Granada': 'Meta', 'Paz de Ariporo': 'Casanare', 'Puerto López': 'Meta', 'Saravena': 'Arauca', 'Tame': 'Arauca', 'Tauramena': 'Casanare' };
   function hasTown() { myTown(); return !!ui.ptown; }
-  function setTown(t) { ui.ptown = t; ui.prontoAll = false; ui.cat = null; ui.kind = null; saveFiltros(); try { localStorage.setItem('pyi-town', t); } catch (e) {} }
+  function setTown(t) { ui.ptown = t; ui.prontoAll = false; ui.cat = null; ui.kind = null; saveFiltros(); try { localStorage.setItem('pyi-town', t); } catch (e) {} if (ONLINE) setTimeout(function () { sync(); }, 0); }
   function allTowns() {
     var t = [];
     shown().forEach(function (r) { if (t.indexOf(townOf(r)) < 0) t.push(townOf(r)); });
@@ -2057,6 +2057,7 @@
     if (!A2.op) return A2.opErr ? '<div class="note red mt12">' + esc(A2.opErr) + '</div>' : '<div class="empty">Cargando la operación…</div>';
     var D = A2.op, per = A2.opPer || 'hoy', hoy = coDay(t), desde = per === 'hoy' ? hoy : per === '7' ? hoy - 6 : hoy - 29;
     var NEG = {}; (D.negocios || []).forEach(function (r) { NEG[r.id] = r; });
+    var avisoAdm = S.adminPush ? '' : '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avísame si un negocio no responde</div><div class="xs muted mt4">Si un pedido lleva 5 minutos sin respuesta, te suena este celular para que llames al negocio.</div><button class="btn btn-green btn-sm mt8" data-a="adminPushOn">Activar en este celular</button></div></div>';
     var todos = D.pedidos || [];
     var act = todos.filter(function (o) { return VIVO_ACT.indexOf(o.status) >= 0; });
     var ps = todos.filter(function (o) { return coDay(vt(o.created_at)) >= desde; });
@@ -2067,6 +2068,7 @@
     var h = '<div class="row between mt12" style="gap:8px;flex-wrap:nowrap"><div class="chips" style="flex-wrap:nowrap">' + [['hoy', 'Hoy'], ['7', '7 días'], ['30', '30 días']].map(function (x) {
       return '<button class="chip' + (per === x[0] ? ' on' : '') + '" data-a="admVivoPer" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<button class="link xs" style="white-space:nowrap" data-a="admVivoAct">' + (A2.opLoading ? 'Actualizando…' : horaCo(A2.opAt || t)) + ' ↻</button></div>';
+    h += avisoAdm;
     // Versión grande para el computador (beheer/): misma clave, más detalle (13-12).
     h += '<a class="btn btn-outline btn-sm btn-block mt12" target="_blank" rel="noopener" href="' + (location.pathname.indexOf('/live/') >= 0 ? '../' : '') + 'beheer/#k=' + encodeURIComponent(A2.key || '') + '">' + ic('right', 15) + ' Abrir en el computador (versión completa)</a>';
     // Números grandes
@@ -2600,6 +2602,8 @@
     var r = R(id);
     if (ONLINE && !r.id) return ui.synced ? '<div class="screen">' + topbar('Restaurante', '/inicio') + '<div class="empty">No encontramos este restaurante.</div></div>' : scrLoading('Restaurante');
     if (query && query.p) { S.ref = { slug: query.p, restId: id, at: now() }; save(); }
+    // Negocio de otro municipio: su menú se trae al abrirlo.
+    if (ONLINE && r.lite) { if (ui.liteAsk !== id) { ui.liteAsk = id; setTimeout(function () { sync(true); }, 0); } return scrLoading(r.short || r.name || 'Restaurante'); }
     if (isShop(r)) return scrShop(r);
     var open = abierto(r);
     var mode = S.cart.restId === r.id ? S.cart.mode : 'dom';
@@ -3159,7 +3163,21 @@
       '<div class="xs muted mt4">Si un día olvidas tu clave, con este código creas una nueva tú mismo.</div>' +
       '<button class="btn btn-green btn-sm mt8" data-a="recoveryNew">Ver mi código</button></div></div>';
   }
+  // 047: el negocio quedó en pausa solo porque 2 pedidos se quedaron sin respuesta.
+  function pausaAutoCard(r) {
+    if (!ONLINE || !enPausa(r) || !r.pausaAutoAt || now() - r.pausaAutoAt > 3600000) return '';
+    return '<div class="note amber mt12"><b>Pusimos tu negocio en pausa hasta las ' + hora(r.pausaHasta) + '.</b> Dos pedidos se quedaron sin respuesta y los clientes los vieron cancelados. Si ya estás pendiente, quita la pausa.' +
+      '<div class="row mt8" style="gap:8px"><button class="btn btn-green btn-sm" data-a="llenoSet" data-v="p0">Quitar la pausa</button><button class="btn btn-ghost btn-sm" data-a="pushTest">Probar mi aviso</button></div></div>';
+  }
+  // Con los avisos ya activos: probar una vez que de verdad suenan en este celular.
+  function pruebaCard() {
+    if (!ONLINE || !pushOk() || Notification.permission !== 'granted' || S.pushOn !== S.restId || S.pushTest === S.restId) return '';
+    return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Prueba que tu aviso suena</div>' +
+      '<div class="xs muted mt4">Te mandamos un aviso de prueba, como si fuera un pedido. Así sabes que no se te va a pasar ninguno.</div>' +
+      '<button class="btn btn-green btn-sm mt8" data-a="pushTest">Enviar aviso de prueba</button></div></div>';
+  }
   function notifCard() {
+    if (pruebaCard()) return pruebaCard();
     if (pushOk() && Notification.permission === 'granted' && S.pushOn !== S.restId) return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos con la app cerrada</div><div class="xs muted mt4">Te suena el celular con cada pedido nuevo, aunque Pido y Ido esté cerrado.' + (/iPhone|iPad/.test(navigator.userAgent) && !NATIVE ? ' En iPhone funciona si agregaste Pido y Ido a tu pantalla de inicio.' : '') + '</div><button class="btn btn-green btn-sm mt8" data-a="pushOn">Activar</button></div></div>';
     if (ONLINE && !NATIVE && /iPhone|iPad/.test(navigator.userAgent) && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone) && S.notifIosOk !== 1)
       return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos de pedidos en iPhone</div><div class="xs muted mt4">En iPhone los avisos solo funcionan si agregas Pido y Ido a tu pantalla de inicio (o con la app de la App Store).</div><div class="row mt8" style="gap:8px"><button class="btn btn-green btn-sm" data-a="pushHow">Ver cómo</button><button class="btn btn-ghost btn-sm" data-a="notifIosOk">Ahora no</button></div></div></div>';
@@ -3202,7 +3220,7 @@
       '<div class="stat"><div class="xs muted">Ventas</div><div class="v">$' + Math.round((base[1] + today.reduce(function (a, o) { return a + o.total; }, 0)) / 1000) + 'k</div><div class="xs muted">COP</div></div>' +
       '<div class="stat"><div class="xs muted">Promedio</div><div class="v">' + avgMin + '</div><div class="xs muted">min</div></div></div>' +
       '<div class="chips scroll mt12 rest-links"><a class="chip sm" href="#/rest/resenas">' + ic('star', 14) + ' Reseñas' + (restRating(r).count ? ' · ' + ratingTxt(r).split(' ')[0] : '') + '</a><a class="chip sm" href="#/rest/cifras">' + ic('chart', 14) + ' Tus cifras</a>' + (esStaff() ? '' : '<a class="chip sm" href="#/rest/equipo">' + ic('users', 14) + ' Tu equipo</a>') + '</div>' +
-      hiddenCard(r) + (ONLINE && !esStaff() ? setupCard(r) : '') + (esStaff() ? '' : recoveryCard()) + notifCard() + (S.open[r.id] ? hoyCard(r) : '') +
+      hiddenCard(r) + (ONLINE && !esStaff() ? setupCard(r) : '') + (esStaff() ? '' : recoveryCard()) + pausaAutoCard(r) + notifCard() + (S.open[r.id] ? hoyCard(r) : '') +
       (S.open[r.id] && r.horario && !enHorario(r, now()) ? '<div class="note grey mt12"><b style="color:var(--text)">Fuera de tu horario.</b> Los clientes ven: «' + estadoTxt(r) + '». Pueden programar pedidos para cuando abras. <a href="#/rest/menu" class="b orange">Cambiar horario</a></div>' : '') +
       (S.open[r.id] || (ONLINE && !setupDone(r)) ? '' : '<div class="note amber mt12"><b>Estás cerrado.</b> ' + (ONLINE ? 'Cuando quieras recibir pedidos, toca <b>Abierto</b> arriba.' : 'Los clientes ven tu menú, pero no pueden pedir.') + '</div>') +
       '<div class="chips scroll mt16">' + [['nuevos', 'Nuevos'], ['preparando', 'Preparando'], ['camino', 'En camino'], ['hechos', 'Terminados']].map(function (t) {
@@ -3812,7 +3830,7 @@
   function docsSheet(rd, urls) {
     var keys = Object.keys(rd.docPaths || {}).filter(function (k) { return rd.docPaths[k]; });
     sheet('<div class="t-h2">Documentos de ' + esc(first(rd.name)) + '</div><div class="small muted mt4">Fotos que subió el domiciliario. Pido y Ido no las revisa: compáralas tú con los originales, en persona.</div>' +
-      (keys.length ? keys.map(function (k) { var u = urls[rd.docPaths[k]] || ''; return '<div class="label mt12">' + (DOCN[k] || k) + '</div>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="' + (DOCN[k] || k) + '" style="width:100%;border-radius:12px;border:1px solid var(--border)"></a>' : '<div class="small muted">No se pudo abrir.</div>'); }).join('')
+      (keys.length ? keys.map(function (k) { var u = urls[rd.docPaths[k]] || ''; return '<div class="label mt12">' + (DOCN[k] || k) + '</div>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="' + (DOCN[k] || k) + '" style="width:100%;border-radius:12px;border:1px solid var(--border)"></a>' : '<div class="small muted">Para ver este documento, guarda primero a este domiciliario en tu lista (o espera a que te marque «Me interesa»). Tu negocio debe estar aprobado.</div>'); }).join('')
         : '<div class="empty mt12">' + ((rd.docs || []).length ? 'Este perfil es de antes: marcó ' + esc((rd.docs || []).join(' y ')) + ' pero sin foto. Pídeselos en persona.' : 'Todavía no ha subido documentos.') + '</div>') +
       '<button class="btn btn-ghost btn-block mt16" data-a="closeSheet">Cerrar</button>');
   }
@@ -5776,6 +5794,28 @@
     },
     pushOn: function () { pushSubscribe(false).then(render); },
     pushHow: function () { pushFail(new Error('ios')); },
+    pushTest: function () {
+      if (!ONLINE) return;
+      if (!pushOk() || Notification.permission !== 'granted' || S.pushOn !== S.restId) { pushSubscribe(false).then(function (ok) { render(); if (ok) toast('Avisos activos. Toca otra vez para probar.'); }); return; }
+      sheet('<div class="t-h2">Enviando el aviso de prueba…</div><div class="small muted mt4">Sal de Pido y Ido o apaga la pantalla. En unos segundos debe sonar tu celular.</div>');
+      CLOUD.probarAviso().then(function (n) {
+        if (!n) { sheet('<div class="t-h2">No encontramos este celular</div><div class="small muted mt4">Los avisos no quedaron guardados. Los activamos otra vez.</div><button class="btn btn-primary btn-block mt16" data-a="pushRetry">Activar otra vez</button>'); S.pushOn = null; save(); return; }
+        sheet('<div class="t-h2">¿Te llegó el aviso?</div><div class="small muted mt4">Lo enviamos a ' + (n > 1 ? 'los ' + n + ' celulares' : 'este celular') + ' de tu negocio. Debe salir arriba, con sonido, en menos de 10 segundos.</div>' +
+          '<button class="btn btn-green btn-block btn-xl mt16" data-a="pushTestOk">' + ic('check', 18) + ' Sí, me llegó</button><button class="btn btn-ghost btn-block mt8" data-a="pushHow">No me llegó</button>');
+      }, function () { sheet(null); toast('No se pudo enviar la prueba. Revisa tu internet.'); });
+    },
+    pushTestOk: function () { S.pushTest = S.restId; save(); sheet(null); render(); toast('Perfecto: así te avisamos cada pedido'); },
+    adminPushOn: function () {
+      var A2 = ui.admin || {}, ok = function () { S.adminPush = 1; save(); render(); toast('Listo: te avisamos si un negocio no responde en 5 minutos'); }, mal = function (e) { console.warn('admin push', e); pushFail(e); };
+      if (!pushOk()) { pushFail(new Error(/iPhone|iPad/.test(navigator.userAgent) ? 'ios' : 'no_push')); return; }
+      Promise.resolve(Notification.permission === 'granted' ? 'granted' : Notification.requestPermission()).then(function (p) {
+        if (p !== 'granted') throw new Error('denied');
+        if (NATIVE) return NATIVE.getToken().then(function (t) { if (!t) throw new Error('no_token'); return CLOUD.adminPushSave(A2.key, null, t, NATIVE.platform); });
+        return (vapidKey() ? Promise.resolve(vapidKey()) : CLOUD.pushKey().then(function (k) { if (!k) throw new Error('no_key'); S.vapid = k; save(); return k; })).then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+          return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(vapidKey()) }); });
+        }).then(function (sub) { return CLOUD.adminPushSave(A2.key, sub.toJSON(), '', ''); });
+      }).then(ok, mal);
+    },
     notifIosOk: function () { S.notifIosOk = 1; save(); render(); },
     pushRetry: function () { sheet(null); if (window.Notification && Notification.permission !== 'granted') A.notifOn(); else pushSubscribe(false).then(render); },
     cartFirst: function () { sheet(null); go('/confirmar'); },
@@ -6888,7 +6928,7 @@
         else toast('No estás cerca de nuestros municipios. Elige uno de la lista.');
       }, function () { toast('No pudimos ver tu ubicación. Elige el municipio de la lista.'); }, { timeout: 10000, maximumAge: 600000 });
     },
-    ptown: function (el) { ui.ptown = el.dataset.v; ui.prontoAll = false; try { localStorage.setItem('pyi-town', ui.ptown); } catch (e) {} render(); },
+    ptown: function (el) { ui.ptown = el.dataset.v; ui.prontoAll = false; try { localStorage.setItem('pyi-town', ui.ptown); } catch (e) {} render(); if (ONLINE) sync(); },
     sugKind: function (el) { ui.sug.kind = el.dataset.v; render(); },
     sugAgain: function () { ui.sug = null; ui.sugDone = null; render(); },
     sugSend: function () {
@@ -7310,7 +7350,7 @@
   function sync(force) {
     if (!ONLINE) return Promise.resolve();
     if (syncing) { if (force) syncing.again = true; return syncing; }
-    syncing = CLOUD.fetchAll().then(function (d) {
+    syncing = CLOUD.fetchAll({ force: !!force, town: myTown(), need: needRests() }).then(function (d) {
       var sig = JSON.stringify(d);
       var first = !ui.synced;
       ui.synced = true; ui.offline = false;
@@ -7323,6 +7363,16 @@
       if (again) return sync(true);
     });
     return syncing;
+  }
+  // Negocios cuyo menú hace falta aunque sean de otro municipio: el que estoy viendo, el del carrito y mis favoritos.
+  function needRests() {
+    var n = [], rt = parse(), p = rt.parts || [];
+    if ((p[0] === 'r' || p[0] === 'negocio' || p[0] === 'kit' || p[0] === 'hoja') && p[1]) n.push(p[1]);
+    if (S.cart && S.cart.restId) n.push(S.cart.restId);
+    if (S.ref && S.ref.restId) n.push(S.ref.restId);
+    Object.keys(S.favs || {}).forEach(function (k) { n.push(k); });
+    if (S.restId) n.push(S.restId);
+    return n.filter(function (x) { return /^[a-z0-9-]{2,80}$/.test(String(x)); }).slice(0, 40);
   }
   function safeRender() {
     var a = document.activeElement;
