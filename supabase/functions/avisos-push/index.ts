@@ -7,6 +7,7 @@
 // La app web del negocio pide la clave pública con { key: true } para suscribirse.
 // 4) { recordar: true } cada minuto desde la base de datos (047-recordatorios.sql): recordatorios y aviso a la administración.
 // 5) { probar: true } aviso de prueba al negocio que llama.
+// 6) { agregar: <pedido> } el cliente quiere agregar algo (049); { agregado: <pedido> } el negocio respondió.
 // Se despliega con verify_jwt = false (el reloj no tiene token). Cada rama solo avisa una vez por pedido, así que llamarla de más no hace daño.
 // Claves VAPID: Supabase Vault «pyi_vapid» (se crean solas).
 // Firebase: JSON de la cuenta de servicio en el secreto FCM_SERVICE_ACCOUNT o en Vault «pyi_fcm». Sin eso, los avisos nativos se saltan.
