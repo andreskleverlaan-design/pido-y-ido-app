@@ -5,6 +5,9 @@
 // 2) Cambio de estado al cliente (aceptado, listo, en camino, rechazado). La app del negocio llama { estado: <pedido> }
 //    después de cambiarlo. Solo llega a clientes con la app de la tienda (push_native). Cada estado se avisa una vez (orders.push_estado).
 // La app web del negocio pide la clave pública con { key: true } para suscribirse.
+// 4) { recordar: true } cada minuto desde la base de datos (047-recordatorios.sql): recordatorios y aviso a la administración.
+// 5) { probar: true } aviso de prueba al negocio que llama.
+// Se despliega con verify_jwt = false (el reloj no tiene token). Cada rama solo avisa una vez por pedido, así que llamarla de más no hace daño.
 // Claves VAPID: Supabase Vault «pyi_vapid» (se crean solas).
 // Firebase: JSON de la cuenta de servicio en el secreto FCM_SERVICE_ACCOUNT o en Vault «pyi_fcm». Sin eso, los avisos nativos se saltan.
 import webpush from "npm:web-push@3.6.7";
@@ -86,6 +89,97 @@ async function fcmSend(tokens: string[], title: string, body: string, url: strin
   return sent;
 }
 
+// Web push + Firebase a todos los celulares de un negocio.
+async function alNegocio(restId: string, title: string, text: string, tag: string) {
+  let sent = 0;
+  const subs = await sql`select endpoint, p256dh, auth from public.push_subs where rest_id = ${restId}`;
+  if (subs.length) {
+    await vapid();
+    const payload = JSON.stringify({ title, body: text, tag, url: "/#/rest" });
+    await Promise.all(subs.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 900, urgency: "high" });
+        sent++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await sql`delete from public.push_subs where endpoint = ${s.endpoint}`;
+        else console.error("push", code, String(e));
+      }
+    }));
+  }
+  const nat = await sql`select token from public.push_native where rest_id = ${restId}`;
+  sent += await fcmSend(nat.map((t) => t.token), title, text, "/#/rest", tag);
+  return sent;
+}
+// A la administración de Pido y Ido (047): celulares que lo activaron en #/admin.
+async function alAdmin(title: string, text: string, tag: string) {
+  let sent = 0;
+  const subs = await sql`select endpoint, p256dh, auth, token from public.push_admin`;
+  const web = subs.filter((s) => s.endpoint);
+  if (web.length) {
+    await vapid();
+    const payload = JSON.stringify({ title, body: text, tag, url: "/#/admin" });
+    await Promise.all(web.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 900, urgency: "high" });
+        sent++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await sql`delete from public.push_admin where endpoint = ${s.endpoint}`;
+        else console.error("push admin", code, String(e));
+      }
+    }));
+  }
+  sent += await fcmSend(subs.filter((s) => s.token).map((s) => s.token), title, text, "/#/admin", tag);
+  return sent;
+}
+const num = (id: number) => "#" + String(id).padStart(4, "0");
+async function pedidoNuevo(id: number) {
+  const o = await sql`update public.orders set push_at = now()
+    where id = ${id} and push_at is null and status = 'recibido' and created_at > now() - interval '10 minutes'
+    returning id, rest_id, total, wish, scheduled_for, customer->>'name' as name`;
+  if (!o.length) return 0;
+  const ord = o[0];
+  const nombre = String(ord.name || "").trim().split(/\s+/)[0] || "un cliente";
+  const title = (ord.scheduled_for ? "Pedido programado " : "¡Pedido nuevo ") + num(ord.id) + (ord.scheduled_for ? "" : "!");
+  const text = "De " + nombre + (ord.wish ? " · lista por confirmar precio" : " · " + money(ord.total)) + ". Toca para aceptarlo.";
+  return await alNegocio(ord.rest_id, title, text, "pyi-" + ord.id);
+}
+// Pedidos que siguen en «recibido»: primer aviso si nunca salió, recordatorio a los 3 y a los 10 min, y la administración a los 5.
+async function recordar() {
+  const r = { primero: 0, min3: 0, min10: 0, admin: 0 };
+  const sin = await sql`select id from public.orders where status = 'recibido' and push_at is null
+    and created_at < now() - interval '25 seconds' and created_at > now() - interval '10 minutes' limit 20`;
+  for (const o of sin) r.primero += (await pedidoNuevo(o.id)) ? 1 : 0;
+  const a = await sql`update public.orders set push2_at = now()
+    where status = 'recibido' and scheduled_for is null and push2_at is null
+      and created_at < now() - interval '3 minutes' and created_at > now() - interval '15 minutes'
+    returning id, rest_id`;
+  for (const o of a) { await alNegocio(o.rest_id, "Pedido " + num(o.id) + " sigue esperando", "Lleva 3 minutos sin respuesta. Toca para aceptarlo o rechazarlo.", "pyi-" + o.id); r.min3++; }
+  const b = await sql`update public.orders set push3_at = now()
+    where status = 'recibido' and scheduled_for is null and push3_at is null
+      and created_at < now() - interval '10 minutes' and created_at > now() - interval '15 minutes'
+    returning id, rest_id`;
+  for (const o of b) { await alNegocio(o.rest_id, "Último aviso: pedido " + num(o.id), "Si no respondes en 5 minutos se cancela y el cliente lo ve.", "pyi-" + o.id); r.min10++; }
+  const c = await sql`update public.orders o set admin_at = now()
+    where o.status = 'recibido' and o.scheduled_for is null and o.admin_at is null
+      and o.created_at < now() - interval '5 minutes' and o.created_at > now() - interval '15 minutes'
+    returning o.id, (select coalesce(nullif(short, ''), name) from public.restaurants x where x.id = o.rest_id) as rest`;
+  for (const o of c) { await alAdmin(String(o.rest || "Un negocio") + " no responde", "El pedido " + num(o.id) + " lleva 5 minutos esperando. Se cancela a los 15.", "pyi-adm-" + o.id); r.admin++; }
+  return r;
+}
+// Quién llama: se le pregunta a Supabase Auth con el token que mandó la app (la puerta ya no revisa la firma, porque el reloj no tiene token).
+async function quien(req: Request): Promise<string> {
+  const auth = req.headers.get("authorization") || "";
+  if (!/^Bearer\s+\S+\.\S+\.\S+$/i.test(auth)) return "";
+  try {
+    const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/auth/v1/user", { headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "" } });
+    if (!r.ok) return "";
+    const u = await r.json();
+    return u && typeof u.id === "string" ? u.id : "";
+  } catch { return ""; }
+}
+
 const ESTADOS: Record<string, (r: string) => [string, string]> = {
   preparando: (r) => ["¡" + r + " aceptó tu pedido!", "Ya lo están preparando. Toca para ver cuánto falta."],
   listo: (r) => ["Tu pedido está listo", r + " ya lo tiene listo para recoger."],
@@ -129,37 +223,24 @@ Deno.serve(async (req) => {
       return json({ sent });
     }
 
+    // Cada minuto (cron, 047-recordatorios.sql): pedidos que siguen esperando.
+    if (body.recordar) return json(await recordar());
+
+    // Aviso de prueba al propio negocio (botón «Enviar aviso de prueba»). Aquí sí hace falta saber quién llama.
+    if (body.probar) {
+      const uid = await quien(req);
+      if (!uid) return json({ error: "not_logged" }, 401);
+      const rr = await sql`select id from public.restaurants where owner = ${uid}
+        union select rest_id from public.rest_staff where uid = ${uid} limit 1`;
+      if (!rr.length) return json({ error: "not_owner" }, 403);
+      const sent = await alNegocio(rr[0].id, "Aviso de prueba ✅", "Así te suena un pedido nuevo en Pido y Ido.", "pyi-prueba");
+      return json({ sent });
+    }
+
     // Pedido nuevo: aviso al negocio.
     const id = Number(body.id);
     if (!id) return json({ error: "id" }, 400);
-    const o = await sql`update public.orders set push_at = now()
-      where id = ${id} and push_at is null and created_at > now() - interval '10 minutes'
-      returning id, rest_id, total, wish, scheduled_for, customer->>'name' as name`;
-    if (!o.length) return json({ sent: 0 });
-    const ord = o[0];
-    const nombre = String(ord.name || "").trim().split(/\s+/)[0] || "un cliente";
-    const title = (ord.scheduled_for ? "Pedido programado #" : "¡Pedido nuevo #") + String(ord.id).padStart(4, "0") + (ord.scheduled_for ? "" : "!");
-    const text = "De " + nombre + (ord.wish ? " · lista por confirmar precio" : " · " + money(ord.total)) + ". Toca para aceptarlo.";
-    const tag = "pyi-" + ord.id;
-    let sent = 0;
-    const subs = await sql`select endpoint, p256dh, auth from public.push_subs where rest_id = ${ord.rest_id}`;
-    if (subs.length) {
-      await vapid();
-      const payload = JSON.stringify({ title, body: text, tag, url: "/#/rest" });
-      await Promise.all(subs.map(async (s) => {
-        try {
-          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 900, urgency: "high" });
-          sent++;
-        } catch (e) {
-          const code = (e as { statusCode?: number }).statusCode;
-          if (code === 404 || code === 410) await sql`delete from public.push_subs where endpoint = ${s.endpoint}`;
-          else console.error("push", code, String(e));
-        }
-      }));
-    }
-    const nat = await sql`select token from public.push_native where rest_id = ${ord.rest_id}`;
-    sent += await fcmSend(nat.map((t) => t.token), title, text, "/#/rest", tag);
-    return json({ sent });
+    return json({ sent: await pedidoNuevo(id) });
   } catch (e) {
     console.error(e);
     return json({ error: String(e) }, 500);

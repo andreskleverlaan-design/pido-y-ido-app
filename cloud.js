@@ -82,7 +82,7 @@
       abre: r.abre || null, cierra: r.cierra || null, progOk: Object.prototype.hasOwnProperty.call(r, 'abre'),
       horario: Array.isArray(r.horario) && r.horario.length === 7 ? r.horario : null, horOk: Object.prototype.hasOwnProperty.call(r, 'horario'),
       // 026-gemakken.sql: «Estoy lleno», días cerrados, domicilio por barrio, promoción, foto de la carta.
-      pausaHasta: ms(r.pausa_hasta), extraMin: r.extra_min || 0, extraHasta: ms(r.extra_hasta), cerradoDias: r.cerrado_dias || [],
+      pausaHasta: ms(r.pausa_hasta), pausaAutoAt: ms(r.pausa_auto_at), extraMin: r.extra_min || 0, extraHasta: ms(r.extra_hasta), cerradoDias: r.cerrado_dias || [],
       zonas: Array.isArray(r.zonas) ? r.zonas : [], promo: r.promo && typeof r.promo === 'object' ? r.promo : null, menuFotos: r.menu_fotos || [], gratisHasta: r.gratis_hasta || null, gemOk: Object.prototype.hasOwnProperty.call(r, 'zonas')
     };
   }
@@ -114,55 +114,101 @@
     staleAt = Date.now();
     try { await cust.rpc('close_stale'); } catch (e) {}
   }
-  async function fetchAll() {
+  // ---------- menos datos (046-n-platos.sql) ----------
+  // Lo que cambia poco (negocios, estados, bolsa…) se guarda unos minutos; los pedidos se siguen pidiendo cada vez.
+  // gen sube con cada cambio hecho desde este celular: lo guardado antes ya no vale.
+  var gen = 0, memo = {}, restCache = null, restDirty = false, liteOk = true;
+  function bust() { gen++; }
+  async function slow(key, ttl, force, fn) {
+    var k = key + '|' + custUid + '|' + restUid + '|' + myRest, m = memo[k], g = gen;
+    if (m && !force && m.gen === gen && Date.now() - m.at < ttl) return m.v;
+    var v = await fn();
+    if (g === gen) memo[k] = { at: Date.now(), gen: g, v: v };
+    return v;
+  }
+  // Todos los negocios sin el menú (liviano) + el menú solo de mi municipio y de los negocios que hacen falta (mis pedidos, el que estoy viendo).
+  var LITE = 'id,owner,name,short,sub,img,cats,eta,pickup,min,fee,address,phone,nequi,davi,pagos,open,rating_sum,rating_count,created_at,lat,lng,radius_km,kind,tipo,town,abre,cierra,horario,aprobado,logo,pausa_hasta,extra_min,extra_hasta,cerrado_dias,zonas,promo,gratis_hasta,n_platos';
+  async function loadRests(town, need, force) {
+    need = need.filter(function (x, i) { return x && need.indexOf(x) === i; }).sort();
+    var key = town + '|' + need.join(',') + '|' + custUid, g = gen;
+    var age = restCache ? Date.now() - restCache.at : Infinity;
+    if (restCache && !force && restCache.gen === gen && restCache.key === key && age < (restDirty ? 20000 : 180000)) return restCache.rows;
+    restDirty = false;
+    var rows = null;
+    if (liteOk && town) {
+      var q = [cust.from('restaurants').select(LITE).order('created_at'), cust.from('restaurants').select('*').eq('town', town)];
+      if (need.length) q.push(cust.from('restaurants').select('*').in('id', need));
+      var rs = await Promise.all(q);
+      if (rs[0].error) { liteOk = false; console.warn('lite', rs[0].error); }
+      else {
+        var full = {};
+        check(rs[1]).forEach(function (r) { full[r.id] = r; });
+        if (rs[2]) check(rs[2]).forEach(function (r) { full[r.id] = r; });
+        rows = rs[0].data.map(function (r) {
+          if (full[r.id]) return mapRest(full[r.id]);
+          var m = mapRest(r); m.lite = true; m.nPlatos = r.n_platos || 0; return m;
+        });
+      }
+    }
+    if (!rows) rows = check(await cust.from('restaurants').select('*').order('created_at')).map(mapRest);
+    if (g === gen) restCache = { at: Date.now(), gen: g, key: key, rows: rows };
+    return rows;
+  }
+  // o: { force: traer todo de nuevo, town: municipio del cliente, need: [ids de negocios cuyo menú hace falta] }
+  async function fetchAll(o) {
+    o = o || {};
+    var force = !!o.force;
     await ensureCust();
     await restSession();
     await closeStale();
     var acct = await custAccount();
     var out = { custPhone: acct.phone, custUid: custUid, restUid: restUid, myRest: null, restaurants: [], orders: [], riders: {}, myRiders: [], myProfile: null, reward: null };
     var q = [
-      cust.from('restaurants').select('*').order('created_at'),
       cust.from('orders').select('*').eq('customer_uid', custUid).order('created_at', { ascending: false }).limit(50),
       // 031-domiciliarios.sql: la bolsa solo la ven negocios. Con la sesión de cliente solo traigo mi propio perfil.
-      cust.from('riders').select('*').eq('owner', custUid).order('board', { ascending: false }).limit(5)
+      slow('perfil', 60000, force, async function () { return check(await cust.from('riders').select('*').eq('owner', custUid).order('board', { ascending: false }).limit(5)); })
     ];
-    if (restUid) q.push(rest.from('restaurants').select('id').eq('owner', restUid).limit(1));
+    if (restUid) q.push(slow('mirest', 300000, force, async function () { return check(await rest.from('restaurants').select('id').eq('owner', restUid).limit(1)); }));
     var res = await Promise.all(q);
-    out.restaurants = check(res[0]).map(mapRest);
-    var mineRows = check(res[1]);
-    check(res[2]).forEach(function (r) { out.riders[r.id] = mapRider(r); if (r.owner === custUid && !out.myProfile) out.myProfile = r.id; });
-    myRest = restUid ? ((check(res[3])[0] || {}).id || null) : null;
+    var mineRows = check(res[0]);
+    res[1].forEach(function (r) { out.riders[r.id] = mapRider(r); if (r.owner === custUid && !out.myProfile) out.myProfile = r.id; });
+    myRest = restUid ? ((res[2][0] || {}).id || null) : null;
+    out.restaurants = (await loadRests(o.town || '', (o.need || []).concat(mineRows.map(function (x) { return x.rest_id; }), [myRest]), force)).map(function (r) { return Object.assign({}, r); });
     out.restRole = myRest ? 'owner' : null;
     // 026-gemakken.sql: empleado de un negocio (entra con su propia clave).
-    if (restUid && !myRest) try { var rr = await rest.rpc('my_rest_role'); if (!rr.error && rr.data && rr.data.rest_id) { myRest = rr.data.rest_id; out.restRole = rr.data.role; } } catch (e) {}
+    if (restUid && !myRest) try { var rr = await slow('rol', 300000, force, function () { return rest.rpc('my_rest_role'); }); if (!rr.error && rr.data && rr.data.rest_id) { myRest = rr.data.rest_id; out.restRole = rr.data.role; } } catch (e) {}
     out.myRest = myRest;
     // Mi negocio todavía en revisión: los clientes no lo ven, así que lo traigo con la sesión del dueño.
     if (myRest && !out.restaurants.some(function (r) { return r.id === myRest; })) {
-      var own = await rest.from('restaurants').select('*').eq('id', myRest).maybeSingle();
+      var own = await slow('propio', 60000, force || restDirty, function () { return rest.from('restaurants').select('*').eq('id', myRest).maybeSingle(); });
       if (!own.error && own.data) out.restaurants.push(mapRest(own.data));
+    } else if (myRest) {
+      // Empleado de un negocio de otro municipio: su menú completo.
+      var mio = out.restaurants.filter(function (r) { return r.id === myRest; })[0];
+      if (mio && mio.lite) { var ow2 = await slow('propio', 60000, force || restDirty, function () { return rest.from('restaurants').select('*').eq('id', myRest).maybeSingle(); }); if (!ow2.error && ow2.data) out.restaurants = out.restaurants.map(function (r) { return r.id === myRest ? mapRest(ow2.data) : r; }); }
     }
     // ¿Ya guardó su código para recuperar la clave? (null = falta 017-lanzamiento.sql)
     out.hasRecovery = null;
-    if (myRest) try { var hr = await rest.rpc('has_recovery_code'); if (!hr.error) out.hasRecovery = !!hr.data; } catch (e) {}
+    if (myRest) try { var hr = await slow('recov', 300000, force, function () { return rest.rpc('has_recovery_code'); }); if (!hr.error) out.hasRecovery = !!hr.data; } catch (e) {}
 
     // Premio "cada 5º pedido" (null si todavía no se pegó supabase/006-clientes-fieles.sql).
-    try { var rw = await cust.rpc('my_reward'); if (!rw.error && rw.data) out.reward = rw.data; } catch (e) {}
+    try { var rw = await slow('premio', 120000, force, function () { return cust.rpc('my_reward'); }); if (!rw.error && rw.data) out.reward = rw.data; } catch (e) {}
 
     // Negocios que guardaron mi perfil de domiciliario (null si todavía no se pegó supabase/022-domiciliario-negocios.sql).
     out.riderRests = null;
-    if (out.myProfile) try { var rn = await cust.rpc('rider_negocios'); if (!rn.error) out.riderRests = (rn.data || []).map(function (x) { return { restId: x.rest_id, name: x.name, town: x.town || '', since: x.since ? Date.parse(x.since) : null, verificado: !!x.verificado }; }); } catch (e) {}
+    if (out.myProfile) try { var rn = await slow('rneg', 60000, force, function () { return cust.rpc('rider_negocios'); }); if (!rn.error) out.riderRests = (rn.data || []).map(function (x) { return { restId: x.rest_id, name: x.name, town: x.town || '', since: x.since ? Date.parse(x.since) : null, verificado: !!x.verificado }; }); } catch (e) {}
     // Negocios que buscan domiciliarios (031). Sin esa tabla: lista vacía.
     out.buscas = [];
-    try { var bu = await cust.from('rest_busca').select('*').eq('activo', true); if (!bu.error) out.buscas = (bu.data || []).map(mapBusca); } catch (e) {}
+    try { var bu = await slow('buscas', 120000, force, function () { return cust.from('rest_busca').select('*').eq('activo', true); }); if (!bu.error) out.buscas = (bu.data || []).map(mapBusca); } catch (e) {}
     out.myInteres = [];
-    if (out.myProfile) try { var mi = await cust.from('rider_interes').select('rest_id').eq('rider_id', out.myProfile); if (!mi.error) out.myInteres = (mi.data || []).map(function (x) { return x.rest_id; }); } catch (e) {}
+    if (out.myProfile) try { var mi = await slow('minteres', 60000, force, function () { return cust.from('rider_interes').select('rest_id').eq('rider_id', out.myProfile); }); if (!mi.error) out.myInteres = (mi.data || []).map(function (x) { return x.rest_id; }); } catch (e) {}
 
     // Estados de los negocios (042-estados.sql): vigentes 24 h. Sin la tabla: nada.
     out.hist = [];
-    try { var hs = await cust.from('estados').select('*').gt('expires_at', new Date().toISOString()).eq('oculto', false).order('created_at'); if (!hs.error) out.hist = (hs.data || []).map(mapHist); } catch (e) {}
+    try { var hs = await slow('estados', 60000, force, function () { return cust.from('estados').select('*').gt('expires_at', new Date().toISOString()).eq('oculto', false).order('created_at'); }); if (!hs.error) out.hist = (hs.data || []).map(mapHist); } catch (e) {}
     out.myHist = null;
     if (myRest) try {
-      var hm = await rest.from('estados').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }).limit(30);
+      var hm = await slow('misestados', 60000, force, function () { return rest.from('estados').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }).limit(30); });
       if (!hm.error) { out.myHist = (hm.data || []).map(mapHist); histLimpiar(out.myHist); }
     } catch (e) {}
 
@@ -175,7 +221,7 @@
     if (myRest) {
       var r2 = await Promise.all([
         rest.from('orders').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }).limit(100),
-        rest.from('rest_riders').select('*').eq('rest_id', myRest).order('created_at')
+        slow('misdomis', 60000, force, function () { return rest.from('rest_riders').select('*').eq('rest_id', myRest).order('created_at'); })
       ]);
       check(r2[0]).forEach(function (o) { if (!byId[o.id]) byId[o.id] = mapOrder(o, false); });
       // ¿Clientes con pedidos sin pagar o sin recibir? Solo para pedidos nuevos.
@@ -187,29 +233,32 @@
       out.myRiders = check(r2[1]).map(function (x) { return x.rider_id; });
       out.riderMeta = {}; check(r2[1]).forEach(function (x) { out.riderMeta[x.rider_id] = { hoy: x.hoy || null, nota: x.nota || '', alias: x.alias || '', verificado: !!x.verificado }; });
       // La bolsa (solo negocios) + quién marcó «Me interesa» + mi aviso «Buscamos domiciliarios».
-      var r3 = await Promise.all([
+      var r3 = await slow('bolsa', 60000, force, function () { return Promise.all([
         rest.from('riders').select('*').eq('board', true).order('created_at', { ascending: false }).limit(200),
         rest.from('rider_interes').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }),
         rest.from('rest_busca').select('*').eq('rest_id', myRest).maybeSingle()
-      ]);
+      ]); });
       if (!r3[0].error) (r3[0].data || []).forEach(function (r) { out.riders[r.id] = mapRider(r); });
       out.interesados = r3[1].error ? [] : (r3[1].data || []).map(function (x) { return { riderId: x.rider_id, at: Date.parse(x.created_at) }; });
       out.myBusca = !r3[2].error && r3[2].data ? mapBusca(r3[2].data) : null;
       // Mi WhatsApp y Nequi: ya no son públicos, solo los ve el dueño (006-clientes-fieles.sql).
       try {
-        var ct = await rest.from('rest_contact').select('phone,nequi,davi').eq('rest_id', myRest).maybeSingle();
-        if (ct.error) ct = await rest.from('rest_contact').select('phone,nequi').eq('rest_id', myRest).maybeSingle();
+        var ct = await slow('contacto', 300000, force, async function () {
+          var c = await rest.from('rest_contact').select('phone,nequi,davi').eq('rest_id', myRest).maybeSingle();
+          if (c.error) c = await rest.from('rest_contact').select('phone,nequi').eq('rest_id', myRest).maybeSingle();
+          return c;
+        });
         if (!ct.error && ct.data) out.restaurants.forEach(function (r) { if (r.id === myRest) { r.phone = ct.data.phone || r.phone; var pg = r.pagos; r.nequi = pg && pg.indexOf('nequi') < 0 ? '' : ct.data.nequi || ct.data.phone || r.nequi; r.davi = pg && pg.indexOf('davi') < 0 ? '' : ct.data.davi || ''; } });
       } catch (e) {}
       var missing = out.myRiders.filter(function (id) { return !out.riders[id]; });
-      if (missing.length) check(await rest.from('riders').select('*').in('id', missing)).forEach(function (r) { out.riders[r.id] = mapRider(r); });
+      if (missing.length) check(await slow('faltan:' + missing.join(','), 60000, force, function () { return rest.from('riders').select('*').in('id', missing); })).forEach(function (r) { out.riders[r.id] = mapRider(r); });
     }
     out.orders = Object.keys(byId).map(function (k) { return byId[k]; }).sort(function (a, b) { return b.createdAt - a.createdAt; });
     // «Verificado por …» y fotos de perfil (privadas: enlace firmado por 1 día).
     var who = myRest ? rest : cust, ids = Object.keys(out.riders);
     out.verif = {};
     if (ids.length && (myRest || out.myProfile)) try {
-      var vf = await who.rpc('rider_verificados', { p_ids: ids });
+      var vf = await slow('verif:' + ids.join(','), 120000, force, function () { return who.rpc('rider_verificados', { p_ids: ids }); });
       if (!vf.error) (vf.data || []).forEach(function (x) { (out.verif[x.rider_id] = out.verif[x.rider_id] || []).push(x.rest_name); });
     } catch (e) {}
     // Enlaces firmados guardados 20 h: así no cambian en cada sincronización (y la pantalla no se vuelve a dibujar).
@@ -281,6 +330,9 @@
   async function pushSave(sub) { return check(await rest.rpc('push_save', { p_sub: sub })); }
   // Aviso push al negocio de un pedido nuevo (Edge Function avisos-push). Si falla, el negocio igual lo ve con la app abierta.
   async function pushKey() { await ensureCust(); var r = await cust.functions.invoke('avisos-push', { body: { key: true } }); return r.data && r.data.publicKey; }
+  // 047-recordatorios.sql: aviso de prueba al negocio y avisos «un negocio no responde» a la administración.
+  async function probarAviso() { var r = await rest.functions.invoke('avisos-push', { body: { probar: true } }); if (r.error) throw new Error('prueba'); return (r.data && r.data.sent) || 0; }
+  async function adminPushSave(key, sub, token, platform) { await ensureCust(); return check(await cust.rpc('admin_push_save', { p_key: key, p_sub: sub || null, p_token: token || '', p_platform: platform || '' })); }
   async function avisarPush(dbId) { try { await ensureCust(); await cust.functions.invoke('avisos-push', { body: { id: dbId } }); } catch (e) {} }
   // App de iPhone/Android (030-app-movil.sql): token de Firebase del celular. Negocio = sesión del negocio; cliente = sesión del cliente.
   async function pushNative(token, platform, asRest) {
@@ -530,7 +582,7 @@
       try {
         c.channel('pyi-' + i)
           .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, poke)
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurants' }, poke)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurants' }, function () { restDirty = true; poke(); })
           .subscribe();
       } catch (e) {}
     });
@@ -538,8 +590,8 @@
     rest.auth.onAuthStateChange(function (ev, s) { if (s && s.access_token) try { rest.realtime.setAuth(s.access_token); } catch (e) {} });
   }
 
-  window.PYI_CLOUD = {
-    fetchAll: fetchAll, placeOrder: placeOrder, orderContact: orderContact, markPaid: markPaid, cancelOrder: cancelOrder, rateOrder: rateOrder,
+  var API = {
+    fetchAll: fetchAll, probarAviso: probarAviso, adminPushSave: adminPushSave, placeOrder: placeOrder, orderContact: orderContact, markPaid: markPaid, cancelOrder: cancelOrder, rateOrder: rateOrder,
     deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
     restLogin: restLogin, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone,
     addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
@@ -551,4 +603,19 @@
     histUpload: histUpload, histAdd: histAdd, histDel: histDel, histVisto: histVisto, adminEstados: adminEstados, adminEstadoOcultar: adminEstadoOcultar,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
+  // Solo lectura: no tocan lo guardado. Todo lo demás (pedir, aceptar, guardar el menú, entrar, salir…) sí.
+  var LEEN = ['fetchAll', 'live', 'restUid', 'myRest', 'orderContact', 'orderForRider', 'domiUrls', 'listUrl', 'restMonth', 'factPagos', 'promoOrders', 'restReviews', 'restCifras', 'staffList', 'joinInfo', 'pushKey', 'riderHoy', 'bizCounts', 'prontoMeta', 'alcaldeRanking', 'bizExtra', 'prontoLink', 'logInvite', 'adminPronto', 'uploadPhoto', 'uploadList', 'uploadDomi', 'histUpload', 'leerCarta', 'adminLeerCarta',
+    'adminList', 'adminSettings', 'adminClientes', 'adminCliente', 'adminFacturas', 'adminOperacion', 'adminMenus', 'adminEstados', 'adminDomis', 'probarAviso', 'adminPushSave', 'avisarPush', 'avisarCliente', 'histVisto', 'restVisto'];
+  Object.keys(API).forEach(function (k) {
+    var f = API[k];
+    if (typeof f !== 'function' || LEEN.indexOf(k) >= 0) return;
+    API[k] = function () {
+      bust();
+      var r;
+      try { r = f.apply(this, arguments); } catch (e) { bust(); throw e; }
+      if (r && typeof r.then === 'function') r.then(bust, bust);
+      return r;
+    };
+  });
+  window.PYI_CLOUD = API;
 })();
