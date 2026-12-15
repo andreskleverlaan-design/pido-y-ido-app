@@ -1341,6 +1341,16 @@ body.hv-open{overflow:hidden}
 .sec-pill.dto-on{background:#FDE7E6;color:#C62420;border-color:#F6C2BF}
 .pc-img,.dish .ph{position:relative}
 .dish .ph .imgwrap{position:relative}
+/* 056 Seguir (reemplaza el corazón) */
+.hero .seguir-btn{position:absolute;top:calc(14px + var(--safe-t));right:68px}
+.hero .share-btn{right:16px}
+.seguir-btn{height:44px;padding:0 16px 0 13px;border-radius:999px;background:#fff;color:var(--cta);font-weight:800;font-size:14px;display:inline-flex;align-items:center;gap:6px;box-shadow:0 4px 14px rgba(26,26,26,.12)}
+.seguir-btn.on{background:var(--cta);color:#fff}
+.seg-sheet{text-align:center;padding-top:4px}
+.seg-ph{width:72px;height:72px;border-radius:999px;margin:0 auto;display:block}
+.seg-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--soft)}
+.seg-ask{padding:14px;border-radius:16px;background:#FFF4EE;border:1px solid #FFE0D0}
+.seg-hub{cursor:default}
 /* Lista por producto (053): la tienda marca Hay / No hay / Cambio y pone precio por línea */
 .wl{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 .wl-row{background:var(--track);border-radius:14px;padding:10px 12px}
