@@ -4501,6 +4501,8 @@
     return '<div class="screen has-tabs has-cta">' + restHeader(r) + cIntro + cFotos + cDatos + cComo + cMenu + cDom + cZonas + cPromo + cHor + cCer + cFin + '</div>' + bar + tabs('rest', 'menu');
   }
   // Enlace del domiciliario: #/entrega/<id>-<clave>. Paso 1 "Ya lo recogí", paso 2 "Entregado" con el código del cliente.
+  // Salir de la pantalla del domicilio (persona 15-12: después de «Entregado» no había cómo volver).
+  function entVolver() { return '<a class="btn btn-outline btn-block mt16" href="#/' + (S.myProfile ? 'dom' : '') + '">' + ic('back', 18) + ' Volver al inicio</a>'; }
   function scrEntrega(ref) {
     var e = ui.ent && ui.ent.ref === ref ? ui.ent : null;
     if (!e) {
@@ -4514,7 +4516,7 @@
     var i = e.info;
     var h = '<div class="screen flush has-cta auth">' + authHero('Pido y Ido · domiciliario', 'Tu domicilio', ONLINE ? null : '/wa/' + String(e.id).padStart(4, '0')).replace('auth-tag">Restaurantes', 'auth-tag">Domicilios').replace(IMG_ESC_ASADO, IMG_ESC_MOTO) + '<div class="auth-body">';
     if (!i) return h + '<div class="skel" style="height:120px"></div><div class="skel mt12" style="height:150px"></div></div></div>';
-    if (i.missing) return h + '<div class="card center"><div class="t-h3">No encontramos este pedido</div><div class="small muted mt4">' + (e.msg ? esc(e.msg) : 'Revisa el enlace que te mandó el restaurante, o pídele que te lo reenvíe.') + '</div></div></div></div>';
+    if (i.missing) return h + '<div class="card center"><div class="t-h3">No encontramos este pedido</div><div class="small muted mt4">' + (e.msg ? esc(e.msg) : 'Revisa el enlace que te mandó el restaurante, o pídele que te lo reenvíe.') + '</div></div>' + entVolver() + '</div></div>';
     var cg = +i.cash_given || 0;
     var cobrar = i.pay === 'ef' ? '<b>Cobrar ' + fmt(i.total) + ' en efectivo</b>' + (cg > i.total ? '<br>Paga con ' + fmt(cg) + ' · lleva ' + fmt(cg - i.total) + ' de cambio' : cg === i.total ? '<br>Paga con el valor exacto: no necesita cambio' : '') : i.pay_ok === false ? 'El pago por ' + (i.pay === 'nequi' ? 'Nequi' : 'Daviplata') + ' no ha llegado. Habla con el restaurante antes de entregar.' : i.pay ? 'Ya pagó por ' + (i.pay === 'nequi' ? 'Nequi' : 'Daviplata') + ' · no cobrar' : '';
     h += '<div class="card"><div class="row between"><span class="badge dark">Domicilio #' + String(i.id).padStart(4, '0') + '</span>' + (i.total ? '<span class="b">' + fmt(i.total) + '</span>' : '') + '</div>' +
@@ -4523,14 +4525,14 @@
       (cobrar ? '<div class="note ' + (i.pay === 'ef' || i.pay_ok === false ? 'amber' : 'green') + ' mt12">' + cobrar + '</div>' : '') + '</div>';
     if (e.done || i.status === 'entregado') {
       var por = e.done ? '' : i.delivered_by === 'cliente' ? 'El cliente confirmó que lo recibió.' : i.delivered_by === 'negocio' ? 'El restaurante lo confirmó.' : i.delivered_by === 'auto' ? 'Se cerró solo después de ' + AUTO_H + ' horas.' : '';
-      return h + '<div class="card mt12 center"><div class="big-check pop">' + ic('check', 44, { sw: 2.6 }) + '</div><div class="t-h2 mt12">¡Pedido entregado!</div><div class="small muted mt4">' + (por ? por + ' ' : '') + 'Gracias. El restaurante ya lo ve como entregado.</div></div></div></div>';
+      return h + '<div class="card mt12 center"><div class="big-check pop">' + ic('check', 44, { sw: 2.6 }) + '</div><div class="t-h2 mt12">¡Pedido entregado!</div><div class="small muted mt4">' + (por ? por + ' ' : '') + 'Gracias. El restaurante ya lo ve como entregado.</div></div>' + entVolver() + '</div></div>';
     }
-    if (['preparando', 'listo', 'en_camino'].indexOf(i.status) < 0) return h + '<div class="note amber mt12">Este pedido ya no está activo (' + esc(STATUS_TXT[i.status] || i.status) + ').</div></div></div>';
+    if (['preparando', 'listo', 'en_camino'].indexOf(i.status) < 0) return h + '<div class="note amber mt12">Este pedido ya no está activo (' + esc(STATUS_TXT[i.status] || i.status) + ').</div>' + entVolver() + '</div></div>';
     var picked = i.picked_at ? new Date(i.picked_at).getTime() : 0;
     // ¿Puedes llevarlo? Solo cuando la base ya tiene 023-acepto.sql (rider_ok viene en la respuesta).
     if (!picked && 'rider_ok' in i) {
       if (i.rider_ok === 'no') return h + '<div class="card mt12 center"><div class="t-h3">Le avisamos a ' + esc(i.rest) + ' que no puedes</div><div class="small muted mt4">Van a buscar a otra persona. Gracias por responder.</div>' +
-        '<button class="btn btn-outline btn-block mt16" data-a="entregaAns" data-v="1"' + (ui.busy ? ' disabled' : '') + '>Me equivoqué, sí puedo</button></div><div class="err-msg center">' + esc(e.msg || '') + '</div></div></div>';
+        '<button class="btn btn-outline btn-block mt16" data-a="entregaAns" data-v="1"' + (ui.busy ? ' disabled' : '') + '>Me equivoqué, sí puedo</button></div><div class="err-msg center">' + esc(e.msg || '') + '</div>' + entVolver() + '</div></div>';
       if (i.rider_ok !== 'si') h += '<div class="card mt12"><div class="t-h3">¿Puedes llevar este pedido?</div><div class="small muted mt4">' + esc(i.rest) + ' te lo pidió a ti. Responde para que sepan si vienes.</div>' +
         '<div class="row mt12" style="gap:8px"><button class="btn btn-green grow" data-a="entregaAns" data-v="1"' + (ui.busy ? ' disabled' : '') + '>' + ic('check', 18) + ' Acepto</button><button class="btn btn-outline grow" data-a="entregaAns" data-v="0"' + (ui.busy ? ' disabled' : '') + '>No puedo</button></div></div>';
       else h += '<div class="note green mt12">' + ic('check', 16, { sw: 3 }) + ' Aceptaste. ' + esc(i.rest) + ' ya lo sabe.</div>';
