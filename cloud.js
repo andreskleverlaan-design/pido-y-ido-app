@@ -213,6 +213,10 @@
       if (!hm.error) { out.myHist = (hm.data || []).map(mapHist); histLimpiar(out.myHist); }
     } catch (e) {}
 
+    // 056: cuántos siguen mi negocio. Sin la función: null.
+    out.seguidores = null;
+    if (myRest) try { var sg = await slow('seguidores', 60000, force, function () { return rest.rpc('rest_seguidores'); }); if (!sg.error && sg.data) out.seguidores = sg.data; } catch (e) {}
+
     var pins = {};
     if (mineRows.length) {
       check(await cust.from('order_pins').select('order_id,pin').in('order_id', mineRows.map(function (o) { return o.id; }))).forEach(function (p) { pins[p.order_id] = p.pin; });
@@ -345,6 +349,12 @@
     if (asRest) { if (!restUid) return 'no'; return check(await rest.rpc('push_native_save', { p_token: token, p_platform: platform })); }
     await ensureCust(); return check(await cust.rpc('push_native_save', { p_token: token, p_platform: platform }));
   }
+  // 056-seguir.sql: seguir negocios, avisos web del cliente y aviso a los seguidores.
+  async function seguir(restId, on) { await ensureCust(); return check(await cust.rpc('seguir', { p_rest: restId, p_on: !!on })); }
+  async function seguirAvisos(restId, on) { await ensureCust(); return check(await cust.rpc('seguir_avisos', { p_rest: restId, p_on: !!on })); }
+  async function seguirSync(ids) { await ensureCust(); return { uid: custUid, mudos: check(await cust.rpc('seguir_sync', { p_ids: ids })) || [] }; }
+  async function pushCliSave(sub) { await ensureCust(); return check(await cust.rpc('push_cli_save', { p_sub: sub })); }
+  async function avisarSeguidores(tipo, texto) { try { if (!restUid) return null; var r = await rest.functions.invoke('avisos-push', { body: { seguidores: tipo, texto: texto || '' } }); return r.data || null; } catch (e) { return null; } }
   // Aviso al cliente cuando cambia el estado de su pedido (solo llega si el cliente tiene la app de la tienda).
   function avisarCliente(dbId) { try { rest.functions.invoke('avisos-push', { body: { estado: dbId } }).catch(function () {}); } catch (e) {} }
   // Eliminar mi cuenta (cliente o negocio). Devuelve 'ok', 'negocio' o 'abiertos'.
@@ -607,12 +617,13 @@
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
     adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, leerCarta: leerCarta, riderMeta: riderMeta, riderEdit: riderEdit, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush, pushNative: pushNative, avisarCliente: avisarCliente, cuentaEliminar: cuentaEliminar,
     addToOrder: addToOrder, addCancel: addCancel, restAgregar: restAgregar, avisarAgregar: avisarAgregar,
+    seguir: seguir, seguirAvisos: seguirAvisos, seguirSync: seguirSync, pushCliSave: pushCliSave, avisarSeguidores: avisarSeguidores,
     histUpload: histUpload, histAdd: histAdd, histDel: histDel, histVisto: histVisto, adminEstados: adminEstados, adminEstadoOcultar: adminEstadoOcultar,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
   // Solo lectura: no tocan lo guardado. Todo lo demás (pedir, aceptar, guardar el menú, entrar, salir…) sí.
   var LEEN = ['fetchAll', 'live', 'restUid', 'myRest', 'orderContact', 'orderForRider', 'domiUrls', 'listUrl', 'restMonth', 'factPagos', 'promoOrders', 'restReviews', 'restCifras', 'staffList', 'joinInfo', 'pushKey', 'riderHoy', 'bizCounts', 'prontoMeta', 'alcaldeRanking', 'bizExtra', 'prontoLink', 'logInvite', 'adminPronto', 'uploadPhoto', 'uploadList', 'uploadDomi', 'histUpload', 'leerCarta', 'adminLeerCarta',
-    'adminList', 'adminSettings', 'adminClientes', 'adminCliente', 'adminFacturas', 'adminOperacion', 'adminMenus', 'adminEstados', 'adminDomis', 'probarAviso', 'adminPushSave', 'avisarPush', 'avisarAgregar', 'avisarCliente', 'histVisto', 'restVisto'];
+    'adminList', 'adminSettings', 'adminClientes', 'adminCliente', 'adminFacturas', 'adminOperacion', 'adminMenus', 'adminEstados', 'adminDomis', 'probarAviso', 'adminPushSave', 'avisarPush', 'avisarAgregar', 'avisarCliente', 'avisarSeguidores', 'histVisto', 'restVisto'];
   Object.keys(API).forEach(function (k) {
     var f = API[k];
     if (typeof f !== 'function' || LEEN.indexOf(k) >= 0) return;

@@ -1997,7 +1997,39 @@
       '<button class="btn btn-primary btn-xs" data-a="reorder" data-id="' + o.id + '"' + (off ? ' disabled' : '') + '>' + ic('refresh', 15, { sw: 2.4 }) + 'Pedir</button></div></div></div>';
   }
   function isFav(id) { return !!(S.favs && S.favs[id]); }
-  function favBtn(r) { var on = isFav(r.id); return '<button class="icon-btn fav' + (on ? ' on' : '') + '" data-a="fav" data-id="' + esc(r.id) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Quitar de favoritos' : 'Guardar en favoritos') + '">' + ic('heart', 20, { fill: on }) + '</button>'; }
+  // «Seguir» (056-seguir.sql) reemplaza el corazón de favoritos: lo que ya tenía corazón queda como «Siguiendo».
+  function favBtn(r) { var on = isFav(r.id); return '<button class="seguir-btn' + (on ? ' on' : '') + '" data-a="fav" data-id="' + esc(r.id) + '" aria-pressed="' + on + '">' + (on ? ic('check', 16, { sw: 3 }) + 'Siguiendo' : ic('plus', 16, { sw: 3 }) + 'Seguir') + '</button>'; }
+  function segMudo(id) { return (S.segMudos || []).indexOf(id) >= 0; }
+  function custAvisosOn() { if (!ONLINE || !('Notification' in window) || Notification.permission !== 'granted') return false; return NATIVE ? !!S.custPushTok : !!S.cliPush; }
+  // Avisos al cliente con la app cerrada: app de la tienda (Firebase) o página instalada (web push, push_cli).
+  function custWebPush() {
+    if (NATIVE) { custPush(true); return Promise.resolve(true); }
+    if (!pushOk()) return Promise.reject(new Error('no_push'));
+    return Promise.resolve(Notification.permission === 'granted' ? 'granted' : Notification.requestPermission()).then(function (p) {
+      if (p !== 'granted') throw new Error('denied');
+      return vapidKey() ? vapidKey() : CLOUD.pushKey().then(function (k) { if (!k) throw new Error('no_key'); S.vapid = k; save(); return k; });
+    }).then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(vapidKey()) }); });
+    }).then(function (sub) { return CLOUD.pushCliSave(sub.toJSON()); }).then(function () { S.cliPush = now(); save(); return true; });
+  }
+  function seguirSheet(r, nuevo) {
+    var on = custAvisosOn() || !ONLINE && S.demoAvisos, mudo = segMudo(r.id);
+    sheet('<div class="seg-sheet">' + cover(r, 'seg-ph') + '<div class="t-h2 mt12">' + (nuevo ? 'Sigues a ' : '') + esc(r.short || r.name) + '</div>' +
+      '<div class="small muted mt4">' + (nuevo ? 'Lo ves arriba en tu Inicio, en «Negocios que sigues».' : 'Está en tu Inicio, en «Negocios que sigues».') + '</div></div>' +
+      (on ? '<div class="seg-row mt16"><span class="pi">' + ic('bell', 18) + '</span><span class="grow"><span class="b" style="display:block">Avisos de ' + esc(r.short || r.name) + '</span><span class="xs muted">Cuando publique una oferta o un estado. Máximo 1 al día.</span></span>' +
+          '<button class="toggle" data-a="segMudo" data-id="' + esc(r.id) + '" role="switch" aria-checked="' + !mudo + '" style="background:' + (mudo ? 'var(--track)' : 'var(--gtint)') + ';color:' + (mudo ? 'var(--muted)' : 'var(--green)') + '">' + (mudo ? 'No' : 'Sí') + '<span class="tr" style="background:' + (mudo ? '#C9C4BD' : 'var(--green)') + ';--k:' + (mudo ? '3px' : '19px') + '"></span></button></div>'
+        : '<div class="seg-ask mt16"><div class="row" style="gap:10px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">¿Te avisamos de sus ofertas?</div><div class="xs muted mt4">Cuando ' + esc(r.short || r.name) + ' publique una oferta o un estado nuevo. Máximo 1 aviso al día por negocio, nunca de noche.</div></div></div>' +
+          '<button class="btn btn-primary btn-block mt12" data-a="segAvisos" data-id="' + esc(r.id) + '">' + ic('bell', 16) + ' Sí, avísame</button></div>') +
+      (nuevo ? '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">' + (on ? 'Listo' : 'Ahora no') + '</button>'
+        : '<button class="btn btn-ghost btn-block mt12 red-txt" data-a="segDejar" data-id="' + esc(r.id) + '">Dejar de seguir</button>'));
+  }
+  function segSync() {
+    if (!ONLINE || ui.segSynced || !CLOUD.seguirSync) return;
+    var ids = Object.keys(S.favs || {});
+    if (!ids.length && !S.segUid) return;
+    ui.segSynced = true;
+    CLOUD.seguirSync(ids).then(function (x) { S.segUid = x.uid || 1; S.segMudos = x.mudos; save(); }, function () { ui.segSynced = false; });
+  }
   function waOn() { return !ONLINE || !!(window.PYI_CONFIG || {}).whatsappAvisos; }
   // 035-daviplata.sql: medios por transferencia que acepta el negocio (sin dato = Nequi y Daviplata, mismo número, como antes).
   function payOpts(r) { return Array.isArray(r.pagos) ? ['nequi', 'davi'].filter(function (m) { return r.pagos.indexOf(m) >= 0; }) : ['nequi', 'davi']; }
@@ -2619,7 +2651,7 @@
       var pt = tiendas ? [] : paraTi(here);
       if (pt.length) h += '<div class="t-h2 mt20">Para ti</div><div class="xs muted">Según lo que te gusta pedir</div><div class="chips scroll mt12">' + pt.map(function (r) { return '<a class="chip fav-chip" href="#/r/' + r.id + '">' + cover(r, 'fav-ph') + esc(r.short || r.name) + (promoOn(r) ? ' <span class="xs orange b">· ' + esc(promoTxt(r, true)) + '</span>' : abierto(r) ? '' : ' <span class="xs muted">· cerrado</span>') + '</a>'; }).join('') + '</div>';
       var favs = here.filter(function (r) { return isFav(r.id) && enTiendas(r) === !!tiendas; });
-      if (favs.length) h += '<div class="t-h2 mt20">Tus favoritos</div><div class="chips scroll mt12">' + favs.map(function (r) { return '<a class="chip fav-chip" href="#/r/' + r.id + '">' + cover(r, 'fav-ph') + esc(r.short || r.name) + (abierto(r) ? '' : ' <span class="xs muted">· cerrado</span>') + '</a>'; }).join('') + '</div>';
+      if (favs.length) h += '<div class="t-h2 mt20">Negocios que sigues</div><div class="chips scroll mt12">' + favs.map(function (r) { return '<a class="chip fav-chip" href="#/r/' + r.id + '">' + cover(r, 'fav-ph') + esc(r.short || r.name) + (abierto(r) ? '' : ' <span class="xs muted">· cerrado</span>') + '</a>'; }).join('') + '</div>';
     }
     var filt = tiendas ? ui.kind && kindOf({ kind: ui.kind }).t : fk && ui.cat ? (fk.pl || fk.t) + ' · ' + ui.cat : fk ? 'Todos los lugares' : ui.cat;
     if (!filt && !fk) h += '<div class="pido-tip mt20"><span class="pt-ic">' + ic('wallet', 20) + '</span><div><div class="b">Pides directo a los negocios de ' + esc(myTown()) + '</div><div class="small">Efectivo al recibir, o Nequi y Daviplata al pedir.</div></div></div>';
@@ -4762,6 +4794,7 @@
       '<a class="neg-hero mt16" href="#/r/' + esc(r.id) + '">' + cover(r, '', 'position:absolute;inset:0;width:100%;height:100%', 900) + '<div class="cover-fade"></div>' +
         '<div class="cover-txt"><div class="xs" style="opacity:.85">Así te ven los clientes · toca para ver</div><div class="t-h2" style="color:#fff">' + esc(r.name) + '</div><div class="xs" style="opacity:.9">' + esc(r.sub || '') + '</div></div></a>' +
       '<div class="neg-h">Tu ' + (shop ? 'tienda' : 'restaurante') + '</div><div class="card neg-list">' +
+        (function () { var d = segDe(); return d ? '<div class="neg-row seg-hub"><span class="pi">' + ic('heart', 18) + '</span><span class="grow"><span class="b" style="display:block">' + segTxt(d.total || 0) + (d.semana ? ' <span class="badge-new">+' + d.semana + ' esta semana</span>' : '') + '</span><span class="small muted clamp2">Reciben un aviso cuando publicas un estado o una promoción (máx. 1 al día).</span></span></div>' : ''; })() +
         row('/rest/negocio/estado', 'play', 'Tu estado <span class="badge-new">Nuevo</span>', histHubTxt(r)) +
         row('/rest/negocio/fotos', 'camera', 'Fotos y logo', own ? 'Foto de portada' + (r.logo ? ' y logo' : ' · falta el logo') : 'Usas una foto de ejemplo: sube una tuya', !own) +
         row('/rest/negocio/datos', 'store', 'Datos ' + (shop ? 'de la tienda' : 'del restaurante'), esc([r.address, r.phone ? 'WhatsApp ' + phoneFmt(r.phone) : ''].filter(Boolean).join(' · ') || 'Nombre, dirección, WhatsApp, Nequi')) +
@@ -6392,7 +6425,8 @@
         out = { tipo: p.tipo, valor: p.tipo === 'envio' ? 0 : v, min: min, codigo: String(p.codigo || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 16), hasta: p.hasta || '' };
       }
       r.promo = out; ui.pr = null; render();
-      push(restUpdate({ promo: out })); toast(out ? 'Promoción guardada: ' + promoTxt(r, true) : 'Promoción quitada');
+      var pr = restUpdate({ promo: out }); push(pr); toast(out ? 'Promoción guardada: ' + promoTxt(r, true) : 'Promoción quitada');
+      if (out) Promise.resolve(pr).then(function () { setTimeout(function () { avisarSeg('oferta', promoTxt(r)); }, 2500); }, function () {});
     },
     cdAdd: function () { var d = ui.cd || ((document.getElementById('cdIn') || {}).value); if (!d || d < hoyCo()) { toast('Elige una fecha'); return; } A.cdSet(d, true); ui.cd = ''; },
     cdHoy: function () { A.cdSet(hoyCo(), true); },
@@ -6539,10 +6573,29 @@
     newCart: function (el) { S.cart = { restId: el.dataset.r, items: {}, mode: 'dom' }; sheet(null); addToCart(el.dataset.r, el.dataset.d); },
     mode: function (el) { if (S.cart.restId !== el.dataset.r) { if (cartCount()) { toast('Primero termina o vacía tu carrito actual'); return; } S.cart = { restId: el.dataset.r, items: {}, mode: el.dataset.v }; } else S.cart.mode = el.dataset.v; save(); render(); },
     fav: function (el) {
-      var id = el.dataset.id; if (!id) return;
+      var id = el.dataset.id, r = R(id); if (!id || !r) return;
       S.favs = S.favs || {};
-      if (S.favs[id]) { delete S.favs[id]; toast('Quitado de tus favoritos'); } else { S.favs[id] = now(); toast('Guardado en tus favoritos. Lo ves en Inicio.'); }
-      save(); render();
+      if (S.favs[id]) { seguirSheet(r, false); return; }
+      S.favs[id] = now(); save(); render();
+      if (ONLINE) CLOUD.seguir(id, true).catch(function () { ui.segSynced = false; });
+      seguirSheet(r, true);
+    },
+    segDejar: function (el) {
+      var id = el.dataset.id; if (!S.favs) return;
+      delete S.favs[id]; S.segMudos = (S.segMudos || []).filter(function (x) { return x !== id; }); save(); sheet(null); render();
+      if (ONLINE) CLOUD.seguir(id, false).catch(function () { ui.segSynced = false; });
+      toast('Ya no sigues a ' + ((R(id) || {}).short || 'este negocio'));
+    },
+    segMudo: function (el) {
+      var id = el.dataset.id, mudo = !segMudo(id);
+      S.segMudos = (S.segMudos || []).filter(function (x) { return x !== id; }); if (mudo) S.segMudos.push(id); save();
+      if (ONLINE) CLOUD.seguirAvisos(id, !mudo).catch(function () {});
+      seguirSheet(R(id), false); toast(mudo ? 'Avisos apagados. Lo sigues viendo en tu Inicio.' : 'Avisos activados');
+    },
+    segAvisos: function (el) {
+      var r = R(el.dataset.id);
+      if (!ONLINE) { S.demoAvisos = true; save(); seguirSheet(r, true); toast('Listo: te avisamos de sus ofertas'); return; }
+      custWebPush().then(function () { seguirSheet(r, true); toast('Listo: te avisamos de sus ofertas'); }, function (e) { pushFail(e); });
     },
     pay: function (el) { S.co.pay = el.dataset.v; save(); render(); },
     waOk: function () { S.user.waOk = !S.user.waOk; save(); render(); },
@@ -8139,6 +8192,7 @@
     S.rmeta = S.rmeta || {}; if (d.myRest && d.riderMeta) S.rmeta[d.myRest] = d.riderMeta;
     S.myProfile = d.myProfile;
     S.hist = d.hist || []; if (d.myHist) S.myHist = d.myHist;
+    S.seguidores = d.seguidores || null; segSync();
     S.verif = d.verif || {}; S.buscas = d.buscas || []; S.myBusca = d.myBusca || null; S.interesados = d.interesados || []; S.myInteres = d.myInteres || [];
     // Un negocio nuevo me guardó: aviso (notificación del celular + mensaje en pantalla).
     var prevR = S.riderRests;
@@ -8393,6 +8447,16 @@
     if (ONLINE) return (S.myHist || []).filter(function (h) { return h.restId === rid; });
     return histSrc().filter(function (h) { return h.restId === rid; });
   }
+  // 056: seguidores del negocio. Demo: números de ejemplo.
+  function segDe() { return ONLINE ? S.seguidores : { total: 37, semana: 5, avisos: 29, ultimo: null }; }
+  function segTxt(n) { return n + (n === 1 ? ' seguidor' : ' seguidores'); }
+  function avisarSeg(tipo, texto) {
+    if (!ONLINE) { var d = segDe(); toast('Le avisamos a tus ' + segTxt(d.avisos) + ' (demo).'); return; }
+    CLOUD.avisarSeguidores(tipo, texto).then(function (x) {
+      if (x && x.seguidores) toast('Le avisamos a ' + segTxt(x.seguidores) + '.');
+      else if (x && x.motivo === 'ya_hoy') toast('Tus seguidores ya recibieron un aviso hoy. Lo ven igual en Inicio.');
+    });
+  }
   function histHubTxt(r) {
     var act = histMine().filter(histVig), v = act.reduce(function (a, h) { return a + (h.vistas || 0); }, 0);
     return act.length ? '<b style="color:var(--green)">' + act.length + (act.length === 1 ? ' activo' : ' activos') + '</b> · ' + v + (v === 1 ? ' vista' : ' vistas') : 'Ninguno hoy. Muestra un video corto o la oferta del día';
@@ -8408,7 +8472,8 @@
     if (ui.hc) return scrHistNuevo(r);
     var act = histMine().filter(histVig).sort(function (a, b) { return b.at - a.at; }), lleno = act.length >= HIST_MAX;
     var h = '<div class="screen has-tabs">' + topbar('Tu estado', '/rest/negocio', esc(r.name));
-    h += '<div class="hs-intro mt8"><div class="hs-demo">' + histAvatar(r) + '</div><div class="grow"><div class="b">Sale arriba en el inicio de Pido y Ido</div><div class="small muted mt4">Como un estado de WhatsApp: los clientes de ' + esc(townOf(r) || myTown()) + ' lo ven por <b>24 horas</b> y después se borra solo. Máximo ' + HIST_MAX + ' a la vez.</div></div></div>';
+    h += '<div class="hs-intro mt8"><div class="hs-demo">' + histAvatar(r) + '</div><div class="grow"><div class="b">Sale arriba en el inicio de Pido y Ido</div><div class="small muted mt4">Como un estado de WhatsApp: los clientes de ' + esc(townOf(r) || myTown()) + ' lo ven por <b>24 horas</b> y después se borra solo. Máximo ' + HIST_MAX + ' a la vez.</div>' +
+      (function () { var d = segDe(); return d && d.total ? '<div class="xs b mt8 row" style="gap:4px;color:var(--green)">' + ic('bell', 13) + 'Tus ' + segTxt(d.total) + ' reciben un aviso (máximo 1 al día).</div>' : ''; })() + '</div></div>';
     if (act.length) h += '<div class="neg-h">Activos ahora</div><div class="card neg-list">' + act.map(function (x) {
       return '<div class="hs-item">' + histThumb(x) + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(x.texto || (x.tipo === 'video' ? 'Video' : 'Foto')) + '</div>' +
         '<div class="xs muted mt4">' + { video: 'Video', foto: 'Foto', texto: 'Texto' }[x.tipo] + (x.precio ? ' · ' + fmt(x.precio) : '') + ' · ' + quedan(x.hasta) + '</div>' +
@@ -8490,6 +8555,7 @@
       ui.hcBusy = false; ui.hc = null;
       if (ONLINE) { S.myHist = [h].concat(S.myHist || []); S.hist = (S.hist || []).concat([h]); } else S.demoHist.push(h);
       save(); go('/rest/negocio/estado'); render(); toast('¡Publicado! Tus clientes lo ven arriba en el inicio por 24 horas.');
+      setTimeout(function () { avisarSeg('estado', row.texto); }, 2500);
     }, function (e) { ui.hcBusy = false; render(); toast(histErr(e)); });
   }
   function histBorrar(id) {
