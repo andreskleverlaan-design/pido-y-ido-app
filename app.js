@@ -4666,6 +4666,47 @@
       default: return scrStart();
     }
   }
+  // Negocio: el domiciliario o el cliente marcó «Entregado» = sonido de caja registradora + aviso verde (persona 15-12).
+  // Una vez por pedido y solo si vimos el cambio (no suena por pedidos ya entregados al abrir el panel).
+  var entPrev = null, entPend = [];
+  function avisoEntregado() {
+    var now2 = {}, mid = S.restId;
+    (S.orders || []).forEach(function (o) {
+      if (!mid || o.restId !== mid) return; now2[o.id] = o.status;
+      if (entPrev && entPrev[o.id] && entPrev[o.id] !== 'entregado' && o.status === 'entregado' && entPend.indexOf(o.id) < 0) entPend.push(o.id);
+    });
+    entPrev = mid ? now2 : null;
+    if (!entPend.length || parse().parts[0] !== 'rest') return;
+    var ids = entPend; entPend = [];
+    beepCaja();
+    bigAlert(ids.length > 1 ? ids.length + ' pedidos entregados' : 'Pedido #' + ids[0] + ' entregado', '¡Listo! Pedido terminado.', 'si');
+  }
+  // «Cha-ching»: campanita de caja registradora y monedas, hecho con Web Audio (sin archivo).
+  function beepCaja() {
+    try {
+      var c = audioCtx(); if (!c) return;
+      var out = c.createDynamicsCompressor(), mg = c.createGain(); out.threshold.value = -14; out.ratio.value = 12; mg.gain.value = 0.7; out.connect(mg); mg.connect(c.destination);
+      var bell = function (t, f, vol, dur) {
+        [1, 2.76, 5.4, 8.9].forEach(function (k, i) {
+          var o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f * k; o.connect(g); g.connect(out);
+          var v = vol / (i + 1);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur / (1 + i * 0.6));
+          o.start(t); o.stop(t + dur + 0.05);
+        });
+      };
+      var t0 = c.currentTime + 0.02;
+      // «cha»: golpe corto del cajón
+      var n = c.createBufferSource(), b = c.createBuffer(1, Math.floor(c.sampleRate * 0.08), c.sampleRate), d = b.getChannelData(0);
+      for (var i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      var hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500; var ng = c.createGain(); ng.gain.value = 0.6;
+      n.buffer = b; n.connect(hp); hp.connect(ng); ng.connect(out); n.start(t0);
+      // «ching»: campana de la caja
+      bell(t0 + 0.09, 1568, 0.55, 1.2); bell(t0 + 0.09, 2093, 0.4, 1.0);
+      // monedas que caen
+      [0.32, 0.41, 0.48, 0.56, 0.62, 0.70].forEach(function (dt, j) { bell(t0 + dt, 2600 + (j % 3) * 420 + Math.random() * 150, 0.18, 0.22); });
+    } catch (e) {}
+    try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch (e) {}
+  }
   // Cliente: el negocio aceptó mi pedido = sonido + aviso verde, una vez por pedido (persona, 15-12).
   // Funciona en línea y en el demo (mismo celular). Solo cuenta un cambio de «recibido» a aceptado que vimos pasar
   // (no suena al abrir la app). Si en ese momento estás en el panel del negocio, suena cuando vuelves a la parte del cliente.
@@ -4688,6 +4729,7 @@
   function render() {
     ui.pendingRender = false;
     try { avisoAceptado(); } catch (e) {}
+    try { avisoEntregado(); } catch (e) {}
     var rt = parse();
     var key = location.hash;
     var same = key === ui.lastRoute;
