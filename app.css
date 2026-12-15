@@ -1211,6 +1211,7 @@ body.hv-open{overflow:hidden}
 /* Abierto en la foto de la tarjeta (15-12) */
 .rest-card .open-over{display:inline-flex;align-items:center;gap:6px}
 .rest-card .open-over .dot-on{width:8px;height:8px;border-radius:50%;background:#1E9E5A;box-shadow:0 0 0 3px rgba(30,158,90,.18)}
+.eta-line{color:var(--text);font-weight:600}
 /* 049 · Agregar algo a un pedido en curso */
 .add-tag{display:inline-block;font-size:10.5px;font-weight:700;color:#B8430F;background:#FFE9DD;border-radius:999px;padding:1px 7px;vertical-align:1px;letter-spacing:.2px}
 .add-box{background:#FFF4EC;border:2px solid var(--orange);border-radius:14px;padding:12px;animation:addPulse 1.6s ease-in-out 3}
