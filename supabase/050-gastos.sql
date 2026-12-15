@@ -70,6 +70,5 @@ begin
   return new;
 end $$;
 
-drop trigger if exists orders_gastos on public.orders;
-create trigger orders_gastos before insert or update on public.orders
+create or replace trigger orders_gastos before insert or update on public.orders
   for each row execute function public.orders_gastos();
