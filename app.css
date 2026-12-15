@@ -1211,3 +1211,11 @@ body.hv-open{overflow:hidden}
 /* Abierto en la foto de la tarjeta (15-12) */
 .rest-card .open-over{display:inline-flex;align-items:center;gap:6px}
 .rest-card .open-over .dot-on{width:8px;height:8px;border-radius:50%;background:#1E9E5A;box-shadow:0 0 0 3px rgba(30,158,90,.18)}
+/* 049 · Agregar algo a un pedido en curso */
+.add-tag{display:inline-block;font-size:10.5px;font-weight:700;color:#B8430F;background:#FFE9DD;border-radius:999px;padding:1px 7px;vertical-align:1px;letter-spacing:.2px}
+.add-box{background:#FFF4EC;border:2px solid var(--orange);border-radius:14px;padding:12px;animation:addPulse 1.6s ease-in-out 3}
+.add-box .na-bell{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--orange);color:#fff}
+@keyframes addPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,107,44,.0)}50%{box-shadow:0 0 0 6px rgba(255,107,44,.22)}}
+.add-banner{display:flex;align-items:center;gap:10px;background:#FFF4EC;border:1.5px solid var(--orange);color:#7A2E08;border-radius:14px;padding:10px 12px}
+.add-banner>svg{color:var(--orange);flex:none}
+.add-wait{box-shadow:inset 0 0 0 2px #F5B53A}
