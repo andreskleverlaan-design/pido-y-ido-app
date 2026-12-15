@@ -98,7 +98,8 @@
       phoneOk: !!o.phone_ok, readyAt: ms(o.ready_at), payOk: o.pay_ok == null ? null : !!o.pay_ok, flags: 0,
       issue: o.issue || '', issueNote: o.issue_note || '', issueAt: ms(o.issue_at), issueDoneAt: ms(o.issue_done_at),
       vistoAt: o.visto_at ? Date.parse(o.visto_at) : null,
-      promoDesc: o.promo_desc || 0, promoTxt: o.promo_txt || '', zona: o.zona || '', review: o.review || '', reviewReply: o.review_reply || ''
+      promoDesc: o.promo_desc || 0, promoTxt: o.promo_txt || '', zona: o.zona || '', review: o.review || '', reviewReply: o.review_reply || '',
+      agregar: o.agregar || null, agregados: o.agregados || [], pagoExtra: o.pago_extra || 0
     };
   }
   function mapRider(r) {
@@ -276,6 +277,11 @@
   async function cancelOrder(dbId) { return check(await cust.rpc('cancel_order', { p_id: dbId })); }
   // Nequi del negocio (solo con pedido aceptado) y su teléfono (solo si lo lleva el mismo negocio y va en camino).
   async function orderContact(dbId) { await ensureCust(); return check(await cust.rpc('order_contact', { p_id: dbId })) || {}; }
+  // 049-agregar.sql: el cliente agrega algo a su pedido; el negocio lo acepta o no.
+  async function addToOrder(dbId, p) { await ensureCust(); return check(await cust.rpc('add_to_order', { p_id: dbId, p: p })); }
+  async function addCancel(dbId) { await ensureCust(); return check(await cust.rpc('add_cancel', { p_id: dbId })); }
+  async function restAgregar(dbId, ok, motivo) { var r = check(await rest.rpc('rest_agregar', { p_id: dbId, p_ok: !!ok, p_motivo: motivo || '' })); try { rest.functions.invoke('avisos-push', { body: { agregado: dbId } }).catch(function () {}); } catch (e) {} return r; }
+  async function avisarAgregar(dbId) { try { await ensureCust(); await cust.functions.invoke('avisos-push', { body: { agregar: dbId } }); } catch (e) {} }
   async function markPaid(dbId) { await ensureCust(); return check(await cust.rpc('mark_paid', { p_id: dbId })); }
   async function rateOrder(dbId, stars, tags, text) {
     // 026-gemakken.sql: con comentario escrito. Sin esa función, como antes.
@@ -600,12 +606,13 @@
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
     adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, leerCarta: leerCarta, riderMeta: riderMeta, riderEdit: riderEdit, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush, pushNative: pushNative, avisarCliente: avisarCliente, cuentaEliminar: cuentaEliminar,
+    addToOrder: addToOrder, addCancel: addCancel, restAgregar: restAgregar, avisarAgregar: avisarAgregar,
     histUpload: histUpload, histAdd: histAdd, histDel: histDel, histVisto: histVisto, adminEstados: adminEstados, adminEstadoOcultar: adminEstadoOcultar,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
   // Solo lectura: no tocan lo guardado. Todo lo demás (pedir, aceptar, guardar el menú, entrar, salir…) sí.
   var LEEN = ['fetchAll', 'live', 'restUid', 'myRest', 'orderContact', 'orderForRider', 'domiUrls', 'listUrl', 'restMonth', 'factPagos', 'promoOrders', 'restReviews', 'restCifras', 'staffList', 'joinInfo', 'pushKey', 'riderHoy', 'bizCounts', 'prontoMeta', 'alcaldeRanking', 'bizExtra', 'prontoLink', 'logInvite', 'adminPronto', 'uploadPhoto', 'uploadList', 'uploadDomi', 'histUpload', 'leerCarta', 'adminLeerCarta',
-    'adminList', 'adminSettings', 'adminClientes', 'adminCliente', 'adminFacturas', 'adminOperacion', 'adminMenus', 'adminEstados', 'adminDomis', 'probarAviso', 'adminPushSave', 'avisarPush', 'avisarCliente', 'histVisto', 'restVisto'];
+    'adminList', 'adminSettings', 'adminClientes', 'adminCliente', 'adminFacturas', 'adminOperacion', 'adminMenus', 'adminEstados', 'adminDomis', 'probarAviso', 'adminPushSave', 'avisarPush', 'avisarAgregar', 'avisarCliente', 'histVisto', 'restVisto'];
   Object.keys(API).forEach(function (k) {
     var f = API[k];
     if (typeof f !== 'function' || LEEN.indexOf(k) >= 0) return;

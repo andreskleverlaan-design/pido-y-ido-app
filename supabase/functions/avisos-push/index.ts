@@ -7,6 +7,7 @@
 // La app web del negocio pide la clave pública con { key: true } para suscribirse.
 // 4) { recordar: true } cada minuto desde la base de datos (047-recordatorios.sql): recordatorios y aviso a la administración.
 // 5) { probar: true } aviso de prueba al negocio que llama.
+// 6) { agregar: <pedido> } el cliente quiere agregar algo (049); { agregado: <pedido> } el negocio respondió.
 // Se despliega con verify_jwt = false (el reloj no tiene token). Cada rama solo avisa una vez por pedido, así que llamarla de más no hace daño.
 // Claves VAPID: Supabase Vault «pyi_vapid» (se crean solas).
 // Firebase: JSON de la cuenta de servicio en el secreto FCM_SERVICE_ACCOUNT o en Vault «pyi_fcm». Sin eso, los avisos nativos se saltan.
@@ -221,6 +222,28 @@ Deno.serve(async (req) => {
       const toks = await sql`select token from public.push_native where uid = ${ord.customer_uid}`;
       const sent = await fcmSend(toks.map((t) => t.token), title, text, "/#/pedidos", "pyi-c" + ord.id);
       return json({ sent });
+    }
+
+    // 049-agregar.sql: el cliente quiere agregar algo (aviso al negocio) / el negocio respondió (aviso al cliente, app nativa).
+    const ag = Number(body.agregar);
+    if (ag) {
+      const o = await sql`update public.orders set agregar = agregar || '{"push":true}'::jsonb
+        where id = ${ag} and agregar is not null and not (agregar ? 'push') and status in ('preparando', 'listo')
+        returning id, rest_id, (agregar->>'sub')::int as sub, customer->>'name' as name`;
+      if (!o.length) return json({ sent: 0 });
+      const nombre = String(o[0].name || "").trim().split(/\s+/)[0] || "El cliente";
+      return json({ sent: await alNegocio(o[0].rest_id, "Pedido " + num(o[0].id) + ": quieren agregar algo", nombre + " quiere agregar " + money(o[0].sub) + ". Toca para aceptar o decir que no se puede.", "pyi-a" + o[0].id) });
+    }
+    const agd = Number(body.agregado);
+    if (agd) {
+      const o = await sql`select o.id, o.customer_uid, o.agregados->-1->>'estado' as estado, o.total,
+          (select coalesce(nullif(short, ''), name) from public.restaurants r where r.id = o.rest_id) as rest
+        from public.orders o where o.id = ${agd} and o.customer_uid is not null and o.agregar is null
+          and (o.agregados->-1->>'at')::timestamptz > now() - interval '2 minutes'`;
+      if (!o.length) return json({ sent: 0 });
+      const ok = o[0].estado === "ok", r = String(o[0].rest || "El negocio");
+      const toks = await sql`select token from public.push_native where uid = ${o[0].customer_uid}`;
+      return json({ sent: await fcmSend(toks.map((t) => t.token), ok ? r + " aceptó lo que agregaste" : r + " no pudo agregarlo", ok ? "Tu nuevo total es " + money(o[0].total) + "." : "Tu pedido sigue igual. Toca para ver.", "/#/pedidos", "pyi-c" + o[0].id) });
     }
 
     // Cada minuto (cron, 047-recordatorios.sql): pedidos que siguen esperando.

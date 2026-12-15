@@ -2509,7 +2509,7 @@
   function cartBar(above) {
     var n = cartCount(); if (!n) return '';
     if (cartShop()) return '<div class="cta-wrap' + (above ? ' above-tabs' : '') + '"><a class="cart-bar" href="#/confirmar"><span class="c">' + ic('list', 16, { sw: 2.4 }) + '</span><span class="grow">Continuar · ' + esc(R(S.cart.restId).short) + '</span>' + ic('right', 20) + '</a></div>';
-    return '<div class="cta-wrap' + (above ? ' above-tabs' : '') + '"><a class="cart-bar" href="#/confirmar"><span class="c">' + n + '</span><span class="grow">Ver carrito · ' + R(S.cart.restId).short + '</span><span>' + fmt(cartSubtotal()) + '</span></a></div>';
+    return '<div class="cta-wrap' + (above ? ' above-tabs' : '') + '"><a class="cart-bar" href="#/confirmar"><span class="c">' + n + '</span><span class="grow">' + (S.cart.addTo ? 'Agregar al pedido #' + esc(S.cart.addTo) : 'Ver carrito · ' + R(S.cart.restId).short) + '</span><span>' + fmt(cartSubtotal()) + '</span></a></div>';
   }
   // Pedidos en curso del cliente (pueden ser de varios restaurantes a la vez; cada uno lo lleva su propio domiciliario).
   function myActive() { return S.orders.filter(function (o) { return o.mine && ['recibido', 'preparando', 'listo', 'en_camino'].indexOf(o.status) >= 0; }).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); }); }
@@ -2721,7 +2721,7 @@
       (promoOn(r) ? '<div class="promo-note mt12">' + ic('gift', 16, { sw: 2.2 }) + '<span><b>' + esc(promoTxt(r, true)) + '</b> ' + esc(promoTxt(r).slice(promoTxt(r, true).length)) + '</span></div>' : '') +
       histPill(r) +
       (extraMin(r) && abierto(r) ? '<div class="xs muted mt8">' + ic('clock', 12) + ' Hoy tienen mucho trabajo: tardan un poco más de lo normal.</div>' : '') +
-      '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + (r.fee ? fmt(r.fee) : 'gratis') + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + pickupDe(r) + '</button></div>' +
+      (S.cart.addTo && S.cart.restId === r.id ? '<div class="add-banner mt12">' + ic('plus', 18, { sw: 2.6 }) + '<span class="grow"><b>Agregando a tu pedido #' + esc(S.cart.addTo) + '</b><span class="xs" style="display:block">Lo que elijas se suma al mismo pedido.</span></span><button class="link b small" data-a="addQuit">Cancelar</button></div>' : '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + (r.fee ? fmt(r.fee) : 'gratis') + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + pickupDe(r) + '</button></div>') +
       horarioLine(r) +
       (open ? '' : '<div class="note amber mt12"><b>' + punto(estadoTxt(r)) + '</b> ' + (progOn() ? 'Puedes pedir y programarlo para más tarde.' : 'Puedes mirar el menú, pero no recibe pedidos.') + '</div>') +
       (S.ref && S.ref.restId === r.id ? '<div class="note green mt12">Llegaste con el enlace de un vecino que recomienda este restaurante.</div>' : '') +
@@ -2927,6 +2927,7 @@
       '<button class="link small b" data-a="datosCambiar">Cambiar</button></div>';
   }
   function scrConfirmar() {
+    if (S.cart.addTo) return scrAgregar();
     var lines = cartLines(), shop = cartShop();
     if (!lines.length && !wishHas()) {
       return '<div class="screen">' + topbar('Tu carrito', '/inicio') + '<div class="empty"><div class="ic">' + ic('bag', 28) + '</div><div class="b" style="color:var(--text)">Tu carrito está vacío</div><div class="small mt4">Elige un restaurante y agrega algo rico.</div><a class="btn btn-primary mt16" href="#/inicio">Ver restaurantes</a></div></div>';
@@ -3058,7 +3059,7 @@
   }
   function payDigits(ct) { var d = String(ct.nequi || '').replace(/\D/g, ''); return d.length === 12 && d.indexOf('57') === 0 ? d.slice(2) : d; }
   function payBox(o, r, ct, payApp) {
-    return '<div class="pay-box mt12"><div class="row between"><span class="small muted">Valor</span><span class="num" style="font-size:22px">' + fmt(o.total) + '</span></div>' +
+    return '<div class="pay-box mt12"><div class="row between"><span class="small muted">' + (o.pagoExtra > 0 ? 'Falta (lo que agregaste)' : 'Valor') + '</span><span class="num" style="font-size:22px">' + fmt(o.pagoExtra > 0 ? o.pagoExtra : o.total) + '</span></div>' +
       '<div class="row between mt8"><span class="small muted">' + payApp + ' de ' + esc(r.short) + '</span><button class="pay-copy" data-a="copyPay" data-v="' + esc(payDigits(ct)) + '">' + esc(ct.nequi) + ' ' + ic('copy', 14) + '</button></div></div>';
   }
   // Colores del estado: rojo (esperando) → naranja (preparando) → amarillo (en camino / listo) → verde (entregado).
@@ -3091,13 +3092,93 @@
     var nums = unitNums(main);
     var row = function (i, extra, k) {
       var p = lineParts(i.b ? { name: i.b } : i);
-      return '<div class="ol-row"><div class="grow" style="min-width:0"><div><b>' + i.qty + '×</b> ' + (extra ? '+ ' : '') + (extra ? '' : unitPill(nums[k])) + esc(p.n) + '</div>' +
+      return '<div class="ol-row"><div class="grow" style="min-width:0"><div><b>' + i.qty + '×</b> ' + (extra ? '+ ' : '') + (extra ? '' : unitPill(nums[k])) + esc(p.n) + (i.add ? ' <span class="add-tag">Agregado</span>' : '') + '</div>' +
         (p.ch.length ? '<div class="ol-ch">' + p.ch.map(function (c) { return '<span>' + ic('check', 11, { sw: 3 }) + esc(c) + '</span>'; }).join('') + '</div>' : '') + (extra ? '' : lineXtra(i)) + '</div>' +
         (conPrecio ? '<span class="ol-p">' + fmt(i.qty * i.price) + '</span>' : '') + '</div>';
     };
     return main.map(function (i, k) { return row(i, false, k); }).join('') +
       (xs.length ? '<div class="ol-h">' + (main.some(function (i) { return (i.x || []).length; }) ? 'Adicionales aparte' : 'Adicionales') + '</div>' + xs.map(function (i) { return row(i, true); }).join('') : '') +
       (String(o.note || '').trim() ? '<div class="ol-note">' + ic('msg', 14) + '<span><b>Tu nota:</b> ' + esc(o.note) + '</span></div>' : '');
+  }
+  // ---------- Agregar algo a un pedido en curso (049-agregar.sql) ----------
+  // Mientras está Recibido o Preparando. Recibido: se suma de una vez. Preparando: el negocio acepta o no (puede que ya esté cocinando).
+  var ADD_MAX = 3;
+  function addOk(o) { return !!o && o.mine && !o.wish && (o.status === 'recibido' || o.status === 'preparando') && !o.agregar && (o.agregados || []).length < ADD_MAX && !isShop(R(o.restId)); }
+  function addTarget() { var id = S.cart && S.cart.addTo; return id ? order(id) : null; }
+  function addTotal(o, sub) { return Math.max((o.subtotal || 0) + sub + (o.fee || 0) + (o.empaque || 0) - (o.discount || 0) - (o.promoDesc || 0), 0); }
+  function addLast(o) { var l = o.agregados || []; return l.length ? l[l.length - 1] : null; }
+  // Lo mismo que hace el servidor (demo y mientras llega la respuesta).
+  function addMerge(o, lines, sub, cash) {
+    var tot = addTotal(o, sub), paid = o.pay !== 'ef' && (o.paidClaimAt || o.payOk === true);
+    if (paid) { o.pagoExtra = (o.pagoExtra || 0) + (tot - o.total); o.paidClaimAt = null; o.payOk = null; }
+    o.items = (o.items || []).concat(lines); o.subtotal = (o.subtotal || 0) + sub; o.total = tot;
+    if (o.pay === 'ef') o.cashGiven = Math.max(cash || 0, tot);
+  }
+  function addLinesHtml(lines) { return (lines || []).map(function (i) { return '<div class="row between small" style="padding:2px 0"><span><b>' + i.qty + '×</b> ' + esc(i.name) + '</span><span>' + fmt(i.qty * i.price) + '</span></div>'; }).join(''); }
+  // Cliente: tarjeta en la pantalla del pedido.
+  function addCard(o, r) {
+    var h = '', last = addLast(o);
+    if (o.agregar) {
+      h += '<div class="card mt12 add-wait"><div class="row" style="gap:10px"><span class="pi">' + ic('clock', 18, { sw: 2.4 }) + '</span><div class="grow"><div class="b">Esperando que ' + esc(r.short) + ' acepte lo que agregaste</div><div class="xs muted">Puede que ya esté cocinando. Te avisamos aquí.</div></div></div>' +
+        '<div class="mt8">' + addLinesHtml(o.agregar.lines) + '</div><div class="row between small b mt4"><span>Nuevo total si lo aceptan</span><span>' + fmt(addTotal(o, o.agregar.sub)) + '</span></div>' +
+        '<button class="btn btn-ghost btn-xs btn-block mt8" data-a="addCancelAsk" data-id="' + o.id + '">Ya no lo quiero</button></div>';
+    } else if (last && !last.directo && last.at && now() - (typeof last.at === 'number' ? last.at : Date.parse(last.at)) < 2 * 3600000) {
+      h += last.estado === 'ok'
+        ? '<div class="note green mt12">' + ic('check', 14, { sw: 3 }) + ' <b>' + esc(r.short) + ' aceptó lo que agregaste</b> (+' + fmt(last.sub) + '). Tu nuevo total es ' + fmt(o.total) + '.</div>'
+        : '<div class="note amber mt12"><b>' + esc(r.short) + ' no pudo agregarlo.</b> ' + esc(last.motivo || 'Ya no alcanzaban.') + ' Tu pedido sigue igual y no pagas nada más.</div>';
+    }
+    if (addOk(o)) h += '<button class="btn btn-outline btn-block mt12" data-a="addStart" data-id="' + o.id + '">' + ic('plus', 18, { sw: 2.4 }) + ' Agregar algo a este pedido</button>' +
+      '<div class="xs muted center mt4">' + (o.status === 'recibido' ? 'Se suma a este mismo pedido.' : 'Se suma si ' + esc(r.short) + ' todavía alcanza. Te pregunta antes.') + '</div>';
+    return h;
+  }
+  // Cliente: «Confirmar» cuando el carrito es para agregar a un pedido.
+  function scrAgregar() {
+    var o = addTarget(), r = R(S.cart.restId), lines = cartLines();
+    if (!o || !addOk(o)) return '<div class="screen">' + topbar('Agregar a tu pedido', '/pedidos') + '<div class="empty"><div class="ic">' + ic('bag', 28) + '</div><div class="b" style="color:var(--text)">Ya no se puede agregar a este pedido</div><div class="small mt4">' + (o && o.agregar ? 'Ya le preguntaste a ' + esc(r.short) + ' por algo que agregaste. Espera su respuesta.' : 'Ya salió o ya está cerrado. Puedes hacer un pedido nuevo.') + '</div><button class="btn btn-primary mt16" data-a="addQuit">Volver</button></div></div>';
+    var sub = cartSubtotal(), tot = addTotal(o, sub), co = S.co, paid = o.pay !== 'ef' && (o.paidClaimAt || o.payOk === true);
+    if (co.cash !== 'exact' && co.cash !== 'bills') co.cash = 'exact';
+    var h = '<div class="screen has-cta">' + topbar('Agregar a tu pedido', '/r/' + r.id, 'Pedido #' + o.id + ' · ' + r.name);
+    h += '<div class="note ' + (o.status === 'recibido' ? 'green' : 'amber') + ' row" style="gap:10px;align-items:flex-start">' + ic(o.status === 'recibido' ? 'check' : 'clock', 18, { sw: 2.4 }) + '<span>' + (o.status === 'recibido'
+      ? 'Se suma a tu pedido #' + o.id + '. ' + esc(r.short) + ' lo ve todo junto cuando lo acepte.'
+      : '<b>' + esc(r.short) + ' ya está preparando tu pedido.</b> Le preguntamos si todavía puede agregar esto. Te avisamos aquí.') + '</span></div>';
+    if (!lines.length) return h + '<div class="empty"><div class="b" style="color:var(--text)">Elige qué quieres agregar</div><a class="btn btn-primary mt16" href="#/r/' + r.id + '">Ver el menú</a><button class="btn btn-ghost mt8" data-a="addQuit">No agregar nada</button></div></div>';
+    h += '<div class="card mt12"><div class="row between" style="margin-bottom:6px"><span class="t-h3">Lo que agregas</span><a class="link small b" href="#/r/' + r.id + '">' + ic('plus', 14) + ' Agregar más</a></div>' + lines.map(function (l) {
+      return '<div class="sum-line"><div class="grow"><div class="b" style="font-size:14px">' + esc(l.name) + '</div><div class="xs ' + (l.off ? 'red-txt b">Agotado hoy · quítalo' : 'muted">' + fmt(l.price) + ' c/u') + '</div></div>' +
+        '<div class="mini-qty"><button data-a="coDec" data-d="' + esc(l.id) + '" aria-label="' + (l.qty > 1 ? 'Uno menos' : 'Quitar ' + esc(l.name)) + '">' + ic(l.qty > 1 ? 'minus' : 'x', 15) + '</button><span>' + l.qty + '</span><button data-a="coAdd" data-d="' + esc(l.id) + '" aria-label="Uno más">' + ic('plus', 15) + '</button></div>' +
+        '<div class="b" style="min-width:74px;text-align:right;font-size:14px">' + fmt(l.qty * l.price) + '</div></div>';
+    }).join('') + '<div class="divider dashed"></div><div class="row between small" style="padding:3px 0"><span>Tu pedido de antes</span><span>' + fmt(o.total) + '</span></div>' +
+      '<div class="row between small" style="padding:3px 0"><span>Lo que agregas</span><span>+ ' + fmt(sub) + '</span></div>' +
+      '<div class="xs muted">El domicilio no cambia.</div>' +
+      '<div class="divider dashed"></div><div class="row between"><span class="t-h3">Nuevo total</span><span class="num" style="font-size:18px">' + fmt(tot) + '</span></div></div>';
+    h += '<div class="card mt12"><div class="t-h3">Pago</div>';
+    var keep = o.pay === 'ef' && co.cash === 'exact' && o.cashGiven > o.total && o.cashGiven >= tot;
+    if (keep) h += '<div class="small muted mt4">Pagas todo en efectivo al recibir: ' + fmt(tot) + '.</div><div class="note green mt12"><div class="row between"><span>Sigues pagando con</span><b>' + (o.cashBills ? esc(o.cashBills) : fmt(o.cashGiven)) + '</b></div><div class="row between b mt4"><span>Tu cambio ahora</span><span>' + fmt(o.cashGiven - tot) + '</span></div></div><button class="link small b mt8" data-a="cash" data-v="bills">Pagar con otros billetes</button>';
+    else if (o.pay === 'ef') h += '<div class="small muted mt4">Pagas todo en efectivo al recibir: ' + fmt(tot) + '.' + (o.cashGiven > o.total && o.cashGiven < tot ? ' Con ' + fmt(o.cashGiven) + ' ya no alcanza: dinos con qué billetes pagas.' : '') + '</div>' + cashBox(tot, false);
+    else h += '<div class="small mt8">' + (paid ? 'Ya pagaste ' + fmt(o.total) + ' por ' + (o.pay === 'nequi' ? 'Nequi' : 'Daviplata') + '. Si ' + esc(r.short) + ' acepta, transfieres solo los <b>' + fmt(sub) + '</b> que faltan.' : 'Pagas el nuevo total de <b>' + fmt(tot) + '</b> por ' + (o.pay === 'nequi' ? 'Nequi' : 'Daviplata') + '.') + '</div>';
+    h += '</div><button class="btn btn-ghost btn-block mt8" data-a="addQuit">No agregar nada</button>';
+    return h + '</div><div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="placeAdd"' + (ui.busy || lines.some(function (l) { return l.off; }) ? ' disabled' : '') + '>' + ic('plus', 18, { sw: 2.4 }) + ' Agregar al pedido · ' + fmt(sub) + '</button></div>';
+  }
+  // Negocio: el cliente quiere agregar algo (pedido en Preparando o Listo).
+  function addBoxRest(o) {
+    var a = o.agregar; if (!a) return '';
+    var tot = addTotal(o, a.sub), paid = o.pay !== 'ef' && (o.paidClaimAt || o.payOk === true);
+    return '<div class="add-box mt8" id="add-' + esc(o.id) + '"><div class="row" style="gap:8px"><span class="na-bell">' + ic('bell', 16, { sw: 2.4 }) + '</span><b class="grow">El cliente quiere agregar</b><span class="b">+ ' + fmt(a.sub) + '</span></div>' +
+      '<div class="mt8">' + addLinesHtml(a.lines) + '</div>' +
+      '<div class="xs mt8">Nuevo total ' + fmt(tot) + (o.pay === 'ef' ? (a.cash > tot ? ' · paga con ' + fmt(a.cash) + ', cambio ' + fmt(a.cash - tot) : ' · paga justo') : paid ? ' · te transfiere ' + fmt(a.sub) + ' más' : '') + '.' + (o.riderId && o.riderId !== 'yo' ? ' Si ya le avisaste al domiciliario, reenvíale el pedido.' : '') + '</div>' +
+      '<div class="row mt8" style="gap:8px"><button class="btn btn-outline btn-sm" style="flex:1" data-a="addNoAsk" data-id="' + o.id + '">No se puede</button><button class="btn btn-primary btn-sm" style="flex:1.6" data-a="addSi" data-id="' + o.id + '">' + ic('check', 16, { sw: 2.6 }) + ' Aceptar</button></div></div>';
+  }
+  function addWaiting() { return S.restId ? S.orders.filter(function (o) { return o.restId === S.restId && o.agregar && ['preparando', 'listo', 'recibido'].indexOf(o.status) >= 0; }) : []; }
+  // Cliente: el negocio respondió a lo que agregué = sonido + aviso, una vez.
+  var addPrev = null;
+  function avisoAgregado() {
+    var now2 = {}, hits = [];
+    (S.orders || []).forEach(function (o) { if (!o.mine) return; now2[o.id] = o.agregar ? 'p' : String((o.agregados || []).length); if (addPrev && addPrev[o.id] === 'p' && !o.agregar && addLast(o)) hits.push(o); });
+    addPrev = now2;
+    var zona = parse().parts[0];
+    if (!hits.length || zona === 'rest' || zona === 'dom' || zona === 'admin') return;
+    var o = hits[0], rr = R(o.restId), l = addLast(o), nm = rr ? rr.short || rr.name : 'El negocio';
+    if (l.estado === 'ok') { beep('ok'); bigAlert('¡' + nm + ' aceptó lo que agregaste!', 'Nuevo total ' + fmt(o.total) + '.', 'si'); }
+    else { beep('no'); bigAlert(nm + ' no pudo agregarlo', l.motivo || 'Tu pedido sigue igual.', 'no'); }
   }
   function scrPedido(id) {
     var o = order(id);
@@ -3143,7 +3224,7 @@
     }
     if (o.status === 'preparando' && o.mode === 'dom' && !o.riderId && !(o.scheduledFor && o.scheduledFor - now() > 45 * 60000))
       h += '<div class="divider"></div><div class="row small" style="gap:10px"><span class="pi">' + ic('bike', 18) + '</span><span class="grow">' + esc(r.short) + ' está preparando tu pedido y elige el domiciliario que te lo lleva. Cuando salga, aquí ves quién es.</span></div>';
-    h += '</div>';
+    h += '</div>' + addCard(o, r);
     if (o.status !== 'entregado') {
       h += '<div class="pin-box mt12"><div class="b" style="color:var(--soft-t)">' + (o.mode === 'rec' ? 'Dale este código al recoger' : 'Dale este código a ' + (rd ? esc(callName(rd.name)) : 'quien te entregue') + ' al recibir') + '</div>' +
         '<div class="pin">' + String(o.pin || '····').split('').map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div><div class="small" style="color:var(--soft-t)">Así sabemos que el pedido llegó a la persona correcta.</div></div>';
@@ -3629,7 +3710,7 @@
     if (o.payOk === true) return '<div class="xs b mt4" style="color:var(--green)">' + ic('check', 12, { sw: 3 }) + ' Pago por ' + app + ' recibido</div>';
     if (o.payOk === false) return '<div class="xs b mt4" style="color:#A1291B">El pago por ' + app + ' no ha llegado. Si no llega, ciérralo con «No se entregó».</div>' +
       '<button class="btn btn-soft btn-xs mt4" data-a="payOk" data-id="' + o.id + '" data-v="1">' + ic('check', 14, { sw: 2.6 }) + 'Ya llegó</button>';
-    return '<div class="pay-check mt8"><div class="xs b">' + (o.paidClaimAt ? 'El cliente dice que ya transfirió ' + fmt(o.total) + '. Revisa tu ' + app + '.' : 'Paga ' + fmt(o.total) + ' por ' + app + '. Revisa tu ' + app + '.') + '</div>' +
+    return '<div class="pay-check mt8"><div class="xs b">' + (o.pagoExtra > 0 ? (o.paidClaimAt ? 'El cliente dice que ya transfirió los ' + fmt(o.pagoExtra) + ' de lo que agregó.' : 'Ya pagó lo de antes. Falta que transfiera ' + fmt(o.pagoExtra) + ' de lo que agregó.') + ' Revisa tu ' + app + '.' : o.paidClaimAt ? 'El cliente dice que ya transfirió ' + fmt(o.total) + '. Revisa tu ' + app + '.' : 'Paga ' + fmt(o.total) + ' por ' + app + '. Revisa tu ' + app + '.') + '</div>' +
       '<div class="row mt8" style="gap:8px"><button class="btn btn-green btn-xs" style="flex:1" data-a="payOk" data-id="' + o.id + '" data-v="1">' + ic('check', 14, { sw: 2.6 }) + 'Pago recibido</button><button class="btn btn-outline btn-xs" style="flex:1" data-a="payOk" data-id="' + o.id + '" data-v="0">No ha llegado</button></div></div>';
   }
   // Cerrar un pedido que no se entregó + aviso de cierre automático.
@@ -3649,7 +3730,7 @@
   }
   function restOrderCard(o) {
     var items = o.wish ? '<div class="wish-box">' + (o.wishImg ? wishPic(o, true) : '') + '<div class="grow"><div class="xs muted b" style="text-transform:uppercase;letter-spacing:.4px">Lista del cliente</div><div class="wish-txt mt4">' + esc(o.wish === '(Ver la foto)' ? 'Ver la foto' : o.wish) + '</div></div></div>'
-      : (function () { var nums = unitNums(o.items); return o.items.map(function (i, k) { return '<div class="row between" style="padding:3px 0;align-items:flex-start"><span><b>' + i.qty + '×</b> ' + unitPill(nums[k]) + esc(i.b || i.name) + lineXtra(i) + '</span><span>' + fmt(i.qty * i.price) + '</span></div>'; }).join(''); })();
+      : (function () { var nums = unitNums(o.items); return o.items.map(function (i, k) { return '<div class="row between" style="padding:3px 0;align-items:flex-start"><span><b>' + i.qty + '×</b> ' + unitPill(nums[k]) + esc(i.b || i.name) + (i.add ? ' <span class="add-tag">Agregado</span>' : '') + lineXtra(i) + '</span><span>' + fmt(i.qty * i.price) + '</span></div>'; }).join(''); })();
     var cust = '<div class="small mt8"><b>' + esc(o.customer.name) + '</b>' + (o.phoneOk ? ' <span class="xs" style="color:var(--green)" title="Número confirmado con código">' + ic('check', 12, { sw: 3 }) + ' número confirmado</span>' : '') + ' · ' + (o.mode === 'rec' ? 'Recoge en el local' : esc(o.customer.address)) + (o.mode === 'dom' && o.geo ? ' · <a class="link" target="_blank" rel="noopener" href="' + mapsLink(o.geo) + '">Ver en el mapa</a>' : '') + '</div><div class="small mt4"><b>' + payTxt(o).split(' · ')[0] + '</b>' + (payTxt(o).indexOf(' · ') > 0 ? ' · ' + payTxt(o).split(' · ').slice(1).join(' · ') : '') + '</div>' + (o.status === 'recibido' ? restPayNotes(o) : '');
     var note = cliNote(o) +
       (o.zona ? '<div class="xs mt8">' + ic('pin', 12) + ' Barrio: <b>' + esc(o.zona) + '</b> · domicilio ' + fmt(o.fee) + '</div>' : '') +
@@ -3667,7 +3748,7 @@
         '<div class="row mt12" style="gap:10px"><button class="btn btn-outline" style="flex:1" data-a="reject" data-id="' + o.id + '">Rechazar</button><button class="btn btn-primary" style="flex:1.6" data-a="accept" data-id="' + o.id + '">' + (o.wish ? 'Aceptar con este precio' : sf ? 'Aceptar para ' + (diaCo(sf) === 'hoy' ? '' : diaCo(sf) + ' ') + horaCo(sf) : o.mode === 'rec' ? 'Aceptar · listo ' + horaCo(now() + etaElegida(o) * 60000) : 'Aceptar · ' + etaElegida(o) + ' min') + '</button></div>' +
         '<div class="xs muted center mt8">Responde ' + aLasCo(noRespAt(o)).replace(/^a la/, 'antes de la') + ' o se cancela solo.</div></div></div>';
     }
-    var head = '<div class="row between"><span class="b">#' + o.id + ' · ' + esc(first(o.customer.name)) + '</span>' + statusBadge(o) + '</div>' + (progTag(o) ? '<div class="mt4">' + progTag(o) + '</div>' : '') + '<div class="small muted mt4">' + esc(itemsTxt(o)) + ' · ' + fmt(o.total) + '</div>' + restPayNotes(o) + (['preparando', 'listo'].indexOf(o.status) >= 0 ? cliNote(o) : '');
+    var head = '<div class="row between"><span class="b">#' + o.id + ' · ' + esc(first(o.customer.name)) + '</span>' + statusBadge(o) + '</div>' + (progTag(o) ? '<div class="mt4">' + progTag(o) + '</div>' : '') + '<div class="small muted mt4">' + esc(itemsTxt(o)) + ' · ' + fmt(o.total) + '</div>' + (['preparando', 'listo'].indexOf(o.status) >= 0 ? addBoxRest(o) : '') + ((o.items || []).some(function (i) { return i.add; }) ? '<div class="xs b mt4" style="color:var(--orange)">' + ic('plus', 12, { sw: 3 }) + ' El cliente agregó: ' + esc(o.items.filter(function (i) { return i.add; }).map(function (i) { return i.qty + '× ' + i.name; }).join(', ')) + '</div>' : '') + restPayNotes(o) + (['preparando', 'listo'].indexOf(o.status) >= 0 ? cliNote(o) : '');
     if (o.status === 'preparando') {
       var mins = Math.round((now() - o.acceptedAt) / 60000);
       var left = sf ? Math.round((sf - now()) / 60000) : 0;
@@ -4786,6 +4867,7 @@
   function render() {
     ui.pendingRender = false;
     try { avisoAceptado(); } catch (e) {}
+    try { avisoAgregado(); } catch (e) {}
     try { avisoEntregado(); } catch (e) {}
     var rt = parse();
     var key = location.hash;
@@ -6426,7 +6508,7 @@
     whenLater: function () { S.co.later = true; save(); render(); },
     whenDay: function (el) { S.co.day = +el.dataset.v; S.co.when = null; save(); render(); },
     whenPick: function (el) { S.co.when = +el.dataset.v; S.co.later = true; save(); render(); },
-    clearCart: function () { ui.again = null; S.cart = { restId: null, items: {}, mode: 'dom' }; save(); go('/inicio'); },
+    clearCart: function () { if (S.cart.addTo) return A.addQuit(); ui.again = null; S.cart = { restId: null, items: {}, mode: 'dom' }; save(); go('/inicio'); },
     geo: function () {
       if (ONLINE) {
         var r = R(S.cart.restId);
@@ -6483,6 +6565,66 @@
         customer: o.customer, geo: o.geo, ref_slug: o.ref ? o.ref.slug : null, wish: shop ? o.wish : undefined, wish_img: shop ? o.wishImg : undefined, scheduled_for: when ? new Date(when).toISOString() : undefined })
         .then(function (res) { ui.busy = false; o.dbId = res.id; o.id = String(res.id).padStart(4, '0'); o.pin = res.pin; if (res.total != null) { o.total = res.total + (res.empaque == null ? emp : 0); if (res.empaque != null) o.empaque = res.empaque; o.discount = res.discount || 0; o.promoDesc = res.promo || 0; if (res.fee != null) o.fee = res.fee; } else { o.total = sub + fee + emp; o.discount = 0; } finish(); sync(); CLOUD.avisarPush(res.id); },
           function (e) { ui.busy = false; render(); toast(errTxt(e)); sync(); });
+    },
+    // ---------- Agregar algo a un pedido en curso ----------
+    addStart: function (el) {
+      var o = order(el.dataset.id); if (!addOk(o)) { toast('Ya no se puede agregar a este pedido'); return; }
+      if (!S.cart.addTo && S.cart.restId && cartCount()) S.cartStash = S.cart;
+      S.cart = { restId: o.restId, items: {}, mode: o.mode || 'dom', addTo: o.id }; S.co.cash = 'exact'; S.co.bills = {};
+      save(); go('/r/' + o.restId); toast('Elige lo que quieres agregar');
+    },
+    addQuit: function () {
+      var id = S.cart.addTo; S.cart = S.cartStash || { restId: null, items: {}, mode: 'dom' }; S.cartStash = null; sheet(null);
+      save(); go(id && order(id) ? '/pedido/' + id : '/pedidos');
+    },
+    placeAdd: function () {
+      var o = addTarget(), r = R(S.cart.restId); if (!o || !addOk(o)) { render(); return; }
+      var lines = cartLines(); if (!lines.length || ui.busy) return;
+      if (lines.some(function (l) { return l.off; })) { toast('Quita lo que está agotado hoy'); return; }
+      var sub = cartSubtotal(), tot = addTotal(o, sub), n = (o.agregados || []).length + 1;
+      var bills = o.pay === 'ef' && S.co.cash === 'bills' ? billsSum() : 0;
+      if (bills && bills < tot) { toast('Con esos billetes te faltan ' + fmt(tot - bills)); return; }
+      var cash = o.pay === 'ef' ? (bills || (S.co.cash === 'exact' && o.cashGiven >= tot ? o.cashGiven : tot)) : 0;
+      var its = lines.map(function (l) { var it = { id: l.dishId || l.id, name: l.name, price: l.price, qty: l.qty, o: l.sel || [], add: n }; if ((l.x || []).length || l.n) { it.b = l.b; it.x = l.x || []; it.n = l.n || ''; } return it; });
+      var done = function (estado) {
+        S.cart = S.cartStash || { restId: null, items: {}, mode: 'dom' }; S.cartStash = null; S.co.cash = 'exact'; S.co.bills = {};
+        save(); go('/pedido/' + o.id);
+        toast(estado === 'ok' ? 'Listo, se sumó a tu pedido' : 'Le preguntamos a ' + r.short + '. Te avisamos aquí.');
+      };
+      var local = function (estado) {
+        if (o.pay === 'ef') o.cashBills = bills ? billsTxt(S.co.bills) : cash === tot ? '' : o.cashBills;
+        if (estado === 'ok') { addMerge(o, its, sub, cash); o.agregados = (o.agregados || []).concat([{ n: n, sub: sub, estado: 'ok', at: now(), directo: true }]); }
+        else o.agregar = { n: n, lines: its, sub: sub, cash: cash, at: now() };
+      };
+      if (!ONLINE) { var est = o.status === 'recibido' ? 'ok' : 'pendiente'; local(est); return done(est); }
+      ui.busy = true; render();
+      CLOUD.addToOrder(o.dbId, { items: its.map(function (i) { return { id: i.id, qty: i.qty, o: i.o, x: (i.x || []).map(function (x) { return x.id; }), n: i.n || '' }; }), cash_given: cash })
+        .then(function (res) { ui.busy = false; local(res.estado); if (res.estado !== 'ok') CLOUD.avisarAgregar(o.dbId); done(res.estado); sync(); },
+          function (e) { ui.busy = false; render(); toast(errTxt(e)); sync(); });
+    },
+    addCancelAsk: function (el) { sheet('<div class="t-h2">¿Ya no lo quieres?</div><div class="muted mt8">Quitamos lo que agregaste. Tu pedido sigue como estaba.</div><button class="btn btn-primary btn-block mt16" data-a="addCancel" data-id="' + esc(el.dataset.id) + '">Sí, quitarlo</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">No, dejarlo</button>'); },
+    addCancel: function (el) {
+      var o = order(el.dataset.id); sheet(null); if (!o || !o.agregar) return;
+      o.agregar = null; addPrev = null; save(); render(); toast('Listo, tu pedido sigue como estaba');
+      if (ONLINE) push(CLOUD.addCancel(o.dbId));
+    },
+    addSi: function (el) {
+      var o = order(el.dataset.id); if (!o || !o.agregar) return; var a = o.agregar;
+      addMerge(o, a.lines, a.sub, a.cash); o.agregados = (o.agregados || []).concat([{ n: a.n, sub: a.sub, estado: 'ok', at: now() }]); o.agregar = null;
+      save(); render(); toast('Agregado al pedido #' + o.id);
+      if (ONLINE) push(CLOUD.restAgregar(o.dbId, true, ''));
+    },
+    addNoAsk: function (el) {
+      var id = esc(el.dataset.id);
+      sheet('<div class="t-h2">¿Por qué no se puede?</div><div class="muted mt8">El cliente lo ve en su app. Su pedido sigue igual.</div>' +
+        ['Ya está casi listo', 'Se nos acabó', 'Ahora no alcanzamos'].map(function (m) { return '<button class="btn btn-outline btn-block mt8" data-a="addNo" data-id="' + id + '" data-v="' + m + '">' + m + '</button>'; }).join('') +
+        '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Volver</button>');
+    },
+    addNo: function (el) {
+      var o = order(el.dataset.id); sheet(null); if (!o || !o.agregar) return; var a = o.agregar;
+      o.agregados = (o.agregados || []).concat([{ n: a.n, sub: a.sub, lines: a.lines, estado: 'no', motivo: el.dataset.v, at: now() }]); o.agregar = null;
+      save(); render(); toast('Le avisamos al cliente');
+      if (ONLINE) push(CLOUD.restAgregar(o.dbId, false, el.dataset.v));
     },
     cancelOrder: function (el) { var o = order(el.dataset.id); if (o && (o.status === 'recibido' || (o.wish && o.status === 'preparando'))) { o.status = 'cancelado'; save(); go('/pedidos'); toast('Pedido cancelado'); if (ONLINE) push(CLOUD.cancelOrder(o.dbId)); } },
     reorder: function (el) {
@@ -6640,12 +6782,12 @@
       CLOUD.adminFacturaSet(A2.key, el.dataset.r, el.dataset.ym, el.dataset.v).then(function () { A2.pagos = null; render(); toast(el.dataset.v === 'pagado' ? 'Marcado como pagado' : 'Marcado: no llegó'); }, function (e) { el.disabled = false; toast(errTxt(e)); });
     },
     alertGo: function (ev) {
-      var w = waitingOrders(), id = w.length ? w[0].id : null;
-      markSeen(); ui.rtab = 'nuevos';
+      var w = waitingOrders(), ad = addWaiting(), id = w.length ? w[0].id : ad.length ? ad[0].id : null, pre = w.length ? 'ord-' : 'add-';
+      markSeen(); ui.rtab = w.length ? 'nuevos' : ui.rtab;
       if (location.hash === '#/rest') render(); else go('/rest');
       var n = 0;
       (function irA() {
-        var el = id != null && document.getElementById('ord-' + id);
+        var el = id != null && document.getElementById(pre + id);
         if (!el) { if (++n < 20) return setTimeout(irA, 80); return window.scrollTo({ top: 0, behavior: 'smooth' }); }
         var top = 0, tb = document.querySelector('.topbar, header');
         var na = document.getElementById('newAlert');
@@ -6655,7 +6797,7 @@
         el.classList.remove('ord-hi'); void el.offsetWidth; el.classList.add('ord-hi');
       })();
     },
-    alertMute: function () { ui.muted = (ui.muted || []).concat(waitingOrders().map(function (o) { return o.id; })); render(); toast('Sin sonido para estos pedidos. El aviso sigue arriba.'); },
+    alertMute: function () { ui.muted = (ui.muted || []).concat(waitingOrders().map(function (o) { return o.id; })).concat(addWaiting().map(function (o) { return 'a' + o.id; })); render(); toast('Sin sonido para estos pedidos. El aviso sigue arriba.'); },
     toBolsa: function () { var b = document.getElementById('bolsa'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
     restRole: function () { sheet(null); S.role = null; save(); go('/'); },
     pickRestList: function () { sheet(null); A.pickRest(); },
@@ -7419,6 +7561,9 @@
   function errTxt(e) {
     var m = String((e && (e.message || e.error_description)) || e || '');
     if (/sesion_red|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Sin conexión por un momento. Seguimos intentando; tu sesión sigue abierta.';
+    if (/ya_salio/.test(m)) return 'Tu pedido ya salió o se cerró. Ya no se puede agregar.';
+    if (/ya_pendiente/.test(m)) return 'Ya le preguntaste por algo que agregaste. Espera su respuesta.';
+    if (/max_agregar/.test(m)) return 'Ya agregaste 3 veces a este pedido. Haz un pedido nuevo.';
     if (/paused/.test(m)) return 'El restaurante tiene mucho trabajo y pausó los pedidos un rato. Intenta en unos minutos.';
     if (/dish_off/.test(m)) return 'Algo de tu carrito se agotó hoy. Revisa tu carrito.';
     if (/\bopts\b/.test(m)) return 'Falta elegir una opción de un plato. Revisa tu carrito.';
@@ -7580,7 +7725,14 @@
   var RING_S = 15;
   function waitingOrders() { return S.restId ? S.orders.filter(function (o) { return o.restId === S.restId && o.status === 'recibido'; }).sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); }) : []; }
   function newOrderBanner() {
-    var w = waitingOrders(); if (!w.length) return '';
+    var w = waitingOrders();
+    if (!w.length) {
+      var ad = addWaiting(); if (!ad.length) return '';
+      var mutedA = ad.every(function (x) { return (ui.muted || []).indexOf('a' + x.id) >= 0; });
+      return '<div class="new-alert" id="newAlert" role="alert"><button class="na-main" data-a="alertGo"><span class="na-bell">' + ic('bell', 20, { sw: 2.4 }) + '</span><span class="grow"><span class="na-t">' + (ad.length > 1 ? ad.length + ' clientes quieren agregar algo' : 'Pedido #' + esc(ad[0].id) + ': quieren agregar algo') + '</span>' +
+        '<span class="na-s">' + esc(first((ad[0].customer || {}).name || 'Cliente')) + ' · + ' + fmt(ad[0].agregar.sub) + ' · acepta o di que no se puede</span></span><span class="na-go">Ver</span></button>' +
+        '<button class="na-mute" data-a="alertMute" aria-label="' + (mutedA ? 'Sonido apagado' : 'Silenciar') + '">' + ic(mutedA ? 'x' : 'bell', 16) + '<span>' + (mutedA ? 'Mudo' : 'Silenciar') + '</span></button></div>';
+    }
     var o = w[0], mins = Math.max(0, Math.floor((now() - (o.createdAt || now())) / 60000)), left = Math.max(1, Math.ceil((noRespAt(o) - now()) / 60000));
     var muted = w.every(function (x) { return (ui.muted || []).indexOf(x.id) >= 0; });
     return '<div class="new-alert" id="newAlert" role="alert"><button class="na-main" data-a="alertGo"><span class="na-bell">' + ic('bell', 20, { sw: 2.4 }) + '</span><span class="grow"><span class="na-t">' + (w.length > 1 ? w.length + ' pedidos nuevos esperando' : '¡Pedido nuevo #' + esc(o.id) + '!') + '</span>' +
@@ -7588,8 +7740,8 @@
       '<button class="na-mute" data-a="alertMute" aria-label="' + (muted ? 'Sonido apagado' : 'Silenciar') + '">' + ic(muted ? 'x' : 'bell', 16) + '<span>' + (muted ? 'Mudo' : 'Silenciar') + '</span></button></div>';
   }
   setInterval(function () {
-    var w = waitingOrders(); if (!w.length) return;
-    var loud = unseenOrders().some(function (x) { return (ui.muted || []).indexOf(x.id) < 0; });
+    var w = waitingOrders(), ad = addWaiting(); if (!w.length && !ad.length) return;
+    var loud = unseenOrders().some(function (x) { return (ui.muted || []).indexOf(x.id) < 0; }) || ad.some(function (x) { return (ui.muted || []).indexOf('a' + x.id) < 0; });
     if (loud && /^#\/rest/.test(location.hash) && document.visibilityState === 'visible') beep();
     var el = document.getElementById('newAlert'); if (el) { var tmp = document.createElement('div'); tmp.innerHTML = newOrderBanner(); if (tmp.firstChild) el.replaceWith(tmp.firstChild); }
   }, RING_S * 1000);
