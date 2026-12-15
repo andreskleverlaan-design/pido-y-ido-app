@@ -143,6 +143,9 @@
     camplus: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><path d="M12 10v6M9 13h6"/>',
     utensils: '<path d="M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3zm0 0v7"/>',
     pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7z"/><path d="m8.5 8.5 7 7"/>',
+    tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    up: '<path d="m18 15-6-6-6 6"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
     cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
     basket: '<path d="m15 11-1 9M19 11l-4-7M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4M4.5 15.5h15M5 11l4-7M9 11l1 9"/>',
     wine: '<path d="M8 22h8M7 10h10M12 15v7"/><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5z"/>',
@@ -2972,6 +2975,7 @@
     return '<div class="row between mt24" id="rmMenu"><h2 class="t-h2">Tus productos</h2><span class="small muted">' + n + (n === 1 ? ' producto' : ' productos') + '</span></div>' +
       (n < MIN_DISHES ? '<div class="note amber mt8 small">Agrega mínimo ' + MIN_DISHES + ' productos para salir en la app.</div>' : '') +
       '<div class="xs muted mt4">Pones el precio por kilo y la app calcula la libra y los 250 g. También puedes vender por unidad (un pollo entero, una cubeta de huevos).</div>' +
+      bpBtn(r) +
       (n ? secs.map(function (x) {
         return '<div class="menu-sec-h">' + x.e + ' ' + esc(x.t) + ' <span class="muted">' + x.list.length + '</span></div><div class="card" style="padding:4px 14px">' + x.list.map(function (d) {
           var pr = prodPrecio(d);
@@ -3016,6 +3020,146 @@
       '<div class="label mt12">4. ¿Cómo lo vendes?' + REQ + '</div><div id="pHow">' + prodHow() + '</div>' +
       '<div class="label mt12">5. Foto del producto</div><div id="dishPh">' + dishPick() + '</div><div class="xs muted mt4">Una foto propia, de cerca y con buena luz, vende más.</div>' +
       '<div id="dErr" class="err-msg"></div><button class="btn btn-primary btn-block mt16" data-a="prodSave">' + (p.id ? 'Guardar cambios' : 'Agregar producto') + '</button>';
+  }
+  // ---------- Actualizar precios de muchos productos a la vez (2026-12-15) ----------
+  // Tres formas: «Por producto» (todos los precios en una lista, un solo Guardar), «Por %» (subir o bajar
+  // varios con un porcentaje) y «Pegar lista» (nombre + precio por línea, también copiado de Excel).
+  // Solo cambia el precio base: d.pv.kg / d.pv.und en productos (la libra, 250 g y gramos se recalculan
+  // con prodBuild) o d.price en platos. Lo demás del plato (fotos, descuento, opciones) queda igual.
+  function bpFields(d) {
+    var pv = pvOf(d);
+    if (!pv) return [{ f: 'price', t: '', v: +d.price || 0 }];
+    var out = [];
+    if (+pv.kg) out.push({ f: 'kg', t: 'kg', v: +pv.kg });
+    if (+pv.und) out.push({ f: 'und', t: 'unidad', v: +pv.und });
+    return out;
+  }
+  function bpMin(f, old) { return f === 'kg' ? 500 : f === 'und' ? 100 : old ? 100 : 0; }
+  function bpNum(v) { return +String(v == null ? '' : v).replace(/\D/g, ''); }
+  function bpSecs(r) {
+    if (isCatalog(r)) return prodSecs(r).map(function (x) { return { t: x.t, e: x.e, list: x.list }; });
+    return allSecs(r.dishes).map(function (s) { return { t: secTxt(s), e: '', list: r.dishes.filter(function (d) { return secOf(d) === s; }) }; }).filter(function (x) { return x.list.length; });
+  }
+  // Cambios pendientes de la pestaña abierta: [{d, f, old, nu}]
+  function bpPend(r) {
+    var b = ui.bp, out = [];
+    if (b.tab === 'prod') r.dishes.forEach(function (d) { bpFields(d).forEach(function (x) { var k = d.id + '|' + x.f; if (b.v[k] != null && b.v[k] !== '' && bpNum(b.v[k]) !== x.v) out.push({ d: d, f: x.f, old: x.v, nu: bpNum(b.v[k]) }); }); });
+    else if (b.tab === 'pct') {
+      var p = Math.min(90, bpNum(b.pct)) * (b.dir === '-' ? -1 : 1); if (!p) return out;
+      bpSecs(r).forEach(function (s) {
+        if (b.secs.length && b.secs.indexOf(s.t) < 0) return;
+        s.list.forEach(function (d) { if (b.no[d.id]) return; bpFields(d).forEach(function (x) { if (!x.v) return; var nu = red50(x.v * (100 + p) / 100); if (nu !== x.v) out.push({ d: d, f: x.f, old: x.v, nu: nu }); }); });
+      });
+    } else (b.lst ? b.lst.ok : []).forEach(function (m) { out.push(m); });
+    return out;
+  }
+  function bpBad(list) { return list.filter(function (m) { return m.nu < bpMin(m.f, m.old); }); }
+  function bpUnit(f) { return f === 'kg' ? ' / kg' : f === 'und' ? ' / unidad' : ''; }
+  function bpFoot(r) {
+    var n = bpPend(r), bad = bpBad(n), ids = {};
+    n.forEach(function (m) { ids[m.d.id] = 1; });
+    var k = Object.keys(ids).length;
+    var big = n.filter(function (m) { return m.nu > m.old * 1.5 || m.nu < m.old * 0.5; })[0];
+    return (big || bad.length ? '' : '<div class="note soft row small" style="gap:8px">' + ic('zap', 16) + '<span>Los cambios se ven de inmediato en tu ' + (isCatalog(r) ? 'tienda' : 'menú') + ' y para tus clientes.</span></div>') +
+      (bad.length ? '<div class="err-msg">Revisa ' + esc(bad[0].d.name) + ': el precio es muy bajo.</div>' : '') +
+      (!bad.length && big ? '<div class="note amber mt8 small">¿Seguro? <b>' + esc(big.d.name) + '</b> pasa de ' + fmt(big.old) + ' a ' + fmt(big.nu) + bpUnit(big.f) + '.</div>' : '') +
+      '<button class="btn btn-primary btn-block btn-xl mt8" data-a="bpSave"' + (k && !bad.length ? '' : ' disabled') + '>' + ic('check', 18) + (k ? ' Guardar ' + k + (k === 1 ? ' precio' : ' precios') : ' Actualizar precios') + '</button>';
+  }
+  function bpHtml() {
+    var r = R(S.restId), b = ui.bp, cat = isCatalog(r), secs = bpSecs(r), h;
+    h = '<div class="row" style="gap:10px"><span class="bp-ic">' + ic('tag', 20) + '</span><div class="grow"><div class="t-h2">Actualizar precios</div><div class="small muted">Cambia muchos precios en una sola vez.</div></div></div>' +
+      '<div class="seg mt12 bp-tabs">' + [['prod', 'Por producto'], ['pct', 'Por %'], ['lista', 'Pegar lista']].map(function (x) { return '<button class="' + (b.tab === x[0] ? 'on' : '') + '" data-a="bpTab" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (b.tab === 'prod') {
+      h += '<div class="xs muted mt8">Escribe el precio nuevo donde cambió y toca Guardar al final.' + (cat ? ' Por peso pones el precio del kilo: la libra, los 250 g y los gramos se calculan solos.' : '') + '</div>' +
+        secs.map(function (s) {
+          return '<div class="menu-sec-h">' + (s.e ? s.e + ' ' : '') + esc(s.t) + '</div><div class="card" style="padding:2px 12px">' + s.list.map(function (d) {
+            return bpFields(d).map(function (x, i) {
+              var k = d.id + '|' + x.f, cur = b.v[k] != null ? b.v[k] : String(x.v), ch = bpNum(cur) !== x.v;
+              return '<div class="list-row bp-row' + (ch ? ' ch' : '') + '" id="bpr-' + esc(k.replace('|', '-')) + '">' + (i ? '<span class="thumb bp-blank"></span>' : photo(d.img, 'thumb')) + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + (i ? '<span class="muted">' + esc(d.name) + '</span>' : esc(d.name)) + '</div><div class="xs muted">' + (x.t ? 'por ' + x.t : 'precio') + (ch ? ' · antes ' + fmt(x.v) : '') + '</div></div>' +
+                '<label class="bp-in"><span>$</span><input inputmode="numeric" value="' + esc(fmtN(cur)) + '" aria-label="Precio de ' + esc(d.name) + (x.t ? ' por ' + x.t : '') + '" data-nofocus="1" oninput="PYI_bp(\'' + esc(k) + '\',this)"></label></div>';
+            }).join('');
+          }).join('') + '</div>';
+        }).join('');
+    } else if (b.tab === 'pct') {
+      var pend = bpPend(r), byId = {};
+      pend.forEach(function (m) { (byId[m.d.id] = byId[m.d.id] || []).push(m); });
+      h += '<div class="seg mt16"><button class="' + (b.dir !== '-' ? 'on' : '') + '" data-a="bpDir" data-v="+">' + ic('up', 15) + ' Subir</button><button class="' + (b.dir === '-' ? 'on' : '') + '" data-a="bpDir" data-v="-">' + ic('down', 15) + ' Bajar</button></div>' +
+        '<div class="row mt12" style="gap:10px;align-items:center"><label class="bp-in big"><input inputmode="numeric" id="bpPct" value="' + esc(b.pct) + '" placeholder="0" aria-label="Porcentaje" data-nofocus="1" onchange="PYI_bpPct(this.value)"><span>%</span></label>' +
+        '<div class="chips grow">' + [5, 10, 15, 20].map(function (p) { return '<button class="chip sm' + (bpNum(b.pct) === p ? ' on' : '') + '" data-a="bpPctSet" data-v="' + p + '">' + p + '%</button>'; }).join('') + '</div></div>' +
+        '<div class="label mt16">¿A cuáles?</div><div class="chips"><button class="chip sm' + (b.secs.length ? '' : ' on') + '" data-a="bpSec" data-v="">Todos</button>' + secs.map(function (s) { var on = b.secs.indexOf(s.t) >= 0; return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="bpSec" data-v="' + esc(s.t) + '">' + (s.e ? s.e + ' ' : '') + esc(s.t) + '</button>'; }).join('') + '</div>' +
+        '<div class="xs muted mt8">Los precios se redondean a $50. Quita la marca de los que no quieres cambiar.</div>' +
+        '<div class="card mt12" style="padding:2px 12px">' + secs.filter(function (s) { return !b.secs.length || b.secs.indexOf(s.t) >= 0; }).map(function (s) {
+          return s.list.map(function (d) {
+            var on = !b.no[d.id], ms = byId[d.id] || [];
+            return '<button class="list-row bp-row' + (on ? '' : ' no') + '" data-a="bpNo" data-v="' + esc(d.id) + '"><span class="bp-ck' + (on ? ' on' : '') + '">' + (on ? ic('check', 13, { sw: 3 }) : '') + '</span><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(d.name) + '</div>' +
+              '<div class="xs">' + (ms.length ? ms.map(function (m) { return '<span class="muted"><s>' + fmt(m.old) + '</s></span> <b class="orange">' + fmt(m.nu) + '</b>' + bpUnit(m.f); }).join(' · ') : bpFields(d).map(function (x) { return '<span class="muted">' + priceTxt(x.v) + bpUnit(x.f) + '</span>'; }).join(' · ')) + '</div></div></button>';
+          }).join('');
+        }).join('') + '</div>';
+    } else {
+      var L = b.lst;
+      h += '<div class="small mt12">Un producto por línea: <b>nombre y precio</b>.' + (cat ? ' Por peso, el precio del <b>kilo</b>; si escribes «libra», lo pasamos a kilo. Para la unidad escribe «unidad».' : '') + '</div>' +
+        '<div class="xs muted mt4">Desde Excel: selecciona las columnas de nombre y precio, copia y pega aquí. También sirve un archivo .csv o .txt.</div>' +
+        '<textarea class="input mt8 bp-txt" id="bpTxt" rows="7" data-nofocus="1" placeholder="' + (cat ? 'Carne de res 20000\nPechuga de pollo 17.000\nChorizo libra 7000\nHuevos unidad 600' : 'Hamburguesa sencilla 15000\nPerro caliente 9.000') + '">' + esc(b.txt || '') + '</textarea>' +
+        '<div class="row mt8" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-a="bpLeer">' + ic('check', 15) + ' Revisar lista</button><label class="btn btn-ghost btn-sm">' + ic('upload', 15) + ' Subir archivo<input type="file" accept=".csv,.txt,text/csv,text/plain" hidden onchange="PYI_bpFile(this)"></label><button class="btn btn-ghost btn-sm" data-a="bpCopiar">' + ic('copy', 15) + ' Copiar mi lista</button></div>';
+      if (L) {
+        h += '<div class="card mt12" style="padding:2px 12px">' + (L.ok.length ? L.ok.map(function (m) {
+          return '<div class="list-row bp-row ch">' + photo(m.d.img, 'thumb') + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(m.d.name) + '</div><div class="xs"><span class="muted"><s>' + fmt(m.old) + '</s></span> <b class="orange">' + fmt(m.nu) + '</b>' + bpUnit(m.f) + (m.nu > m.old * 1.5 || m.nu < m.old * 0.5 ? ' <span style="color:#A1291B;font-weight:700">¿seguro?</span>' : '') + '</div></div></div>';
+        }).join('') : '<div class="empty small" style="padding:14px 4px">No hay precios para cambiar.</div>') + '</div>' +
+          (L.same ? '<div class="xs muted mt8">' + L.same + (L.same === 1 ? ' producto ya tenía' : ' productos ya tenían') + ' ese precio.</div>' : '') +
+          (L.miss.length ? '<div class="note amber mt8 small"><b>No encontramos:</b> ' + L.miss.map(esc).join(', ') + '. Revisa que el nombre sea igual al de tu ' + (cat ? 'tienda' : 'menú') + '.</div>' : '');
+      }
+    }
+    return h + '<div id="bpFoot" class="bp-foot">' + bpFoot(r) + '</div>';
+  }
+  function fmtN(v) { var n = bpNum(v); return n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; }
+  window.PYI_bp = function (k, el) {
+    var b = ui.bp, r = R(S.restId); if (!b || !r) return;
+    b.v[k] = el.value;
+    var p = k.split('|'), d = dishById(r, p[0]), x = d && bpFields(d).filter(function (y) { return y.f === p[1]; })[0];
+    var row = document.getElementById('bpr-' + p[0] + '-' + p[1]); if (row && x) { var ch = bpNum(el.value) !== x.v; row.classList.toggle('ch', ch); var t = row.querySelector('.xs'); if (t) t.textContent = (x.t ? 'por ' + x.t : 'precio') + (ch ? ' · antes ' + fmt(x.v) : ''); }
+    var f = document.getElementById('bpFoot'); if (f) f.innerHTML = bpFoot(r);
+  };
+  window.PYI_bpPct = function (v) { if (!ui.bp) return; ui.bp.pct = String(bpNum(v) || ''); sheetKeep(bpHtml()); };
+  window.PYI_bpFile = function (inp) {
+    var f = inp.files && inp.files[0]; if (!f) return;
+    if (/\.xlsx?$/i.test(f.name)) { toast('Abre el Excel, copia las columnas y pégalas aquí.'); return; }
+    var fr = new FileReader();
+    fr.onload = function () { ui.bp.txt = String(fr.result || '').slice(0, 20000); bpLeer(); sheetKeep(bpHtml()); };
+    fr.readAsText(f);
+  };
+  // «Chorizo libra 7.000» -> {name:'chorizo', p:7000, u:'lb'}
+  function bpLinea(t) {
+    t = String(t || '').replace(/["']/g, ' ').trim(); if (!t) return null;
+    var m = t.match(/^(.*?)[\s;,\t:=$-]*\$?\s*(\d{1,3}(?:[.,\s]\d{3})+|\d+)(?:[.,]\d{1,2})?\s*(?:pesos|cop)?\s*([a-zA-Z/ .]*)$/i);
+    if (!m || !m[1].trim()) return null;
+    var name = m[1] + ' ' + (m[3] || ''), p = +m[2].replace(/\D/g, ''), n = normTxt(name);
+    var u = /\b(libras?|lbs?)\b/.test(n) ? 'lb' : /\b(unidad(es)?|und|un|c\/u|cu)\b/.test(n) ? 'und' : /\b(kilos?|kgs?)\b/.test(n) ? 'kg' : '';
+    n = n.replace(/\((.*?)\)/g, ' $1 ').replace(/\b(por|el|la|x|precio|libras?|lbs?|unidad(es)?|und|un|c\/u|kilos?|kgs?|al)\b/g, ' ').replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim();
+    return n ? { raw: m[1].trim(), n: n, p: p, u: u } : null;
+  }
+  function bpLeer() {
+    var r = R(S.restId), b = ui.bp, ok = [], miss = [], same = 0, seen = {};
+    var names = r.dishes.map(function (d) { return { d: d, n: normTxt(d.name).replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim() }; });
+    String(b.txt || '').split(/\r?\n/).forEach(function (line) {
+      var l = bpLinea(line); if (!l) return;
+      var hit = names.filter(function (x) { return x.n === l.n; });
+      if (!hit.length) hit = names.filter(function (x) { return x.n.indexOf(l.n) >= 0 || l.n.indexOf(x.n) >= 0; });
+      if (hit.length !== 1) { if (/[a-z]/i.test(l.raw)) miss.push(l.raw.slice(0, 40)); return; }
+      var d = hit[0].d, fs = bpFields(d), want = l.u === 'und' ? 'und' : l.u ? 'kg' : '', x = fs.filter(function (y) { return y.f === want; })[0] || (want === 'und' ? null : fs.filter(function (y) { return y.f !== 'und'; })[0]) || (!want ? fs[0] : null);
+      if (!x) { miss.push(l.raw.slice(0, 40)); return; }
+      var nu = x.f === 'kg' && l.u === 'lb' ? l.p * 2 : l.p, k = d.id + '|' + x.f;
+      if (seen[k]) return; seen[k] = 1;
+      if (nu === x.v) { same++; return; }
+      ok.push({ d: d, f: x.f, old: x.v, nu: nu });
+    });
+    b.lst = { ok: ok, miss: miss.slice(0, 12), same: same };
+  }
+  function bpOpen() {
+    ui.bp = { tab: 'prod', v: {}, dir: '+', pct: '', secs: [], no: {}, txt: '', lst: null };
+    sheet(bpHtml());
+  }
+  function bpBtn(r) {
+    return r.dishes.length >= 2 ? '<button class="bp-open mt12" data-a="bpOpen">' + ic('tag', 18) + '<span class="grow"><b>Actualizar precios</b><span class="xs muted" style="display:block">Cambia 5, 10 o 20 precios en una sola vez</span></span>' + ic('right', 16) + '</button>' : '';
   }
   // Línea del carrito de un producto: «Pechuga de pollo · 3 libras (1,5 kg)», «$9.000 c/libra».
   function prodLine(r, l) {
@@ -4867,7 +5011,7 @@
         (ownCats(f).length < 3 ? '<div class="row mt8" style="gap:8px"><input class="input grow" id="rmCatNew" data-m="ui.rm.catNew" data-enter="rmCatAdd" maxlength="20" value="' + esc(f.catNew || '') + '" placeholder="Otra, ej.: Mariscos"><button class="btn btn-ghost btn-sm" data-a="rmCatAdd">Agregar</button></div>' : '')) +
       '</div>' + '';
     var cComo = (shop ? '<h2 class="t-h2 mt24">Cómo te piden</h2><div class="card mt12"><div class="row top" style="gap:12px"><span class="pi">' + ic('list', 18) + '</span><div class="grow small">Tus clientes <b>escriben su lista</b> o te mandan <b>una foto</b>' + (k.id === 'drogueria' ? ' (por ejemplo de la fórmula)' : '') + '. Tú pones el precio al aceptar y el cliente lo ve en su app. No necesitas subir productos.</div></div></div>' : '') + '';
-    var cMenu = (shop ? '' : cat ? prodAdmin(r) : '<div class="row between mt24" id="rmMenu"><h2 class="t-h2">Tu menú</h2><span class="small muted">' + r.dishes.length + ' platos</span></div>' + dishMeter(r) + (made && r.dishes.length >= 8 ? '' : menuFotoCard(r)) +
+    var cMenu = (shop ? '' : cat ? prodAdmin(r) : '<div class="row between mt24" id="rmMenu"><h2 class="t-h2">Tu menú</h2><span class="small muted">' + r.dishes.length + ' platos</span></div>' + dishMeter(r) + bpBtn(r) + (made && r.dishes.length >= 8 ? '' : menuFotoCard(r)) +
       (r.dishes.length ? allSecs(r.dishes).map(function (sx) {
         var list = r.dishes.filter(function (d) { return secOf(d) === sx; }); if (!list.length) return '';
         return '<div class="menu-sec-h">' + esc(secTxt(sx)) + ' <span class="muted">' + list.length + '</span></div><div class="card" style="padding:4px 14px">' + list.map(function (d) {
@@ -7661,6 +7805,45 @@
     prodSecOk: function () { var i = document.getElementById('pSecIn'), v = i ? i.value.trim().slice(0, 24) : ''; if (!v) return; prodSync(); ui.prod.sec = v.charAt(0).toUpperCase() + v.slice(1); document.getElementById('pSec').innerHTML = prodSecChips(); },
     prodHowSet: function (el) { prodSync(); ui.prod.how = el.dataset.v; document.getElementById('pHow').innerHTML = prodHow(); },
     prodMed: function (el) { prodSync(); var m = ui.prod.med, i = m.indexOf(el.dataset.v); if (i >= 0) { if (m.length > 1) m.splice(i, 1); } else m.push(el.dataset.v); ui.prod.med = MED.map(function (x) { return x[0]; }).filter(function (k) { return m.indexOf(k) >= 0; }); document.getElementById('pHow').innerHTML = prodHow(); },
+    bpOpen: function () { bpOpen(); },
+    bpTab: function (el) {
+      var b = ui.bp; if (!b) return;
+      var t = document.getElementById('bpTxt'); if (t) b.txt = t.value;
+      var pc = document.getElementById('bpPct'); if (pc) b.pct = String(bpNum(pc.value) || '');
+      b.tab = el.dataset.v; sheet(bpHtml());
+    },
+    bpDir: function (el) { var pc = document.getElementById('bpPct'); if (pc) ui.bp.pct = String(bpNum(pc.value) || ''); ui.bp.dir = el.dataset.v; sheetKeep(bpHtml()); },
+    bpPctSet: function (el) { ui.bp.pct = el.dataset.v; sheetKeep(bpHtml()); },
+    bpSec: function (el) {
+      var b = ui.bp, pc = document.getElementById('bpPct'), v = el.dataset.v; if (pc) b.pct = String(bpNum(pc.value) || '');
+      if (!v) b.secs = []; else { var i = b.secs.indexOf(v); if (i >= 0) b.secs.splice(i, 1); else b.secs.push(v); }
+      sheetKeep(bpHtml());
+    },
+    bpNo: function (el) { var b = ui.bp, pc = document.getElementById('bpPct'); if (pc) b.pct = String(bpNum(pc.value) || ''); b.no[el.dataset.v] = !b.no[el.dataset.v]; sheetKeep(bpHtml()); },
+    bpLeer: function () { var t = document.getElementById('bpTxt'); if (t) ui.bp.txt = t.value; bpLeer(); sheetKeep(bpHtml()); },
+    bpCopiar: function () {
+      var r = R(S.restId);
+      copyTxt(r.dishes.map(function (d) { return bpFields(d).map(function (x) { return d.name + (x.f === 'und' && bpFields(d).length > 1 ? ' unidad' : '') + '\t' + x.v; }).join('\n'); }).join('\n'), 'Lista copiada. Cambia los precios y pégala aquí.');
+    },
+    bpSave: function (el) {
+      var r = R(S.restId), b = ui.bp; if (!b) return;
+      if (b.tab === 'pct') { var pc = document.getElementById('bpPct'); if (pc) b.pct = String(bpNum(pc.value) || ''); }
+      var pend = bpPend(r); if (!pend.length || bpBad(pend).length) return;
+      var by = {}; pend.forEach(function (m) { (by[m.d.id] = by[m.d.id] || {})[m.f] = m.nu; });
+      var dishes = r.dishes.map(function (d) {
+        var c = by[d.id]; if (!c) return d;
+        var pv = pvOf(d);
+        if (!pv) return Object.assign({}, d, { price: c.price });
+        var npv = Object.assign({}, pv); if (c.kg) npv.kg = c.kg; if (c.und) npv.und = c.und;
+        var bb = prodBuild(npv), nd = Object.assign({}, d, { pv: npv, price: bb.price });
+        if (bb.opts.length) nd.opts = bb.opts; else delete nd.opts;
+        return nd;
+      });
+      var n = Object.keys(by).length;
+      el.disabled = true;
+      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; ui.bp = null; sheet(null); render(); toast(n + (n === 1 ? ' precio actualizado' : ' precios actualizados')); sync(); },
+        function (e) { el.disabled = false; toast(errTxt(e)); });
+    },
     prodSave: function (el) {
       prodSync();
       var p = ui.prod, err = document.getElementById('dErr'), num = function (v) { return +String(v || '').replace(/\D/g, ''); };
