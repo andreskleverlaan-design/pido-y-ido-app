@@ -1687,9 +1687,9 @@
       riders: {
         jairo: { id: 'jairo', name: 'Don Jairo', phone: '3120000000', vehicle: 'Moto', barrio: 'El Centro', color: 'moto roja' },
         yesid: { id: 'yesid', name: 'Yesid Rojas', phone: '3130000000', vehicle: 'Moto', barrio: 'Los Libertadores' },
-        andrea: { id: 'andrea', name: 'Andrea Martínez', phone: '3140000000', vehicle: 'Moto', barrio: 'El Centro', hours: ['Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true, modalidad: 'horas', horario: { vi: ['noche'], sa: ['tarde', 'noche'], 'do': ['tarde', 'noche'] } },
+        andrea: { id: 'andrea', name: 'Andrea Martínez', phone: '3140000000', vehicle: 'Moto', barrio: 'El Centro', hours: ['Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true, modalidad: 'horas', horario: { vi: ['18:00-22:30'], sa: ['14:00-22:30'], 'do': ['14:00-21:00'] } },
         camilo: { id: 'camilo', name: 'Camilo Pérez', phone: '3150000000', vehicle: 'Bicicleta', barrio: 'San Agustín', hours: ['Mediodía', 'Noche'], docs: [], board: true },
-        wilmer: { id: 'wilmer', name: 'Wilmer Rincón', phone: '3160000000', vehicle: 'Moto', barrio: 'La Esperanza', hours: ['Mañana', 'Mediodía', 'Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true, modalidad: 'completo', horario: { lu: ['manana', 'mediodia', 'tarde'], ma: ['manana', 'mediodia', 'tarde'], mi: ['manana', 'mediodia', 'tarde'], ju: ['manana', 'mediodia', 'tarde'], vi: ['manana', 'mediodia', 'tarde'], sa: ['manana', 'mediodia'] } },
+        wilmer: { id: 'wilmer', name: 'Wilmer Rincón', phone: '3160000000', vehicle: 'Moto', barrio: 'La Esperanza', hours: ['Mañana', 'Mediodía', 'Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true, modalidad: 'completo', horario: { lu: ['07:00-11:30', '14:00-18:00'], ma: ['07:00-11:30', '14:00-18:00'], mi: ['07:00-11:30', '14:00-18:00'], ju: ['07:00-11:30', '14:00-18:00'], vi: ['07:00-11:30', '14:00-18:00'], sa: ['07:00-13:00'] } },
         yurani: { id: 'yurani', name: 'Yurani Castro', phone: '3170000000', vehicle: 'Moto', barrio: 'Villa del Prado', hours: ['Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true }
       },
       myRiders: { llanero: ['jairo', 'yesid', 'andrea'], plaza: ['yesid', 'wilmer'], rosa: [] },
@@ -4368,6 +4368,7 @@
         var rd = S.riders[rid], c = avColor(rid), m = rmeta(rid), on = hoyTrabaja(rid), k = riderCuentas(rid);
         var sinReg = !rd.board && (!ONLINE ? !rd.modalidad : rd.owner === CLOUD.restUid());
         return '<div class="card mt12 rider-card' + (on ? ' on' : '') + '"><div class="row" style="gap:10px">' + riderAv(rd, 40, riderNm(rd)) + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(riderNm(rd)) + '</div><div class="small muted ellipsis">' + esc(rd.vehicle || 'Moto') + ' · ' + phoneFmt(rd.phone) + (MODAL[rd.modalidad] ? ' · ' + MODAL[rd.modalidad] : '') + '</div></div>' + riderStatus(rid, true) + '</div>' +
+          (horarioN(rd.horario) ? '<details class="hor-line mt8"><summary class="xs row" style="gap:5px">' + ic('clock', 13) + '<span class="muted">' + (riderHoyTxt(rd) ? 'Hoy: ' + esc(riderHoyTxt(rd)) : 'Hoy no trabaja') + '</span>' + (riderAhora(rd) ? '<span class="badge green">En su horario</span>' : '') + ic('down', 13) + '</summary><div class="hor-week">' + riderSemana(rd.horario).map(function (g) { return '<div class="row between" style="gap:10px"><b>' + esc(g.dias) + '</b><span>' + esc(g.txt) + '</span></div>'; }).join('') + '</div></details>' : '') +
           (m.verificado ? '<div class="verif mt8">' + ic('check', 13, { sw: 3 }) + ' Verificado por ti' + (riderVerif(rid).length > 1 ? ' y ' + (riderVerif(rid).length - 1) + ' negocio' + (riderVerif(rid).length > 2 ? 's' : '') + ' más' : '') + '</div>' : verifLine(rid, 'mt8')) +
           (sinReg ? '<div class="row between mt8 small" style="gap:8px"><span class="muted">Aún no completa su registro</span><button class="link small" data-a="riderLink" data-v="' + rid + '">Reenviar enlace</button></div>' : '') +
           (m.nota ? '<div class="rider-nota mt8">' + ic('edit', 13) + ' ' + esc(m.nota) + '</div>' : '') +
@@ -4425,27 +4426,79 @@
   // Moto: licencia + SOAT. Bici o a pie: cédula.
   function docReq(veh) { return veh === 'Moto' ? ['lic', 'soat'] : ['cedula']; }
   function horarioN(h) { var n = 0; Object.keys(h || {}).forEach(function (d) { n += (h[d] || []).length; }); return n; }
-  // «Lun a Vie: mañana, mediodía · Sáb y Dom: noche»
-  function riderHorarioTxt(h) {
+  // Horario del domiciliario (16 dic): por día una lista de turnos exactos «14:00-18:00».
+  // Los perfiles viejos tienen franjas («manana», «tarde»…); se siguen mostrando y al editar se pasan a horas.
+  var DOWK = ['do', 'lu', 'ma', 'mi', 'ju', 'vi', 'sa'];
+  var FR_RANGO = { manana: ['06:00', '11:00'], mediodia: ['11:00', '14:00'], tarde: ['14:00', '18:00'], noche: ['18:00', '22:00'] };
+  function esTurno(x) { return /^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/.test(String(x)); }
+  function turnosDia(l) { return (l || []).filter(esTurno).map(function (x) { return x.split('-'); }).sort(function (a, b) { return hm(a[0]) - hm(b[0]); }); }
+  // Para editar: turnos exactos, o las franjas viejas convertidas (seguidas se juntan).
+  function bloquesDia(l) {
+    var t = turnosDia(l); if (t.length) return t;
+    var out = [];
+    FRANJAS.forEach(function (x) {
+      if ((l || []).indexOf(x[0]) < 0) return;
+      var r = FR_RANGO[x[0]], last = out[out.length - 1];
+      if (last && last[1] === r[0]) last[1] = r[1]; else out.push(r.slice());
+    });
+    return out;
+  }
+  function horaCorta(s) { return hmTxt(s).replace(':00 ', ' '); }
+  // «2 – 6 p. m.» o «10 a. m. – 2 p. m.»
+  function turnoTxt(b) {
+    var a = horaCorta(b[0]), c = horaCorta(b[1]), pa = a.slice(-5), pc = c.slice(-5);
+    return (pa === pc && hm(b[1]) > hm(b[0]) ? a.slice(0, -6) : a) + ' – ' + c;
+  }
+  function diaTxt(l) {
+    var t = turnosDia(l);
+    if (t.length) return t.map(turnoTxt).join(' y ');
+    return FRANJAS.filter(function (x) { return (l || []).indexOf(x[0]) >= 0; }).map(function (x) { return x[1].toLowerCase(); }).join(', ');
+  }
+  // [{dias: 'Lun a Vie', txt: '7 – 11 a. m. y 2 – 6 p. m.'}, …]: días seguidos con el mismo horario van juntos.
+  function riderSemana(h) {
     h = h || {};
     var grupos = [];
     DIAS_DOM.forEach(function (d, i) {
-      var f = FRANJAS.filter(function (x) { return (h[d[0]] || []).indexOf(x[0]) >= 0; }).map(function (x) { return x[1].toLowerCase(); }).join(', ');
+      var f = diaTxt(h[d[0]]);
       if (!f) return;
       var g = grupos[grupos.length - 1];
       if (g && g.f === f && g.to === i - 1) g.to = i; else grupos.push({ from: i, to: i, f: f });
     });
     return grupos.map(function (g) {
-      var dd = g.from === g.to ? DIAS_DOM[g.from][1] : g.to === g.from + 1 ? DIAS_DOM[g.from][1] + ' y ' + DIAS_DOM[g.to][1] : DIAS_DOM[g.from][1] + ' a ' + DIAS_DOM[g.to][1];
-      return dd + ': ' + g.f;
-    }).join(' · ');
+      return { dias: g.from === g.to ? DIAS_DOM[g.from][1] : g.to === g.from + 1 ? DIAS_DOM[g.from][1] + ' y ' + DIAS_DOM[g.to][1] : DIAS_DOM[g.from][1] + ' a ' + DIAS_DOM[g.to][1], txt: g.f };
+    });
+  }
+  function riderHorarioTxt(h) { return riderSemana(h).map(function (g) { return g.dias + ': ' + g.txt; }).join(' · '); }
+  function tieneTurnos(h) { return DIAS_DOM.some(function (d) { return turnosDia((h || {})[d[0]]).length; }); }
+  // ¿Está en su turno ahora? Un turno que pasa la medianoche (20:00-02:00) cuenta también al día siguiente.
+  function riderAhora(rd, t) {
+    var h = rd && rd.horario; if (!tieneTurnos(h)) return false;
+    t = t || now();
+    var dw = dowCo(t), m = minCo(t);
+    var hoy = turnosDia(h[DOWK[dw]]), ayer = turnosDia(h[DOWK[(dw + 6) % 7]]);
+    return hoy.some(function (b) { var a = hm(b[0]), c = hm(b[1]); return c > a ? m >= a && m < c : m >= a; }) ||
+      ayer.some(function (b) { var a = hm(b[0]), c = hm(b[1]); return c <= a && m < c; });
+  }
+  // Turnos de hoy en texto («Hoy 2 – 6 p. m.»), o '' si hoy no trabaja / no puso horas exactas.
+  function riderHoyTxt(rd) {
+    var h = rd && rd.horario; if (!h) return '';
+    var l = h[DOWK[dowCo(now())]];
+    return (l || []).length ? diaTxt(l) : '';
   }
   // Horas «viejas» (filtros de la bolsa) sacadas del horario nuevo.
+  var FR_MIN = [['Mañana', 300, 660], ['Mediodía', 660, 840], ['Tarde', 840, 1080], ['Noche', 1080, 1740]];
   function riderHours(rd) {
     var h = rd && rd.horario; if (!horarioN(h)) return (rd && rd.hours) || [];
-    var any = function (fr) { return DIAS_DOM.some(function (d) { return (h[d[0]] || []).indexOf(fr) >= 0; }); };
-    return [].concat(any('manana') ? ['Mañana'] : [], any('mediodia') ? ['Mediodía'] : [], any('tarde') ? ['Tarde'] : [], any('noche') ? ['Noche'] : [],
-      (h.sa || []).length || (h['do'] || []).length ? ['Fines de semana'] : []);
+    var fr = {};
+    DIAS_DOM.forEach(function (d) {
+      var l = h[d[0]] || [];
+      FRANJAS.forEach(function (x, i) { if (l.indexOf(x[0]) >= 0) fr[FR_MIN[i][0]] = 1; });
+      turnosDia(l).forEach(function (b) {
+        var a = hm(b[0]), c = hm(b[1]); if (c <= a) c += 1440;
+        FR_MIN.forEach(function (w) { if (a < w[2] && c > w[1]) fr[w[0]] = 1; });
+      });
+    });
+    return FR_MIN.map(function (w) { return w[0]; }).filter(function (k) { return fr[k]; }).concat((h.sa || []).length || (h['do'] || []).length ? ['Fines de semana'] : []);
   }
   function riderFoto(rd) { return rd ? (rd.fotoUrl || rd.fotoData || '') : ''; }
   function riderAv(rd, px, nm) {
@@ -4469,8 +4522,10 @@
     return (rd.docs || []).map(function (d) { return '<span class="badge green">' + ic('check', 12, { sw: 3 }) + ' ' + esc(d) + '</span>'; }).join('');
   }
   function riderDatos(rd) {
-    var ht = riderHorarioTxt(rd.horario), m = MODAL[rd.modalidad];
-    return (m || ht ? '<div class="small mt8" style="line-height:1.45">' + (m ? '<b>' + m + '</b>' : '') + (m && ht ? ' · ' : '') + (ht ? '<span class="muted">' + esc(ht) + '</span>' : '') + '</div>' : '');
+    var sem = riderSemana(rd.horario), m = MODAL[rd.modalidad], ya = riderAhora(rd);
+    if (!m && !sem.length) return '';
+    return '<div class="small mt8 row" style="gap:6px;flex-wrap:wrap">' + (m ? '<b>' + m + '</b>' : '') + (ya ? '<span class="badge green">Disponible ahora</span>' : '') + '</div>' +
+      (sem.length ? '<div class="dom-sem mt4">' + sem.map(function (g) { return '<div class="dom-sem-r"><span class="dom-sem-d">' + esc(g.dias) + '</span><span>' + esc(g.txt) + '</span></div>'; }).join('') + '</div>' : '');
   }
   // Negocios que buscan domiciliarios (tablero: el negocio decide y escribe; la app no asigna).
   var DEMO_BUSCAS = [
@@ -4623,6 +4678,30 @@
       '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" data-a="waGo" href="' + waLink(rd.phone, txt) + '">' + ic('msg', 18) + ' Avisarle por WhatsApp</a>' +
       '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Ahora no</button>');
   }
+  // Editor de horas exactas: por día interruptor + uno o más turnos (de … a …).
+  function domHoraSel(path, cur) {
+    var h = '<select class="input" data-m="' + path + '">';
+    for (var m = 0; m < 1440; m += 30) { var v = (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 ? '30' : '00'); h += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + hmTxt(v) + '</option>'; }
+    return h + '</select>';
+  }
+  function domHorEditor(f, err) {
+    var rows = DIAS_DOM.map(function (d) {
+      var bl = f.hor[d[0]] || [], on = bl.length > 0;
+      return '<div class="hor-row dom-row' + (on ? '' : ' off') + '"><button class="hor-day" data-a="domDia" data-v="' + d[0] + '" aria-pressed="' + on + '"><span class="tr-mini"></span>' + d[1] + '</button>' +
+        (on ? '<div class="dom-turnos">' + bl.map(function (b, i) {
+          var noche = hm(b[1]) <= hm(b[0]);
+          return '<div class="hor-sel">' + domHoraSel('ui.signup.hor.' + d[0] + '.' + i + '.0', b[0]) + '<span class="muted">a</span>' + domHoraSel('ui.signup.hor.' + d[0] + '.' + i + '.1', b[1]) +
+'</div>' +
+            (noche && b[0] !== b[1] ? '<div class="xs muted">Termina al día siguiente</div>' : '');
+        }).join('') + '<div class="row" style="gap:14px">' + (bl.length < 3 ? '<button class="link xs b" data-a="domMas" data-v="' + d[0] + '">+ Otro turno</button>' : '') +
+          (bl.length > 1 ? '<button class="link xs muted" data-a="domMenos" data-v="' + d[0] + '|' + (bl.length - 1) + '">Quitar el último</button>' : '') + '</div></div>'
+          : '<div class="hor-closed muted">No trabajo</div>') + '</div>';
+    }).join('');
+    return '<div class="label mt16">¿Qué días y a qué horas puedes trabajar?</div><div class="small muted" style="margin-top:-4px">Prende los días que trabajas y pon la hora exacta. ¿Trabajas en dos turnos? Toca «Otro turno».</div>' +
+      (f.viejo ? '<div class="note amber mt8">Ahora puedes poner tus horas exactas. Revisa cada día y guarda tu perfil.</div>' : '') +
+      '<div class="card mt8 hor-card' + (err.horario ? ' err-card' : '') + '">' + rows +
+      '<button class="chip sm mt12" data-a="domCopiar">' + ic('refresh', 14) + 'Copiar el primer día a los demás días prendidos</button></div>';
+  }
   function scrDomPerfil() {
     var prof = S.myProfile && S.riders[S.myProfile];
     if (prof && !ui.editProfile) {
@@ -4641,9 +4720,9 @@
     if (!ui.signup) {
       var dp = (prof && prof.docPaths) || {}, dd = (prof && prof.docData) || {}, docs = {};
       Object.keys(DOCN).forEach(function (k) { if (dp[k] || dd[k]) docs[k] = { path: dp[k] || '', url: dd[k] || '' }; });
-      var hor = {}; if (prof && prof.horario) Object.keys(prof.horario).forEach(function (d) { hor[d] = (prof.horario[d] || []).slice(); });
-      ui.signup = prof ? { name: prof.name, phone: prof.phone, barrio: prof.barrio || '', vehicle: prof.vehicle === 'Bicicleta' || prof.vehicle === 'A pie' ? 'Bicicleta' : 'Moto', modalidad: prof.modalidad || '', horario: hor, foto: riderFoto(prof) ? { path: prof.foto || '', url: riderFoto(prof) } : null, docs: docs, board: prof.board || !(riderRestsList() || []).length }
-        : { name: '', phone: '', barrio: '', vehicle: 'Moto', modalidad: '', horario: {}, foto: null, docs: {}, board: true };
+      var hor = {}; if (prof && prof.horario) DIAS_DOM.forEach(function (d) { var b = bloquesDia(prof.horario[d[0]]); if (b.length) hor[d[0]] = b; });
+      ui.signup = prof ? { name: prof.name, phone: prof.phone, barrio: prof.barrio || '', vehicle: prof.vehicle === 'Bicicleta' || prof.vehicle === 'A pie' ? 'Bicicleta' : 'Moto', modalidad: prof.modalidad || '', hor: hor, viejo: horarioN(prof.horario) > 0 && !tieneTurnos(prof.horario), foto: riderFoto(prof) ? { path: prof.foto || '', url: riderFoto(prof) } : null, docs: docs, board: prof.board || !(riderRestsList() || []).length }
+        : { name: '', phone: '', barrio: '', vehicle: 'Moto', modalidad: '', hor: {}, foto: null, docs: {}, board: true };
     }
     var f = ui.signup, err = ui.signupErr || {}, req = docReq(f.vehicle), linked = prof && (riderRestsList() || []).length;
     var upTile = function (k, label) {
@@ -4660,9 +4739,7 @@
       '<div class="label mt16">Vehículo</div><div class="row" style="gap:10px">' + ['Moto', 'Bicicleta'].map(function (v) { var on = f.vehicle === v; return '<button class="btn grow" data-a="veh" data-v="' + v + '" style="border:' + (on ? '2px solid var(--green)' : '1.5px solid var(--border)') + ';background:' + (on ? 'var(--gsoft)' : '#fff') + ';color:' + (on ? 'var(--green)' : 'var(--text)') + ';font-size:15px;font-weight:600">' + v + '</button>'; }).join('') + '</div>' +
       '<div class="label mt16">¿Cómo quieres trabajar?</div><div class="row" style="gap:10px">' + [['completo', 'Tiempo completo'], ['horas', 'Por horas']].map(function (v) { var on = f.modalidad === v[0]; return '<button class="btn grow" data-a="modal" data-v="' + v[0] + '" style="border:' + (on ? '2px solid var(--green)' : err.modalidad ? '1.5px solid #C0392B' : '1.5px solid var(--border)') + ';background:' + (on ? 'var(--gsoft)' : '#fff') + ';color:' + (on ? 'var(--green)' : 'var(--text)') + ';font-size:15px;font-weight:600">' + v[1] + '</button>'; }).join('') + '</div>' +
       (err.modalidad ? '<div class="err-msg">' + err.modalidad + '</div>' : '') +
-      '<div class="label mt16">¿Qué días y a qué horas puedes trabajar?</div><div class="small muted" style="margin-top:-4px">Toca las casillas. Toca el día para marcar el día entero.</div>' +
-      '<div class="hor-grid mt8' + (err.horario ? ' err' : '') + '"><span></span>' + FRANJAS.map(function (x) { return '<span class="hor-h">' + x[1] + '</span>'; }).join('') +
-      DIAS_DOM.map(function (d) { return '<button class="hor-d" data-a="horDia" data-v="' + d[0] + '">' + d[1] + '</button>' + FRANJAS.map(function (x) { var on = (f.horario[d[0]] || []).indexOf(x[0]) >= 0; return '<button class="hor-c' + (on ? ' on' : '') + '" data-a="hor" data-v="' + d[0] + '|' + x[0] + '" aria-label="' + d[1] + ' ' + x[1] + '">' + (on ? ic('check', 14, { sw: 3 }) : '') + '</button>'; }).join(''); }).join('') + '</div>' +
+      domHorEditor(f, err) +
       (err.horario ? '<div class="err-msg">' + err.horario + '</div>' : '') +
       '<div class="label mt16">Documentos (opcional)</div><div class="small muted" style="margin-top:-4px">' + (f.vehicle === 'Moto' ? 'Si quieres, sube la foto de tu licencia de conducción y del SOAT de la moto.' : 'Si quieres, sube la foto de tu cédula.') + ' Solo los negocios los pueden ver. Pido y Ido no los pide ni los revisa: cada negocio los mira contigo en persona.</div>' +
       '<div class="row mt8" style="gap:10px">' + req.map(function (k) { return upTile(k, DOCN[k]); }).join('') + '</div>' +
@@ -7566,15 +7643,23 @@
     veh: function (el) { ui.signup.vehicle = el.dataset.v; render(); },
     hrs: function (el) { var h = ui.signup.hours, i = h.indexOf(el.dataset.v); if (i >= 0) h.splice(i, 1); else h.push(el.dataset.v); render(); },
     modal: function (el) { ui.signup.modalidad = el.dataset.v; if (ui.signupErr) delete ui.signupErr.modalidad; render(); },
-    hor: function (el) {
-      var p = el.dataset.v.split('|'), h = ui.signup.horario, l = h[p[0]] = h[p[0]] || [], i = l.indexOf(p[1]);
-      if (i >= 0) l.splice(i, 1); else l.push(p[1]);
+    domDia: function (el) {
+      var h = ui.signup.hor, d = el.dataset.v;
+      if ((h[d] || []).length) delete h[d];
+      else { var prev = DIAS_DOM.map(function (x) { return h[x[0]]; }).filter(function (b) { return b && b.length; })[0]; h[d] = prev ? prev.map(function (b) { return b.slice(); }) : [['08:00', '17:00']]; }
       if (ui.signupErr) delete ui.signupErr.horario; render();
     },
-    horDia: function (el) {
-      var h = ui.signup.horario, d = el.dataset.v, all = FRANJAS.every(function (x) { return (h[d] || []).indexOf(x[0]) >= 0; });
-      h[d] = all ? [] : FRANJAS.map(function (x) { return x[0]; });
-      if (ui.signupErr) delete ui.signupErr.horario; render();
+    domMas: function (el) {
+      var l = ui.signup.hor[el.dataset.v] || [], last = l[l.length - 1], a = last ? (hm(last[1]) + 60) % 1440 : 18 * 60, c = (a + 240) % 1440;
+      var t = function (m) { return (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 ? '30' : '00'); };
+      l.push([t(a), t(c)]); ui.signup.hor[el.dataset.v] = l; render();
+    },
+    domMenos: function (el) { var p = el.dataset.v.split('|'); (ui.signup.hor[p[0]] || []).splice(+p[1], 1); render(); },
+    domCopiar: function () {
+      var h = ui.signup.hor, first = DIAS_DOM.map(function (x) { return h[x[0]]; }).filter(function (b) { return b && b.length; })[0];
+      if (!first) { toast('Prende primero un día'); return; }
+      DIAS_DOM.forEach(function (x) { if ((h[x[0]] || []).length) h[x[0]] = first.map(function (b) { return b.slice(); }); });
+      render(); toast('Mismas horas todos los días prendidos');
     },
     boardTog: function () { ui.signup.board = !ui.signup.board; render(); },
     publish: function () {
@@ -7586,10 +7671,16 @@
       if (ph.length !== 10) err.phone = err.phone || 'El WhatsApp debe tener 10 números.';
       if (!f.barrio.trim()) err.barrio = 'Escribe tu barrio.';
       if (!f.modalidad) err.modalidad = 'Elige tiempo completo o por horas.';
-      if (!horarioN(f.horario)) err.horario = 'Marca al menos un día y una hora.';
+      var hor = {};
+      DIAS_DOM.forEach(function (d) {
+        var l = (f.hor[d[0]] || []).filter(function (b) { return b[0] !== b[1]; }).sort(function (a, b) { return hm(a[0]) - hm(b[0]); }).map(function (b) { return b[0] + '-' + b[1]; });
+        l = l.filter(function (x, i) { return l.indexOf(x) === i; });
+        if (l.length) hor[d[0]] = l;
+      });
+      if (DIAS_DOM.some(function (d) { return (f.hor[d[0]] || []).some(function (b) { return b[0] === b[1]; }); })) err.horario = 'Un turno empieza y termina a la misma hora. Cambia la hora final.';
+      else if (!horarioN(hor)) err.horario = 'Prende al menos un día y pon tus horas.';
       ui.signupErr = err;
       if (Object.keys(err).length) { render(); toast('Revisa los datos marcados'); return; }
-      var hor = {}; DIAS_DOM.forEach(function (d) { var l = FRANJAS.map(function (x) { return x[0]; }).filter(function (x) { return (f.horario[d[0]] || []).indexOf(x) >= 0; }); if (l.length) hor[d[0]] = l; });
       var prev = S.myProfile && S.riders[S.myProfile];
       var docPaths = {}; req.forEach(function (k) { docPaths[k] = f.docs[k].path; });
       var prof = { name: f.name.trim(), phone: ph, barrio: f.barrio.trim(), vehicle: f.vehicle, modalidad: f.modalidad, horario: hor, hours: riderHours({ horario: hor }),
