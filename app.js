@@ -3201,7 +3201,7 @@
     var base = ONLINE ? [0, 0] : { llanero: [14, 412000], plaza: [9, 318000], rosa: [11, 276000] }[r.id] || [0, 0];
     var doneT = today.filter(function (o) { return o.deliveredAt && o.createdAt; });
     var avgMin = ONLINE ? (doneT.length ? Math.round(doneT.reduce(function (a, o) { return a + (o.deliveredAt - o.createdAt); }, 0) / doneT.length / 60000) : '—') : 24;
-    var h = '<div class="screen has-tabs">' + restHeader(r) +
+    var h = '<div class="screen has-tabs">' + restHeader(r) + vdRestCard() +
       '<div class="stats mt16"><div class="stat"><div class="xs muted">Hoy</div><div class="v">' + (base[0] + today.length) + '</div><div class="xs muted">pedidos</div></div>' +
       '<div class="stat"><div class="xs muted">Ventas</div><div class="v">$' + Math.round((base[1] + today.reduce(function (a, o) { return a + o.total; }, 0)) / 1000) + 'k</div><div class="xs muted">COP</div></div>' +
       '<div class="stat"><div class="xs muted">Promedio</div><div class="v">' + avgMin + '</div><div class="xs muted">min</div></div></div>' +
@@ -7386,7 +7386,7 @@
       negocios: N.map(function (x, i) {
         var t = now() - x[1] * 864e5, gh = vdAddM(hoyCo(t), 3), dias = Math.max(0, (now() - Date.parse(gh)) / 864e5);
         return { id: 'demo' + i, name: x[0], town: me.town || 'Villanueva', aprobado: x[4] !== false, created_at: new Date(t).toISOString(), gratis_hasta: gh, meses: 12,
-          poster_ok: i < 3, ped30: x[2], ven30: x[3], ped: Math.round(x[2] * x[1] / 30), ven_com: Math.round(x[3] * Math.min(dias, 365) / 30) };
+          poster_ok: i < 3, confirmado: i === 4 ? '' : 'dueno', ped30: x[2], ven30: x[3], ped: Math.round(x[2] * x[1] / 30), ven_com: Math.round(x[3] * Math.min(dias, 365) / 30) };
       })
     });
   }
@@ -7514,7 +7514,7 @@
   // --- Mi estado: enlace, cifras, Oro, lo que ganarías y sus negocios ---
   var VD_EST = { revision: ['amber', 'En revisión'], gratis: ['orange', '3 meses gratis'], ganando: ['green', 'Ganando'], fin: ['grey', 'Terminado'] };
   function vdProj(me) {
-    var L = (me.negocios || []).map(vdNeg).filter(function (n) { return n.est !== 'fin'; });
+    var L = (me.negocios || []).map(vdNeg).filter(function (n) { return n.est !== 'fin' && n.confirmado !== 'rechazado'; });
     // Barras: los próximos 18 meses. Cada mes suma lo de los negocios que en ese mes ya pagan comisión.
     var hoy = hoyCo(), ym0 = hoy.slice(0, 7), M = [];
     for (var i = 0; i < 18; i++) {
@@ -7570,6 +7570,7 @@
           n.est === 'ganando' ? 'Ganas hasta el ' + fechaLarga(n.fin) + ' (' + n.meses + ' meses).' : 'Terminó tu periodo el ' + fechaLarga(n.fin) + '.';
         return '<div class="card mt8"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(n.name) + '</div><div class="xs muted mt4">' + esc(n.town || '') + ' · ' + (n.ped30 || 0) + ' pedidos en 30 días</div></div><span class="badge ' + e[0] + '">' + e[1] + '</span></div>' +
           '<div class="xs mt8">' + linea + '</div>' +
+          (n.confirmado === '' ? '<div class="xs mt8 amber-t">' + ic('clock', 13) + ' Falta que el dueño confirme que tú lo ayudaste (en su panel o por llamada). Hasta entonces no cuenta.</div>' : n.confirmado === 'rechazado' ? '<div class="xs mt8 red-txt">' + ic('info', 13) + ' El dueño dijo que no te conoce: este negocio no cuenta para ti.</div>' : '') +
           (n.est !== 'fin' && n.est !== 'revision' ? '<div class="vd-mini mt8"><span>Al mes: <b>' + fmt(n.mes) + '</b>' + (n.ej ? ' <i class="muted">(ejemplo)</i>' : '') + '</span><span>Total: <b>' + fmt(n.total) + '</b></span></div>' : '') +
           (n.est !== 'revision' && !n.poster_ok ? '<div class="xs muted mt8">' + ic('camera', 13) + ' Pega el póster «¡Ya estamos en Pido y Ido!» y mándanos la foto.</div>' : '') + '</div>';
       }).join('') : '<div class="card mt8 center"><div class="small muted">Todavía no tienes negocios. Comparte tu enlace con el primero.</div></div>') +
@@ -7659,6 +7660,16 @@
     return '<div class="field mt16"><label class="label" for="rgV">¿Te ayudó un embajador de Pido y Ido? <span class="muted" style="font-weight:500">(opcional)</span></label><input class="input" id="rgV" data-m="ui.reg.vend" value="' + esc(c || '') + '" placeholder="Su código, ej.: ana57" autocapitalize="off" autocomplete="off">' + (c && inf === false ? '<div class="xs red-txt mt4">Ese código no existe. Revísalo con tu embajador.</div>' : '') + '</div>';
   }
 
+  // --- Panel del negocio: «Te ayudó X. ¿Es correcto?» (045). Hasta que diga sí (o Pido y Ido lo confirme llamando), el embajador no gana por él. ---
+  function vdRestCard() {
+    if (!ONLINE || !S.restId || esStaff()) return '';
+    if (ui.rembFor !== S.restId) { ui.rembFor = S.restId; ui.remb = undefined; }
+    if (ui.remb === undefined) { ui.remb = null; CLOUD.restEmbajador().then(function (d) { ui.remb = d || false; if (d && d.confirmado === '') safeRender(); }, function () { ui.remb = false; }); }
+    var e = ui.remb; if (!e || e.confirmado !== '') return '';
+    return '<div class="card mt12 vd-conf"><div class="row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('users', 18) + '</span><div class="grow"><div class="b">Te ayudó ' + esc(e.nombre) + ', embajador de Pido y Ido</div><div class="xs muted mt4">¿Es correcto? Así sabemos quién te atendió.</div></div></div>' +
+      '<div class="row mt12" style="gap:8px"><button class="btn btn-green btn-sm grow" data-a="vdResp" data-v="1">Sí, es correcto</button><button class="btn btn-ghost btn-sm grow" data-a="vdResp" data-v="0">No lo conozco</button></div></div>';
+  }
+  var VD_CONF = { dueno: ['green', 'Confirmado por el dueño'], admin: ['green', 'Confirmado por Pido y Ido'], rechazado: ['red', 'El dueño no lo conoce'], '': ['amber', 'Sin confirmar'] };
   // --- #/admin, pestaña «Vendedores» ---
   function admVend(A2) {
     if (!A2.vend && !A2.vendLoading) { A2.vendLoading = true; CLOUD.adminVendedores(A2.key).then(function (l) { A2.vendLoading = false; A2.vend = l || []; render(); }, function (e) { A2.vendLoading = false; A2.vend = []; A2.vendErr = /admin_vendedores/.test(String(e && e.message)) ? 'Falta aplicar 044 y 045 en Supabase.' : errTxt(e); render(); }); }
@@ -7676,8 +7687,11 @@
         (v.estado === 'pendiente' ? '<div class="row mt12" style="gap:8px"><button class="btn btn-green btn-sm grow" data-a="admVendSet" data-x="aprobar" data-c="' + esc(v.codigo) + '">Aprobar</button><button class="btn btn-ghost btn-sm grow" data-a="admVendSet" data-x="rechazar" data-c="' + esc(v.codigo) + '">Rechazar</button></div>' : '') +
         (v.estado === 'rechazado' ? '<div class="row mt12"><button class="btn btn-xs btn-ghost" data-a="admVendSet" data-x="aprobar" data-c="' + esc(v.codigo) + '">Aprobar de todos modos</button></div>' : '') +
         (v.negocios.length ? v.negocios.map(function (n) {
-          return '<div class="row mt8" style="gap:8px;font-size:13px"><div class="grow">' + esc(n.name) + ' <span class="muted">· ' + n.ped30 + ' ped/30 d · ' + n.meses + ' m' + (n.aprobado ? '' : ' · en revisión') + '</span></div>' +
-            '<button class="btn btn-xs ' + (n.poster_ok ? 'btn-green' : 'btn-ghost') + '" data-a="admVendSet" data-x="poster" data-r="' + esc(n.id) + '">' + (n.poster_ok ? 'Póster ✓' : 'Póster') + '</button><button class="btn btn-xs btn-ghost" data-a="admVendSet" data-x="quitar" data-r="' + esc(n.id) + '">Quitar</button></div>';
+          var cf = VD_CONF[n.confirmado || ''] || VD_CONF[''], waTxt = 'Hola, te escribimos de Pido y Ido. ¿Registraste ' + n.name + ' en Pido y Ido con ayuda de ' + first(v.nombre) + ', nuestro embajador? Respóndenos sí o no. ¡Gracias!';
+          return '<div class="vd-adm-neg mt8"><div class="row" style="gap:8px;font-size:13px"><div class="grow">' + esc(n.name) + ' <span class="muted">· ' + n.ped30 + ' ped/30 d · ' + n.meses + ' m' + (n.aprobado ? '' : ' · en revisión') + '</span><div class="mt4"><span class="badge ' + cf[0] + '">' + cf[1] + '</span></div></div></div>' +
+            '<div class="row mt8" style="gap:6px;flex-wrap:wrap">' + (n.phone ? '<a class="btn btn-xs btn-outline" target="_blank" rel="noopener" href="' + waLink(n.phone, waTxt) + '">' + ic('msg', 12) + ' Confirmar por WhatsApp</a><a class="btn btn-xs btn-ghost" href="tel:+57' + esc(n.phone) + '">' + ic('phone', 12) + ' Llamar</a>' : '') +
+            (n.confirmado === 'dueno' || n.confirmado === 'admin' ? '' : '<button class="btn btn-xs btn-green" data-a="admVendSet" data-x="confirmar" data-r="' + esc(n.id) + '">Confirmado por llamada</button>') +
+            '<button class="btn btn-xs ' + (n.poster_ok ? 'btn-green' : 'btn-ghost') + '" data-a="admVendSet" data-x="poster" data-r="' + esc(n.id) + '">' + (n.poster_ok ? 'Póster ✓' : 'Póster') + '</button><button class="btn btn-xs btn-ghost" data-a="admVendSet" data-x="quitar" data-r="' + esc(n.id) + '">Quitar</button></div></div>';
         }).join('') : '<div class="xs muted mt8">Sin negocios todavía.</div>') +
         (v.estado !== 'aprobado' ? '' : '<div class="row mt12" style="gap:8px"><button class="btn btn-xs ' + (v.oro_bloqueado ? 'btn-primary' : 'btn-ghost') + '" data-a="admVendSet" data-x="queja" data-c="' + esc(v.codigo) + '">' + (v.oro_bloqueado ? 'Queja: sin Oro (quitar)' : 'Marcar queja (sin Oro)') + '</button>' +
         '<button class="btn btn-xs btn-ghost" data-a="admVendSet" data-x="activo" data-c="' + esc(v.codigo) + '">' + (v.activo ? 'Pausar' : 'Reactivar') + '</button></div>') + '</div>';
@@ -7685,6 +7699,10 @@
   }
 
   Object.assign(A, {
+    vdResp: function (el) {
+      var ok = el.dataset.v === '1';
+      CLOUD.restEmbajadorResponder(ok).then(function () { if (ui.remb) ui.remb.confirmado = ok ? 'dueno' : 'rechazado'; render(); toast(ok ? '¡Gracias por confirmar!' : 'Gracias. Lo revisamos.'); }, function (e) { toast(errTxt(e)); });
+    },
     vdAcepta: function () { ui.vacepta = !ui.vacepta; ui.vaceptaErr = false; render(); },
     vdAceptaGo: function () { if (!ui.vacepta) { ui.vaceptaErr = true; render(); toast('Acepta las condiciones para seguir'); return; } go('/embajadores/registro'); },
     vdDemoAprobar: function () { if (S.vendDemo) { S.vendDemo.estado = 'aprobado'; save(); } toast('Aprobado: ya tienes tu código'); render(); },

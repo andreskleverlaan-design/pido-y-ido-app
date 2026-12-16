@@ -545,6 +545,8 @@
   async function vendEditar(nequi, town) { return check(await vend.rpc('vend_editar', { p_nequi: nequi, p_town: town })); }
   async function vendInfo(code) { await ensureCust(); return check(await cust.rpc('vend_info', { p_codigo: code })); }
   async function vendAsignar(code) { if (!restUid) return 'no_rest'; return check(await rest.rpc('vend_asignar', { p_codigo: code })); }
+  async function restEmbajador() { if (!restUid) return null; return check(await rest.rpc('rest_embajador')); }
+  async function restEmbajadorResponder(ok) { return check(await rest.rpc('rest_embajador_responder', { p_ok: !!ok })); }
   async function adminVendedores(key) { await ensureCust(); return check(await cust.rpc('admin_vendedores', { p_key: key })) || []; }
   async function adminVendSet(key, accion, restId, codigo) { await ensureCust(); return check(await cust.rpc('admin_vend_set', { p_key: key, p_accion: accion, p_rest: restId || '', p_codigo: codigo || '' })); }
 
@@ -575,7 +577,7 @@
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
     adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, leerCarta: leerCarta, riderMeta: riderMeta, riderEdit: riderEdit, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush, pushNative: pushNative, avisarCliente: avisarCliente, cuentaEliminar: cuentaEliminar,
     histUpload: histUpload, histAdd: histAdd, histDel: histDel, histVisto: histVisto, adminEstados: adminEstados, adminEstadoOcultar: adminEstadoOcultar,
-    vendCheck: vendCheck, vendLogin: vendLogin, vendSignup: vendSignup, vendLogout: vendLogout, vendEstado: vendEstado, vendRanking: vendRanking, vendBuscar: vendBuscar, vendEditar: vendEditar, vendInfo: vendInfo, vendAsignar: vendAsignar, adminVendedores: adminVendedores, adminVendSet: adminVendSet, vendUid: function () { return vendUid; },
+    vendCheck: vendCheck, vendLogin: vendLogin, vendSignup: vendSignup, vendLogout: vendLogout, vendEstado: vendEstado, vendRanking: vendRanking, vendBuscar: vendBuscar, vendEditar: vendEditar, vendInfo: vendInfo, vendAsignar: vendAsignar, adminVendedores: adminVendedores, adminVendSet: adminVendSet, restEmbajador: restEmbajador, restEmbajadorResponder: restEmbajadorResponder, vendUid: function () { return vendUid; },
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
 })();
