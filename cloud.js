@@ -536,7 +536,7 @@
         vendUid = li.data.user.id;
       } else { check(r); if (!r.data.session) throw new Error('confirm_email_on'); vendUid = r.data.user.id; }
     }
-    return check(await vend.rpc('vend_registrar', { p_nombre: d.nombre, p_phone: d.phone || '', p_town: d.town, p_nequi: d.nequi || '' }));
+    return check(await vend.rpc('vend_registrar', { p_nombre: d.nombre, p_phone: d.phone || '', p_town: d.town, p_nequi: d.nequi || '', p_version: d.version || '' }));
   }
   async function vendLogout() { try { await vend.auth.signOut({ scope: 'local' }); } catch (e) {} vendUid = null; }
   async function vendEstado() { if (!vendUid) throw new Error('not_logged'); return check(await vend.rpc('vend_estado')); }

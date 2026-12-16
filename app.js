@@ -1782,7 +1782,7 @@
       cliente: [['inicio', 'home', 'Inicio', '/inicio'], ['buscar', 'search', 'Buscar', '/buscar'], ['pedidos', 'receipt', 'Pedidos', '/pedidos'], ['perfil', 'user', 'Perfil', '/perfil']],
       rest: esStaff() ? [['pedidos', 'receipt', 'Pedidos', '/rest'], ['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['cifras', 'chart', 'Cifras', '/rest/cifras']] : [['pedidos', 'receipt', 'Pedidos', '/rest']].concat(!madeRest(R(S.restId)) ? [['menu', 'store', isShop(R(S.restId)) ? 'Mi tienda' : 'Menú', '/rest/menu']] : isShop(R(S.restId)) ? [['negocio', 'store', 'Mi tienda', '/rest/negocio']] : [['menu', 'utensils', 'Menú', '/rest/menu'], ['negocio', 'store', 'Mi negocio', '/rest/negocio']], [['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['fact', 'wallet', 'Facturación', '/rest/facturacion']]),
       dom: [['msgs', 'msg', 'Mensajes', '/dom'], ['perfil', 'user', 'Mi perfil', '/dom/perfil'], ['salir', 'swap', 'Cambiar rol', '/']],
-      vend: [['estado', 'chart', 'Mi estado', '/vendedor'], ['buscar', 'search', '¿Ya está?', '/vendedor/buscar'], ['ranking', 'star', 'Ranking', '/vendedor/ranking'], ['reglas', 'list', 'Reglas', '/vendedor/reglas']],
+      vend: [['estado', 'users', 'Mis referidos', '/embajadores'], ['buscar', 'search', '¿Ya está?', '/embajadores/buscar'], ['ranking', 'star', 'Ranking', '/embajadores/ranking'], ['reglas', 'list', 'Reglas', '/embajadores/reglas']],
       promo: [['enlace', 'qr', 'Mi enlace', '/promo'], ['ganancias', 'chart', 'Ganancias', '/promo/ganancias'], ['salir', 'swap', 'Cambiar rol', '/']]
     }[kind];
     var dot = '';
@@ -1939,10 +1939,10 @@
   };
   function scrStart() {
     // Portada: logo, titular con Pido e Ido sobre una foto de comida, buscador y las tres opciones (un toque y entras).
-    var cta = ONLINE ? '<a class="st-login" href="#/rest/login">¿Tienes negocio? <b>Iniciar sesión</b></a>' + '<a class="st-login st-vend" href="#/vendedor">' + ic('wallet', 16) + ' Gana dinero invitando negocios: <b>hazte vendedor</b></a>' +
+    var cta = ONLINE ? '<a class="st-login" href="#/rest/login">¿Tienes negocio? <b>Iniciar sesión</b></a>' + '<a class="st-login st-vend" href="#/embajadores">' + ic('wallet', 16) + ' ¡Tu municipio puede crecer contigo! <b>Sé embajador</b></a>' +
       '<div class="xs muted center"><a class="link" href="#/legal/terminos">Términos</a> · <a class="link" href="#/legal/privacidad">Privacidad</a></div>'
       : '<button class="st-login" data-a="login">¿Ya tienes cuenta? <b>Iniciar sesión</b></button>' +
-      '<a class="st-login st-vend" href="#/vendedor">' + ic('wallet', 16) + ' Gana dinero invitando negocios: <b>hazte vendedor</b></a>' +
+      '<a class="st-login st-vend" href="#/embajadores">' + ic('wallet', 16) + ' ¡Tu municipio puede crecer contigo! <b>Sé embajador</b></a>' +
       '<div class="xs muted center">Prototipo de demostración: los datos quedan solo en este celular.</div>';
     return '<div class="start">' +
       '<div class="st-top"><span class="st-brand">' + logo(40) + '<span>Pido <i>y</i> Ido</span></span>' +
@@ -2163,9 +2163,9 @@
         function (e) { A2.loading = false; A2.err = /not_admin/.test(String(e && e.message)) ? 'Este enlace no es válido.' : errTxt(e); render(); });
     }
     var tab = A2.tab || 'vivo';
-    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : tab === 'dom' ? 'Domiciliarios' : tab === 'ven' ? 'Vendedores' : 'Negocios', '/', 'Pido y Ido · solo para ti');
+    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : tab === 'dom' ? 'Domiciliarios' : tab === 'ven' ? 'Embajadores' : 'Negocios', '/', 'Pido y Ido · solo para ti');
     if (A2.err) return h + '<div class="empty">' + esc(A2.err) + '</div></div>';
-    h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button><button class="chip' + (tab === 'est' ? ' on' : '') + '" data-a="adminTab" data-v="est">Estados</button><button class="chip' + (tab === 'dom' ? ' on' : '') + '" data-a="adminTab" data-v="dom">Domiciliarios</button><button class="chip' + (tab === 'ven' ? ' on' : '') + '" data-a="adminTab" data-v="ven">Vendedores</button></div>';
+    h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button><button class="chip' + (tab === 'est' ? ' on' : '') + '" data-a="adminTab" data-v="est">Estados</button><button class="chip' + (tab === 'dom' ? ' on' : '') + '" data-a="adminTab" data-v="dom">Domiciliarios</button><button class="chip' + (tab === 'ven' ? ' on' : '') + '" data-a="adminTab" data-v="ven">Embajadores</button></div>';
     if (tab === 'vivo') return h + admVivo(A2) + '</div>';
     if (tab === 'men') return h + admMenus(A2) + '</div>';
     if (tab === 'pid') return h + admPiden(A2) + '</div>';
@@ -4499,7 +4499,7 @@
       case 'empleado': return scrEmpleado(rt.query);
       case 'cuenta': return loginOn() ? scrCuenta(rt.query) : scrPerfil();
       case 'promo': return p[1] === 'ganancias' ? scrGanancias() : scrPromo();
-      case 'vendedor': return scrVend(p[1]);
+      case 'vendedor': case 'embajadores': return scrVend(p[1]);
       default: return scrStart();
     }
   }
@@ -7359,10 +7359,10 @@
     }, { passive: true });
   })();
 
-  // ---------- Vendedores (#/vendedor, 044-vendedores.sql, plan 14/15-12-2026) ----------
-  // Cualquiera se inscribe como vendedor. Ve las reglas, su estado, el ranking y lo que ganaría cuando empiece la comisión.
+  // ---------- Embajadores (#/embajadores, antes «vendedores»; 044 + 045-embajadores.sql, plan 14-16/12/2026) ----------
+  // Cualquiera solicita ser embajador; Pido y Ido aprueba en #/admin y entonces su código sirve. Ve las reglas, su estado, el ranking y lo que ganaría cuando empiece la comisión.
   // El negocio que se registra con su enlace (pidoyido.co/?v=<código>) queda suyo. Es un programa de referidos, no un empleo.
-  var VD = { pct: 5, parte: 30, meses: 12, oro: 18, gratis: 3, oroNeg: 10, oroAct: 6, ventana: 14, version: '15 de diciembre de 2026' };
+  var VD = { pct: 5, parte: 30, meses: 12, oro: 18, gratis: 3, oroNeg: 10, oroAct: 6, ventana: 14, version: 'v2 · 16 de diciembre de 2026', minPago: 20000, plata: 5 };
   function vdCom(ventas) { return Math.round((ventas || 0) * VD.pct / 100 * VD.parte / 100); }
   function vdAddM(ymd, m) { var d = new Date(ymd + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + m); return d.toISOString().slice(0, 10); }
   function vdMil(n) { n = Math.round(n || 0); return n >= 1e6 ? '$' + (n / 1e6).toFixed(1).replace('.', ',').replace(',0', '') + ' M' : n >= 1000 ? '$' + Math.round(n / 1000) + ' mil' : fmt(n); }
@@ -7396,48 +7396,75 @@
     if (!ONLINE || V.loading || (!force && V.at && now() - V.at < 30000)) return;
     V.loading = true;
     CLOUD.vendEstado().then(function (d) { V.loading = false; V.at = Date.now(); V.data = d; V.err = ''; safeRender(); },
-      function (e) { V.loading = false; V.at = Date.now(); V.err = /vend_estado|schema cache|does not exist/.test(String(e && e.message)) ? 'Falta aplicar 044-vendedores.sql en Supabase.' : errTxt(e); safeRender(); });
+      function (e) { V.loading = false; V.at = Date.now(); V.err = /vend_estado|schema cache|does not exist/.test(String(e && e.message)) ? 'Falta aplicar 044 y 045 en Supabase.' : errTxt(e); safeRender(); });
   }
   function scrVend(sub) {
     var V = ui.vd || (ui.vd = {});
     if (ONLINE && !V.checked) {
       if (!V.checking) { V.checking = true; CLOUD.vendCheck().then(function () { V.checked = true; safeRender(); }, function () { V.checked = true; safeRender(); }); }
-      return scrLoading('Vendedores');
+      return scrLoading('Embajadores');
     }
     if (sub === 'reglas') return vdReglas();
-    if (sub === 'entrar') return vdLogged() ? (setTimeout(function () { go('/vendedor'); }, 0), scrLoading('Vendedores')) : vdEntrar();
+    if (sub === 'como-funciona') return vdCondiciones();
+    if (sub === 'entrar') return vdLogged() ? (setTimeout(function () { go('/embajadores'); }, 0), scrLoading('Embajadores')) : vdEntrar();
     if (!vdLogged()) return sub === 'registro' ? vdRegistro() : vdLanding();
     if (ONLINE) {
       vdLoad();
-      if (!V.data) return V.err ? '<div class="screen">' + topbar('Vendedores', '/') + '<div class="note red mt12">' + esc(V.err) + '</div></div>' : V.at ? vdRegistro(true) : scrLoading('Tu panel de vendedor');
+      if (!V.data) return V.err ? '<div class="screen">' + topbar('Embajadores', '/') + '<div class="note red mt12">' + esc(V.err) + '</div></div>' : V.at ? vdRegistro(true) : scrLoading('Mis referidos');
     }
+    var me0 = vdMe();
+    if (me0 && me0.estado && me0.estado !== 'aprobado' && sub !== 'cuenta') return vdEspera(me0);
     if (sub === 'buscar') return vdBuscar();
     if (sub === 'ranking') return vdRanking();
     if (sub === 'cuenta') return vdCuenta();
     return vdEstado();
   }
 
-  // --- Sin cuenta: qué es, cuánto se gana, reglas y «Quiero ser vendedor» ---
+  // --- Sin cuenta: pantalla corta que despierta interés; las condiciones completas van en la siguiente ---
   function vdLanding() {
-    var pasos = [['store', 'Visitas negocios de tu municipio', 'Restaurantes, tiendas, droguerías… Les muestras Pido y Ido.'],
-      ['qr', 'Se registran con tu enlace', 'Así quedan a tu nombre. Uno por negocio.'],
-      ['clock', '3 meses gratis para el negocio', 'Mientras tanto ya ves sus pedidos en tu panel.'],
-      ['wallet', 'Desde el 4.º mes ganas', VD.parte + ' % de la comisión del negocio, ' + VD.meses + ' meses (' + VD.oro + ' si eres Oro). A tu Nequi.']];
-    return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('Programa de vendedores', 'Gana dinero invitando negocios a Pido y Ido', '/', 'Vendedores', IMG.almuerzo) +
-      '<div class="auth-body">' +
-      '<div class="perks">' + [['gift', '<span><b>Sin costo</b> y sin horario: tú decides cuándo vendes</span>'], ['wallet', '<span><b>' + VD.parte + ' % de la comisión</b> de cada negocio que traes, cada mes</span>'], ['star', '<span><b>Vendedor Oro</b>: ganas ' + VD.oro + ' meses en vez de ' + VD.meses + '</span>'], ['chart', 'Tu estado, tus negocios y el ranking en tu celular']].map(function (p) { return '<div class="perk"><span class="pi">' + ic(p[0], 18) + '</span>' + p[1] + '</div>'; }).join('') + '</div>' +
-      '<div class="t-h3 mt20">Así funciona</div><div class="vd-steps mt8">' + pasos.map(function (p, i) { return '<div class="vd-step"><span class="vd-n">' + (i + 1) + '</span><div class="grow"><div class="b">' + p[1] + '</div><div class="xs muted mt4">' + p[2] + '</div></div></div>'; }).join('') + '</div>' +
+    return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('Programa de embajadores', '¡Tu municipio puede crecer contigo!', '/', 'Embajadores', IMG.almuerzo) +
+      '<div class="auth-body"><div class="vd-teaser"><div class="vd-teaser-k">Gana el 30 % de lo que ganamos</div>' +
+      '<div class="small mt8">Buscamos personas que quieran conectar restaurantes, impulsar el comercio local y crecer junto a Pido y Ido.</div></div>' +
+      '<div class="perks mt16">' + [['store', 'Traes negocios de tu municipio a Pido y Ido'], ['wallet', '<span>Recibes el <b>30 % de nuestra comisión</b> por cada negocio, cada mes</span>'], ['clock', 'A tu ritmo, sin horario ni jefe'], ['chart', 'Ves tus referidos y tu ranking en el celular']].map(function (p) { return '<div class="perk"><span class="pi">' + ic(p[0], 18) + '</span>' + p[1] + '</div>'; }).join('') + '</div>' +
+      '<div class="small muted center mt20">Obtén más información y solicita tu código de referidos.</div>' +
+      '<div class="small muted center mt16">¿Ya eres embajador? <a class="link" href="#/embajadores/entrar">Entra aquí</a></div></div></div>' +
+      '<div class="cta-wrap"><a class="btn btn-primary btn-xl btn-block" href="#/embajadores/como-funciona">¡Únete y descubre cómo funciona!</a></div>';
+  }
+  // --- Condiciones completas: se aceptan aquí (versión + hora se guardan) antes de solicitar ---
+  function vdCondiciones() {
+    var on = !!ui.vacepta, logged = vdLogged() && !!vdMe(); // ya es embajador: solo lee
+    var cond = [['users', 'Quién puede participar', 'Domiciliarios, emprendedores y habitantes de cualquier municipio.'],
+      ['store', 'Qué haces', 'Vinculas restaurantes y negocios a Pido y Ido: se registran con tu enlace o tu código.'],
+      ['wallet', 'Cuánto ganas', 'El <b>30 % de lo que gana Pido y Ido</b> con tus negocios. Pido y Ido cobra el ' + VD.pct + ' % de cada pedido entregado; tú recibes el 30 % de ese ' + VD.pct + ' % (o sea, 1,5 % de las ventas). Ganas desde el primer negocio.'],
+      ['clock', 'Desde cuándo y por cuánto tiempo', 'Cada negocio tiene 3 meses gratis. Tu beneficio empieza en el <b>4.º mes de cada negocio</b> y dura <b>' + VD.meses + ' meses seguidos por cada negocio</b>. Embajador Oro: ' + VD.oro + ' meses.'],
+      ['bank', 'Cómo te pagamos', 'A tu Nequi cuando tu saldo llega a <b>' + fmt(VD.minPago) + '</b>. Si no llega, se acumula para el mes siguiente: tu saldo nunca se pierde. Solo cuenta la comisión que los negocios ya le pagaron a Pido y Ido.'],
+      ['check', 'Cómo empiezas', 'Envías tu solicitud, la revisamos y, al aprobarla, recibes tu código y tu enlace únicos.']];
+    return '<div class="screen' + (logged ? '' : ' has-cta') + '" style="padding-bottom:calc(150px + var(--safe-b))">' + topbar('Cómo funciona', '/embajadores', 'Programa de embajadores') +
+      cond.map(function (c) { return '<div class="card mt8 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic(c[0], 18) + '</span><div class="grow"><div class="b">' + c[1] + '</div><div class="small mt4" style="line-height:1.5">' + c[2] + '</div></div></div>'; }).join('') +
       vdCalcCard('¿Cuánto podrías ganar?') +
-      '<a class="card mt16 row" href="#/vendedor/reglas" style="gap:12px;text-decoration:none;color:inherit"><span class="pi">' + ic('list', 18) + '</span><div class="grow"><div class="b">Lee las reglas</div><div class="xs muted mt4">Cuánto ganas, Vendedor Oro, cuándo te pagamos y qué puedes prometer.</div></div>' + ic('right', 18) + '</a>' +
-      '<div class="small muted center mt16">¿Ya eres vendedor? <a class="link" href="#/vendedor/entrar">Entra aquí</a></div></div></div>' +
-      '<div class="cta-wrap"><a class="btn btn-primary btn-xl btn-block" href="#/vendedor/registro">Quiero ser vendedor' + ic('right', 20) + '</a></div>';
+      '<a class="card mt12 row" href="#/embajadores/reglas" style="gap:12px;text-decoration:none;color:inherit"><span class="pi">' + ic('list', 18) + '</span><div class="grow"><div class="b">Todas las reglas</div><div class="xs muted mt4">Embajador Oro y Plata, un negocio por embajador, qué puedes prometer y más.</div></div>' + ic('right', 18) + '</a>' +
+      (logged ? '' : '<div id="vdAc">' + legalCheck(on, 'vdAcepta', 'Leí y acepto las condiciones y las <a class="link" href="#/embajadores/reglas">reglas del programa de embajadores</a> (' + VD.version + '). Entiendo que es un programa de referidos, no un empleo.', ui.vaceptaErr) + '</div>') + '</div>' +
+      (logged ? '' : '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="vdAceptaGo">Solicitar mi código' + ic('right', 20) + '</button></div>');
+  }
+  // --- Solicitud enviada / rechazada ---
+  function vdEspera(me) {
+    var no = me.estado === 'rechazado';
+    return '<div class="screen">' + topbar('Mis referidos', '/', 'Embajador de Pido y Ido') +
+      '<div class="card mt8 center" style="padding:28px 18px"><div class="vd-wait' + (no ? ' no' : '') + '">' + ic(no ? 'info' : 'clock', 30) + '</div>' +
+      '<div class="t-h2 mt12">' + (no ? 'Tu solicitud no fue aprobada' : 'Recibimos tu solicitud') + '</div>' +
+      '<div class="small muted mt8" style="line-height:1.5">' + (no ? 'Por ahora no podemos sumarte al programa. Si crees que es un error, escríbenos.' : 'Gracias, ' + esc(first(me.nombre)) + '. La estamos revisando. Cuando la aprobemos te escribimos por WhatsApp y aquí aparecen tu código y tu enlace.') + '</div>' +
+      (me.acepta_at ? '<div class="xs muted mt12">Aceptaste las condiciones (' + esc(me.acepta_version || VD.version) + ') el ' + fechaLarga(hoyCo(Date.parse(me.acepta_at))) + '.</div>' : '') + '</div>' +
+      '<a class="card mt12 row" href="#/embajadores/reglas" style="gap:12px;text-decoration:none;color:inherit"><span class="pi">' + ic('list', 18) + '</span><div class="grow"><div class="b">Lee las reglas mientras tanto</div></div>' + ic('right', 18) + '</a>' +
+      (supportWa() ? '<a class="card mt12 row" style="gap:12px;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola Pido y Ido, envié mi solicitud de embajador. Soy ' + me.nombre + '.') + '"><span class="pi">' + ic('msg', 18) + '</span><div class="grow"><div class="b">Escríbenos por WhatsApp</div></div></a>' : '') +
+      (!ONLINE && !no ? '<button class="btn btn-outline btn-block mt16" data-a="vdDemoAprobar">Demo: simular que Pido y Ido aprueba</button>' : '') +
+      '<button class="btn btn-ghost btn-block mt8" data-a="vdLogout">Cerrar sesión</button></div>';
   }
   // Calculadora: N negocios × pedidos al día × valor del pedido → lo que gana el vendedor al mes y en todo el periodo.
   function vdCalcOut() {
     var c = vdCalc(), ventasNeg = c.ped * 30 * c.val, comNeg = Math.round(ventasNeg * VD.pct / 100), tuNeg = vdCom(ventasNeg), mes = tuNeg * c.neg;
     return '<div class="vd-res"><div><div class="xs muted">Tú, al mes</div><div class="vd-big">' + fmt(mes) + '</div></div>' +
       '<div><div class="xs muted">En ' + VD.meses + ' meses</div><div class="vd-big">' + fmt(mes * VD.meses) + '</div></div></div>' +
-      '<div class="vd-oro-line mt8">' + ic('star', 14, { fill: true }) + ' Con Vendedor Oro (' + VD.oro + ' meses): <b>' + fmt(mes * VD.oro) + '</b></div>' +
+      '<div class="vd-oro-line mt8">' + ic('star', 14, { fill: true }) + ' Con Embajador Oro (' + VD.oro + ' meses): <b>' + fmt(mes * VD.oro) + '</b></div>' +
       '<div class="xs muted mt8">Cada negocio vende ' + fmt(ventasNeg) + ' al mes por la app y paga ' + fmt(comNeg) + ' de comisión (' + VD.pct + ' %). Tú recibes el ' + VD.parte + ' %: ' + fmt(tuNeg) + ' por negocio al mes. Empieza en el 4.º mes de cada negocio.</div>';
   }
   function vdCalcCard(title) {
@@ -7456,8 +7483,9 @@
 
   // --- Inscribirse / entrar ---
   function vdRegistro(completar) {
+    if (!ui.vacepta) { setTimeout(function () { go('/embajadores/como-funciona'); }, 0); return scrLoading('Embajadores'); }
     var f = ui.vreg || (ui.vreg = { nombre: '', phone: '', town: S.town || '', nequi: '', pass: '' }), err = ui.vregErr || {};
-    return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('Programa de vendedores', completar ? 'Completa tus datos' : 'Inscríbete como vendedor', '/vendedor', 'Vendedores', IMG.almuerzo) +
+    return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('Programa de embajadores', completar ? 'Completa tus datos' : 'Solicita tu código de embajador', '/embajadores/como-funciona', 'Embajadores', IMG.almuerzo) +
       '<div class="auth-body"><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
       fieldIc('vr1', 'Nombre y apellido' + REQ, 'user', '<input class="input' + (err.nombre ? ' err' : '') + '" id="vr1" data-m="ui.vreg.nombre" value="' + esc(f.nombre) + '" placeholder="Ana Pérez" autocomplete="name">', 'En el ranking sale solo tu nombre y la inicial del apellido.') +
       (completar ? '' : fieldIc('vr2', 'Tu WhatsApp' + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="vr2" data-m="ui.vreg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', 'Con este número entras a tu panel.', '+57')) +
@@ -7465,20 +7493,21 @@
       fieldIc('vr4', 'Nequi para pagarte', 'wallet', '<input class="input" id="vr4" data-m="ui.vreg.nequi" inputmode="tel" value="' + esc(f.nequi) + '" placeholder="Si es tu mismo WhatsApp, déjalo vacío">', 'Lo puedes cambiar después.') +
       (completar ? '' : fieldIc('vr5', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="vr5" data-m="ui.vreg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.vregMsg ? '<div class="err-msg">' + esc(ui.vregMsg) + '</div>' : '') +
-      (ui.vregExists ? '<div class="row mt8" style="gap:8px"><a class="btn btn-green btn-sm" href="#/vendedor/entrar">Entrar</a></div>' : '') + '</div>' +
-      legalCheck(!!f.legal, 'vdLegal', 'Leí y acepto las <a class="link" href="#/vendedor/reglas">reglas del programa de vendedores</a> y la <a class="link" href="#/legal/privacidad">política de datos</a>. Entiendo que es un programa de referidos, no un empleo.', err.legal) +
-      (completar ? '' : '<div class="small muted center mt16">¿Ya eres vendedor? <a class="link" href="#/vendedor/entrar">Entra aquí</a></div>') + '</div></div>' +
-      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="vdRegDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : 'Inscribirme') + (ui.busy ? '' : ic('right', 20)) + '</button></div>';
+      (ui.vregExists ? '<div class="row mt8" style="gap:8px"><a class="btn btn-green btn-sm" href="#/embajadores/entrar">Entrar</a></div>' : '') + '</div>' +
+      '<div class="xs muted mt12">' + ic('check', 13, { sw: 3 }) + ' Aceptaste las condiciones (' + VD.version + ').</div>' +
+      legalCheck(!!f.legal, 'vdLegal', 'Autorizo a Pido y Ido a usar mis datos para el programa y para pagarme (<a class="link" href="#/legal/privacidad">política de datos</a>).', err.legal) +
+      (completar ? '' : '<div class="small muted center mt16">¿Ya eres embajador? <a class="link" href="#/embajadores/entrar">Entra aquí</a></div>') + '</div></div>' +
+      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="vdRegDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : 'Enviar mi solicitud') + (ui.busy ? '' : ic('right', 20)) + '</button></div>';
   }
   function vdEntrar() {
     var f = ui.vlog || (ui.vlog = { phone: S.lastVendPhone || '', pass: '' });
-    return '<div class="screen flush has-cta auth">' + authHero('Programa de vendedores', 'Hola de nuevo', '/vendedor', 'Vendedores', IMG.almuerzo) +
+    return '<div class="screen flush has-cta auth">' + authHero('Programa de embajadores', 'Hola de nuevo', '/embajadores', 'Embajadores', IMG.almuerzo) +
       '<div class="auth-body"><div class="card">' +
       fieldIc('vl1', 'Tu WhatsApp' + REQ, 'msg', '<input class="input" id="vl1" data-m="ui.vlog.phone" inputmode="tel" autocomplete="username" value="' + esc(f.phone) + '" placeholder="310 000 0000">', '', '+57') +
       fieldIc('vl2', 'Clave' + REQ, 'lock', '<input class="input" id="vl2" data-m="ui.vlog.pass" type="password" autocomplete="current-password" data-enter="vdLoginDo" value="' + esc(f.pass) + '" placeholder="Tu clave">') +
       (ui.vlogMsg ? '<div class="err-msg">' + esc(ui.vlogMsg) + '</div>' : '') + '</div>' +
-      '<div class="small center mt16"><a class="link" href="#/vendedor/registro">Inscribirme como vendedor</a></div>' +
-      (supportWa() ? '<div class="small center mt12"><a class="link" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola Pido y Ido, soy vendedor y olvidé mi clave. Mi WhatsApp es ') + '">¿Olvidaste tu clave? Escríbenos</a></div>' : '') + '</div></div>' +
+      '<div class="small center mt16"><a class="link" href="#/embajadores/como-funciona">Quiero ser embajador</a></div>' +
+      (supportWa() ? '<div class="small center mt12"><a class="link" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola Pido y Ido, soy embajador y olvidé mi clave. Mi WhatsApp es ') + '">¿Olvidaste tu clave? Escríbenos</a></div>' : '') + '</div></div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="vdLoginDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Entrando…' : 'Entrar') + '</button></div>';
   }
 
@@ -7499,7 +7528,8 @@
     if (!L.length) return '<div class="t-h3">Lo que ganarías</div><div class="small muted mt8">Cuando un negocio se registre con tu enlace, aquí ves cuánto te va a dejar cada mes y en todo el periodo.</div>';
     return '<div class="t-h3">Lo que ganarías</div><div class="xs muted mt4">Al ritmo de ventas de hoy de tus negocios.</div>' +
       '<div class="vd-res mt12"><div><div class="xs muted">Al mes, cuando todos paguen</div><div class="vd-big">' + fmt(pico) + '</div></div><div><div class="xs muted">En todo el periodo</div><div class="vd-big">' + fmt(total) + '</div></div></div>' +
-      (ganado ? '<div class="small mt8">Ya ganado: <b>' + fmt(ganado) + '</b></div>' : '') +
+      '<div class="small mt8">Ganado hasta hoy: <b>' + fmt(ganado) + '</b>' + (ganado < VD.minPago ? ' · te pagamos al llegar a ' + fmt(VD.minPago) : '') + '</div>' +
+      '<div class="xs muted mt4">Te pagamos a tu Nequi cuando tu saldo llega a ' + fmt(VD.minPago) + '. Tu saldo nunca se pierde y solo cuenta la comisión que el negocio ya pagó.</div>' +
       '<div class="row between xs muted mt16"><span>Cada mes</span><span>máx. ' + vdMil(pico) + '</span></div><div class="vd-bars mt4" role="img" aria-label="Lo que ganarías cada mes">' + M.map(function (m) {
         var h = Math.round(m[1] / max * 100), mm = MESES[+m[0].slice(5, 7) - 1].slice(0, 3);
         return '<div class="vd-col" title="' + vdMil(m[1]) + '"><i style="height:' + Math.max(h, m[1] ? 4 : 2) + '%' + (m[1] ? '' : ';background:var(--track)') + '"></i><span class="vd-m">' + mm + (m[0].slice(5, 7) === '01' || m === M[0] ? '<br>' + m[0].slice(2, 4) : '') + '</span></div>';
@@ -7513,10 +7543,10 @@
     var bar = function (v, goal, label) { var p = Math.min(100, Math.round(v / goal * 100)); return '<div class="mt12"><div class="row between small"><span>' + label + '</span><b>' + Math.min(v, 999) + ' de ' + goal + '</b></div><div class="vd-prog"><i style="width:' + p + '%' + (p >= 100 ? ';background:var(--green)' : '') + '"></i></div></div>'; };
     var wa = '¡Hola! Te cuento de Pido y Ido: la app de domicilios de nuestro municipio. Los primeros 3 meses no pagas comisión y despachas con tus propios domiciliarios. Regístrate aquí: ' + link;
     return '<div class="screen has-tabs">' +
-      '<div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="small muted">Vendedor de Pido y Ido' + (me.town ? ' · ' + esc(me.town) : '') + '</div><h1 class="t-title">Hola, ' + esc(first(me.nombre)) + '</h1></div>' +
-      '<a class="icon-btn" href="#/vendedor/cuenta" aria-label="Mi cuenta">' + ic('user', 22) + '</a></div>' +
-      (me.oro ? '<div class="vd-oro mt8">' + ic('star', 16, { fill: true }) + ' <b>Vendedor Oro</b> · ganas ' + VD.oro + ' meses por cada negocio</div>' : '') +
-      (me.activo === false ? '<div class="note red mt12">Tu cuenta de vendedor está en pausa. Escríbenos por WhatsApp.</div>' : '') +
+      '<div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="small muted">Mis referidos · Embajador' + (me.town ? ' · ' + esc(me.town) : '') + '</div><h1 class="t-title">Hola, ' + esc(first(me.nombre)) + '</h1></div>' +
+      '<a class="icon-btn" href="#/embajadores/cuenta" aria-label="Mi cuenta">' + ic('user', 22) + '</a></div>' +
+      (me.oro ? '<div class="vd-oro mt8">' + ic('star', 16, { fill: true }) + ' <b>Embajador Oro</b> · ganas ' + VD.oro + ' meses por cada negocio</div>' : act >= VD.plata ? '<div class="vd-plata mt8">' + ic('star', 16, { fill: true }) + ' <b>Embajador Plata</b> · ' + act + ' negocios activos</div>' : '') +
+      (me.activo === false ? '<div class="note red mt12">Tu cuenta de embajador está en pausa. Escríbenos por WhatsApp.</div>' : '') +
       // Enlace propio
       '<div class="card mt12"><div class="row between"><div class="t-h3">Tu enlace</div><span class="badge grey">Código ' + esc(me.codigo) + '</span></div>' +
       '<div class="xs muted mt4">El negocio que se registra con este enlace queda a tu nombre. Si se registró sin él, puede escribir tu código en los primeros ' + VD.ventana + ' días.</div>' +
@@ -7525,9 +7555,10 @@
       // Cifras
       '<div class="stats mt12"><div class="stat"><div class="xs muted">Negocios</div><div class="v">' + nNeg + '</div></div><div class="stat"><div class="xs muted">Activos</div><div class="v">' + act + '</div></div><div class="stat"><div class="xs muted">Ganando</div><div class="v">' + L.filter(function (n) { return n.est === 'ganando'; }).length + '</div></div></div>' +
       // Oro
-      '<div class="card mt12"><div class="row between"><div class="t-h3">' + ic('star', 18, { fill: !!me.oro }) + ' Vendedor Oro</div>' + (me.oro ? '<span class="badge green">Lo tienes</span>' : '<span class="badge grey">' + VD.oro + ' meses</span>') + '</div>' +
+      '<div class="card mt12"><div class="row between"><div class="t-h3">' + ic('star', 18, { fill: !!me.oro }) + ' Embajador Oro</div>' + (me.oro ? '<span class="badge green">Lo tienes</span>' : '<span class="badge grey">' + VD.oro + ' meses</span>') + '</div>' +
       '<div class="xs muted mt4">' + (me.oro ? 'Tus negocios que están corriendo y los nuevos te dan ' + VD.oro + ' meses en vez de ' + VD.meses + '.' : 'Llega a las dos metas y ganas ' + VD.oro + ' meses en vez de ' + VD.meses + ' por tus negocios.') + '</div>' +
       bar(nNeg, VD.oroNeg, 'Negocios con tu enlace') + bar(act, VD.oroAct, 'Activos (1 pedido al día o más)') +
+      (!me.oro && act < VD.plata ? '<div class="xs muted mt12">Con ' + VD.plata + ' negocios activos eres <b>Embajador Plata</b> (insignia en el ranking).</div>' : '') +
       (me.oro_bloqueado ? '<div class="note amber mt12">Hubo una queja justificada en los últimos 6 meses: por ahora no puedes ser Oro.</div>' : '') + '</div>' +
       '<div class="card mt12" id="vdProj">' + vdProj(me) + '</div>' +
       // Negocios
@@ -7547,12 +7578,12 @@
   }
   function vdCuenta() {
     var me = vdMe(), f = ui.vedit || (ui.vedit = { nequi: me.nequi || '', town: me.town || '' });
-    return '<div class="screen has-tabs">' + topbar('Mi cuenta', '/vendedor', 'Vendedor') +
+    return '<div class="screen has-tabs">' + topbar('Mi cuenta', '/embajadores', 'Embajador') +
       '<div class="card"><div class="b">' + esc(me.nombre) + '</div><div class="xs muted mt4">Entras con el WhatsApp ' + phoneFmt(me.phone) + ' · código ' + esc(me.codigo) + '</div></div>' +
       '<div class="card mt12">' + fieldIc('ve1', 'Nequi para pagarte', 'wallet', '<input class="input" id="ve1" data-m="ui.vedit.nequi" inputmode="tel" value="' + esc(f.nequi) + '" placeholder="' + esc(phoneFmt(me.phone)) + '">', 'Vacío = te pagamos al Nequi de tu WhatsApp.') +
       fieldIc('ve2', 'Municipio donde vendes', 'map', '<input class="input" id="ve2" data-m="ui.vedit.town" value="' + esc(f.town) + '">') +
       '<button class="btn btn-primary btn-block mt12" data-a="vdEditDo">Guardar</button></div>' +
-      (supportWa() ? '<a class="card mt12 row" style="gap:12px;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola Pido y Ido, soy vendedor (código ' + me.codigo + ').') + '"><span class="pi">' + ic('msg', 18) + '</span><div class="grow"><div class="b">Escríbenos por WhatsApp</div><div class="xs muted">Dudas, un negocio que no aparece, la foto del póster</div></div></a>' : '') +
+      (supportWa() ? '<a class="card mt12 row" style="gap:12px;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola Pido y Ido, soy embajador (código ' + me.codigo + ').') + '"><span class="pi">' + ic('msg', 18) + '</span><div class="grow"><div class="b">Escríbenos por WhatsApp</div><div class="xs muted">Dudas, un negocio que no aparece, la foto del póster</div></div></a>' : '') +
       '<button class="card mt12 row" style="gap:12px;width:100%;text-align:left" data-a="vdLogout"><span class="pi" style="background:#FDECEA;color:#A1291B">' + ic('logout', 18) + '</span><div class="grow"><div class="b">Cerrar sesión</div></div></button>' +
       '</div>' + tabs('vend', 'estado');
   }
@@ -7568,7 +7599,7 @@
     else if (res) h += res.map(function (r) {
       var b = r.estado === 'revision' ? ['amber', 'En revisión'] : ['green', 'Ya está'];
       return '<div class="card mt8"><div class="row between" style="gap:10px"><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.name) + '</div><div class="xs muted mt4">' + esc(r.town || '') + '</div></div><span class="badge ' + b[0] + '">' + b[1] + '</span></div>' +
-        '<div class="xs mt8">' + (r.mio ? 'Es tuyo: se registró con tu enlace.' : r.vendedor ? 'Ya lo trajo otro vendedor.' : 'Ya se registró sin vendedor. No cuenta como nuevo.') + '</div></div>';
+        '<div class="xs mt8">' + (r.mio ? 'Es tuyo: se registró con tu enlace.' : r.vendedor ? 'Ya lo trajo otro embajador.' : 'Ya se registró sin embajador. No cuenta como nuevo.') + '</div></div>';
     }).join('') + '<div class="xs muted mt12">¿Es otro negocio con nombre parecido? Revisa el municipio.</div>';
     return h + '</div>' + tabs('vend', 'buscar');
   }
@@ -7584,34 +7615,36 @@
         { nombre: first(me.nombre) + (String(me.nombre).split(' ')[1] ? ' ' + String(me.nombre).split(' ')[1][0] + '.' : ''), town: me.town, negocios: mine.length, activos: act, mes: 1, yo: true },
         { nombre: 'Valentina G.', town: 'Villanueva', negocios: 5, activos: 1, mes: 0 }, { nombre: 'Jhon P.', town: 'Tauramena', negocios: 4, activos: 1, mes: 1 }, { nombre: 'Sara L.', town: 'Monterrey', negocios: 2, activos: 0, mes: 2 }];
     })();
-    var h = '<div class="screen has-tabs">' + topbar('Ranking', '', 'Vendedores de Pido y Ido') +
+    var h = '<div class="screen has-tabs">' + topbar('Ranking', '', 'Embajadores de Pido y Ido') +
       '<div class="small muted">Primero quien tiene más negocios activos (1 pedido al día o más). Después, más negocios en total.</div>';
     if (!L) return h + '<div class="empty">Cargando…</div></div>' + tabs('vend', 'ranking');
     h += '<div class="card mt12" style="padding:6px 0">' + L.map(function (r, i) {
-      return '<div class="vd-rk' + (r.yo ? ' yo' : '') + '"><span class="vd-pos' + (i < 3 ? ' p' + (i + 1) : '') + '">' + (i + 1) + '</span><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.nombre) + (r.yo ? ' <span class="badge orange">Tú</span>' : '') + (r.oro ? ' <span class="vd-oro-s">' + ic('star', 12, { fill: true }) + ' Oro</span>' : '') + '</div><div class="xs muted">' + esc(r.town || '') + (r.mes ? ' · +' + r.mes + ' este mes' : '') + '</div></div>' +
+      return '<div class="vd-rk' + (r.yo ? ' yo' : '') + '"><span class="vd-pos' + (i < 3 ? ' p' + (i + 1) : '') + '">' + (i + 1) + '</span><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.nombre) + (r.yo ? ' <span class="badge orange">Tú</span>' : '') + (r.oro ? ' <span class="vd-oro-s">' + ic('star', 12, { fill: true }) + ' Oro</span>' : r.activos >= VD.plata ? ' <span class="vd-plata-s">' + ic('star', 12, { fill: true }) + ' Plata</span>' : '') + '</div><div class="xs muted">' + esc(r.town || '') + (r.mes ? ' · +' + r.mes + ' este mes' : '') + '</div></div>' +
         '<div class="vd-rk-n"><b>' + r.activos + '</b><span>activos</span></div><div class="vd-rk-n"><b>' + r.negocios + '</b><span>negocios</span></div></div>';
-    }).join('') + (L.length ? '' : '<div class="empty">Todavía no hay vendedores.</div>') + '</div>';
+    }).join('') + (L.length ? '' : '<div class="empty">Todavía no hay embajadores.</div>') + '</div>';
     return h + '</div>' + tabs('vend', 'ranking');
   }
 
   // --- Reglas ---
   var VD_REGLAS = [
-    ['store', '¿Qué hace un vendedor?', 'Invitas a negocios de tu municipio (restaurantes, tiendas, droguerías y más) a vender con Pido y Ido. Les muestras cómo funciona y les ayudas a registrarse con <b>tu enlace</b>. Tú decides cuándo y cuánto: no hay horario, ni metas obligatorias, ni jefe.'],
-    ['wallet', '¿Cuánto ganas?', 'El negocio no paga comisión los primeros <b>3 meses</b>. Desde el 4.º mes paga el <b>' + VD.pct + ' %</b> de cada pedido entregado (nunca sobre el domicilio). Tú recibes el <b>' + VD.parte + ' % de esa comisión</b> durante los primeros <b>' + VD.meses + ' meses</b> en que el negocio paga.<br><br>Ejemplo: un negocio vende ' + fmt(1440000) + ' en un mes por la app (2 pedidos al día de ' + fmt(24000) + '). Paga ' + fmt(72000) + ' de comisión y tú recibes <b>' + fmt(21600) + '</b> ese mes. Con 10 negocios así: ' + fmt(216000) + ' al mes.'],
-    ['star', 'Vendedor Oro: ' + VD.oro + ' meses en vez de ' + VD.meses, 'Eres Oro cuando cumples todo esto:<br>• <b>' + VD.oroNeg + ' o más negocios</b> registrados con tu enlace;<br>• <b>' + VD.oroAct + ' o más activos</b>: en promedio 1 pedido entregado al día o más en los últimos 30 días;<br>• <b>ninguna queja justificada</b> de un negocio por promesas falsas en los últimos 6 meses.<br><br>Lo revisamos cada mes. Siendo Oro ganas ' + VD.oro + ' meses por tus negocios que están corriendo y por los nuevos. No se pagan meses hacia atrás. Si dejas de ser Oro, los negocios que ya tenían ' + VD.oro + ' meses los conservan y los nuevos vuelven a ' + VD.meses + '.'],
-    ['users', 'Un negocio, un vendedor', 'Cuenta el vendedor con cuyo enlace o código se registró el negocio. El código se puede poner hasta <b>' + VD.ventana + ' días</b> después del registro; después ya no se cambia. Un negocio que ya estaba en Pido y Ido no cuenta: antes de visitar uno, búscalo en <b>¿Ya está?</b>. Tu propio negocio no cuenta.'],
-    ['clock', 'Cuándo y cómo te pagamos', 'Una vez al mes, a tu Nequi, por los pedidos entregados del mes anterior y cuando el negocio ya pagó su factura de ese mes. Pedidos cancelados o no entregados no suman. Si un negocio no paga su factura, esa parte queda pendiente hasta que pague.'],
+    ['users', '¿Quién puede ser embajador?', 'Domiciliarios, emprendedores y habitantes de cualquier municipio. Envías tu solicitud con las condiciones aceptadas; Pido y Ido la revisa y, al aprobarla, recibes tu <b>código y tu enlace únicos</b>.'],
+    ['store', '¿Qué hace un embajador?', 'Invitas a negocios de tu municipio (restaurantes, tiendas, droguerías y más) a vender con Pido y Ido. Les muestras cómo funciona y les ayudas a registrarse con <b>tu enlace o tu código</b>. Tú decides cuándo y cuánto: no hay horario, ni metas obligatorias, ni jefe.'],
+    ['wallet', '¿Cuánto ganas?', 'Pido y Ido cobra al negocio el <b>' + VD.pct + ' %</b> de cada pedido entregado (nunca sobre el domicilio). Tú recibes el <b>30 % de lo que gana Pido y Ido</b>, es decir, el 30 % de ese ' + VD.pct + ' %. Ganas desde el primer negocio.<br><br>Ejemplo: un negocio vende ' + fmt(1440000) + ' en un mes por la app (2 pedidos al día de ' + fmt(24000) + '). Paga ' + fmt(72000) + ' de comisión y tú recibes <b>' + fmt(21600) + '</b> ese mes. Con 10 negocios así: ' + fmt(216000) + ' al mes.'],
+    ['clock', '¿Desde cuándo y por cuánto tiempo?', 'Cada negocio tiene sus primeros <b>3 meses sin comisión</b>. Tu beneficio por ese negocio empieza en <b>su 4.º mes</b> y dura <b>' + VD.meses + ' meses seguidos</b>. Los ' + VD.meses + ' meses cuentan por cada negocio, desde su propio 4.º mes.'],
+    ['star', 'Embajador Oro: ' + VD.oro + ' meses en vez de ' + VD.meses, 'Eres Oro cuando cumples todo esto:<br>• <b>' + VD.oroNeg + ' o más negocios</b> registrados con tu enlace;<br>• <b>' + VD.oroAct + ' o más activos</b>: en promedio 1 pedido entregado al día o más en los últimos 30 días;<br>• <b>ninguna queja justificada</b> de un negocio por promesas falsas en los últimos 6 meses.<br><br>Lo revisamos cada mes. Siendo Oro ganas ' + VD.oro + ' meses por tus negocios que están corriendo y por los nuevos. No se pagan meses hacia atrás. Si dejas de ser Oro, los negocios que ya tenían ' + VD.oro + ' meses los conservan y los nuevos vuelven a ' + VD.meses + '.<br><br><b>Embajador Plata</b>: con ' + VD.plata + ' negocios activos recibes la insignia Plata en el ranking (no cambia lo que ganas).'],
+    ['users', 'Un negocio, un embajador', 'Cuenta el embajador con cuyo enlace o código se registró el negocio. El código se puede poner hasta <b>' + VD.ventana + ' días</b> después del registro; después ya no se cambia. Un negocio que ya estaba en Pido y Ido no cuenta: antes de visitar uno, búscalo en <b>¿Ya está?</b>. Tu propio negocio no cuenta.'],
+    ['bank', 'Cuándo y cómo te pagamos', 'A tu Nequi, cuando tu saldo llega a <b>' + fmt(VD.minPago) + '</b>. Si no llega, se acumula para el mes siguiente: <b>tu saldo nunca se pierde</b>. Solo cuenta la comisión que los negocios <b>ya le pagaron</b> a Pido y Ido; pedidos cancelados o no entregados no suman. Si un negocio no paga su factura, esa parte queda pendiente hasta que pague.'],
     ['check', 'Qué puedes prometer (y qué no)', '<b>Sí:</b> 3 meses sin comisión y después ' + VD.pct + ' % por pedido entregado; sin mensualidad ni contrato; el negocio despacha con sus propios domiciliarios; te ayudamos a montar el menú.<br><b>No:</b> pedidos o ventas garantizadas, otros precios o descuentos, que Pido y Ido pone domiciliarios, ni nada que no esté aquí. Una queja justificada te quita Oro; si se repite, sales del programa.'],
-    ['megaphone', 'Póster «¡Ya estamos en Pido y Ido!»', 'Cuando aprobamos el negocio, pega el póster en su ventana (con permiso del dueño) y mándanos una foto por WhatsApp. Así los demás vendedores ven que ese negocio ya está.'],
-    ['bike', 'Si también eres domiciliario', 'Puedes ser vendedor y también domiciliario de un negocio, pero son cosas aparte: no vendas mientras haces un domicilio y nunca te presentes como domiciliario de Pido y Ido. Pido y Ido no tiene domiciliarios: cada negocio usa los suyos.'],
+    ['megaphone', 'Póster «¡Ya estamos en Pido y Ido!»', 'Cuando aprobamos el negocio, pega el póster en su ventana (con permiso del dueño) y mándanos una foto por WhatsApp. Así los demás embajadores ven que ese negocio ya está.'],
+    ['bike', 'Si también eres domiciliario', 'Puedes ser embajador y también domiciliario de un negocio, pero son cosas aparte: no vendas mientras haces un domicilio y nunca te presentes como domiciliario de Pido y Ido. Pido y Ido no tiene domiciliarios: cada negocio usa los suyos.'],
     ['info', 'Qué es este programa', 'Es un programa de referidos con comisión, no un contrato de trabajo: no hay salario, horario ni subordinación. Si tus ingresos lo exigen, tú declaras tus impuestos. Pido y Ido puede cambiar estas reglas avisándote con 30 días; lo que ya ganaste se respeta. Tus datos se usan solo para el programa y para pagarte (<a class="link" href="#/legal/privacidad">política de datos</a>).']
   ];
   function vdReglas() {
     var logged = vdLogged();
-    return '<div class="screen' + (logged ? ' has-tabs' : '') + '">' + topbar('Reglas del programa', logged ? '' : '/vendedor', 'Vendedores de Pido y Ido') +
-      '<div class="xs muted">Versión del ' + VD.version + '.</div>' +
+    return '<div class="screen' + (logged ? ' has-tabs' : '') + '">' + topbar('Reglas del programa', logged ? '' : '/embajadores/como-funciona', 'Embajadores de Pido y Ido') +
+      '<div class="xs muted">Versión ' + VD.version + '.</div>' +
       VD_REGLAS.map(function (r, i) { return '<div class="card mt12"><div class="row" style="gap:10px"><span class="pi">' + ic(r[0], 18) + '</span><div class="t-h3 grow">' + (i + 1) + '. ' + r[1] + '</div></div><div class="small mt8" style="line-height:1.55">' + r[2] + '</div></div>'; }).join('') +
-      (logged ? '' : '<a class="btn btn-primary btn-block mt16" href="#/vendedor/registro">Quiero ser vendedor</a>') + '<div style="height:24px"></div></div>' + (logged ? tabs('vend', 'reglas') : '');
+      (logged ? '' : '<a class="btn btn-primary btn-block mt16" href="#/embajadores/como-funciona">Quiero ser embajador</a>') + '<div style="height:24px"></div></div>' + (logged ? tabs('vend', 'reglas') : '');
   }
 
   // --- Registro del negocio: «Te ayudó …» (enlace pidoyido.co/?v=<código>) ---
@@ -7622,33 +7655,39 @@
     var c = f.vend || vdRefGet(); if (c && !f.vend) f.vend = c;
     var inf = (ui.vinfo || (ui.vinfo = {}))[c];
     if (c && inf === undefined) { ui.vinfo[c] = null; CLOUD.vendInfo(c).then(function (d) { ui.vinfo[c] = d || false; safeRender(); }, function () { ui.vinfo[c] = false; }); }
-    if (c && inf) return '<div class="card flat mt16 row" style="gap:12px"><span class="pi">' + ic('users', 18) + '</span><div class="grow small">Te ayudó a registrarte <b>' + esc(inf.nombre) + '</b>, vendedor de Pido y Ido <span class="muted">(código ' + esc(inf.codigo) + ')</span></div></div>';
-    return '<div class="field mt16"><label class="label" for="rgV">¿Te ayudó un vendedor de Pido y Ido? <span class="muted" style="font-weight:500">(opcional)</span></label><input class="input" id="rgV" data-m="ui.reg.vend" value="' + esc(c || '') + '" placeholder="Su código, ej.: ana57" autocapitalize="off" autocomplete="off">' + (c && inf === false ? '<div class="xs red-txt mt4">Ese código no existe. Revísalo con tu vendedor.</div>' : '') + '</div>';
+    if (c && inf) return '<div class="card flat mt16 row" style="gap:12px"><span class="pi">' + ic('users', 18) + '</span><div class="grow small">Te ayudó a registrarte <b>' + esc(inf.nombre) + '</b>, embajador de Pido y Ido <span class="muted">(código ' + esc(inf.codigo) + ')</span></div></div>';
+    return '<div class="field mt16"><label class="label" for="rgV">¿Te ayudó un embajador de Pido y Ido? <span class="muted" style="font-weight:500">(opcional)</span></label><input class="input" id="rgV" data-m="ui.reg.vend" value="' + esc(c || '') + '" placeholder="Su código, ej.: ana57" autocapitalize="off" autocomplete="off">' + (c && inf === false ? '<div class="xs red-txt mt4">Ese código no existe. Revísalo con tu embajador.</div>' : '') + '</div>';
   }
 
   // --- #/admin, pestaña «Vendedores» ---
   function admVend(A2) {
-    if (!A2.vend && !A2.vendLoading) { A2.vendLoading = true; CLOUD.adminVendedores(A2.key).then(function (l) { A2.vendLoading = false; A2.vend = l || []; render(); }, function (e) { A2.vendLoading = false; A2.vend = []; A2.vendErr = /admin_vendedores/.test(String(e && e.message)) ? 'Falta aplicar 044-vendedores.sql en Supabase.' : errTxt(e); render(); }); }
+    if (!A2.vend && !A2.vendLoading) { A2.vendLoading = true; CLOUD.adminVendedores(A2.key).then(function (l) { A2.vendLoading = false; A2.vend = l || []; render(); }, function (e) { A2.vendLoading = false; A2.vend = []; A2.vendErr = /admin_vendedores/.test(String(e && e.message)) ? 'Falta aplicar 044 y 045 en Supabase.' : errTxt(e); render(); }); }
     if (!A2.vend) return '<div class="empty">Cargando…</div>';
     var h = A2.vendErr ? '<div class="note red mt12">' + esc(A2.vendErr) + '</div>' : '';
-    h += '<div class="card mt12"><div class="b">Asignar un negocio a un vendedor</div><div class="xs muted mt4">Para cuando el negocio se registró sin el código. Cambia el vendedor si ya tenía uno.</div>' +
+    h += '<div class="card mt12"><div class="b">Asignar un negocio a un embajador</div><div class="xs muted mt4">Para cuando el negocio se registró sin el código. Cambia el embajador si ya tenía uno.</div>' +
       '<select class="input mt8" id="avRest"><option value="">Elige el negocio</option>' + (A2.list || []).map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.name) + ' · ' + esc(r.town || '') + '</option>'; }).join('') + '</select>' +
-      '<div class="row mt8" style="gap:8px"><input class="input grow" id="avCod" placeholder="Código del vendedor" autocapitalize="off"><button class="btn btn-green btn-sm" style="height:48px" data-a="admVendAsig">Asignar</button></div></div>';
-    h += '<div class="small muted mt12">' + A2.vend.length + ' vendedores · ' + A2.vend.reduce(function (a, v) { return a + v.negocios.length; }, 0) + ' negocios con vendedor</div>';
+      '<div class="row mt8" style="gap:8px"><input class="input grow" id="avCod" placeholder="Código del embajador" autocapitalize="off"><button class="btn btn-green btn-sm" style="height:48px" data-a="admVendAsig">Asignar</button></div></div>';
+    h += '<div class="small muted mt12">' + A2.vend.length + ' embajadores' + (function () { var n = A2.vend.filter(function (v) { return v.estado === 'pendiente'; }).length; return n ? ' · <b class="orange">' + n + ' solicitudes por revisar</b>' : ''; })() + ' · ' + A2.vend.reduce(function (a, v) { return a + v.negocios.length; }, 0) + ' negocios con embajador</div>';
     return h + A2.vend.map(function (v) {
       return '<div class="card mt12"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="b">' + esc(v.nombre) + (v.oro ? ' <span class="vd-oro-s">' + ic('star', 12, { fill: true }) + ' Oro</span>' : '') + '</div>' +
         '<div class="xs muted mt4">Código ' + esc(v.codigo) + ' · ' + esc(v.town || '') + ' · <a class="link" target="_blank" rel="noopener" href="' + waLink(v.phone) + '">' + phoneFmt(v.phone) + '</a> · Nequi ' + phoneFmt(v.nequi || v.phone) + '</div></div>' +
-        '<span class="badge ' + (v.activo ? 'green' : 'grey') + '">' + (v.activo ? 'Activo' : 'En pausa') + '</span></div>' +
+        (function () { var e = v.estado === 'pendiente' ? ['amber', 'Solicitud'] : v.estado === 'rechazado' ? ['red', 'Rechazado'] : v.activo ? ['green', 'Aprobado'] : ['grey', 'En pausa']; return '<span class="badge ' + e[0] + '">' + e[1] + '</span>'; })() + '</div>' +
+        (v.acepta_at ? '<div class="xs muted mt4">Aceptó las condiciones ' + esc(v.acepta_version || '') + ' el ' + new Date(v.acepta_at).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' : '') +
+        (v.estado === 'pendiente' ? '<div class="row mt12" style="gap:8px"><button class="btn btn-green btn-sm grow" data-a="admVendSet" data-x="aprobar" data-c="' + esc(v.codigo) + '">Aprobar</button><button class="btn btn-ghost btn-sm grow" data-a="admVendSet" data-x="rechazar" data-c="' + esc(v.codigo) + '">Rechazar</button></div>' : '') +
+        (v.estado === 'rechazado' ? '<div class="row mt12"><button class="btn btn-xs btn-ghost" data-a="admVendSet" data-x="aprobar" data-c="' + esc(v.codigo) + '">Aprobar de todos modos</button></div>' : '') +
         (v.negocios.length ? v.negocios.map(function (n) {
           return '<div class="row mt8" style="gap:8px;font-size:13px"><div class="grow">' + esc(n.name) + ' <span class="muted">· ' + n.ped30 + ' ped/30 d · ' + n.meses + ' m' + (n.aprobado ? '' : ' · en revisión') + '</span></div>' +
             '<button class="btn btn-xs ' + (n.poster_ok ? 'btn-green' : 'btn-ghost') + '" data-a="admVendSet" data-x="poster" data-r="' + esc(n.id) + '">' + (n.poster_ok ? 'Póster ✓' : 'Póster') + '</button><button class="btn btn-xs btn-ghost" data-a="admVendSet" data-x="quitar" data-r="' + esc(n.id) + '">Quitar</button></div>';
         }).join('') : '<div class="xs muted mt8">Sin negocios todavía.</div>') +
-        '<div class="row mt12" style="gap:8px"><button class="btn btn-xs ' + (v.oro_bloqueado ? 'btn-primary' : 'btn-ghost') + '" data-a="admVendSet" data-x="queja" data-c="' + esc(v.codigo) + '">' + (v.oro_bloqueado ? 'Queja: sin Oro (quitar)' : 'Marcar queja (sin Oro)') + '</button>' +
-        '<button class="btn btn-xs btn-ghost" data-a="admVendSet" data-x="activo" data-c="' + esc(v.codigo) + '">' + (v.activo ? 'Pausar' : 'Reactivar') + '</button></div></div>';
-    }).join('') + (A2.vend.length ? '' : '<div class="empty">Todavía no hay vendedores.</div>');
+        (v.estado !== 'aprobado' ? '' : '<div class="row mt12" style="gap:8px"><button class="btn btn-xs ' + (v.oro_bloqueado ? 'btn-primary' : 'btn-ghost') + '" data-a="admVendSet" data-x="queja" data-c="' + esc(v.codigo) + '">' + (v.oro_bloqueado ? 'Queja: sin Oro (quitar)' : 'Marcar queja (sin Oro)') + '</button>' +
+        '<button class="btn btn-xs btn-ghost" data-a="admVendSet" data-x="activo" data-c="' + esc(v.codigo) + '">' + (v.activo ? 'Pausar' : 'Reactivar') + '</button></div>') + '</div>';
+    }).join('') + (A2.vend.length ? '' : '<div class="empty">Todavía no hay embajadores.</div>');
   }
 
   Object.assign(A, {
+    vdAcepta: function () { ui.vacepta = !ui.vacepta; ui.vaceptaErr = false; render(); },
+    vdAceptaGo: function () { if (!ui.vacepta) { ui.vaceptaErr = true; render(); toast('Acepta las condiciones para seguir'); return; } go('/embajadores/registro'); },
+    vdDemoAprobar: function () { if (S.vendDemo) { S.vendDemo.estado = 'aprobado'; save(); } toast('Aprobado: ya tienes tu código'); render(); },
     vdLegal: function () { var f = ui.vreg || (ui.vreg = {}); f.legal = !f.legal; if (ui.vregErr) delete ui.vregErr.legal; render(); },
     vdRegDo: function () {
       var f = ui.vreg || {}, err = {}, ph = String(f.phone || '').replace(/\D/g, '').slice(-10), completar = ONLINE && CLOUD.vendUid && CLOUD.vendUid();
@@ -7658,33 +7697,33 @@
       if (!completar && String(f.pass || '').length < 6) err.pass = 1;
       if (!f.legal) err.legal = 1;
       ui.vregErr = err;
-      ui.vregMsg = err.nombre ? 'Escribe tu nombre y apellido.' : err.phone ? 'El WhatsApp debe tener 10 números.' : err.town ? 'Escribe tu municipio.' : err.pass ? 'La clave debe tener mínimo 6 letras o números.' : err.legal ? 'Acepta las reglas para seguir.' : '';
+      ui.vregMsg = err.nombre ? 'Escribe tu nombre y apellido.' : err.phone ? 'El WhatsApp debe tener 10 números.' : err.town ? 'Escribe tu municipio.' : err.pass ? 'La clave debe tener mínimo 6 letras o números.' : err.legal ? 'Autoriza el uso de tus datos para seguir.' : '';
       if (ui.vregMsg || ui.busy) return render();
       var d = { nombre: f.nombre.trim().replace(/\s+/g, ' '), phone: ph, town: f.town.trim(), nequi: String(f.nequi || '').replace(/\D/g, '') };
-      if (!ONLINE) { S.vendDemo = { nombre: d.nombre, phone: ph, town: d.town, nequi: d.nequi, codigo: (first(d.nombre).toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').slice(0, 8) || 'vende') + '27', activo: true }; save(); ui.vreg = null; go('/vendedor'); toast('¡Bienvenido al programa de vendedores!'); return; }
+      if (!ONLINE) { S.vendDemo = { nombre: d.nombre, phone: ph, town: d.town, nequi: d.nequi, codigo: (first(d.nombre).toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').slice(0, 8) || 'emb') + '27', activo: true, estado: 'pendiente', acepta_version: VD.version, acepta_at: new Date().toISOString() }; save(); ui.vreg = null; go('/embajadores'); toast('¡Solicitud enviada!'); return; }
       ui.busy = true; render();
-      CLOUD.vendSignup(ph, f.pass, d).then(function () {
+      CLOUD.vendSignup(ph, f.pass, Object.assign(d, { version: VD.version })).then(function () {
         ui.busy = false; ui.vreg = null; ui.vregErr = null; ui.vregExists = false; S.lastVendPhone = ph || S.lastVendPhone; save();
-        (ui.vd || (ui.vd = {})).at = 0; vdLoad(true); go('/vendedor'); toast('¡Bienvenido al programa de vendedores!');
-      }, function (e) { ui.busy = false; ui.vregExists = /exists_wrong_pass/.test(String(e && e.message)); ui.vregMsg = ui.vregExists ? 'Ese WhatsApp ya tiene cuenta de vendedor con otra clave.' : errTxt(e); render(); });
+        (ui.vd || (ui.vd = {})).at = 0; vdLoad(true); go('/embajadores'); toast('¡Solicitud enviada!');
+      }, function (e) { ui.busy = false; ui.vregExists = /exists_wrong_pass/.test(String(e && e.message)); ui.vregMsg = ui.vregExists ? 'Ese WhatsApp ya tiene cuenta de embajador con otra clave.' : errTxt(e); render(); });
     },
     vdLoginDo: function () {
       var f = ui.vlog || {}, ph = String(f.phone || '').replace(/\D/g, '').slice(-10);
       if (ph.length !== 10 || !f.pass) { ui.vlogMsg = 'Escribe tu WhatsApp y tu clave.'; return render(); }
       if (!ONLINE) { ui.vlogMsg = 'En la demo, inscríbete con cualquier dato.'; return render(); }
       ui.busy = true; ui.vlogMsg = ''; render();
-      CLOUD.vendLogin(ph, f.pass).then(function () { ui.busy = false; ui.vlog = null; S.lastVendPhone = ph; save(); var V = ui.vd || (ui.vd = {}); V.data = null; V.at = 0; V.rank = null; vdLoad(true); go('/vendedor'); },
+      CLOUD.vendLogin(ph, f.pass).then(function () { ui.busy = false; ui.vlog = null; S.lastVendPhone = ph; save(); var V = ui.vd || (ui.vd = {}); V.data = null; V.at = 0; V.rank = null; vdLoad(true); go('/embajadores'); },
         function (e) { ui.busy = false; ui.vlogMsg = /invalid|credentials/i.test(String(e && e.message)) ? 'El WhatsApp o la clave no coinciden.' : errTxt(e); render(); });
     },
     vdLogout: function () {
-      var done = function () { ui.vd = { checked: true }; ui.vedit = null; go('/'); toast('Cerraste tu sesión de vendedor'); };
+      var done = function () { ui.vd = { checked: true }; ui.vedit = null; go('/'); toast('Cerraste tu sesión de embajador'); };
       if (!ONLINE) { S.vendDemo = null; save(); return done(); }
       CLOUD.vendLogout().then(done, done);
     },
     vdEditDo: function () {
       var f = ui.vedit || {};
-      if (!ONLINE) { S.vendDemo.nequi = String(f.nequi || '').replace(/\D/g, ''); S.vendDemo.town = f.town || S.vendDemo.town; save(); toast('Guardado'); return go('/vendedor'); }
-      CLOUD.vendEditar(f.nequi || '', f.town || '').then(function () { ui.vedit = null; vdLoad(true); toast('Guardado'); go('/vendedor'); }, function (e) { toast(errTxt(e)); });
+      if (!ONLINE) { S.vendDemo.nequi = String(f.nequi || '').replace(/\D/g, ''); S.vendDemo.town = f.town || S.vendDemo.town; save(); toast('Guardado'); return go('/embajadores'); }
+      CLOUD.vendEditar(f.nequi || '', f.town || '').then(function () { ui.vedit = null; vdLoad(true); toast('Guardado'); go('/embajadores'); }, function (e) { toast(errTxt(e)); });
     },
     vdCopy: function () { var me = vdMe(); if (me) copyTxt(vdLink(me.codigo), 'Enlace copiado'); },
     vdQr: function () {
