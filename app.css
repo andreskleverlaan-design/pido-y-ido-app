@@ -1420,3 +1420,18 @@ body.hv-open{overflow:hidden}
 .vd-wait.no{background:#FDE8E6;color:#A1291B}
 .vd-conf{border:2px solid var(--gtint)}
 .vd-adm-neg{border-top:1px solid var(--track);padding-top:8px}
+/* Domiciliario: horas exactas por día (16 dic) */
+.dom-row{align-items:flex-start}
+.dom-row .hor-day{min-height:44px}
+.dom-row.off{align-items:center}
+.dom-turnos{flex:1;min-width:0;display:grid;gap:6px}
+.dom-turnos .link{justify-self:start;padding:2px 0}
+.dom-turnos .hor-sel{gap:4px}
+.dom-turnos select.input{padding:0 22px 0 8px;background-position:right 5px center}
+.hor-card.err-card{outline:1.5px solid #C0392B;outline-offset:2px}
+.dom-sem{display:grid;gap:2px;font-size:13px;line-height:1.4}
+.dom-sem-r{display:flex;gap:8px}
+.dom-sem-d{width:84px;flex:none;font-weight:600;color:var(--text)}
+.dom-sem-r span:last-child{color:var(--muted)}
+.center .dom-sem{width:max-content;max-width:100%;margin-left:auto;margin-right:auto;text-align:left}
+.center > .row.small.mt8{justify-content:center}
