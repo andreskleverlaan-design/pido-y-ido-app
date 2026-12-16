@@ -1377,3 +1377,43 @@ body.hv-open{overflow:hidden}
 .bp-txt{height:auto;min-height:150px;padding:12px;font-family:inherit;line-height:1.5;resize:vertical}
 .bp-foot{position:sticky;bottom:calc(-20px - var(--safe-b));background:var(--bg);margin:12px -16px calc(-20px - var(--safe-b));padding:12px 16px calc(14px + var(--safe-b));border-top:1px solid var(--divider)}
 @media (min-width:900px){.bp-foot{bottom:-24px;margin:12px -24px -24px;padding:12px 24px 16px}}
+/* Vendedores (#/vendedor) */
+.st-login.st-vend{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;margin-top:-4px}
+.vd-steps{display:flex;flex-direction:column;gap:2px}
+.vd-step{display:flex;gap:12px;align-items:flex-start;background:#fff;border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);margin-top:8px}
+.vd-n{flex:none;width:28px;height:28px;border-radius:999px;background:var(--orange);color:#fff;font-weight:800;display:grid;place-items:center;font-size:14px}
+.vd-sl{margin-top:14px}
+.vd-sl input[type=range]{width:100%;margin-top:8px;accent-color:var(--orange);height:28px}
+.vd-res{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vd-res>div{background:var(--soft,#F3EFEA);border-radius:12px;padding:10px 12px}
+.vd-big{font-family:var(--head);font-weight:800;font-size:22px;color:var(--green);margin-top:2px;letter-spacing:-.3px}
+.vd-oro-line{display:flex;align-items:center;gap:6px;font-size:13px;color:#8A5A00}
+.vd-oro-line svg,.vd-oro svg,.vd-oro-s svg{color:#E3A008}
+.vd-oro{display:flex;align-items:center;gap:6px;background:#FFF6DB;color:#7A5200;border-radius:12px;padding:8px 12px;font-size:13px}
+.vd-oro-s{display:inline-flex;align-items:center;gap:3px;background:#FFF6DB;color:#7A5200;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;vertical-align:1px}
+.vd-prog{height:8px;border-radius:999px;background:var(--track);overflow:hidden;margin-top:6px}
+.vd-prog i{display:block;height:100%;background:var(--orange);border-radius:999px}
+.vd-bars{display:flex;align-items:flex-end;gap:3px;height:150px;padding-top:4px}
+.vd-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.vd-col i{display:block;width:100%;background:var(--green);border-radius:4px 4px 0 0;min-height:2px}
+.vd-v{font-size:8.5px;font-weight:700;color:var(--muted);white-space:nowrap;margin-bottom:2px;writing-mode:vertical-rl;transform:rotate(180deg);max-height:42px;overflow:hidden}
+.vd-m{font-size:9.5px;color:var(--muted);margin-top:4px;line-height:1.1;text-align:center;height:22px}
+.vd-mini{display:flex;justify-content:space-between;gap:8px;font-size:13px;background:var(--gtint);color:var(--green);border-radius:10px;padding:8px 10px}
+.vd-mini i{font-style:normal;font-size:11px}
+.vd-rk{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--track)}
+.vd-rk:last-child{border-bottom:0}
+.vd-rk.yo{background:var(--tint)}
+.vd-pos{flex:none;width:28px;height:28px;border-radius:999px;background:var(--track);display:grid;place-items:center;font-weight:800;font-size:13px}
+.vd-pos.p1{background:#F7C948;color:#5A3E00}.vd-pos.p2{background:#D9DDE3}.vd-pos.p3{background:#E8B68A;color:#5A2E00}
+.vd-rk-n{text-align:center;min-width:46px}
+.vd-rk-n b{display:block;font-size:16px}
+.vd-rk-n span{font-size:10px;color:var(--muted)}
+.vd-teaser{background:linear-gradient(135deg,var(--green),#2A6A50);color:#fff;border-radius:18px;padding:18px 18px 16px}
+.vd-teaser-k{font-family:var(--head);font-weight:800;font-size:24px;line-height:1.15;color:#FFD3BF}
+.vd-plata{display:flex;align-items:center;gap:6px;background:#EEF1F5;color:#3E4A5A;border-radius:12px;padding:8px 12px;font-size:13px}
+.vd-plata svg,.vd-plata-s svg{color:#8D99A8}
+.vd-plata-s{display:inline-flex;align-items:center;gap:3px;background:#EEF1F5;color:#3E4A5A;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;vertical-align:1px}
+.vd-wait{width:64px;height:64px;border-radius:999px;background:var(--amber);color:var(--amber-t);display:grid;place-items:center;margin:0 auto}
+.vd-wait.no{background:#FDE8E6;color:#A1291B}
+.vd-conf{border:2px solid var(--gtint)}
+.vd-adm-neg{border-top:1px solid var(--track);padding-top:8px}
