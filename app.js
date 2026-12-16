@@ -2096,14 +2096,14 @@
   var ST_ICO = {
     cliente: '<svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><path d="M16 17v-3a8 8 0 0 1 16 0v3" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/><path d="M9 17h30l-1.8 21.3A4 4 0 0 1 33.2 42H14.8a4 4 0 0 1-4-3.7z" fill="#fff"/><path d="M18 25a6 6 0 0 0 12 0" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>',
     rest: '<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 9h32l3 9a5 5 0 0 1-9.5 2 5 5 0 0 1-9.5 0 5 5 0 0 1-9.5 0A5 5 0 0 1 5 18z" fill="#fff"/><path d="M17 9l-2 11M31 9l2 11M24 9v11" stroke="currentColor" stroke-width="2.4"/><path d="M9 24v14a2 2 0 0 0 2 2h26a2 2 0 0 0 2-2V24" fill="none" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/><rect x="19" y="29" width="10" height="11" rx="1.5" fill="#fff"/></svg>',
-    rider: '<svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><circle cx="12" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><circle cx="36" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M17.5 33H29l3-10h-6l-3 5h-9a4 4 0 0 0-4 4" fill="#fff"/><path d="M29 14h4l3.5 13" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 22h10" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>'
+    rider: '<svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><circle cx="12" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><circle cx="36" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M17.5 33H29l3-10h-6l-3 5h-9a4 4 0 0 0-4 4" fill="#fff"/><path d="M29 14h4l3.5 13" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 22h10" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>',
+    emb: '<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="18" r="8" fill="#fff"/><path d="M10 41c1.5-8 7-12 14-12s12.5 4 14 12z" fill="#fff"/><path d="M36 6l1.6 3.4 3.7.5-2.7 2.6.7 3.7-3.3-1.8-3.3 1.8.7-3.7-2.7-2.6 3.7-.5z" fill="#fff"/></svg>'
   };
   function scrStart() {
-    // Portada: logo, titular con Pido e Ido sobre una foto de comida, buscador y las tres opciones (un toque y entras).
-    var cta = ONLINE ? '<a class="st-login" href="#/rest/login">¿Tienes negocio? <b>Iniciar sesión</b></a>' + '<a class="st-login st-vend" href="#/embajadores">' + ic('wallet', 16) + ' ¡Tu municipio puede crecer contigo! <b>Sé embajador</b></a>' +
+    // Portada: logo, titular con Pido e Ido sobre una foto de comida, buscador y las cuatro opciones (un toque y entras).
+    var cta = ONLINE ? '<a class="st-login" href="#/rest/login">¿Tienes negocio? <b>Iniciar sesión</b></a>' +
       '<div class="xs muted center"><a class="link" href="#/legal/terminos">Términos</a> · <a class="link" href="#/legal/privacidad">Privacidad</a></div>'
       : '<button class="st-login" data-a="login">¿Ya tienes cuenta? <b>Iniciar sesión</b></button>' +
-      '<a class="st-login st-vend" href="#/embajadores">' + ic('wallet', 16) + ' ¡Tu municipio puede crecer contigo! <b>Sé embajador</b></a>' +
       '<div class="xs muted center">Prototipo de demostración: los datos quedan solo en este celular.</div>';
     return '<div class="start">' +
       '<div class="st-top"><span class="st-brand">' + logo(40) + '<span>Pido <i>y</i> Ido</span></span>' +
@@ -2112,7 +2112,8 @@
       '<h1>Tu comunidad,<br>más cerca<br>que nunca</h1><p>Pide, vende y recibe lo que necesitas en tu municipio.</p></div>' +
       '<div class="st-roles">' + ROLES.map(function (r) {
         return '<button class="st-card sc-' + r.id + '" data-a="startGo" data-v="' + r.id + '"><span class="ic">' + ST_ICO[r.id] + '</span><span class="st-tx"><span class="st-t">' + r.title + '</span><span class="st-s">' + ROLE_SUB[r.id] + '</span></span><span class="go">' + ic('arrow', 24, { sw: 2.4 }) + '</span></button>';
-      }).join('') + '</div>' +
+      }).join('') +
+        '<a class="st-card sc-emb" href="#/embajadores"><span class="ic">' + ST_ICO.emb + '</span><span class="st-tx"><span class="st-t">Soy embajador</span><span class="st-s">Ayuda a tu municipio a crecer y gana dinero extra.</span></span><span class="go">' + ic('arrow', 24, { sw: 2.4 }) + '</span></a>' + '</div>' +
       '<div class="st-foot">' + cta + '</div>' +
       '</div>';
   }
