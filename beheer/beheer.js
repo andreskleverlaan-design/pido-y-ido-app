@@ -304,10 +304,14 @@ function zaakNu(r, t) {
   if (r.pausa_hasta && ts(r.pausa_hasta) > t) return ['amber', L('Pauze')];
   if (!r.open) return ['grey', L('Dicht')];
   const dc = new Date(t + CO), ymd = dc.toISOString().slice(0, 10);
-  if ((r.cerrado_dias || []).includes(ymd)) return ['grey', L('Vandaag dicht')];
-  if (r.horario) { const d = r.horario[dc.getUTCDay()]; const m = dc.getUTCHours() * 60 + dc.getUTCMinutes(); const hm = s => { const p = String(s).split(':'); return +p[0] * 60 + (+p[1] || 0); };
-    if (!d || m < hm(d[0]) || m >= hm(d[1])) return ['grey', L('Buiten openingstijd')]; }
-  return ['green', L('Open')];
+  if (!r.horario) return (r.cerrado_dias || []).includes(ymd) ? ['grey', L('Vandaag dicht')] : ['green', L('Open')];
+  /* horario: per dag null of tijden per twee (meerdere diensten); sluiten <= openen = loopt door na middernacht */
+  const hm = s => { const p = String(s).split(':'); return +p[0] * 60 + (+p[1] || 0); }, m = dc.getUTCHours() * 60 + dc.getUTCMinutes();
+  const prev = new Date(dc.getTime() - 86400000), dichtOp = d => (r.cerrado_dias || []).includes(d.toISOString().slice(0, 10));
+  const inDag = (d, gisteren) => { for (let i = 0; d && i + 1 < d.length; i += 2) { const a = hm(d[i]), c = hm(d[i + 1]);
+    if (c > a ? !gisteren && m >= a && m < c : gisteren ? m < c : m >= a) return true; } return false; };
+  if ((!dichtOp(dc) && inDag(r.horario[dc.getUTCDay()], false)) || (!dichtOp(prev) && inDag(r.horario[prev.getUTCDay()], true))) return ['green', L('Open')];
+  return (r.cerrado_dias || []).includes(ymd) ? ['grey', L('Vandaag dicht')] : ['grey', L('Buiten openingstijd')];
 }
 const chipZ = s => `<span class="chip" style="background:${s[0] === 'green' ? 'var(--good-soft)' : s[0] === 'amber' ? 'var(--amber-soft)' : 'var(--neutral-soft)'};color:${s[0] === 'green' ? 'var(--good)' : s[0] === 'amber' ? 'var(--warn)' : 'var(--muted)'}">${s[1]}</span>`;
 

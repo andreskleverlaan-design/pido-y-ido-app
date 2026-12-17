@@ -325,31 +325,43 @@
   var OLD_KIND = { polleria: 'restaurante', carniceria: 'otro', comida_rapida: 'restaurante', asadero: 'restaurante', pizzeria: 'restaurante', heladeria: 'restaurante', panaderia: 'restaurante', cafeteria: 'restaurante', pasteleria: 'restaurante', comida_tipica: 'restaurante', comida_otra: 'restaurante' };
   function abreDe(r) { return (r && r.abre) || (enTiendas(r) ? '08:00' : '11:00'); }
   function cierraDe(r) { return (r && r.cierra) || (enTiendas(r) ? '20:00' : '21:00'); }
-  // ---------- Horario por día (r.horario = 7 días desde el domingo; cada día ['11:00','21:00'] o null = cerrado) ----------
+  // ---------- Horario por día (r.horario = 7 días desde el domingo; cada día null = cerrado, o turnos seguidos de a dos:
+  // ['11:00','21:00'] = un turno; ['11:00','15:00','18:00','23:00'] = turno partido; ['16:00','02:00'] = cierra después de
+  // medianoche (si cierra a la misma hora o antes de abrir, termina al día siguiente y cuenta como turno del día en que empezó). ----------
   var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   function dowCo(t) { return new Date(t - CO_OFF).getUTCDay(); }
   function minCo(t) { var d = new Date(t - CO_OFF); return d.getUTCHours() * 60 + d.getUTCMinutes(); }
   function diaHoras(r, dow) { return r && r.horario ? (r.horario[dow] || null) : [abreDe(r), cierraDe(r)]; }
-  function rangoTxt(d) { return d ? hmTxt(d[0]) + ' – ' + hmTxt(d[1]) : 'Cerrado'; }
+  function turnos(d) { var o = []; if (!d) return o; for (var i = 0; i + 1 < d.length; i += 2) o.push([d[i], d[i + 1]]); return o; }
+  function rangoTxt(d, sep) { var t = turnos(d); return t.length ? t.map(function (p) { return hmTxt(p[0]) + (sep || ' – ') + hmTxt(p[1]); }).join(' y ') : 'Cerrado'; }
+  function cerradoDia(r, day) { return !!r && (r.cerradoDias || []).indexOf(new Date(day * 86400000).toISOString().slice(0, 10)) >= 0; }
+  // Turnos que empiezan el día «day» (coDay), como [desde, hasta] en ms; un turno que pasa la medianoche termina al otro día.
+  function turnosAbs(r, day) {
+    if (cerradoDia(r, day)) return [];
+    var base = day * 86400000 + CO_OFF;
+    return turnos(diaHoras(r, new Date(day * 86400000).getUTCDay())).map(function (p) { var a = hm(p[0]), c = hm(p[1]); if (c <= a) c += 1440; return [base + a * 60000, base + c * 60000]; });
+  }
+  // El turno en el que cae «t» (también el de anoche que sigue abierto después de medianoche), o null.
+  function turnoEn(r, t) { var day = coDay(t), l = turnosAbs(r, day - 1).concat(turnosAbs(r, day)); for (var i = 0; i < l.length; i++) if (t >= l[i][0] && t < l[i][1]) return l[i]; return null; }
   function horarioTxt(r, dow) { var d = diaHoras(r, dow == null ? dowCo(now()) : dow); return d ? rangoTxt(d) : 'cerrado ese día'; }
   // Dentro del horario ahora (sin horario puesto: siempre, como antes, solo cuenta el botón Abierto/Cerrado).
-  function enHorario(r, t) { if (cerradoHoy(r, t)) return false; if (!r || !r.horario) return true; var d = diaHoras(r, dowCo(t)), m = minCo(t); return !!d && m >= hm(d[0]) && m < hm(d[1]); }
+  function enHorario(r, t) { if (!r || !r.horario) return !cerradoHoy(r, t); return !!turnoEn(r, t); }
   function abierto(r) { return !!r && !!S.open[r.id] && !enPausa(r) && enHorario(r, now()); }
   // Próxima vez que abre (hoy más tarde, mañana, o el día que toque), o null.
   function proxAbre(r) {
     if (!r || !r.horario) return null;
     for (var k = 0; k < 8; k++) {
-      var day = coDay(now()) + k, d = diaHoras(r, new Date(day * 86400000).getUTCDay());
-      if (d) { var t = day * 86400000 + CO_OFF + hm(d[0]) * 60000; if (t > now()) return t; }
+      var l = turnosAbs(r, coDay(now()) + k).map(function (iv) { return iv[0]; }).filter(function (t) { return t > now(); }).sort(function (a, b) { return a - b; });
+      if (l.length) return l[0];
     }
     return null;
   }
   // Lo que ve el cliente: "Abierto hasta las 9:00 p. m." / "Cerrado · abre mañana a las 11:00 a. m."
   function estadoTxt(r) {
     if (S.open[r.id] && enPausa(r)) return 'En pausa · vuelve a las ' + hora(r.pausaHasta);
-    if (S.open[r.id] && cerradoHoy(r, now())) return 'Cerrado hoy';
+    if (S.open[r.id] && cerradoHoy(r, now()) && !(r.horario && turnoEn(r, now()))) return 'Cerrado hoy';
     if (!r.horario) return abierto(r) ? 'Abierto' : 'Cerrado ahora';
-    if (abierto(r)) return 'Abierto hasta ' + (hm(diaHoras(r, dowCo(now()))[1]) >= 13 * 60 ? 'las ' : 'la ') + hmTxt(diaHoras(r, dowCo(now()))[1]);
+    if (abierto(r)) { var tu = turnoEn(r, now()); return 'Abierto hasta ' + aLasCo(tu[1]).replace(/^a /, ''); }
     var t = S.open[r.id] ? proxAbre(r) : null;
     return t ? 'Cerrado · abre ' + cuandoCo(t) : 'Cerrado ahora';
   }
@@ -369,9 +381,8 @@
   // Horas para programar: cada 30 min, desde 30 min después de abrir hasta la hora de cerrar de ese día, y al menos 1 hora desde ahora.
   function slotsDe(r, dayOff) {
     var day = coDay(now()) + dayOff, base = day * 86400000 + CO_OFF, out = [], min = now() + 60 * 60000;
-    var d = diaHoras(r, new Date(day * 86400000).getUTCDay());
-    if (!d) return out;
-    for (var m = Math.ceil((hm(d[0]) + 30) / 30) * 30; m <= hm(d[1]); m += 30) { var t = base + m * 60000; if (t >= min) out.push(t); }
+    var l = turnosAbs(r, day - 1).concat(turnosAbs(r, day));
+    for (var m = 0; m < 1440; m += 30) { var t = base + m * 60000; if (t >= min && l.some(function (iv) { return t >= iv[0] + 30 * 60000 && t <= iv[1]; })) out.push(t); }
     return out;
   }
   // Programar solo cuando la base de datos ya tiene el paso 009-programar.sql (si no, el pedido saldría como "lo antes posible").
@@ -416,8 +427,8 @@
       ] },
     { id: 'rosa', name: 'Piqueteadero Doña Rosa', short: 'Doña Rosa', img: IMG.pincho, rating: 4.8, count: 54, eta: '20–30 min', pickup: '10 min', min: 12000, fee: 0,
       cats: ['Asados', 'Empanadas', 'Arepas'], sub: 'Picadas · Chorizo · Pinchos', address: 'Calle 8 # 6-40, Barrio Libertadores', phone: '3100000003', nequi: '310 000 0003',
-      // Demo del horario por día: abre por la tarde; los lunes no abre.
-      horario: [['12:00', '22:00'], null, ['16:00', '23:00'], ['16:00', '23:00'], ['16:00', '23:00'], ['16:00', '23:30'], ['12:00', '23:30']],
+      // Demo del horario por día: abre por la tarde; los lunes no abre; viernes y sábado hasta las 2 a. m. (sábado en dos turnos).
+      horario: [['12:00', '22:00'], null, ['16:00', '23:00'], ['16:00', '23:00'], ['16:00', '23:00'], ['16:00', '02:00'], ['12:00', '15:00', '17:00', '02:00']],
       dishes: [
         { id: 'picada', name: 'Picada para dos', desc: 'Carne, chorizo, morcilla, papa criolla y arepa', price: 38000, img: IMG.pincho, top: true },
         { id: 'pincho', name: 'Pincho de res', desc: 'Con papa salada y ají', price: 9000, img: IMG.carne },
@@ -1160,7 +1171,7 @@
   PRONTO = PRONTO.concat(PRONTO2.map(function (x) { return { id: x[5], kind: x[1], name: x[2], sub: x[3] || kindOf({ kind: x[1] }).t, cats: x[4], town: TOWNS2[x[0]] }; }));
   // Businesses customers suggested (online: approved ones from Supabase; demo: the ones you suggested on this phone)
   var EXTRA = [], SK = 'pyi-sug';
-  function extraFrom(r) { return { id: r.slug, kind: r.kind, tipo: r.tipo || '', name: r.name, sub: kindOf(r).t, cats: [], town: r.town || 'Villanueva', extra: true }; }
+  function extraFrom(r) { return { id: r.slug, kind: r.kind, tipo: r.tipo || '', name: r.name, sub: kindOf(r).t, cats: [], town: normTown(r.town) || 'Villanueva', extra: true }; }
   if (!ONLINE) try { EXTRA = (JSON.parse(localStorage.getItem(SK) || '[]') || []).map(extraFrom); } catch (e) { EXTRA = []; }
   // Kind corrected by the admin («Cambiar» in Lo piden), stored per slug in Supabase (pronto_kinds, via pronto_meta).
   function fixKind(p) {
@@ -1172,7 +1183,15 @@
     return o;
   }
   function allPronto() { var have = {}; PRONTO.forEach(function (p) { have[p.id] = 1; }); return PRONTO.concat(EXTRA.filter(function (p) { return !have[p.id]; })).map(fixKind); }
-  function myTown() { if (ui.ptown == null) { try { ui.ptown = localStorage.getItem('pyi-town') || ''; } catch (e) { ui.ptown = ''; } } return ui.ptown || 'Villanueva'; }
+  // Un solo Villanueva (17 dic): 'Villanueva' es Villanueva, Casanare (así se guarda, también en la app del iPhone).
+  // Se muestra «Villanueva, Casanare». «Villanueva Casanare», «villanueva» … pasan a 'Villanueva' (igual que 059-villanueva-una.sql).
+  function normTown(t) {
+    t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+    var k = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim();
+    return /^villanueva( casanare)?( colombia)?$/.test(k) ? 'Villanueva' : t;
+  }
+  function townLabel(t) { return t === 'Villanueva' ? 'Villanueva, Casanare' : t; }
+  function myTown() { if (ui.ptown == null) { try { ui.ptown = normTown(localStorage.getItem('pyi-town') || ''); } catch (e) { ui.ptown = ''; } } return ui.ptown || 'Villanueva'; }
   function townsOf(list) { var t = []; list.forEach(function (p) { if (t.indexOf(p.town) < 0) t.push(p.town); }); return t; }
   function normName(s) {
     return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ')
@@ -1230,7 +1249,7 @@
   function sugLink(q) { return '<a class="pr-suggest mt16" href="#/sugerir?n=' + encodeURIComponent(String(q || '').trim()) + '">' + ic('plus', 18, { sw: 2.4 }) + '<span><b>¿No encuentras un negocio?</b> Sugiérelo y lo agregamos a “Pronto en Pido y Ido”.</span></a>'; }
   // Customer suggests a business that is not in the list yet. Online it appears after approval (or 3 different people).
   function scrSugerir(query) {
-    if (!ui.sug || (query && query.n && ui.sug.from !== query.n)) ui.sug = { name: (query && query.n) || '', kind: 'restaurante', town: myTown(), note: '', from: query && query.n };
+    if (!ui.sug || (query && query.n && ui.sug.from !== query.n)) ui.sug = { name: (query && query.n) || '', kind: 'restaurante', town: townLabel(myTown()), note: '', from: query && query.n };
     var f = ui.sug, err = ui.sugErr || '';
     if (ui.sugDone) return '<div class="screen">' + topbar('¡Gracias!', '/inicio') + '<div class="card center" style="padding:28px 18px"><div class="pr-owner-ic" style="margin:0 auto">' + ic('check', 26, { sw: 2.6 }) + '</div>' +
       '<div class="t-h2 mt12">Recibimos tu sugerencia</div><div class="muted mt8" style="line-height:1.45">Revisamos <b>' + esc(ui.sugDone) + '</b> y, si está bien, aparece en “Pronto en Pido y Ido” para que más vecinos lo pidan. Tu voto ya cuenta.</div>' +
@@ -1239,7 +1258,7 @@
     return '<div class="screen has-cta">' + topbar('Sugerir un negocio', '/inicio', 'Restaurante o tienda que te gustaría ver aquí') +
       '<div class="card"><div class="field"><label class="label" for="sg1">Nombre del negocio</label><input class="input' + (err === 'name' ? ' err' : '') + '" id="sg1" data-m="ui.sug.name" value="' + esc(f.name) + '" maxlength="80" placeholder="Ej.: Asadero Los Compadres" autocomplete="off"></div>' +
       '<div class="label mt12">¿Qué es?</div>' + kindGroups(f.kind, 'sugKind', { tipo: { path: 'ui.sug.tipo', val: f.tipo, err: err === 'tipo' } }) +
-      '<div class="field mt12"><label class="label" for="sg2">Municipio</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns">' + towns.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist></div>' +
+      '<div class="field mt12"><label class="label" for="sg2">Municipio</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns">' + towns.map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist></div>' +
       '<div class="field"><label class="label" for="sg3">Algo más (opcional)</label><textarea class="input" id="sg3" data-m="ui.sug.note" rows="2" maxlength="300" placeholder="Dónde queda, qué venden…">' + esc(f.note) + '</textarea></div></div>' +
       '<div class="small muted mt12">No pongas teléfonos ni datos personales. Revisamos cada sugerencia antes de mostrarla.</div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="sugSend"' + (ui.sugBusy ? ' disabled' : '') + '>' + (ui.sugBusy ? 'Enviando…' : 'Enviar sugerencia') + '</button></div></div>';
@@ -1619,14 +1638,14 @@
   // A town is "Activo" as soon as it has one business customers can order from (menu, or shop on the map);
   // until then it shows "Pronto" businesses only (invite + suggest). Businesses without a town are in Villanueva.
   var LIVE_TOWN = 'Villanueva';
-  function townOf(r) { return (r && r.town) || LIVE_TOWN; }
+  function townOf(r) { return (r && normTown(r.town)) || LIVE_TOWN; }
   function isLive(t) { return shown().some(function (r) { return townOf(r) === t; }); }
   function shownHere() { var t = myTown(); return shown().filter(function (r) { return townOf(r) === t; }); }
   var TOWN_GEO = { 'Villanueva': [4.6075, -72.9289], 'Acacías': [3.987, -73.758], 'Aguazul': [5.172, -72.547], 'Arauca': [7.084, -70.759], 'Chiquinquirá': [5.617, -73.818],
     'Granada': [3.546, -73.707], 'Paz de Ariporo': [5.88, -71.892], 'Puerto López': [4.084, -72.957], 'Saravena': [6.953, -71.873], 'Tame': [6.461, -71.73], 'Tauramena': [5.017, -72.748] };
   var TOWN_DEP = { 'Villanueva': 'Casanare', 'Acacías': 'Meta', 'Aguazul': 'Casanare', 'Arauca': 'Arauca', 'Chiquinquirá': 'Boyacá', 'Granada': 'Meta', 'Paz de Ariporo': 'Casanare', 'Puerto López': 'Meta', 'Saravena': 'Arauca', 'Tame': 'Arauca', 'Tauramena': 'Casanare' };
   function hasTown() { myTown(); return !!ui.ptown; }
-  function setTown(t) { ui.ptown = t; ui.prontoAll = false; ui.cat = null; ui.kind = null; saveFiltros(); try { localStorage.setItem('pyi-town', t); } catch (e) {} if (ONLINE) setTimeout(function () { sync(); }, 0); }
+  function setTown(t) { t = normTown(t); ui.ptown = t; ui.prontoAll = false; ui.cat = null; ui.kind = null; saveFiltros(); try { localStorage.setItem('pyi-town', t); } catch (e) {} if (ONLINE) setTimeout(function () { sync(); }, 0); }
   function allTowns() {
     var t = [];
     shown().forEach(function (r) { if (t.indexOf(townOf(r)) < 0) t.push(townOf(r)); });
@@ -1640,7 +1659,7 @@
     var rows = allTowns().map(function (t) {
       var live = isLive(t), n = townCount(t);
       return '<button class="town-row' + (t === cur ? ' on' : '') + '" data-a="pickTown" data-v="' + esc(t) + '"><span class="town-ic' + (live ? ' live' : '') + '">' + ic('pin', 20, { sw: 2.2 }) + '</span>' +
-        '<span class="grow"><span class="b" style="display:block">' + esc(t) + '</span><span class="small muted">' + esc(TOWN_DEP[t] || '') + ' · ' + (live ? 'Ya puedes pedir a domicilio' : n + ' negocios por invitar') + '</span></span>' +
+        '<span class="grow"><span class="b" style="display:block">' + esc(townLabel(t)) + '</span><span class="small muted">' + (townLabel(t) !== t || !TOWN_DEP[t] ? '' : esc(TOWN_DEP[t]) + ' · ') + (live ? 'Ya puedes pedir a domicilio' : n + ' negocios por invitar') + '</span></span>' +
         (live ? '<span class="town-live">Activo</span>' : '<span class="town-soon">Pronto</span>') + '</button>';
     }).join('');
     return '<div class="screen">' + (first ? '<div class="row" style="gap:10px">' + logo(40, 'mark') + '<span class="b" style="font-size:17px">Pido y Ido</span></div>' : topbar('Elige tu municipio', '/inicio')) +
@@ -1652,7 +1671,7 @@
   // Home for a town where Pido y Ido does not take orders yet
   function scrInicioPronto() {
     var t = myTown(), pr = prontoHere(), prShops = pr.filter(enTiendas), tiendas = prShops.length && ui.home === 'tiendas';
-    var h = '<div class="screen has-tabs"><div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="goPueblo"><div class="xs muted">Tu municipio</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + esc(t) + '</span><span class="town-soon sm">Pronto</span>' + ic('down', 16) + '</div></button></div>' +
+    var h = '<div class="screen has-tabs"><div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="goPueblo"><div class="xs muted">Tu municipio</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + esc(townLabel(t)) + '</span><span class="town-soon sm">Pronto</span>' + ic('down', 16) + '</div></button></div>' +
       '<div class="card mt16 town-soon-card"><div class="t-h2">Pido y Ido llega pronto a ' + esc(t) + '</div><div class="muted mt8" style="line-height:1.45">Todavía no puedes pedir aquí. Mira qué negocios de ' + esc(t) + ' queremos sumar, y pídeles que se unan: entre más vecinos lo pidan, más rápido llegamos.</div>' +
       '<a class="btn btn-outline btn-block mt12" href="#/rest/registro">¿Tienes un negocio en ' + esc(t) + '? Inscríbete gratis</a></div>' + retoCard(t) +
       (prShops.length && prShops.length < pr.length ? '<div class="seg home-seg mt16"><button class="' + (tiendas ? '' : 'on') + '" data-a="homeTab" data-v="comida">' + ic('utensils', 17) + 'Comida</button><button class="' + (tiendas ? 'on' : '') + '" data-a="homeTab" data-v="tiendas">' + ic('basket', 17) + 'Tiendas</button></div>' : '');
@@ -2192,7 +2211,7 @@
   function scrRestRegistroLive() {
     var f = ui.reg || (ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: '' });
     if (!ONLINE && !f.demoFill) demoFill(f);
-    var logged = ONLINE && !!CLOUD.restUid(), err = ui.regErr || {}, k = kindOf(f), shop = isShop(f), noCats = shop || isCatalog(f);
+    var logged = ONLINE && !!CLOUD.restUid() && !CLOUD.myRest(), err = ui.regErr || {}, k = kindOf(f), shop = isShop(f), noCats = shop || isCatalog(f);
     var perks = [['gift', '<span><b>0% de comisión</b> los primeros 3 meses. Sin mensualidad ni contrato</span>'], ['bell', 'Cada pedido nuevo te llega como notificación al celular'], ['bike', 'Despachas con tus propios domiciliarios'], shop ? ['list', 'Sin menú: el cliente escribe su lista y tú pones el precio'] : isCatalog(f) ? ['basket', 'Subes tus productos con precio por kilo, libra o unidad'] : ['clock', 'Listo en 10 minutos, sin papeleo']];
     return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu municipio'), '/', 'Negocios', IMG.fresh) +
       '<div class="auth-body">' + steps(shop ? SHOP_STEPS : SETUP_STEPS, 0) +
@@ -2208,7 +2227,7 @@
       '<div class="label mt16">' + (noCats ? '2' : '3') + '. Tus datos</div><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
       fieldIc('rg1', 'Nombre del negocio' + REQ, k.icon, '<input class="input' + (err.name ? ' err' : '') + '" id="rg1" enterkeyhint="next" data-m="ui.reg.name" value="' + esc(f.name) + '" placeholder="' + esc(k.ex) + '" autocomplete="organization">') +
       (logged ? '' : fieldIc('rg2', (f.ayuda ? 'WhatsApp del dueño del negocio' : 'WhatsApp del negocio') + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="rg2" enterkeyhint="next" data-m="ui.reg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', f.ayuda ? 'Con este número entra el dueño a su panel. Revísalo bien con él.' : 'Con este número entras a tu panel.', '+57')) +
-      fieldIc('rgT', 'Municipio' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>') +
+      fieldIc('rgT', 'Municipio' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist>') +
       fieldIc('rg3', 'Dirección' + REQ, 'pin', '<input class="input' + (err.addr ? ' err' : '') + '" id="rg3" enterkeyhint="next" data-m="ui.reg.addr" value="' + esc(f.addr) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">') +
       (logged ? '' : f.ayuda ? '<div class="field"><div class="label">Clave temporal</div><div class="row" style="gap:8px;align-items:center"><div class="num grow center" style="font-size:22px;letter-spacing:3px;padding:10px;border-radius:12px;background:var(--soft)">' + esc(f.pass) + '</div><button class="btn btn-ghost btn-sm" data-a="ayudaOtra">Otra</button></div><div class="xs muted mt4">Vale 7 días. El dueño entra con su WhatsApp y esta clave, y la app le pide crear la suya.</div></div>' : fieldIc('rg4', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="rg4" data-m="ui.reg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.regMsg ? '<div class="err-msg">' + esc(ui.regMsg) + '</div>' : '') +
@@ -4848,15 +4867,30 @@
       }).join('')) + '</div>';
   }
   // Shrink + crop a phone photo before upload (cover 3:2, dish square), JPEG.
+  // 17 dic: si el navegador no abre la foto con <img> (p. ej. HEIC), se prueba createImageBitmap; y el JPG queda por debajo
+  // del límite del almacenamiento (1 MB), bajando calidad/tamaño si hace falta.
+  var FOTO_MAX = 950 * 1024;
+  function underMax(canvas, q, ok, bad) {
+    canvas.toBlob(function (b) {
+      if (!b) { bad(new Error('img')); return; }
+      if (b.size <= FOTO_MAX) { ok({ blob: b, dataUrl: canvas.toDataURL('image/jpeg', Math.min(q, 0.72)) }); return; }
+      if (q > 0.5) { underMax(canvas, q - 0.12, ok, bad); return; }
+      var c2 = document.createElement('canvas'); c2.width = Math.round(canvas.width * 0.75); c2.height = Math.round(canvas.height * 0.75);
+      if (c2.width < 300) { bad(new Error('foto_pesada')); return; }
+      c2.getContext('2d').drawImage(canvas, 0, 0, c2.width, c2.height); underMax(c2, 0.72, ok, bad);
+    }, 'image/jpeg', q);
+  }
   function shrinkPhoto(file, kind) {
-    return new Promise(function (ok, bad) {
+    return new Promise(function (ok0, bad) {
+      if (!file) { bad(new Error('img')); return; }
       var url = URL.createObjectURL(file), im = new Image();
-      im.onload = function () {
+      var ok = function (x) { ok0(x); };
+      var draw = function (im) {
         if (kind === 'list') {
           var m = Math.min(1, 1400 / Math.max(im.width, im.height)), c0 = document.createElement('canvas');
           c0.width = Math.round(im.width * m); c0.height = Math.round(im.height * m);
           c0.getContext('2d').drawImage(im, 0, 0, c0.width, c0.height); URL.revokeObjectURL(url);
-          return c0.toBlob(function (b) { b ? ok({ blob: b, dataUrl: c0.toDataURL('image/jpeg', 0.7) }) : bad(new Error('img')); }, 'image/jpeg', 0.8);
+          return underMax(c0, 0.8, ok, bad);
         }
         var W = kind === 'dish' ? 640 : kind === 'logo' ? 400 : 1200, H = kind === 'dish' ? 640 : kind === 'logo' ? 400 : 800;
         var sc = Math.max(W / im.width, H / im.height), sw = W / sc, sh = H / sc;
@@ -4864,11 +4898,42 @@
         var c = document.createElement('canvas'); c.width = W; c.height = H;
         c.getContext('2d').drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, 0, 0, W, H);
         URL.revokeObjectURL(url);
-        c.toBlob(function (b) { b ? ok({ blob: b, dataUrl: c.toDataURL('image/jpeg', 0.72) }) : bad(new Error('img')); }, 'image/jpeg', 0.78);
+        underMax(c, 0.78, ok, bad);
       };
-      im.onerror = function () { URL.revokeObjectURL(url); bad(new Error('img')); };
+      im.onload = function () { try { draw(im); } catch (e) { bad(new Error('img')); } };
+      im.onerror = function () {
+        URL.revokeObjectURL(url);
+        if (!window.createImageBitmap) { bad(new Error('img')); return; }
+        createImageBitmap(file).then(function (bm) { try { draw(bm); } catch (e) { bad(new Error('img')); } }, function () { bad(new Error('img')); });
+      };
       im.src = url;
     });
+  }
+  // Subida con límite de tiempo: si la red se queda colgada, la app no se queda «Subiendo…» para siempre
+  // (antes eso bloqueaba en silencio todas las fotos siguientes, también al inscribir el próximo negocio).
+  function conTiempo(p, ms) {
+    return new Promise(function (ok, bad) {
+      var t = setTimeout(function () { bad(new Error('tiempo')); }, ms || 45000);
+      p.then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); bad(e); });
+    });
+  }
+  function subirFoto(blob) { if (!CLOUD.uploadPhoto) return Promise.reject(new Error('no_upload')); return conTiempo(CLOUD.uploadPhoto(blob)); }
+  // ¿Hay otra subida en curso? Si lleva más de 90 s, se da por perdida y se puede subir otra vez.
+  function upOcupado() {
+    if (ui.upBusy && ui.upAt && now() - ui.upAt > 90000) ui.upBusy = null;
+    if (ui.upBusy) { toast('Espera un momento: todavía se está subiendo la otra foto.'); return true; }
+    ui.upAt = now(); return false;
+  }
+  function fotoErr(e) {
+    var m = String((e && (e.message || e.error)) || e || '');
+    if (m === 'img') return 'No pudimos abrir esa foto. Prueba con otra (JPG o PNG), o tómale una captura de pantalla y sube la captura.';
+    if (m === 'foto_pesada') return 'Esa foto es muy pesada. Prueba con otra foto o con una captura de pantalla.';
+    if (m === 'tiempo') return 'La foto tardó mucho en subir. Revisa tu internet e inténtalo otra vez.';
+    if (/not_logged|no_login|JWT|jwt|session/i.test(m)) return 'Tu sesión se cerró. Entra otra vez a tu negocio y vuelve a subir la foto.';
+    if (/size|too large|413|exceeded/i.test(m)) return 'Esa foto es muy pesada. Prueba con otra foto o con una captura de pantalla.';
+    if (/mime|type/i.test(m)) return 'Ese tipo de archivo no sirve. Sube una foto JPG o PNG.';
+    if (/fetch|network|Failed|Load failed/i.test(m)) return 'Sin conexión. Revisa tu internet e inténtalo otra vez.';
+    return 'No se pudo subir la foto (' + m.slice(0, 60) + '). Inténtalo otra vez.';
   }
   // Foto de perfil o documento del domiciliario (carpeta privada). En la demo se queda en este celular.
   function uploadDomiFile(file, kind) {
@@ -4888,31 +4953,38 @@
     });
   }
   function uploadOwnPhoto(file, kind) {
-    if (ui.upBusy) return;
+    if (upOcupado()) return;
+    var rid = S.restId;
     ui.upBusy = true; refreshPick(kind);
     shrinkPhoto(file, kind).then(function (x) {
       if (!ONLINE) return x.dataUrl; // demo: stays on this phone
-      if (!CLOUD.uploadPhoto) throw new Error('no_upload');
-      return CLOUD.uploadPhoto(x.blob);
+      return subirFoto(x.blob);
     }).then(function (src) {
       ui.upBusy = false;
-      if (kind === 'dish') { ui.dish.img = src; } else if (kind === 'logo' && ui.rm) { ui.rm.logo = src; } else if (ui.rm) { ui.rm.img = src; }
-      refreshPick(kind); toast(kind === 'dish' ? 'Foto lista' : kind === 'logo' ? 'Logo listo. Se guarda solo.' : 'Foto lista. Se guarda sola.');
-    }, function (e) {
+      if (kind === 'dish') { if (ui.dish) ui.dish.img = src; refreshPick(kind); toast('Foto lista'); return; }
+      // Logo y foto del negocio se guardan enseguida, aparte del resto del formulario: así no se pierden
+      // si otro dato (por ejemplo el horario) todavía no se puede guardar.
+      var col = kind === 'logo' ? 'logo' : 'img', r = R(rid);
+      if (ui.rm && ui.rm.id === rid) ui.rm[col] = src;
+      var listo = function () { if (r) r[col] = src; refreshPick(kind); toast(kind === 'logo' ? 'Logo guardado' : 'Foto guardada'); };
+      if (!ONLINE || !r || rid !== S.restId) { if (!ONLINE && r) restUpdate(kind === 'logo' ? { logo: src } : { img: src }); listo(); return; }
+      var f = {}; f[col] = src;
+      return CLOUD.updateRest(f).then(function () { listo(); sync(); }, function (e) { refreshPick(kind); toast(errTxt(e)); });
+    }).catch(function (e) {
       ui.upBusy = false; refreshPick(kind);
-      toast(/bucket|not found|no_upload|row-level|policy/i.test(String(e && e.message)) ? 'Subir tus propias fotos se activa muy pronto. Por ahora elige una de la lista.' : 'No se pudo subir la foto. Revisa tu internet.');
+      toast(/bucket|not found|no_upload|row-level|policy/i.test(String(e && e.message)) ? 'Subir tus propias fotos se activa muy pronto. Por ahora elige una de la lista.' : fotoErr(e));
     });
   }
   function uploadDishMas(files) {
-    if (ui.upBusy || !ui.dish) return;
+    if (!ui.dish || upOcupado()) return;
     files = files.slice(0, FOTOS_MAS - (ui.dish.fotos || []).length); if (!files.length) return;
     ui.upBusy = 'mas'; refreshPick('dish');
     var next = function () {
       var file = files.shift();
       if (!file) { ui.upBusy = false; refreshPick('dish'); toast('Fotos listas'); return; }
-      shrinkPhoto(file, 'dish').then(function (x) { return ONLINE ? CLOUD.uploadPhoto(x.blob) : x.dataUrl; }).then(function (src) {
+      shrinkPhoto(file, 'dish').then(function (x) { return ONLINE ? subirFoto(x.blob) : x.dataUrl; }).then(function (src) {
         if (ui.dish) { ui.dish.fotos = (ui.dish.fotos || []).concat([src]).slice(0, FOTOS_MAS); refreshPick('dish'); } next();
-      }, function () { ui.upBusy = false; refreshPick('dish'); toast('No se pudo subir la foto. Revisa tu internet.'); });
+      }, function (e) { ui.upBusy = false; refreshPick('dish'); toast(fotoErr(e)); });
     };
     next();
   }
@@ -4943,8 +5015,8 @@
     var fields = { name: f.name.trim(), short: shortName(f.name), sub: String(f.sub || '').trim(), address: String(f.address || '').trim(),
       phone: String(f.phone || '').replace(/\D/g, ''), nequi: String(f.nequi || '').trim(), fee: fee, min: min, eta: ea + '–' + eb + ' min', pickup: (pa === pb ? pa : pa + '–' + pb) + ' min', img: f.img, cats: f.cats.slice(), radius_km: rad };
     if (horOn()) {
-      var bad = [1, 2, 3, 4, 5, 6, 0].filter(function (i) { return f.hor[i] && hm(f.hor[i][1]) < hm(f.hor[i][0]) + 60; })[0];
-      if (bad != null) { fail(capi(DIAS[bad]) + ': la hora de cerrar debe ser al menos 1 hora después de abrir'); return; }
+      var hErr = horCheck(f.hor);
+      if (hErr) { fail(hErr); return; }
       if (!f.hor.some(function (d) { return d; })) { fail('Deja al menos un día abierto'); return; }
       if (!R(S.restId).horario || JSON.stringify(f.hor) !== JSON.stringify(R(S.restId).horario)) fields.horario = f.hor;
     } else {
@@ -4993,22 +5065,43 @@
     }, AUTO_MS);
   }
   function rmDirty(r, f) { return RM_KEYS.some(function (k) { return rmVal(f, k) !== rmVal(r, k); }); }
+  // Revisa el horario del editor (y deja los turnos de cada día en orden). Devuelve el error o ''.
+  function horCheck(h) {
+    for (var x = 0; x < 7; x++) {
+      var i = [1, 2, 3, 4, 5, 6, 0][x], tl = turnos(h[i]), dia = capi(DIAS[i]);
+      if (!h[i]) continue;
+      var iv = tl.map(function (p) { var a = hm(p[0]), c = hm(p[1]); return [a, c <= a ? c + 1440 : c, p]; }).sort(function (a, b) { return a[0] - b[0]; });
+      for (var k = 0; k < iv.length; k++) {
+        if (iv[k][1] - iv[k][0] < 60) return dia + ': la hora de cerrar debe ser al menos 1 hora después de abrir';
+        if (iv[k][1] > 1440 && iv[k][1] - iv[k][0] < 1440 && iv[k][1] - 1440 > 8 * 60) return dia + ': si cierras después de medianoche, cierra a más tardar a las 8:00 a. m.';
+        if (k && iv[k][0] < iv[k - 1][1]) return dia + ': los turnos se cruzan. El segundo turno debe empezar después de cerrar el primero.';
+      }
+      h[i] = [].concat.apply([], iv.map(function (v) { return v[2]; }));
+    }
+    return '';
+  }
   function hourSelect(id, path, cur, from, to) {
     var h = '<select class="input" id="' + id + '" data-m="' + path + '" data-dirty="1">';
     for (var m = from; m <= to; m += 30) { var v = (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 ? '30' : '00'); h += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + hmTxt(v) + '</option>'; }
     return h + '</select>';
   }
-  // Editor del horario: una fila por día, empezando el lunes. Cada día abierto (abre / cierra) o cerrado.
+  // Editor del horario: una fila por día, empezando el lunes. Cada día cerrado, o uno a tres turnos (abre / cierra).
+  // Cerrar a la misma hora o antes de abrir = cierra después de medianoche (p. ej. 4:00 p. m. a 2:00 a. m.).
   function horEditor(f) {
     var rows = [1, 2, 3, 4, 5, 6, 0].map(function (i) {
-      var d = f.hor[i];
-      return '<div class="hor-row' + (d ? '' : ' off') + '"><button class="hor-day" data-a="horDay" data-v="' + i + '" aria-pressed="' + !!d + '"><span class="tr-mini"></span>' + capi(DIAS[i]).slice(0, 3) + '</button>' +
-        (d ? '<div class="hor-sel">' + hourSelect('rmH' + i + 'a', 'ui.rm.hor.' + i + '.0', d[0], 5 * 60, 20 * 60) + '<span class="muted">a</span>' + hourSelect('rmH' + i + 'c', 'ui.rm.hor.' + i + '.1', d[1], 8 * 60, 23 * 60 + 30) + '</div>'
+      var d = f.hor[i], tl = turnos(d);
+      return '<div class="hor-row dom-row' + (d ? '' : ' off') + '"><button class="hor-day" data-a="horDay" data-v="' + i + '" aria-pressed="' + !!d + '"><span class="tr-mini"></span>' + capi(DIAS[i]).slice(0, 3) + '</button>' +
+        (d ? '<div class="dom-turnos">' + tl.map(function (p, k) {
+          return '<div class="hor-sel">' + hourSelect('rmH' + i + 'a' + k, 'ui.rm.hor.' + i + '.' + (2 * k), p[0], 0, 23 * 60 + 30) + '<span class="muted">a</span>' + hourSelect('rmH' + i + 'c' + k, 'ui.rm.hor.' + i + '.' + (2 * k + 1), p[1], 0, 23 * 60 + 30) + '</div>' +
+            (hm(p[1]) <= hm(p[0]) ? '<div class="xs muted">' + (p[0] === p[1] ? 'Abierto 24 horas' : 'Cierra el ' + DIAS[(i + 1) % 7] + ' en la madrugada') + '</div>' : '');
+        }).join('') + '<div class="row" style="gap:14px">' + (tl.length < 3 ? '<button class="link xs b" data-a="horMas" data-v="' + i + '">+ Otro turno</button>' : '') +
+          (tl.length > 1 ? '<button class="link xs muted" data-a="horMenos" data-v="' + i + '">Quitar el último</button>' : '') + '</div></div>'
           : '<div class="hor-closed muted">Cerrado todo el día</div>') + '</div>';
     }).join('');
     return '<h2 class="t-h2 mt24" id="rmHor">Horarios</h2><div class="card mt12 hor-card">' + rows +
       '<button class="chip sm mt12" data-a="horCopy">' + ic('refresh', 14) + 'Copiar el lunes a los demás días</button>' +
-      '<div class="xs muted mt12">Los clientes ven <b>«Abierto hasta …»</b> o <b>«Cerrado · abre …»</b>. Fuera de este horario no te llegan pedidos para ya, solo <b>pedidos programados</b> para cuando abras. ¿Un día no abres o estás muy ocupado? Toca <b>Abierto</b> arriba para pausar.</div></div>';
+      '<div class="xs muted mt12">¿Cierras después de medianoche? Pon la hora de cerrar, por ejemplo <b>4:00 p. m. a 2:00 a. m.</b> ¿Cierras al mediodía y vuelves a abrir? Toca <b>+ Otro turno</b>.</div>' +
+      '<div class="xs muted mt8">Los clientes ven <b>«Abierto hasta …»</b> o <b>«Cerrado · abre …»</b>. Fuera de este horario no te llegan pedidos para ya, solo <b>pedidos programados</b> para cuando abras. ¿Un día no abres o estás muy ocupado? Toca <b>Abierto</b> arriba para pausar.</div></div>';
   }
 
   // ---------- Menú: barrios, promoción, días cerrados (se guardan al tocar, sin el botón verde) ----------
@@ -5123,7 +5216,7 @@
         row('/rest/negocio/fotos', 'camera', 'Fotos y logo', own ? 'Foto de portada' + (r.logo ? ' y logo' : ' · falta el logo') : 'Usas una foto de ejemplo: sube una tuya', !own) +
         row('/rest/negocio/datos', 'store', 'Datos ' + (shop ? 'de la tienda' : 'del restaurante'), esc([r.address, r.phone ? 'WhatsApp ' + phoneFmt(r.phone) : ''].filter(Boolean).join(' · ') || 'Nombre, dirección, WhatsApp, Nequi')) +
         row('/rest/negocio/domicilios', 'bike', 'Domicilios y tiempos', 'Hasta ' + String(r.radius || 3).replace('.', ',') + ' km · ' + (r.fee ? fmt(r.fee) : 'domicilio gratis') + (shop || !r.min ? '' : ' · mínimo ' + fmt(r.min)) + ' · ' + esc(r.eta || '') + ' · recoger ' + esc(r.pickup || '15 min') + (z ? ' · ' + z + (z === 1 ? ' barrio' : ' barrios') + ' con otro precio' : ''), !hasLoc(r)) +
-        row('/rest/negocio/horario', 'clock', 'Horarios y días cerrados', (hoy ? 'Hoy ' + hmTxt(hoy[0]) + ' a ' + hmTxt(hoy[1]) : 'Hoy no abres') + (cd ? ' · ' + cd + (cd === 1 ? ' día cerrado' : ' días cerrados') : '')) +
+        row('/rest/negocio/horario', 'clock', 'Horarios y días cerrados', (hoy ? 'Hoy ' + rangoTxt(hoy, ' a ') : 'Hoy no abres') + (cd ? ' · ' + cd + (cd === 1 ? ' día cerrado' : ' días cerrados') : '')) +
         (shop ? '' : row('/rest/negocio/costos', 'bag', 'Costos adicionales <span class="badge-new">Nuevo</span>', (function () { var g = gastosOf(r); return g.length ? esc(g.map(function (x) { return x.n + ' ' + fmt(x.p); }).join(' · ')) : 'Icopor, bolsa, vaso… se suman solos a cada pedido'; })())) +
         (shop || !(r.gemOk || !ONLINE) ? '' : row('/rest/negocio/promocion', 'gift', 'Promoción', promoOn(r) ? '<b style="color:var(--green)">Activa:</b> ' + esc(promoTxt(r)) : 'Ninguna. Atrae clientes nuevos con un descuento')) +
       '</div>' +
@@ -6320,12 +6413,16 @@
   }
   function subirFotosCarta(files) {
     var list = Array.prototype.slice.call(files, 0, 6);
-    return Promise.all(list.map(function (f) { return shrinkPhoto(f, 'list').then(function (x) { return CLOUD.uploadPhoto(x.blob); }); }));
+    if (!list.length) return Promise.reject(new Error('sin_fotos'));
+    // Una por una (en celulares con poca señal, varias a la vez se cuelgan).
+    var urls = [];
+    return list.reduce(function (p, f) { return p.then(function () { return shrinkPhoto(f, 'list').then(function (x) { return subirFoto(x.blob); }).then(function (u) { urls.push(u); }); }); }, Promise.resolve()).then(function () { return urls; });
   }
   function uploadMenuFotos(files) {
     var r = R(S.restId); if (!r) return;
     sheet(null);
     if (!ONLINE) { r.menuFotos = (r.menuFotos || []).concat(['demo']); restUpdate({ menuFotos: r.menuFotos }); render(); toast('Demo: en la app real nos llega tu foto'); return; }
+    if (upOcupado()) return;
     ui.upBusy = 'menu'; render();
     subirFotosCarta(files)
       .then(function (urls) {
@@ -6333,9 +6430,12 @@
         return CLOUD.updateRest({ menu_fotos: all, menu_fotos_at: new Date().toISOString() }).then(function () { r.menuFotos = all; });
       })
       .then(function () { ui.upBusy = null; render(); toast('¡Listo! Armamos tu menú y te avisamos'); sync(); },
-        function (e) { ui.upBusy = null; render(); toast(errTxt(e)); });
+        function (e) { ui.upBusy = null; render(); toast(fotoErr(e)); });
   }
   var IA_ERR = {
+    img: 'No pudimos abrir esa foto. Prueba con otra (JPG o PNG), o tómale una captura de pantalla y sube la captura.',
+    foto_pesada: 'Esa foto es muy pesada. Prueba con otra foto o con una captura de pantalla.',
+    tiempo: 'La subida tardó mucho. Revisa tu internet e inténtalo otra vez.',
     ia_limite: 'Ya usaste la lectura con IA 10 veces hoy. Inténtalo mañana, o mándanos la foto y lo hace nuestro equipo.',
     ia_no: 'La IA no encontró platos con precio en la foto. Prueba con una foto más cerca, derecha y con buena luz.',
     sin_fotos: 'No llegó la foto. Inténtalo otra vez.',
@@ -6347,14 +6447,14 @@
     not_logged: 'Entra otra vez a tu panel y vuelve a intentarlo.'
   };
   function cartaIA(files) {
-    var r = R(S.restId); if (!r || ui.upBusy) return;
+    var r = R(S.restId); if (!r) { toast('Entra otra vez a tu negocio y vuelve a intentarlo.'); return; } if (upOcupado()) return;
     ui.upBusy = 'ia'; render();
-    iaJob(ONLINE ? subirFotosCarta(files).then(function (urls) { return CLOUD.leerCarta(urls); }) : demoCarta());
+    iaJob(ONLINE ? subirFotosCarta(files).then(function (urls) { return conTiempo(CLOUD.leerCarta(urls), 120000); }) : demoCarta());
   }
   // Carta en PDF o Excel/CSV: el PDF va entero a la IA; el Excel se lee en el celular y van las filas como texto.
   var DOC_ACCEPT = 'application/pdf,.pdf,.xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel';
   function cartaDoc(file) {
-    var r = R(S.restId); if (!r || ui.upBusy || !file) return;
+    var r = R(S.restId); if (!file) return; if (!r) { toast('Entra otra vez a tu negocio y vuelve a intentarlo.'); return; } if (upOcupado()) return;
     var name = String(file.name || '').toLowerCase(), type = String(file.type || '');
     var kind = /\.pdf$/.test(name) || type === 'application/pdf' ? 'pdf' : /\.xlsx$/.test(name) || /spreadsheetml/.test(type) ? 'xlsx' : /\.csv$/.test(name) || /csv/.test(type) ? 'csv' : /\.xls$/.test(name) || type === 'application/vnd.ms-excel' ? 'xls' : '';
     if (!kind) { sheet(iaFallo('doc_tipo')); return; }
@@ -6365,7 +6465,7 @@
       : (kind === 'xlsx' ? xlsxRows(file) : file.text().then(csvRows)).then(function (rows) {
         var t = rowsTxt(rows); if (!t) throw new Error('doc_vacio'); return { texto: t };
       });
-    iaJob(body.then(function (b) { return ONLINE ? CLOUD.leerCarta(b) : demoCarta(); }));
+    iaJob(body.then(function (b) { return ONLINE ? conTiempo(CLOUD.leerCarta(b), 120000) : demoCarta(); }));
   }
   function fileB64(file) {
     return new Promise(function (ok, bad) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result).split(',')[1] || ''); }; fr.onerror = function () { bad(new Error('doc_vacio')); }; fr.readAsDataURL(file); });
@@ -6560,7 +6660,7 @@
   function addrSheet() {
     var l = addrList(), cur = (S.user.address || '').trim();
     return '<div class="t-h2">¿Dónde te lo llevamos?</div>' +
-      '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(myTown()) + '</span></span><span class="link b">Cambiar</span></button>' +
+      '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(townLabel(myTown())) + '</span></span><span class="link b">Cambiar</span></button>' +
       (l.length ? '<div class="label mt8">Tus direcciones</div>' + l.map(function (a, i) {
         var on = a.address === cur;
         return '<div class="addr-row' + (on ? ' on' : '') + '"><button class="grow row" style="gap:10px;text-align:left" data-a="addrPick" data-v="' + i + '"><span class="pi">' + ic(a.label === 'Casa' ? 'home' : a.label === 'Trabajo' ? 'store' : 'pin', 16) + '</span><span class="grow" style="min-width:0"><span class="b" style="display:block">' + esc(a.label || 'Dirección') + '</span><span class="xs muted ellipsis" style="display:block">' + esc(a.address) + '</span></span>' + (on ? ic('check', 16, { sw: 3 }) : '') + '</button>' +
@@ -6935,7 +7035,7 @@
     notifOn: function () {
       try { Notification.requestPermission().then(function (p) { render(); if (p === 'granted' && pushOk()) { pushSubscribe(false); return; } if (p === 'granted') toast('Listo: te avisamos cada pedido nuevo'); else pushFail(new Error('denied')); }); } catch (e) {}
     },
-    probarSonido: function () { beep('nuevo'); toast('Así suena un pedido nuevo. Sube el volumen del celular.'); },
+    probarSonido: function () { desbloquear(); beep('nuevo'); toast(/iPhone|iPad/.test(navigator.userAgent) ? 'Así suena un pedido nuevo. Sube el volumen. Si no oyes nada, revisa el botón de silencio al lado del iPhone.' : 'Así suena un pedido nuevo. Sube el volumen del celular.'); },
     setupHide: function (el) { (S.setupHide = S.setupHide || {})[el.dataset.v] = 1; save(); render(); },
     aprobOk: function (el) { if (S.aprobNuevo) delete S.aprobNuevo[el.dataset.v]; save(); render(); },
     reviewInfo: function () {
@@ -7352,7 +7452,7 @@
     },
     editAddressOld: function () {
       sheet('<div class="t-h2">¿Dónde te lo llevamos?</div>' +
-        '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(myTown()) + '</span></span><span class="link b">Cambiar</span></button>' +
+        '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(townLabel(myTown())) + '</span></span><span class="link b">Cambiar</span></button>' +
         '<label class="label mt8" for="addrS">Dirección en ' + esc(myTown()) + '</label><textarea class="input" id="addrS" rows="3" placeholder="Calle, número y barrio">' + esc(S.user.address) + '</textarea><button class="btn btn-primary btn-block mt12" data-a="saveAddrSheet">Guardar dirección</button>');
     },
     editAddress: function () { ui.addrLbl = addrList().some(function (a) { return a.label === 'Casa'; }) ? 'Otra' : 'Casa'; sheet(addrSheet()); },
@@ -7922,13 +8022,13 @@
       if (ui.busy) return;
       ui.busy = true; ui.loginMsg = ''; render();
       CLOUD.restLogin(ph, f.pass).then(function () { return sync(true); }).then(function () {
-        ui.busy = false; ui.login = null; S.role = 'rest'; S.lastRestPhone = ph; S.seen = S.seen || {}; S.seen.rest = true; save(); go('/rest');
+        ui.busy = false; ui.login = null; ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; S.role = 'rest'; S.lastRestPhone = ph; S.seen = S.seen || {}; S.seen.rest = true; save(); go('/rest');
       }, function (e) { ui.busy = false; ui.loginMsg = /invalid/i.test(e.message) ? 'Número o clave incorrectos.' : errTxt(e); render(); });
     },
     restLogout: function () {
       // Al cerrar sesión vuelve al inicio (elegir qué hacer), sin nada marcado. Desde ahí: «¿Tienes negocio? Iniciar sesión».
       var rp = R(S.restId); if (rp && rp.phone) S.lastRestPhone = String(rp.phone).replace(/\D/g, '').slice(-10);
-      CLOUD.restLogout().then(function () { S.restId = null; S.role = null; S.myRiders = {}; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.rolePick = null; ui.fact = null; ui.mes = null; save(); sheet(null); go('/'); toast('Cerraste sesión. ¡Hasta pronto!'); sync(true); });
+      CLOUD.restLogout().then(function () { S.restId = null; S.role = null; S.myRiders = {}; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; ui.rolePick = null; ui.fact = null; ui.mes = null; save(); sheet(null); go('/'); toast('Cerraste sesión. ¡Hasta pronto!'); sync(true); });
     },
     rmSet: function (el) { var k = el.dataset.k; ui.rm[k] = (k === 'fee' || k === 'min' || k === 'radius') ? +el.dataset.v : el.dataset.v; render(); },
     rmCatAdd: function () {
@@ -7960,6 +8060,12 @@
       else { var prev = [1, 2, 3, 4, 5, 6, 0].map(function (j) { return h[j]; }).filter(function (d) { return d; })[0]; h[i] = prev ? prev.slice() : [abreDe(ui.rm), cierraDe(ui.rm)]; }
       render();
     },
+    horMas: function (el) {
+      var d = ui.rm.hor[+el.dataset.v], last = hm(d[d.length - 1]), a = (last + 60) % 1440, c = (a + 180) % 1440;
+      var t = function (m) { return (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 ? '30' : '00'); };
+      d.push(t(a), t(c)); render();
+    },
+    horMenos: function (el) { var d = ui.rm.hor[+el.dataset.v]; if (d.length > 2) d.splice(d.length - 2, 2); render(); },
     horCopy: function () { var h = ui.rm.hor, mon = h[1] || [abreDe(ui.rm), cierraDe(ui.rm)]; for (var i = 0; i < 7; i++) if (h[i]) h[i] = mon.slice(); render(); toast('Mismo horario todos los días abiertos'); },
     rmPk: function (el) { var v = el.dataset.v.split('-'); ui.rm.pkA = +v[0]; ui.rm.pkB = +v[1]; render(); },
     rmEta: function (el) { var v = el.dataset.v.split('-'); ui.rm.etaA = +v[0]; ui.rm.etaB = +v[1]; render(); },
@@ -8231,7 +8337,7 @@
     sugAgain: function () { ui.sug = null; ui.sugDone = null; render(); },
     sugSend: function () {
       var f = ui.sug; if (!f || ui.sugBusy) return;
-      var name = String(f.name || '').replace(/\s+/g, ' ').trim(), town = String(f.town || '').replace(/\s+/g, ' ').trim();
+      var name = String(f.name || '').replace(/\s+/g, ' ').trim(), town = normTown(f.town);
       if (name.length < 3 || /\d{6,}|https?:|www\./i.test(name)) { ui.sugErr = 'name'; render(); toast('Escribe el nombre del negocio, sin teléfonos ni enlaces.'); return; }
       if (town.length < 3) { ui.sugErr = 'town'; render(); toast('¿En qué municipio queda?'); return; }
       var tipo = needsTipo(f.kind) ? String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
@@ -8307,7 +8413,7 @@
     },
     claim: function (el) {
       var p = prontoById(el.dataset.v); if (!p) return;
-      ui.reg = { kind: p.kind, name: p.name, phone: '', addr: '', pass: '', town: p.town, pslug: p.id };
+      ui.reg = { kind: p.kind, name: p.name, phone: '', addr: '', pass: '', town: townLabel(p.town), pslug: p.id };
       go('/rest/registro');
     },
     homeTab: function (el) { ui.home = el.dataset.v; ui.kind = null; ui.cat = null; ui.fk = null; saveFiltros(); render(); },
@@ -8412,7 +8518,7 @@
     if (!f.name || f.name === f.demoFill) f.name = ej;
     f.demoFill = ej;
     if (!f.phone) f.phone = '3101234567';
-    if (!f.town) f.town = 'Villanueva';
+    if (!f.town) f.town = 'Villanueva, Casanare';
     if (!f.addr) f.addr = 'Calle 10 # 8-24, El Centro';
     if (!f.pass) f.pass = 'demo123';
     if (needsTipo(f.kind) && !f.tipo) f.tipo = f.kind === 'otro' ? 'Papelería' : 'Comida china';
@@ -8443,7 +8549,7 @@
     return Promise.resolve({});
   }
   function regLive() {
-    var f = ui.reg || {}, logged = ONLINE && !!CLOUD.restUid(), err = {}, ph = String(f.phone || '').replace(/\D/g, '');
+    var f = ui.reg || {}, logged = ONLINE && !!CLOUD.restUid() && !CLOUD.myRest(), err = {}, ph = String(f.phone || '').replace(/\D/g, '');
     if (!String(f.name || '').trim()) err.name = 1;
     if (needsTipo(f.kind) && String(f.tipo || '').trim().length < 3) err.tipo = 1;
     if (!logged && ph.length !== 10) err.phone = 1;
@@ -8465,12 +8571,13 @@
     var slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) + '-' + Math.random().toString(36).slice(2, 6);
     var shop = isShop(f);
     var data = { id: slug, name: name, short: shortName(name), sub: '', img: '', cats: shop ? [] : (f.cats || []).slice(), address: f.addr.trim(), phone: ph, nequi: ph ? phoneFmt(ph) : '', dishes: [], open: false };
-    var tw = String(f.town || '').replace(/\s+/g, ' ').trim(), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase(); })[0];
+    var tw = normTown(f.town), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase(); })[0];
     data.town = known || tw.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
     if ((f.kind || 'restaurante') !== 'restaurante') data.kind = f.kind;
     if (needsTipo(f.kind)) data.tipo = String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     // Sin el paso 021 la base no conoce «polleria» / «carniceria»: se guarda con el tipo de antes.
-    var create = function (d) { return !ONLINE ? demoCrear(d) : CLOUD.restUid() ? CLOUD.createRest(d) : CLOUD.restSignup(ph, f.pass, d); };
+    // Ya con sesión de otro negocio en este celular: el nuevo negocio es otra cuenta (su WhatsApp y su clave), no se mezcla con el anterior.
+    var create = function (d) { return !ONLINE ? demoCrear(d) : logged ? CLOUD.createRest(d) : CLOUD.restSignup(ph, f.pass, d); };
     var withOld = function (e) {
       if (!/kind/.test(String(e && e.message)) || !OLD_KIND[data.kind]) throw e;
       var d = Object.assign({}, data, { kind: OLD_KIND[data.kind] }); if (d.kind === 'restaurante') delete d.kind;
@@ -8486,7 +8593,7 @@
       var guarda = function (e) { S.ayudante = S.ayudante || {}; S.ayudante[r] = { clave: f.pass, phone: ph, expira: e || null, name: name }; save(); return r; };
       return CLOUD.vendAyudaMarcar(r).then(guarda, function () { guarda(null); toast('Ojo: la clave no quedó como temporal. Pídele a Pido y Ido una clave temporal para este negocio.'); return r; });
     }).then(function (r) { res = r; if (ONLINE && pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); if (vcode && !(r && r.existing)) return CLOUD.vendAsignar(vcode).then(function () { try { localStorage.removeItem('pyi-vref'); } catch (e) {} }, function () {}).then(function () { return sync(true); }); return sync(true); }).then(function () {
-      ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; S.role = 'rest'; if (String(f.phone || '').replace(/\D/g, '').length >= 10) S.lastRestPhone = String(f.phone).replace(/\D/g, '').slice(-10); S.seen = S.seen || {}; S.seen.rest = true; save();
+      ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; S.role = 'rest'; if (String(f.phone || '').replace(/\D/g, '').length >= 10) S.lastRestPhone = String(f.phone).replace(/\D/g, '').slice(-10); S.seen = S.seen || {}; S.seen.rest = true; save();
       // Ya tenía cuenta y negocio con ese número: entra directo a su panel.
       if (res && res.existing) { go('/rest'); toast('Ya tenías cuenta con este número. Entraste a tu negocio.'); return; }
       go('/rest/menu'); toast(!ONLINE ? '¡Listo! Llenamos un ejemplo. Baja y toca «Crear mi negocio».' : ayuda ? 'Cuenta creada con clave temporal. Llena el negocio con el dueño y luego entrégasela.' : shop ? '¡Bienvenido! Ahora marca tu tienda en el mapa.' : '¡Bienvenido! Ahora agrega tus primeros ' + MIN_DISHES + ' platos.');
@@ -8561,11 +8668,22 @@
     try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
     var A2 = window.AudioContext || window.webkitAudioContext; if (!A2) return null;
     var c = beep.c || (beep.c = new A2());
-    if (c.state === 'suspended' && c.resume) c.resume().catch(function () {});
+    // iPhone pone el audio en «interrupted» al volver de otra app o de una llamada: hay que reanudarlo.
+    if (c.state !== 'running' && c.resume) c.resume().catch(function () {});
     return c;
   }
-  // iPhone: el sonido solo se desbloquea con un toque del usuario.
-  document.addEventListener('pointerdown', function () { try { audioCtx(); } catch (e) {} }, { capture: true, passive: true });
+  // iPhone: el sonido solo se desbloquea con un toque del usuario. En iPhone «pointerdown» con el dedo NO cuenta como toque
+  // (solo touchend/click), por eso el sonido no se activaba (feedback 17-12). Se escucha en los tres y se toca un silencio
+  // cortito, que es lo que de verdad deja el audio abierto en Safari y en la app de la App Store.
+  function desbloquear() {
+    try {
+      var c = audioCtx(); if (!c) return;
+      if (!desbloquear.ok) { var b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); }
+      if (c.state === 'running') desbloquear.ok = true;
+    } catch (e) {}
+  }
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, desbloquear, { capture: true, passive: true }); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && beep.c && beep.c.state !== 'running') { desbloquear.ok = false; try { beep.c.resume().catch(function () {}); } catch (e) {} } });
   // Voz «¡Pido!» con cada pedido nuevo (persona, 12-12: voz de mujer). Si config.js tiene sonidoPedido (un archivo grabado), suena ese;
   // si no, la voz en español del propio celular, eligiendo una voz de mujer cuando el celular la tiene.
   var VOCES_MUJER = /paulina|m[oó]nica|helena|laura|lucia|luc[ií]a|elvira|sabina|marisol|dalia|salom[eé]|camila|paloma|esperanza|female|mujer|femenin|google espa/i;
@@ -8902,7 +9020,7 @@
       '<div class="auth-body"><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
       fieldIc('vr1', 'Nombre y apellido' + REQ, 'user', '<input class="input' + (err.nombre ? ' err' : '') + '" id="vr1" data-m="ui.vreg.nombre" value="' + esc(f.nombre) + '" placeholder="Ana Pérez" autocomplete="name">', 'En el ranking sale solo tu nombre y la inicial del apellido.') +
       (completar ? '' : fieldIc('vr2', 'Tu WhatsApp' + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="vr2" data-m="ui.vreg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', 'Con este número entras a tu panel.', '+57')) +
-      fieldIc('vr3', 'Municipio donde vendes' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="vr3" data-m="ui.vreg.town" value="' + esc(f.town) + '" list="vrTowns" autocomplete="off"><datalist id="vrTowns">' + allTowns().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>') +
+      fieldIc('vr3', 'Municipio donde vendes' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="vr3" data-m="ui.vreg.town" value="' + esc(f.town) + '" list="vrTowns" autocomplete="off"><datalist id="vrTowns">' + allTowns().map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist>') +
       fieldIc('vr4', 'Nequi para pagarte', 'wallet', '<input class="input" id="vr4" data-m="ui.vreg.nequi" inputmode="tel" value="' + esc(f.nequi) + '" placeholder="Si es tu mismo WhatsApp, déjalo vacío">', 'Lo puedes cambiar después.') +
       (completar ? '' : fieldIc('vr5', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="vr5" data-m="ui.vreg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.vregMsg ? '<div class="err-msg">' + esc(ui.vregMsg) + '</div>' : '') +
@@ -9130,7 +9248,7 @@
       ui.vregErr = err;
       ui.vregMsg = err.nombre ? 'Escribe tu nombre y apellido.' : err.phone ? 'El WhatsApp debe tener 10 números.' : err.town ? 'Escribe tu municipio.' : err.pass ? 'La clave debe tener mínimo 6 letras o números.' : err.legal ? 'Autoriza el uso de tus datos para seguir.' : '';
       if (ui.vregMsg || ui.busy) return render();
-      var d = { nombre: f.nombre.trim().replace(/\s+/g, ' '), phone: ph, town: f.town.trim(), nequi: String(f.nequi || '').replace(/\D/g, '') };
+      var d = { nombre: f.nombre.trim().replace(/\s+/g, ' '), phone: ph, town: normTown(f.town), nequi: String(f.nequi || '').replace(/\D/g, '') };
       if (!ONLINE) { S.vendDemo = { nombre: d.nombre, phone: ph, town: d.town, nequi: d.nequi, codigo: (first(d.nombre).toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').slice(0, 8) || 'emb') + '27', activo: true, estado: 'pendiente', acepta_version: VD.version, acepta_at: new Date().toISOString() }; save(); ui.vreg = null; go('/embajadores'); toast('¡Solicitud enviada!'); return; }
       ui.busy = true; render();
       CLOUD.vendSignup(ph, f.pass, Object.assign(d, { version: VD.version })).then(function () {
@@ -9530,6 +9648,7 @@
       var cb = document.getElementById('cbar'); if (cb) cb.innerHTML = cartBar(false);
     }
     // Solo cuenta como cambio si el valor de verdad es distinto de lo guardado (escribir y borrar = sin cambios).
+    if (t.dataset.m && /^ui\.rm\.hor\./.test(t.dataset.m) && t.tagName === 'SELECT') setTimeout(safeRender, 0);
     if (t.dataset.dirty) { var sb = document.getElementById('saveBar'), rd0 = R(S.restId), dz = !!(ui.rm && rd0 && rmDirty(rd0, ui.rm)); if (sb && !ui.busy) sb.innerHTML = saveBtn(dz); if (dz) autoSave(); else clearTimeout(autoSave.t); }
     if (t.dataset.live === 'q') { ui.q = t.value; var res = document.getElementById('results'); if (res) res.innerHTML = searchResults(); }
   });
