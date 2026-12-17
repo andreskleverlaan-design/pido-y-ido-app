@@ -1,4 +1,4 @@
--- 057 (17 dic 2026): un solo Villanueva.
+-- 059 (17 dic 2026): un solo Villanueva.
 -- En la app salían dos municipios: «Villanueva» y «Villanueva Casanare» (alguien lo escribió así al inscribirse).
 -- El nombre guardado de Villanueva, Casanare sigue siendo 'Villanueva' (así la app del iPhone que ya está en la
 -- App Store sigue funcionando); la app lo muestra como «Villanueva, Casanare».

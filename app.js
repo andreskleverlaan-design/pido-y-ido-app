@@ -1173,7 +1173,7 @@
   }
   function allPronto() { var have = {}; PRONTO.forEach(function (p) { have[p.id] = 1; }); return PRONTO.concat(EXTRA.filter(function (p) { return !have[p.id]; })).map(fixKind); }
   // Un solo Villanueva (17 dic): 'Villanueva' es Villanueva, Casanare (así se guarda, también en la app del iPhone).
-  // Se muestra «Villanueva, Casanare». «Villanueva Casanare», «villanueva» … pasan a 'Villanueva' (igual que 057-villanueva-una.sql).
+  // Se muestra «Villanueva, Casanare». «Villanueva Casanare», «villanueva» … pasan a 'Villanueva' (igual que 059-villanueva-una.sql).
   function normTown(t) {
     t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
     var k = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim();
