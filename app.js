@@ -5344,7 +5344,7 @@
       (r.dishes.length ? allSecs(r.dishes).map(function (sx) {
         var list = r.dishes.filter(function (d) { return secOf(d) === sx; }); if (!list.length) return '';
         return '<div class="menu-sec-h">' + esc(secTxt(sx)) + ' <span class="muted">' + list.length + '</span></div><div class="card" style="padding:4px 14px">' + list.map(function (d) {
-          return '<div class="list-row">' + photo(d.img, 'thumb') + '<div class="grow"><div class="b ellipsis">' + esc(d.name) + '</div><div class="small muted ellipsis">' + (d.desc ? esc(d.desc) : 'Sin descripción') + '</div><div class="row mt4" style="gap:8px"><span class="b" style="font-size:14px">' + priceTxt(d.price) + '</span><button class="sec-pill" data-a="dishSec" data-v="' + esc(d.id) + '">' + esc(secTxt(secOf(d))) + ' ' + ic('down', 12) + '</button><button class="sec-pill' + (agotado(d) ? ' off' : '') + '" data-a="agotadoSet" data-v="' + esc(d.id) + '">' + (agotado(d) ? 'Agotado hoy' : 'Hay hoy') + '</button></div>' + (d.ing || algKnown(d) ? '<div class="xs mt4" style="color:var(--green);white-space:nowrap">' + ic('check', 12, { sw: 2.6 }) + ' Alérgenos</div>' : '') + '</div>' +
+          return '<div class="list-row">' + photo(d.img, 'thumb') + '<div class="grow"><div class="b ellipsis">' + esc(d.name) + '</div><div class="small muted ellipsis">' + (d.desc ? esc(d.desc) : 'Sin descripción') + '</div><div class="row mt4" style="gap:8px"><span class="b" style="font-size:14px">' + priceTxt(d.price) + '</span><button class="sec-pill" data-a="dishSec" data-v="' + esc(d.id) + '">' + esc(secTxt(secOf(d))) + ' ' + ic('down', 12) + '</button><button class="sec-pill' + (agotado(d) ? ' off' : '') + '" data-a="agotadoSet" data-v="' + esc(d.id) + '">' + (agotado(d) ? 'Agotado hoy' : 'Hay hoy') + '</button>' + (optsOf(d).length ? '<button class="sec-pill" data-a="cpOpen" data-v="' + esc(d.id) + '" title="Copiar opciones a otros platos">' + esc(optsOf(d)[0].t) + (optsOf(d).length > 1 ? ' +' + (optsOf(d).length - 1) : '') + ' · ' + ic('copy', 12) + ' Copiar</button>' : '') + '</div>' + (d.ing || algKnown(d) ? '<div class="xs mt4" style="color:var(--green);white-space:nowrap">' + ic('check', 12, { sw: 2.6 }) + ' Alérgenos</div>' : '') + '</div>' +
             '<button class="icon-btn" style="width:40px;height:40px;box-shadow:none;background:var(--track);margin-right:6px" data-a="dishForm" data-v="' + esc(d.id) + '" aria-label="Editar ' + esc(d.name) + '">' + ic('edit', 17) + '</button>' +
             '<button class="icon-btn" style="width:40px;height:40px;box-shadow:none;background:var(--track)" data-a="dishDel" data-v="' + esc(d.id) + '" aria-label="Quitar">' + ic('x', 18) + '</button></div>';
         }).join('') + '</div>';
@@ -6248,6 +6248,44 @@
       out.push({ t: l.slice(0, i).trim().slice(0, 30), ch: ch.slice(0, 12) });
     });
     return { opts: out.slice(0, 4), bad: bad };
+  }
+
+  // ---------- Copiar opciones a otros platos (2026-12-17): ej. pizzería, «Tamaño» Personal/Mediana/Familiar en todas las pizzas ----------
+  // ui.cp = { from: idPlato, opts: [...], sel: {id: true}, mode: 'rep' | 'add' }
+  function cpTxt(opts) { return opts.map(function (g) { return '<b>' + esc(g.t) + ':</b> ' + g.ch.map(function (c) { return esc(c.n) + (+c.p ? ' <span class="muted">+' + fmt(c.p) + '</span>' : ''); }).join(', '); }).join('<br>'); }
+  function cpDishes(r) { return r.dishes.filter(function (d) { return d.id !== ui.cp.from && secOf(d) !== 'Adicionales' && !pvOf(d); }); }
+  function cpMerge(d, opts, mode) {
+    if (mode !== 'add') return opts.map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { return { n: c.n, p: c.p }; }) }; });
+    var key = function (t) { return String(t || '').toLowerCase().replace(/[¿?:\s]+/g, ''); };
+    var out = optsOf(d).filter(function (g) { return !opts.some(function (x) { return key(x.t) === key(g.t); }); });
+    return out.concat(opts.map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { return { n: c.n, p: c.p }; }) }; })).slice(0, 4);
+  }
+  function cpHtml() {
+    var r = R(S.restId), c = ui.cp, src = dishById(r, c.from), list = cpDishes(r);
+    var secs = allSecs(list).map(function (sx) { return { t: sx, list: list.filter(function (d) { return secOf(d) === sx; }) }; }).filter(function (x) { return x.list.length; });
+    var n = list.filter(function (d) { return c.sel[d.id]; }).length, conOpts = list.filter(function (d) { return c.sel[d.id] && optsOf(d).length; }).length;
+    return '<div class="row" style="gap:10px"><span class="bp-ic">' + ic('copy', 20) + '</span><div class="grow"><div class="t-h2">Copiar opciones a otros platos</div><div class="small muted">Las mismas preguntas en varios platos, en una sola vez.</div></div></div>' +
+      '<div class="card mt12 cp-src"><div class="xs muted">De ' + esc(src ? src.name : 'este plato') + ':</div><div class="small mt4">' + cpTxt(c.opts) + '</div></div>' +
+      '<div class="label mt16">¿A qué platos?</div>' +
+      (secs.length ? secs.map(function (s) {
+        var all = s.list.every(function (d) { return c.sel[d.id]; });
+        return '<div class="row between menu-sec-h"><span>' + esc(secTxt(s.t)) + ' <span class="muted">' + s.list.length + '</span></span><button class="link small b" data-a="cpSec" data-v="' + esc(s.t) + '">' + (all ? 'Quitar todos' : 'Elegir todos') + '</button></div>' +
+          '<div class="card" style="padding:2px 12px">' + s.list.map(function (d) {
+            var on = !!c.sel[d.id], o = optsOf(d);
+            return '<button class="list-row bp-row' + (on ? '' : ' no') + '" data-a="cpPick" data-v="' + esc(d.id) + '"><span class="bp-ck' + (on ? ' on' : '') + '">' + (on ? ic('check', 13, { sw: 3 }) : '') + '</span>' + photo(d.img, 'thumb') + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(d.name) + '</div><div class="xs muted ellipsis">' + priceTxt(d.price) + (o.length ? ' · ya tiene: ' + esc(o.map(function (g) { return g.t; }).join(', ')) : '') + '</div></div></button>';
+          }).join('') + '</div>';
+      }).join('') : '<div class="card"><div class="empty small" style="padding:14px 4px">No hay otros platos todavía. Agrega primero los demás platos.</div></div>') +
+      (conOpts ? '<div class="label mt16">' + conOpts + (conOpts === 1 ? ' plato ya tiene opciones' : ' platos ya tienen opciones') + '. ¿Qué hacemos?</div>' +
+        '<button class="radio-row' + (c.mode !== 'add' ? ' on' : '') + '" style="margin:0 0 6px" data-a="cpMode" data-v="rep"><span class="ring"></span><span class="grow"><b>Cambiar por estas</b><span class="xs muted" style="display:block">Sus opciones de antes se quitan.</span></span></button>' +
+        '<button class="radio-row' + (c.mode === 'add' ? ' on' : '') + '" style="margin:0 0 6px" data-a="cpMode" data-v="add"><span class="ring"></span><span class="grow"><b>Agregar a las que ya tienen</b><span class="xs muted" style="display:block">Una pregunta con el mismo nombre se cambia por la nueva.</span></span></button>' : '') +
+      '<div class="xs muted mt12">' + ic('info', 12) + ' Los precios extra (+$) se suman al precio de cada plato. El cliente debe elegir 1 opción de cada pregunta.</div>' +
+      '<button class="btn btn-primary btn-block btn-xl mt12" data-a="cpSave"' + (n ? '' : ' disabled') + '>' + ic('copy', 18) + (n ? ' Copiar a ' + n + (n === 1 ? ' plato' : ' platos') : ' Elige los platos') + '</button>';
+  }
+  function cpOpen(id) {
+    var r = R(S.restId), d = dishById(r, id), o = optsOf(d);
+    if (!o.length) { toast('Ese plato no tiene opciones'); return; }
+    ui.cp = { from: id, opts: o, sel: {}, mode: 'rep' };
+    sheet(cpHtml());
   }
 
   // ---------- Cambios rápidos del día: abierto, pausa, minutos de más, agotado (dueño o empleado) ----------
@@ -8304,6 +8342,8 @@
             '<li>Si una opción cuesta más, escribe cuánto de más en +$.</li>' +
             '<li>El cliente debe elegir 1 opción de cada pregunta para agregar el plato.</li></ol>' +
           '<div id="dOpts">' + optsEd() + '</div>' +
+          '<button class="btn btn-soft btn-block mt12" data-a="dishCopyOpts">' + ic('copy', 16) + ' Copiar estas opciones a otros platos</button>' +
+          '<div class="xs muted mt4">Ej.: pizzería. Pon el «Tamaño» en una pizza y cópialo a todas las demás.</div>' +
           '</details>' +
 
         '<div id="dErr" class="err-msg"></div><button class="btn btn-primary btn-block mt16" data-a="dishAdd">' + (d.id ? 'Guardar cambios' : 'Agregar al menú') + '</button>');
@@ -8442,8 +8482,34 @@
       if (op.opts.length) nd.opts = op.opts; else delete nd.opts;
       var dishes = old ? r.dishes.map(function (x) { return x.id === old.id ? nd : x; }) : r.dishes.concat([nd]);
       el.disabled = true;
-      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; sheet(null); render(); toast(n + (old ? ' guardado' : ' agregado')); sync(); },
+      var then = ui.dishThen; ui.dishThen = null;
+      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; sheet(null); render(); if (then) then(nd); else toast(n + (old ? ' guardado' : ' agregado')); sync(); },
         function (e) { el.disabled = false; document.getElementById('dErr').textContent = errTxt(e); });
+    },
+    // Guarda el plato y abre «Copiar opciones a otros platos».
+    dishCopyOpts: function (el) {
+      var op = optsFrom(), er = document.getElementById('dErr');
+      if (op.bad) { er.textContent = op.bad; return; }
+      if (!op.opts.length) { er.textContent = 'Primero agrega una pregunta con sus opciones (ej.: Tamaño: Personal, Mediana +8000, Familiar +16000).'; return; }
+      ui.dishThen = function (nd) { cpOpen(nd.id); };
+      A.dishAdd(el);
+      if (ui.dishThen && er.textContent) ui.dishThen = null;
+    },
+    cpOpen: function (el) { cpOpen(el.dataset.v); },
+    cpPick: function (el) { var c = ui.cp; if (!c) return; c.sel[el.dataset.v] = !c.sel[el.dataset.v]; sheetKeep(cpHtml()); },
+    cpSec: function (el) {
+      var c = ui.cp, r = R(S.restId); if (!c) return;
+      var l = cpDishes(r).filter(function (d) { return secOf(d) === el.dataset.v; }), all = l.every(function (d) { return c.sel[d.id]; });
+      l.forEach(function (d) { c.sel[d.id] = !all; }); sheetKeep(cpHtml());
+    },
+    cpMode: function (el) { if (ui.cp) { ui.cp.mode = el.dataset.v; sheetKeep(cpHtml()); } },
+    cpSave: function (el) {
+      var c = ui.cp, r = R(S.restId); if (!c || !r) return;
+      var ids = cpDishes(r).filter(function (d) { return c.sel[d.id]; }).map(function (d) { return d.id; }); if (!ids.length) return;
+      var dishes = r.dishes.map(function (d) { return ids.indexOf(d.id) < 0 ? d : Object.assign({}, d, { opts: cpMerge(d, c.opts, c.mode) }); });
+      el.disabled = true;
+      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; ui.cp = null; sheet(null); render(); toast('Listo: opciones copiadas a ' + ids.length + (ids.length === 1 ? ' plato' : ' platos')); sync(); },
+        function (e) { el.disabled = false; toast(errTxt(e)); });
     },
     dishDel: function (el) {
       var r = R(S.restId), dishes = r.dishes.filter(function (d) { return d.id !== el.dataset.v; });
