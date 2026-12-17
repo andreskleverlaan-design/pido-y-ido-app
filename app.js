@@ -6888,7 +6888,7 @@
     notifOn: function () {
       try { Notification.requestPermission().then(function (p) { render(); if (p === 'granted' && pushOk()) { pushSubscribe(false); return; } if (p === 'granted') toast('Listo: te avisamos cada pedido nuevo'); else pushFail(new Error('denied')); }); } catch (e) {}
     },
-    probarSonido: function () { beep('nuevo'); toast('Así suena un pedido nuevo. Sube el volumen del celular.'); },
+    probarSonido: function () { desbloquear(); beep('nuevo'); toast(/iPhone|iPad/.test(navigator.userAgent) ? 'Así suena un pedido nuevo. Sube el volumen. Si no oyes nada, revisa el botón de silencio al lado del iPhone.' : 'Así suena un pedido nuevo. Sube el volumen del celular.'); },
     setupHide: function (el) { (S.setupHide = S.setupHide || {})[el.dataset.v] = 1; save(); render(); },
     aprobOk: function (el) { if (S.aprobNuevo) delete S.aprobNuevo[el.dataset.v]; save(); render(); },
     reviewInfo: function () {
@@ -8448,11 +8448,22 @@
     try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
     var A2 = window.AudioContext || window.webkitAudioContext; if (!A2) return null;
     var c = beep.c || (beep.c = new A2());
-    if (c.state === 'suspended' && c.resume) c.resume().catch(function () {});
+    // iPhone pone el audio en «interrupted» al volver de otra app o de una llamada: hay que reanudarlo.
+    if (c.state !== 'running' && c.resume) c.resume().catch(function () {});
     return c;
   }
-  // iPhone: el sonido solo se desbloquea con un toque del usuario.
-  document.addEventListener('pointerdown', function () { try { audioCtx(); } catch (e) {} }, { capture: true, passive: true });
+  // iPhone: el sonido solo se desbloquea con un toque del usuario. En iPhone «pointerdown» con el dedo NO cuenta como toque
+  // (solo touchend/click), por eso el sonido no se activaba (feedback 17-12). Se escucha en los tres y se toca un silencio
+  // cortito, que es lo que de verdad deja el audio abierto en Safari y en la app de la App Store.
+  function desbloquear() {
+    try {
+      var c = audioCtx(); if (!c) return;
+      if (!desbloquear.ok) { var b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); }
+      if (c.state === 'running') desbloquear.ok = true;
+    } catch (e) {}
+  }
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, desbloquear, { capture: true, passive: true }); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && beep.c && beep.c.state !== 'running') { desbloquear.ok = false; try { beep.c.resume().catch(function () {}); } catch (e) {} } });
   // Voz «¡Pido!» con cada pedido nuevo (persona, 12-12: voz de mujer). Si config.js tiene sonidoPedido (un archivo grabado), suena ese;
   // si no, la voz en español del propio celular, eligiendo una voz de mujer cuando el celular la tiene.
   var VOCES_MUJER = /paulina|m[oó]nica|helena|laura|lucia|luc[ií]a|elvira|sabina|marisol|dalia|salom[eé]|camila|paloma|esperanza|female|mujer|femenin|google espa/i;
