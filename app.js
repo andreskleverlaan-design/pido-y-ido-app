@@ -10370,7 +10370,7 @@
     if ((!h || h === '/') && S.role) location.replace('#' + roleById(S.role).home);
     var sp = document.createElement('div');
     sp.className = 'splash';
-    sp.innerHTML = '<div class="splash-mid">' + logo(104, 'white') + '<span>Pido y Ido</span></div><span class="splash-foot">¡SI LO QUIERES, LO TIENES!</span>';
+    sp.innerHTML = '<div class="splash-mid"><div class="splash-ic"><svg width="112" height="112" viewBox="0 0 100 100" aria-label="Pido y Ido"><path d="M38 80V45a18 18 0 1 1 13 17.4" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/><circle cx="62" cy="63" r="7.5" fill="#FF6B2C"/></svg></div><span>Pido <i>y</i> Ido</span></div><span class="splash-foot">¡SI LO QUIERES, LO TIENES!</span>';
     document.body.appendChild(sp);
     setTimeout(function () { sp.classList.add('out'); setTimeout(function () { sp.remove(); }, 400); }, 1500);
   })();
