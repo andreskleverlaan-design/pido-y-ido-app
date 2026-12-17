@@ -3823,6 +3823,12 @@
   }
 
   // ---------- Restaurant ----------
+  // Municipio del negocio, bien visible arriba del panel (pedido de la socia, 17 dic). El dueño lo cambia aquí.
+  function townDep(t) { return t !== 'Villanueva' && TOWN_DEP[t] && t.indexOf(',') < 0 ? t + ', ' + TOWN_DEP[t] : townLabel(t); }
+  function townBar(r) {
+    var t = townDep(townOf(r)), staff = esStaff();
+    return '<' + (staff ? 'div' : 'button data-a="restTown"') + ' class="card town-bar mt12"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Tu municipio</span><span class="b">' + esc(t) + '</span></span>' + (staff ? '' : '<span class="link b">Cambiar</span>') + '</' + (staff ? 'div' : 'button') + '>';
+  }
   function restHeader(r) {
     var open = S.open[r.id];
     return '<div class="row">' + cover(r, 'thumb s44') + '<button class="grow" style="text-align:left" data-a="pickRest"><div class="xs muted">' + (enTiendas(r) ? 'Panel de tu ' + kindOf(r).t.toLowerCase() : 'Panel del restaurante') + '</div><div class="b row" style="gap:4px"><span class="clamp2">' + esc(r.name) + '</span>' + ic('down', 16) + '</div></button>' +
@@ -3931,7 +3937,7 @@
     var base = ONLINE ? [0, 0] : { llanero: [14, 412000], plaza: [9, 318000], rosa: [11, 276000] }[r.id] || [0, 0];
     var doneT = today.filter(function (o) { return o.deliveredAt && o.createdAt; });
     var avgMin = ONLINE ? (doneT.length ? Math.round(doneT.reduce(function (a, o) { return a + (o.deliveredAt - o.createdAt); }, 0) / doneT.length / 60000) : '—') : 24;
-    var h = '<div class="screen has-tabs">' + restHeader(r) + vdRestCard() +
+    var h = '<div class="screen has-tabs">' + restHeader(r) + townBar(r) + vdRestCard() +
       '<div class="stats mt16"><div class="stat"><div class="xs muted">Hoy</div><div class="v">' + (base[0] + today.length) + '</div><div class="xs muted">pedidos</div></div>' +
       '<div class="stat"><div class="xs muted">Ventas</div><div class="v">$' + Math.round((base[1] + today.reduce(function (a, o) { return a + o.total; }, 0)) / 1000) + 'k</div><div class="xs muted">COP</div></div>' +
       '<div class="stat"><div class="xs muted">Promedio</div><div class="v">' + avgMin + '</div><div class="xs muted">min</div></div></div>' +
@@ -5207,7 +5213,7 @@
     };
     var own = r.img && !PHOTOS.some(function (p) { return p[1] === r.img; });
     var hoy = r.horario ? r.horario[new Date(Date.now() - CO_OFF).getUTCDay()] : [abreDe(r), cierraDe(r)];
-    return '<div class="screen has-tabs">' + restHeader(r) +
+    return '<div class="screen has-tabs">' + restHeader(r) + townBar(r) +
       '<a class="neg-hero mt16" href="#/r/' + esc(r.id) + '">' + cover(r, '', 'position:absolute;inset:0;width:100%;height:100%', 900) + '<div class="cover-fade"></div>' +
         '<div class="cover-txt"><div class="xs" style="opacity:.85">Así te ven los clientes · toca para ver</div><div class="t-h2" style="color:#fff">' + esc(r.name) + '</div><div class="xs" style="opacity:.9">' + esc(r.sub || '') + '</div></div></a>' +
       '<div class="neg-h">Tu ' + (shop ? 'tienda' : 'restaurante') + '</div><div class="card neg-list">' +
@@ -7040,6 +7046,28 @@
     probarSonido: function () { desbloquear(); beep('nuevo'); toast(/iPhone|iPad/.test(navigator.userAgent) ? 'Así suena un pedido nuevo. Sube el volumen. Si no oyes nada, revisa el botón de silencio al lado del iPhone.' : 'Así suena un pedido nuevo. Sube el volumen del celular.'); },
     setupHide: function (el) { (S.setupHide = S.setupHide || {})[el.dataset.v] = 1; save(); render(); },
     aprobOk: function (el) { if (S.aprobNuevo) delete S.aprobNuevo[el.dataset.v]; save(); render(); },
+    // ---------- Municipio del negocio ----------
+    restTown: function () {
+      var r = R(S.restId); if (!r || esStaff()) return;
+      var cur = townOf(r);
+      sheet('<div class="t-h3">¿En qué municipio está tu negocio?</div><div class="small muted mt4">Los clientes de ese municipio ven tu negocio en la app.</div><div class="mt8">' +
+        allTowns().map(function (t) { return '<button class="town-row' + (t === cur ? ' on' : '') + '" data-a="restTownSet" data-v="' + esc(t) + '"><span class="town-ic' + (t === cur ? ' live' : '') + '">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow b">' + esc(townDep(t)) + '</span>' + (t === cur ? ic('check', 18, { sw: 3 }) : '') + '</button>'; }).join('') +
+        '</div><div class="small b mt16">¿No está en la lista? Escríbelo</div><div class="row mt8" style="gap:8px"><input class="input grow" id="rtOtro" data-nofocus placeholder="Ej.: Aguazul, Casanare" autocomplete="off"><button class="btn btn-green" data-a="restTownSet">Guardar</button></div>' +
+        '<button class="btn btn-ghost btn-block mt12" data-a="closeSheet">Cancelar</button>');
+    },
+    restTownSet: function (el) {
+      var r = R(S.restId); if (!r || esStaff()) return;
+      var v = el && el.getAttribute('data-v');
+      if (!v) { var inp = document.getElementById('rtOtro'); v = inp ? inp.value : ''; }
+      var tw = normTown(String(v || '').replace(/\s+/g, ' ').trim());
+      if (tw.length < 3) { toast('Escribe el nombre del municipio'); return; }
+      var base = tw.split(',')[0].trim().toLowerCase(), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase() || t.toLowerCase() === base; })[0];
+      tw = known || tw.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
+      if (tw === townOf(r)) { sheet(null); return; }
+      var old = r.town;
+      r.town = tw; sheet(null); render();
+      restUpdate({ town: tw }).then(function () { toast('Listo: tu negocio está en ' + townDep(tw)); if (ONLINE) sync(); }, function (e) { r.town = old; render(); toast(errTxt(e)); });
+    },
     reviewInfo: function () {
       var sup = supportWa();
       sheet('<div class="t-h3">Los clientes todavía no ven tu negocio</div><div class="small muted mt8">Pido y Ido revisa los negocios nuevos, o ocultó el tuyo por quejas o datos que no coinciden. Escríbenos y lo vemos contigo. Mientras tanto puedes seguir con tu menú, fotos y mapa.</div>' +
