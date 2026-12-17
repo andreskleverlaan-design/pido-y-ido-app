@@ -333,6 +333,28 @@
     if (r.error) { var code = 'error'; try { code = (await r.error.context.json()).error || code; } catch (e) {} throw new Error(code); }
     return r.data;
   }
+  // Admin: «Entrar como este negocio» (Edge Function admin-entrar, 060-admin-entrar.sql). Sesión nueva del dueño en este celular,
+  // sin tocar su clave. La sesión de negocio que hubiera aquí se guarda y vuelve al salir.
+  async function adminEntrar(key, id) {
+    await ensureCust();
+    var r = await cust.functions.invoke('admin-entrar', { body: { key: key, id: id } });
+    if (r.error) { var code = 'error'; try { code = (await r.error.context.json()).error || code; } catch (e) {} throw new Error(code); }
+    var d = r.data || {};
+    if (!d.access_token) throw new Error('sesion');
+    var prev = (await rest.auth.getSession()).data.session, keep = prev && !prev.user.is_anonymous ? { access_token: prev.access_token, refresh_token: prev.refresh_token } : null;
+    try { localStorage.setItem('pyi-soporte-prev', keep ? JSON.stringify(keep) : ''); } catch (e) {}
+    check(await rest.auth.setSession({ access_token: d.access_token, refresh_token: d.refresh_token }));
+    restUid = null; myRest = null; bust(); restCache = null;
+    await restSession();
+    return d;
+  }
+  // Salir del modo soporte: cierra SOLO esta sesión (el dueño sigue conectado en sus celulares).
+  async function soporteSalir() {
+    try { await rest.auth.signOut({ scope: 'local' }); } catch (e) {}
+    restUid = null; myRest = null; bust(); restCache = null;
+    var prev = null; try { prev = JSON.parse(localStorage.getItem('pyi-soporte-prev') || 'null'); localStorage.removeItem('pyi-soporte-prev'); } catch (e) {}
+    if (prev && prev.refresh_token) { try { await rest.auth.setSession(prev); await restSession(); } catch (e) {} }
+  }
   // Negocio: la IA lee las fotos de su carta (ya subidas a fotos/<uid>/). Devuelve { platos, n, dudas }.
   async function leerCarta(urls) {
     if (!restUid) throw new Error('not_logged');
@@ -658,7 +680,7 @@
     deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
     restLogin: restLogin, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone,
     addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
-    restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
+    restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminEntrar: adminEntrar, soporteSalir: soporteSalir, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
     newRecoveryCode: newRecoveryCode, vendAyudaMarcar: vendAyudaMarcar, vendAprobado: vendAprobado, claveEstado: claveEstado, clavePropia: clavePropia, adminClaveTemporal: adminClaveTemporal, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSetKind: adminSetKind, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
