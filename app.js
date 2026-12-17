@@ -2165,6 +2165,49 @@
     return '<div class="field"><label class="label" for="' + id + '">' + label + '</label><div class="input-ic">' + ic(icon, 18) + (prefix ? '<span class="pre">' + prefix + '</span>' : '') + input + '</div>' + (hint ? '<div class="xs muted mt4">' + hint + '</div>' : '') + '</div>';
   }
   var SETUP_STEPS = ['Cuenta', 'Menú', 'Ubicación', 'Abrir'], SHOP_STEPS = ['Cuenta', 'Tu tienda', 'Ubicación', 'Abrir'];
+  // ---------- Clave temporal (058-clave-temporal.sql) ----------
+  // Registro asistido: alguien de Pido y Ido o un embajador registra el negocio con el WhatsApp del dueño y una clave temporal.
+  function genClave() {
+    var L = 'ABCDEFGHJKMNPQRSTUVWXYZ', b = new Uint8Array(8), out = '';
+    try { crypto.getRandomValues(b); } catch (e) { for (var j = 0; j < 8; j++) b[j] = Math.floor(Math.random() * 256); }
+    for (var i = 0; i < 4; i++) out += L.charAt(b[i] % L.length);
+    return out + '-' + String(((b[4] << 16) | (b[5] << 8) | b[6]) % 10000).padStart(4, '0');
+  }
+  // Solo se ve si en este celular hay una sesión de embajador APROBADO (058 lo vuelve a revisar en la base).
+  function ayudaRegBox(f) {
+    if (ui.vemb === undefined) { ui.vemb = null; CLOUD.vendAprobado().then(function (v) { ui.vemb = v || false; if (v) safeRender(); }, function () { ui.vemb = false; }); }
+    if (!ui.vemb) { if (f.ayuda) { f.ayuda = false; f.pass = ''; } return ''; }
+    return '<div class="card flat mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('users', 18) + '</span><div class="grow"><div class="b">¿Estás registrando el negocio de otra persona?</div>' +
+      '<div class="xs muted mt4">Como embajador <b>' + esc(ui.vemb.nombre) + '</b>: creas la cuenta con el WhatsApp del dueño y una clave temporal, llenas el menú y se la entregas. Queda anotado que lo ayudaste tú.</div>' +
+      '<button class="btn btn-sm mt8 ' + (f.ayuda ? 'btn-green' : 'btn-outline') + '" data-a="ayudaReg">' + (f.ayuda ? ic('check', 14) + ' Sí, estoy ayudando' : 'Sí, estoy ayudando a un negocio') + '</button>' +
+      (f.ayuda ? ' <button class="link xs" data-a="ayudaReg">Es mi propio negocio</button>' : '') + '</div></div>';
+  }
+  function ayudaMio() { var a = S.ayudante || {}; return S.restId && a[S.restId] ? a[S.restId] : null; }
+  function claveFecha(t) { try { return new Date(t).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return ''; } }
+  function claveTxt(name, phone, clave, expira) {
+    return 'Hola, ya registramos tu negocio ' + name + ' en Pido y Ido.\n\nPara entrar a tu panel: abre https://pidoyido.co y toca «¿Tienes negocio? Iniciar sesión».\n' +
+      'WhatsApp: ' + phoneFmt(phone) + '\nClave temporal: ' + clave + '\n\nAl entrar, la app te pide crear tu propia clave (solo tú la sabrás). La clave temporal vence el ' + claveFecha(expira) + '.';
+  }
+  function ayudaCard(r) {
+    var a = ayudaMio();
+    if (!ONLINE || !a || !r) return '';
+    return '<div class="card mt12" style="border:2px solid var(--green)"><div class="row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('users', 18) + '</span><div class="grow"><div class="b">Estás ayudando a ' + esc(r.name) + '</div>' +
+      (a.clave ? '<div class="xs muted mt4">Clave temporal <b class="num">' + esc(a.clave) + '</b>' + (a.expira ? ' · vence el ' + esc(claveFecha(a.expira)) : '') + '</div>' : '') +
+      '<div class="xs muted mt4">Llena el menú, el horario y la ubicación con el dueño. Cuando terminen, entrégale la cuenta.</div>' +
+      '<button class="btn btn-green btn-sm mt8" data-a="ayudaEntregar">' + ic('msg', 15) + ' Entregar al dueño</button></div></div></div>';
+  }
+  // El dueño entró con una clave temporal: crea la suya antes de seguir.
+  function scrClavePropia() {
+    var f = ui.cprop || (ui.cprop = { p1: '', p2: '' }), ct = S.claveTemp || {};
+    return '<div class="screen flush has-cta auth">' + authHero('Bienvenido a Pido y Ido', 'Crea tu propia clave', '', 'Negocios') +
+      '<div class="auth-body"><div class="card"><div class="small" style="margin-bottom:12px">Entraste con una clave temporal que te dio ' + (ct.origen === 'admin' ? 'Pido y Ido' : ct.ayudante ? esc(ct.ayudante) + ', embajador de Pido y Ido,' : 'tu embajador de Pido y Ido') + '. Crea ahora tu propia clave: solo tú la vas a saber y la temporal deja de funcionar.</div>' +
+      fieldIc('cp1', 'Tu clave nueva' + REQ, 'lock', '<input class="input" id="cp1" data-m="ui.cprop.p1" type="password" autocomplete="new-password" value="' + esc(f.p1) + '" placeholder="Mínimo 6 letras o números">') +
+      fieldIc('cp2', 'Escríbela otra vez' + REQ, 'lock', '<input class="input" id="cp2" data-m="ui.cprop.p2" type="password" autocomplete="new-password" data-enter="clavePropiaDo" value="' + esc(f.p2) + '" placeholder="La misma clave">') +
+      (ui.cpropMsg ? '<div class="err-msg">' + esc(ui.cpropMsg) + '</div>' : '') + '</div>' +
+      '<div class="xs muted center mt16"><button class="link xs" data-a="soyAyudante">No soy el dueño: estoy ayudando a este negocio</button></div>' +
+      '<div class="xs muted center mt8"><button class="link xs" data-a="restLogout">Cerrar sesión</button></div></div></div>' +
+      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="clavePropiaDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Guardando…' : 'Guardar mi clave') + '</button></div>';
+  }
   function scrRestRegistroLive() {
     var f = ui.reg || (ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: '' });
     if (!ONLINE && !f.demoFill) demoFill(f);
@@ -2173,6 +2216,7 @@
     return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu municipio'), '/', 'Negocios', IMG.fresh) +
       '<div class="auth-body">' + steps(shop ? SHOP_STEPS : SETUP_STEPS, 0) +
       '<div class="reg-hint mt12">' + ic('down', 14) + 'Paso 1 de 4: tu cuenta. Responde estas ' + (noCats ? '2' : '3') + ' preguntas y desliza hacia abajo.</div>' +
+      (logged || !ONLINE ? '' : ayudaRegBox(f)) +
       '<div class="label mt16">1. ¿Qué tipo de negocio tienes?' + REQ + '</div>' + kindGroups(k.id, 'regKind', { tipo: { path: 'ui.reg.tipo', val: f.tipo, err: err.tipo } }) +
       // Restaurantes y pollerías: qué tipo de comida (los clientes filtran por esto).
       (noCats ? '' : '<div id="rgCats" class="mt16' + (err.cats ? ' cats-err' : '') + '"><div class="label">2. ¿Tu cocina es de algún estilo? <span class="muted" style="font-weight:500">(opcional)</span></div><div class="xs muted mt4">Empanadas, pizza, pollo, jugos y lo demás salen solos de los platos de tu menú.</div><div class="chips mt8">' +
@@ -2182,17 +2226,17 @@
       (logged ? '' : '<div class="perks mt16">' + perks.map(function (p) { return '<div class="perk"><span class="pi">' + ic(p[0], 18) + '</span>' + p[1] + '</div>'; }).join('') + '</div>') +
       '<div class="label mt16">' + (noCats ? '2' : '3') + '. Tus datos</div><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
       fieldIc('rg1', 'Nombre del negocio' + REQ, k.icon, '<input class="input' + (err.name ? ' err' : '') + '" id="rg1" enterkeyhint="next" data-m="ui.reg.name" value="' + esc(f.name) + '" placeholder="' + esc(k.ex) + '" autocomplete="organization">') +
-      (logged ? '' : fieldIc('rg2', 'WhatsApp del negocio' + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="rg2" enterkeyhint="next" data-m="ui.reg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', 'Con este número entras a tu panel.', '+57')) +
+      (logged ? '' : fieldIc('rg2', (f.ayuda ? 'WhatsApp del dueño del negocio' : 'WhatsApp del negocio') + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="rg2" enterkeyhint="next" data-m="ui.reg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', f.ayuda ? 'Con este número entra el dueño a su panel. Revísalo bien con él.' : 'Con este número entras a tu panel.', '+57')) +
       fieldIc('rgT', 'Municipio' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist>') +
       fieldIc('rg3', 'Dirección' + REQ, 'pin', '<input class="input' + (err.addr ? ' err' : '') + '" id="rg3" enterkeyhint="next" data-m="ui.reg.addr" value="' + esc(f.addr) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">') +
-      (logged ? '' : fieldIc('rg4', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="rg4" data-m="ui.reg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
+      (logged ? '' : f.ayuda ? '<div class="field"><div class="label">Clave temporal</div><div class="row" style="gap:8px;align-items:center"><div class="num grow center" style="font-size:22px;letter-spacing:3px;padding:10px;border-radius:12px;background:var(--soft)">' + esc(f.pass) + '</div><button class="btn btn-ghost btn-sm" data-a="ayudaOtra">Otra</button></div><div class="xs muted mt4">Vale 7 días. El dueño entra con su WhatsApp y esta clave, y la app le pide crear la suya.</div></div>' : fieldIc('rg4', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="rg4" data-m="ui.reg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.regMsg ? '<div class="err-msg">' + esc(ui.regMsg) + '</div>' : '') +
       (ui.regExists ? '<div class="row mt8" style="gap:8px;flex-wrap:wrap"><a class="btn btn-green btn-sm" href="#/rest/login">Iniciar sesión</a><a class="btn btn-outline btn-sm" href="#/rest/clave">Recuperar mi clave</a></div>' : '') + '</div>' +
       (logged ? '' : vdRegBox(f)) +
       '<div id="rgLegal">' + legalCheck(!!f.legal, 'regLegal', 'Acepto los <a class="link" href="#/legal/negocios">términos para negocios</a> y la <a class="link" href="#/legal/privacidad">política de datos</a>.', err.legal) + '</div>' +
       (logged ? '' : ONLINE ? '<div class="small muted center mt16">¿Ya tienes cuenta? <a class="link" href="#/rest/login">Inicia sesión</a></div>' :
         '<div class="demo-bar mt16"><b>Modo demo</b>Tu negocio queda solo en este celular. Después de registrarte armas tu menú, Pido y Ido lo aprueba (en la demo lo apruebas tú) y puedes pedirle como cliente.<button class="btn btn-ghost btn-sm mt8" data-a="demoEjemplo">O mira un negocio de ejemplo</button></div>') + '</div></div>' +
-      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="regDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : logged ? 'Crear mi negocio' : 'Crear mi cuenta') + (ui.busy ? '' : ic('right', 20)) + '</button></div>';
+      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="regDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : logged ? 'Crear mi negocio' : f.ayuda ? 'Crear la cuenta del negocio' : 'Crear mi cuenta') + (ui.busy ? '' : ic('right', 20)) + '</button></div>';
   }
   function scrRestLogin() {
     // Recordar usuario: el WhatsApp del último inicio de sesión queda escrito (feedback 12-12).
@@ -2204,7 +2248,8 @@
       (ui.loginMsg ? '<div class="err-msg">' + esc(ui.loginMsg) + '</div>' : '') + '</div>' +
       '<div class="card flat mt16 row"><span class="pi">' + ic('store', 18) + '</span><div class="grow small">¿Aún no estás en Pido y Ido?<br><a class="link" href="#/rest/registro">Registra tu negocio gratis</a></div></div>' +
       '<div class="card flat mt8 row"><span class="pi">' + ic('users', 18) + '</span><div class="grow small">¿Trabajas en un negocio de Pido y Ido?<br><a class="link" href="#/empleado">Soy empleado: entrar con el código del dueño</a></div></div>' +
-      '<div class="small center mt16"><a class="link" href="#/rest/clave">¿Olvidaste tu clave?</a></div></div></div>' +
+      '<div class="small center mt16"><a class="link" href="#/rest/clave">¿Olvidaste tu clave?</a></div>' +
+      '<div class="xs muted center mt8">¿Te dieron una clave temporal y ya no funciona? Vence a los 7 días: pide una nueva a Pido y Ido.</div></div></div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="restLoginDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Entrando…' : 'Entrar') + '</button></div>';
   }
   // ---------- #/admin, pestaña «En vivo»: la operación real (038-operacion.sql) ----------
@@ -2397,6 +2442,7 @@
         '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Aprobar') + '</button></div>' +
         (r.visible ? '' : '<div class="xs amber-t b mt4">En revisión: los clientes no lo ven.</div>') +
         (r.phone ? '<a class="link small mt8" style="display:inline-block" target="_blank" rel="noopener" href="' + waLink(r.phone) + '">' + ic('msg', 14) + ' ' + phoneFmt(r.phone) + '</a>' : '') +
+        '<button class="link xs mt8" style="display:inline-block;margin-left:12px" data-a="adminClaveTemp" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('lock', 13) + ' Clave temporal</button>' +
         (r.phone && r.visible && A2.recien && A2.recien[r.id] ? '<a class="btn btn-green btn-sm btn-block mt8" target="_blank" rel="noopener" href="' + waLink(r.phone, activoTxt(r)) + '">' + ic('msg', 15) + ' Avisarle por WhatsApp que ya está activo</a>' : '') +
         (r.visible ? '<a class="link xs mt8" style="display:inline-block;margin-left:12px" href="#/kit/' + esc(r.id) + '">' + ic('megaphone', 13) + ' Kit para redes</a>' : '') + '</div>';
     }).join('');
@@ -3828,7 +3874,7 @@
         : '<button class="btn btn-ghost btn-sm mt8" data-a="reviewInfo">' + ic('msg', 15) + ' Escribirnos</button>') + '</div>';
   }
   function recoveryCard() {
-    if (!ONLINE || S.hasRecovery !== false) return '';
+    if (!ONLINE || S.hasRecovery !== false || ayudaMio()) return '';
     return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('lock', 18) + '</span><div class="grow"><div class="b">Guarda tu código para recuperar la clave</div>' +
       '<div class="xs muted mt4">Si un día olvidas tu clave, con este código creas una nueva tú mismo.</div>' +
       '<button class="btn btn-green btn-sm mt8" data-a="recoveryNew">Ver mi código</button></div></div>';
@@ -3890,7 +3936,7 @@
       '<div class="stat"><div class="xs muted">Ventas</div><div class="v">$' + Math.round((base[1] + today.reduce(function (a, o) { return a + o.total; }, 0)) / 1000) + 'k</div><div class="xs muted">COP</div></div>' +
       '<div class="stat"><div class="xs muted">Promedio</div><div class="v">' + avgMin + '</div><div class="xs muted">min</div></div></div>' +
       '<div class="chips scroll mt12 rest-links"><a class="chip sm" href="#/rest/resenas">' + ic('star', 14) + ' Reseñas' + (restRating(r).count ? ' · ' + ratingTxt(r).split(' ')[0] : '') + '</a><a class="chip sm" href="#/rest/cifras">' + ic('chart', 14) + ' Tus cifras</a>' + (esStaff() ? '' : '<a class="chip sm" href="#/rest/equipo">' + ic('users', 14) + ' Tu equipo</a>') + '</div>' +
-      hiddenCard(r) + (real(r) && !esStaff() ? setupCard(r) : '') + (esStaff() ? '' : recoveryCard()) + pausaAutoCard(r) + notifCard() + (S.open[r.id] ? hoyCard(r) : '') +
+      (esStaff() ? '' : ayudaCard(r)) + hiddenCard(r) + (real(r) && !esStaff() ? setupCard(r) : '') + (esStaff() ? '' : recoveryCard()) + pausaAutoCard(r) + notifCard() + (S.open[r.id] ? hoyCard(r) : '') +
       (S.open[r.id] && r.horario && !enHorario(r, now()) ? '<div class="note grey mt12"><b style="color:var(--text)">Fuera de tu horario.</b> Los clientes ven: «' + estadoTxt(r) + '». Pueden programar pedidos para cuando abras. <a href="#/rest/menu" class="b orange">Cambiar horario</a></div>' : '') +
       (S.open[r.id] || (ONLINE && !setupDone(r)) ? '' : '<div class="note amber mt12"><b>Estás cerrado.</b> ' + (ONLINE ? 'Cuando quieras recibir pedidos, toca <b>Abierto</b> arriba.' : 'Los clientes ven tu menú, pero no pueden pedir.') + '</div>') +
       '<div class="chips scroll mt16">' + [['nuevos', 'Nuevos'], ['preparando', 'Preparando'], ['camino', 'En camino'], ['hechos', 'Terminados']].map(function (t) {
@@ -5428,6 +5474,7 @@
         if (ONLINE && !ui.synced && !S.restId) return scrLoading('Panel del restaurante');
         if (ONLINE && !CLOUD.restUid() && ui.synced) return scrRestLogin();
         if (ONLINE && !S.restId) return scrRestRegistro();
+        if (ONLINE && S.claveTemp && !ayudaMio() && !esStaff()) return scrClavePropia();
         if (esStaff() && ['menu', 'negocio', 'facturacion', 'mes', 'equipo', 'qr'].indexOf(p[1]) >= 0) return scrRest(rt.query);
         if (p[1] === 'negocio' && p[2] === 'estado') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } return scrHistRest(); }
         if (p[1] === 'menu' || p[1] === 'negocio') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } if (p[1] === 'menu' && isShop(R(S.restId)) && madeRest(R(S.restId))) { try { history.replaceState(null, '', '#/rest/negocio'); } catch (e) {} return scrRestMenu('negocio'); } return scrRestMenu(p[1], p[2]); }
@@ -6997,6 +7044,67 @@
         (sup ? '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" href="' + waLink(sup, 'Hola, mi negocio ' + (R(S.restId) || {}).name + ' todavía no aparece en Pido y Ido.') + '">' + ic('msg', 18) + ' Escribirle a Pido y Ido</a>' : '') +
         '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Entendido</button>');
     },
+    // ---------- Clave temporal (058-clave-temporal.sql) ----------
+    ayudaReg: function () {
+      var f = ui.reg || (ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: '' });
+      f.ayuda = !f.ayuda; f.pass = f.ayuda ? genClave() : ''; render();
+    },
+    ayudaOtra: function () { if (ui.reg && ui.reg.ayuda) { ui.reg.pass = genClave(); render(); } },
+    ayudaEntregar: function () {
+      var a = ayudaMio(), r = R(S.restId);
+      if (!a || !r) return;
+      var phone = a.phone || String(r.phone || '').replace(/\D/g, '').slice(-10);
+      sheet('<div class="t-h3">Entregar la cuenta a ' + esc(r.name) + '</div>' +
+        '<div class="small muted mt8">Mándale al dueño su WhatsApp y la clave temporal. Cuando entre, la app le pide crear su propia clave y tu sesión se cierra sola.</div>' +
+        (a.clave ? '<div class="card flat mt12"><div class="xs muted">WhatsApp</div><div class="b">' + esc(phoneFmt(phone)) + '</div><div class="xs muted mt8">Clave temporal</div><div class="num" style="font-size:24px;letter-spacing:3px">' + esc(a.clave) + '</div>' + (a.expira ? '<div class="xs muted mt4">Vence el ' + esc(claveFecha(a.expira)) + '</div>' : '') + '</div>' +
+          '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" href="' + waLink(phone, claveTxt(r.name, phone, a.clave, a.expira)) + '">' + ic('msg', 18) + ' Enviarle los datos por WhatsApp</a>' : '<div class="small mt12">Este celular ya no tiene la clave temporal. Pide una nueva desde la página de administración de Pido y Ido.</div>') +
+        '<button class="btn btn-outline btn-block mt8" data-a="ayudaSalir">Ya se la entregué: cerrar sesión y registrar otro negocio</button>' +
+        '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Seguir llenando</button>');
+    },
+    ayudaSalir: function () {
+      var id = S.restId; if (S.ayudante && id) { delete S.ayudante[id]; save(); }
+      CLOUD.restLogout().then(function () {
+        S.restId = null; S.role = null; S.myRiders = {}; S.claveTemp = null; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.fact = null; ui.mes = null;
+        ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: genClave(), ayuda: true };
+        save(); sheet(null); go('/rest/registro'); toast('Listo. Ahora puedes registrar el siguiente negocio.'); sync(true);
+      });
+    },
+    soyAyudante: function () {
+      if (!S.restId) return;
+      S.ayudante = S.ayudante || {}; S.ayudante[S.restId] = { clave: '', phone: '', expira: (S.claveTemp || {}).expira || null, name: (R(S.restId) || {}).name || '' };
+      save(); go('/rest'); render();
+    },
+    clavePropiaDo: function () {
+      var f = ui.cprop || {}, p1 = String(f.p1 || ''), p2 = String(f.p2 || '');
+      if (p1.length < 6) { ui.cpropMsg = 'La clave debe tener mínimo 6 letras o números.'; render(); return; }
+      if (p1 !== p2) { ui.cpropMsg = 'Las dos claves no son iguales.'; render(); return; }
+      if (ui.busy) return;
+      ui.busy = true; ui.cpropMsg = ''; render();
+      CLOUD.clavePropia(p1).then(function (r) {
+        ui.busy = false;
+        if (r !== 'ok') { ui.cpropMsg = r === 'clave_corta' ? 'La clave debe tener mínimo 6 letras o números.' : 'No se pudo guardar. Intenta otra vez.'; render(); return; }
+        ui.cprop = null; S.claveTemp = null; S.hasRecovery = false; save(); go('/rest'); toast('¡Listo! Desde ahora entras con tu propia clave.');
+        setTimeout(function () { A.recoveryNew(); }, 700);
+        sync(true);
+      }, function (e) { ui.busy = false; ui.cpropMsg = errTxt(e); render(); });
+    },
+    adminClaveTemp: function (el) {
+      var id = el.dataset.v, n = el.dataset.n || '';
+      sheet('<div class="t-h3">Clave temporal para ' + esc(n) + '</div><div class="small muted mt8">Creamos una clave nueva que vale 7 días. La clave que tiene ahora deja de funcionar y se cierra su sesión en todos los celulares. Al entrar, el dueño crea su propia clave.</div>' +
+        '<button class="btn btn-primary btn-block mt16" data-a="adminClaveTempGo" data-v="' + esc(id) + '" data-n="' + esc(n) + '">Crear clave temporal</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>');
+    },
+    adminClaveTempGo: function (el) {
+      var id = el.dataset.v, n = el.dataset.n || '';
+      if (ui.busy) return; ui.busy = true;
+      CLOUD.adminClaveTemporal(A2.key, id).then(function (d) {
+        ui.busy = false; d = d || {};
+        sheet('<div class="t-h3">Clave temporal de ' + esc(n) + '</div>' +
+          '<div class="card flat mt12">' + (d.phone ? '<div class="xs muted">WhatsApp</div><div class="b">' + esc(phoneFmt(d.phone)) + '</div>' : '') + '<div class="xs muted mt8">Clave temporal</div><div class="num" style="font-size:26px;letter-spacing:3px">' + esc(d.clave || '') + '</div><div class="xs muted mt4">Vence el ' + esc(claveFecha(d.expira)) + '</div></div>' +
+          '<div class="xs muted mt8">Solo la ves ahora. Si la pierdes, crea otra.</div>' +
+          (d.phone ? '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" href="' + waLink(d.phone, claveTxt(n, d.phone, d.clave, d.expira)) + '">' + ic('msg', 18) + ' Enviársela por WhatsApp</a>' : '') +
+          '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cerrar</button>');
+      }, function (e) { ui.busy = false; toast(/function|schema cache/i.test(String(e && e.message)) ? 'Falta el paso 058-clave-temporal.sql en la base de datos.' : errTxt(e)); });
+    },
     recoveryNew: function () {
       if (!ONLINE || ui.busy) return;
       CLOUD.newRecoveryCode().then(function (code) {
@@ -8478,13 +8586,18 @@
     };
     ui.busy = true; render();
     var res;
-    var pslug = f.pslug, vcode = String(f.vend || '').trim();
-    create(data).catch(withOld).then(function (r) { res = r; if (ONLINE && pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); if (vcode && !(r && r.existing)) return CLOUD.vendAsignar(vcode).then(function () { try { localStorage.removeItem('pyi-vref'); } catch (e) {} }, function () {}).then(function () { return sync(true); }); return sync(true); }).then(function () {
+    var pslug = f.pslug, vcode = String(f.vend || '').trim(), ayuda = !!f.ayuda && ONLINE && !logged;
+    create(data).catch(withOld).then(function (r) {
+      // Registro asistido: la clave queda marcada como temporal (7 días) y este celular recuerda que solo está ayudando.
+      if (!ayuda || (r && r.existing)) return r;
+      var guarda = function (e) { S.ayudante = S.ayudante || {}; S.ayudante[r] = { clave: f.pass, phone: ph, expira: e || null, name: name }; save(); return r; };
+      return CLOUD.vendAyudaMarcar(r).then(guarda, function () { guarda(null); toast('Ojo: la clave no quedó como temporal. Pídele a Pido y Ido una clave temporal para este negocio.'); return r; });
+    }).then(function (r) { res = r; if (ONLINE && pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); if (vcode && !(r && r.existing)) return CLOUD.vendAsignar(vcode).then(function () { try { localStorage.removeItem('pyi-vref'); } catch (e) {} }, function () {}).then(function () { return sync(true); }); return sync(true); }).then(function () {
       ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; S.role = 'rest'; if (String(f.phone || '').replace(/\D/g, '').length >= 10) S.lastRestPhone = String(f.phone).replace(/\D/g, '').slice(-10); S.seen = S.seen || {}; S.seen.rest = true; save();
       // Ya tenía cuenta y negocio con ese número: entra directo a su panel.
       if (res && res.existing) { go('/rest'); toast('Ya tenías cuenta con este número. Entraste a tu negocio.'); return; }
-      go('/rest/menu'); toast(!ONLINE ? '¡Listo! Llenamos un ejemplo. Baja y toca «Crear mi negocio».' : shop ? '¡Bienvenido! Ahora marca tu tienda en el mapa.' : '¡Bienvenido! Ahora agrega tus primeros ' + MIN_DISHES + ' platos.');
-      if (!logged && ONLINE) setTimeout(function () { A.recoveryNew(); }, 600);
+      go('/rest/menu'); toast(!ONLINE ? '¡Listo! Llenamos un ejemplo. Baja y toca «Crear mi negocio».' : ayuda ? 'Cuenta creada con clave temporal. Llena el negocio con el dueño y luego entrégasela.' : shop ? '¡Bienvenido! Ahora marca tu tienda en el mapa.' : '¡Bienvenido! Ahora agrega tus primeros ' + MIN_DISHES + ' platos.');
+      if (!logged && ONLINE && !ayuda) setTimeout(function () { A.recoveryNew(); }, 600);
     }, function (e) { ui.busy = false; ui.regExists = /exists_wrong_pass/.test(String(e && e.message)); ui.regMsg = /kind/.test(String(e && e.message)) ? 'Las tiendas se activan muy pronto. Escríbele a Pido y Ido.' : errTxt(e); render(); });
   }
   var syncing = null, lastSig = '', seenNew = null;
@@ -8686,6 +8799,7 @@
     S.reward = d.reward || null;
     S.custPhone = d.custPhone || '';
     S.hasRecovery = d.hasRecovery;
+    S.claveTemp = d.claveTemp || null;
     S.restId = d.myRest; S.restRole = d.restRole || null;
     save();
     if (d.myRest && pushOk() && Notification.permission === 'granted' && S.pushOn !== d.myRest && !ui.pushTried) { ui.pushTried = true; pushSubscribe(true); }
@@ -9147,13 +9261,13 @@
       if (ph.length !== 10 || !f.pass) { ui.vlogMsg = 'Escribe tu WhatsApp y tu clave.'; return render(); }
       if (!ONLINE) { ui.vlogMsg = 'En la demo, inscríbete con cualquier dato.'; return render(); }
       ui.busy = true; ui.vlogMsg = ''; render();
-      CLOUD.vendLogin(ph, f.pass).then(function () { ui.busy = false; ui.vlog = null; S.lastVendPhone = ph; save(); var V = ui.vd || (ui.vd = {}); V.data = null; V.at = 0; V.rank = null; vdLoad(true); go('/embajadores'); },
+      CLOUD.vendLogin(ph, f.pass).then(function () { ui.busy = false; ui.vemb = undefined; ui.vlog = null; S.lastVendPhone = ph; save(); var V = ui.vd || (ui.vd = {}); V.data = null; V.at = 0; V.rank = null; vdLoad(true); go('/embajadores'); },
         function (e) { ui.busy = false; ui.vlogMsg = /invalid|credentials/i.test(String(e && e.message)) ? 'El WhatsApp o la clave no coinciden.' : errTxt(e); render(); });
     },
     vdLogout: function () {
       var done = function () { ui.vd = { checked: true }; ui.vedit = null; go('/'); toast('Cerraste tu sesión de embajador'); };
       if (!ONLINE) { S.vendDemo = null; save(); return done(); }
-      CLOUD.vendLogout().then(done, done);
+      ui.vemb = undefined; CLOUD.vendLogout().then(done, done);
     },
     vdEditDo: function () {
       var f = ui.vedit || {};

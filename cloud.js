@@ -191,6 +191,9 @@
     // ¿Ya guardó su código para recuperar la clave? (null = falta 017-lanzamiento.sql)
     out.hasRecovery = null;
     if (myRest) try { var hr = await slow('recov', 300000, force, function () { return rest.rpc('has_recovery_code'); }); if (!hr.error) out.hasRecovery = !!hr.data; } catch (e) {}
+    // 058-clave-temporal.sql: ¿el dueño entró con una clave temporal? null = no (o falta el paso 058).
+    out.claveTemp = null;
+    if (myRest && out.restRole === 'owner') try { var ct = await slow('ctemp', 60000, force, function () { return rest.rpc('rest_clave_estado'); }); if (!ct.error && ct.data) out.claveTemp = ct.data; } catch (e) {}
 
     // Premio "cada 5º pedido" (null si todavía no se pegó supabase/006-clientes-fieles.sql).
     try { var rw = await slow('premio', 120000, force, function () { return cust.rpc('my_reward'); }); if (!rw.error && rw.data) out.reward = rw.data; } catch (e) {}
@@ -409,6 +412,13 @@
     myRest = row.id;
     return row.id;
   }
+  // Clave temporal (058-clave-temporal.sql): registro asistido por un ayudante; el dueño crea su propia clave al entrar.
+  // Solo un embajador aprobado (sesión de embajador en este celular) marca la cuenta nueva como temporal.
+  async function vendAyudaMarcar(restId) { return check(await vend.rpc('vend_ayuda_marcar', { p_rest: restId })); }
+  async function vendAprobado() { if (!(await vendCheck())) return null; var r = await vend.rpc('vend_estado'); var d = r && !r.error ? r.data : null; return d && d.estado === 'aprobado' && d.activo !== false ? { nombre: d.nombre, codigo: d.codigo } : null; }
+  async function claveEstado() { var r = await rest.rpc('rest_clave_estado'); if (r.error) return null; return r.data || null; }
+  async function clavePropia(pass) { var r = check(await rest.rpc('rest_clave_propia', { p_pass: pass })); bust(); return r; }
+  async function adminClaveTemporal(key, id) { await ensureCust(); return check(await cust.rpc('admin_clave_temporal', { p_key: key, p_id: id })); }
   // Código de recuperación (017-lanzamiento.sql): se muestra una sola vez.
   async function newRecoveryCode() { return check(await rest.rpc('new_recovery_code')); }
   async function resetClave(phone, code, pass) {
@@ -649,7 +659,7 @@
     restLogin: restLogin, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone,
     addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
     restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
-    newRecoveryCode: newRecoveryCode, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSetKind: adminSetKind, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
+    newRecoveryCode: newRecoveryCode, vendAyudaMarcar: vendAyudaMarcar, vendAprobado: vendAprobado, claveEstado: claveEstado, clavePropia: clavePropia, adminClaveTemporal: adminClaveTemporal, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSetKind: adminSetKind, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
     adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, leerCarta: leerCarta, riderMeta: riderMeta, riderEdit: riderEdit, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush, pushNative: pushNative, avisarCliente: avisarCliente, cuentaEliminar: cuentaEliminar,
