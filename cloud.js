@@ -465,7 +465,8 @@
   async function adminCliente(key, phone) { await ensureCust(); return check(await cust.rpc('admin_cliente', { p_key: key, p_phone: phone })); }
   async function adminBlock(key, phone, on, reason) { await ensureCust(); return check(await cust.rpc('admin_block', { p_key: key, p_phone: phone, p_on: !!on, p_reason: reason || '' })); }
   async function adminSetNeedPhone(key, on) { await ensureCust(); return check(await cust.rpc('admin_set_need_phone', { p_key: key, p_on: !!on })); }
-  async function restLogout() { await rest.auth.signOut(); restUid = null; myRest = null; }
+  // Cerrar sesión SOLO en este celular (17-12: antes cerraba en todos, y el celular de la caja dejaba de recibir pedidos).
+  async function restLogout() { try { await rest.auth.signOut({ scope: 'local' }); } catch (e) {} restUid = null; myRest = null; }
   async function updateRest(fields) { return check(await rest.from('restaurants').update(fields).eq('id', myRest)); }
   // El negocio vio el pedido (033-negocio.sql): el cliente ve «El restaurante ya vio tu pedido».
   async function restVisto(dbId) {

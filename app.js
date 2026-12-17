@@ -10309,7 +10309,13 @@
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ui.installEvt = e; try { localStorage.removeItem('pyi-installed'); } catch (x) {} if (document.getElementById('pyi-install')) safeRender(); });
   window.addEventListener('appinstalled', function () { ui.installEvt = null; try { localStorage.setItem('pyi-installed', '1'); } catch (x) {} if (document.getElementById('pyi-install')) safeRender(); });
   closeStaleLocal();
+  // Modo soporte (060): se cierra solo después de SOPORTE_MIN minutos, para que el panel de un negocio no quede abierto
+  // en el celular de la administración si alguien olvida tocar «Salir».
+  var SOPORTE_MIN = 60;
+  function soporteVencido() { if (ONLINE && S.soporte && now() - (S.soporte.at || 0) > SOPORTE_MIN * 60000 && !ui.soporteCerrando) { ui.soporteCerrando = true; toast('El modo soporte se cerró solo después de ' + SOPORTE_MIN + ' minutos.'); A.soporteSalir(); setTimeout(function () { ui.soporteCerrando = false; }, 15000); } }
+  soporteVencido();
   setInterval(function () {
+    soporteVencido();
     if (closeStaleLocal()) safeRender();
     var p = parse().parts[0];
     if (p === 'admin' && ui.admin && (ui.admin.tab || 'vivo') === 'vivo' && document.visibilityState === 'visible' && !document.querySelector('.sheet-bg') && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) render();
