@@ -78,7 +78,7 @@
       // 017-lanzamiento.sql: negocio nuevo = en revisión hasta que Pido y Ido lo aprueba. Sin esa columna todo cuenta como aprobado.
       aprobado: r.aprobado !== false,
       rating: r.rating_count ? Number(r.rating_sum) / r.rating_count : 0, count: r.rating_count,
-      town: r.town || 'Villanueva', lat: r.lat == null ? null : Number(r.lat), lng: r.lng == null ? null : Number(r.lng), radius: r.radius_km == null ? 3 : Number(r.radius_km),
+      town: /^villanueva( casanare)?( colombia)?$/.test(String(r.town || '').toLowerCase().replace(/[^a-z]+/g, ' ').trim()) ? 'Villanueva' : (r.town || 'Villanueva'), lat: r.lat == null ? null : Number(r.lat), lng: r.lng == null ? null : Number(r.lng), radius: r.radius_km == null ? 3 : Number(r.radius_km),
       abre: r.abre || null, cierra: r.cierra || null, progOk: Object.prototype.hasOwnProperty.call(r, 'abre'),
       horario: Array.isArray(r.horario) && r.horario.length === 7 ? r.horario : null, horOk: Object.prototype.hasOwnProperty.call(r, 'horario'),
       // 026-gemakken.sql: «Estoy lleno», días cerrados, domicilio por barrio, promoción, foto de la carta.
@@ -137,7 +137,7 @@
     restDirty = false;
     var rows = null;
     if (liteOk && town) {
-      var q = [cust.from('restaurants').select(LITE).order('created_at'), cust.from('restaurants').select('*').eq('town', town)];
+      var q = [cust.from('restaurants').select(LITE).order('created_at'), (town === 'Villanueva' ? cust.from('restaurants').select('*').in('town', ['Villanueva', 'Villanueva Casanare', 'Villanueva, Casanare']) : cust.from('restaurants').select('*').eq('town', town))];
       if (need.length) q.push(cust.from('restaurants').select('*').in('id', need));
       var rs = await Promise.all(q);
       if (rs[0].error) { liteOk = false; console.warn('lite', rs[0].error); }
@@ -488,6 +488,7 @@
 
   // Restaurant's own photo (cover or dish) -> public URL. Needs the 'fotos' bucket (supabase/003-fotos.sql).
   async function uploadPhoto(blob) {
+    if (!restUid) { try { await restSession(); } catch (e) {} } // justo después de entrar o inscribirse puede faltar todavía
     if (!restUid) throw new Error('not_logged');
     var path = restUid + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg';
     check(await rest.storage.from('fotos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false }));
