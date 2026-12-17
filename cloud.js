@@ -12,7 +12,7 @@
       auth: { storageKey: key, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
     });
   }
-  var cust = mk('pyi-cust'), rest = mk('pyi-rest');
+  var cust = mk('pyi-cust'), rest = mk('pyi-rest'), adm = mk('pyi-admin');
   var custUid = null, restUid = null, myRest = null, promoSlug = null;
 
   function phoneEmail(phone) { return 'r' + String(phone).replace(/\D/g, '').slice(-10) + '@pidoyido.app'; }
@@ -317,27 +317,51 @@
     if (j !== 'ya') myRest = j;
     return j;
   }
-  async function adminMenus(key) { await ensureCust(); return check(await cust.rpc('admin_menus', { p_key: key })) || []; }
-  async function adminMenuAdd(key, id, dishes) { await ensureCust(); return check(await cust.rpc('admin_menu_add', { p_key: key, p_id: id, p_dishes: dishes, p_done: true })); }
+  // Administración (#/admin y beheer/): sesión propia con correo + código de un solo uso (037-admin-correo.sql).
+  // Solo los correos de pyi_admin_emails entran; la base de datos lo revisa en cada función admin_* (admin_ok).
+  // Sin sesión de correo se usa una sesión anónima: así la clave vieja del enlace sigue sirviendo hasta 037b.
+  async function ensureAdm() {
+    var s = (await adm.auth.getSession()).data.session;
+    if (!s) check(await adm.auth.signInAnonymously());
+  }
+  async function adminSesion() {
+    var s = (await adm.auth.getSession()).data.session;
+    return s && s.user && !s.user.is_anonymous ? (s.user.email || '') : '';
+  }
+  async function adminCodigo(email) {
+    email = String(email || '').trim().toLowerCase();
+    if (!check(await adm.rpc('admin_puede', { p_email: email }))) throw new Error('admin_no');
+    var s = (await adm.auth.getSession()).data.session;
+    if (s && s.user && s.user.is_anonymous) { try { await adm.auth.signOut({ scope: 'local' }); } catch (e) {} }
+    check(await adm.auth.signInWithOtp({ email: email, options: { shouldCreateUser: true } }));
+  }
+  async function adminConCodigo(email, code) {
+    var r = await adm.auth.verifyOtp({ email: String(email || '').trim().toLowerCase(), token: String(code).replace(/\D/g, ''), type: 'email' });
+    check(r);
+    return r.data.user && r.data.user.email;
+  }
+  async function adminSalir() { try { await adm.auth.signOut({ scope: 'local' }); } catch (e) {} }
+  async function adminMenus(key) { await ensureAdm(); return check(await adm.rpc('admin_menus', { p_key: key })) || []; }
+  async function adminMenuAdd(key, id, dishes) { await ensureAdm(); return check(await adm.rpc('admin_menu_add', { p_key: key, p_id: id, p_dishes: dishes, p_done: true })); }
   // Admin: leer con IA las fotos de la carta (Edge Function leer-carta). Devuelve { lineas, n, dudas }.
   async function adminLeerCarta(key, id) {
-    await ensureCust();
-    var r = await cust.functions.invoke('leer-carta', { body: { key: key, id: id } });
+    await ensureAdm();
+    var r = await adm.functions.invoke('leer-carta', { body: { key: key, id: id } });
     if (r.error) { var code = 'ia_error'; try { code = (await r.error.context.json()).error || code; } catch (e) {} throw new Error(code); }
     return r.data;
   }
   // Admin: borrar un domiciliario o un negocio (Edge Function admin-borrar). No se puede deshacer.
   async function adminBorrar(key, tipo, id) {
-    await ensureCust();
-    var r = await cust.functions.invoke('admin-borrar', { body: { key: key, tipo: tipo, id: id } });
+    await ensureAdm();
+    var r = await adm.functions.invoke('admin-borrar', { body: { key: key, tipo: tipo, id: id } });
     if (r.error) { var code = 'error'; try { code = (await r.error.context.json()).error || code; } catch (e) {} throw new Error(code); }
     return r.data;
   }
   // Admin: «Entrar como este negocio» (Edge Function admin-entrar, 060-admin-entrar.sql). Sesión nueva del dueño en este celular,
   // sin tocar su clave. La sesión de negocio que hubiera aquí se guarda y vuelve al salir.
   async function adminEntrar(key, id) {
-    await ensureCust();
-    var r = await cust.functions.invoke('admin-entrar', { body: { key: key, id: id } });
+    await ensureAdm();
+    var r = await adm.functions.invoke('admin-entrar', { body: { key: key, id: id } });
     if (r.error) { var code = 'error'; try { code = (await r.error.context.json()).error || code; } catch (e) {} throw new Error(code); }
     var d = r.data || {};
     if (!d.access_token) throw new Error('sesion');
@@ -367,7 +391,7 @@
   async function pushKey() { await ensureCust(); var r = await cust.functions.invoke('avisos-push', { body: { key: true } }); return r.data && r.data.publicKey; }
   // 047-recordatorios.sql: aviso de prueba al negocio y avisos «un negocio no responde» a la administración.
   async function probarAviso() { var r = await rest.functions.invoke('avisos-push', { body: { probar: true } }); if (r.error) throw new Error('prueba'); return (r.data && r.data.sent) || 0; }
-  async function adminPushSave(key, sub, token, platform) { await ensureCust(); return check(await cust.rpc('admin_push_save', { p_key: key, p_sub: sub || null, p_token: token || '', p_platform: platform || '' })); }
+  async function adminPushSave(key, sub, token, platform) { await ensureAdm(); return check(await adm.rpc('admin_push_save', { p_key: key, p_sub: sub || null, p_token: token || '', p_platform: platform || '' })); }
   async function avisarPush(dbId) { try { await ensureCust(); await cust.functions.invoke('avisos-push', { body: { id: dbId } }); } catch (e) {} }
   // App de iPhone/Android (030-app-movil.sql): token de Firebase del celular. Negocio = sesión del negocio; cliente = sesión del cliente.
   async function pushNative(token, platform, asRest) {
@@ -418,7 +442,7 @@
   async function factClaveOk(clave) { return check(await rest.rpc('fact_clave_ok', { p_clave: clave })); }
   async function factClaveCambiar(actual, nueva) { return check(await rest.rpc('fact_clave_cambiar', { p_actual: actual, p_nueva: nueva })); }
   async function factClaveOlvido(codigo) { return check(await rest.rpc('fact_clave_olvido', { p_codigo: codigo })); }
-  async function adminFactClaveBorrar(key, id) { await ensureCust(); return check(await cust.rpc('admin_fact_clave_borrar', { p_key: key, p_id: id })); }
+  async function adminFactClaveBorrar(key, id) { await ensureAdm(); return check(await adm.rpc('admin_fact_clave_borrar', { p_key: key, p_id: id })); }
   async function restSignup(phone, pass, data) {
     var r = await rest.auth.signUp({ email: phoneEmail(phone), password: pass });
     // El número ya tiene cuenta (por ejemplo un registro que quedó a medias): entra con esa clave y sigue.
@@ -447,7 +471,7 @@
   async function vendAprobado() { if (!(await vendCheck())) return null; var r = await vend.rpc('vend_estado'); var d = r && !r.error ? r.data : null; return d && d.estado === 'aprobado' && d.activo !== false ? { nombre: d.nombre, codigo: d.codigo } : null; }
   async function claveEstado() { var r = await rest.rpc('rest_clave_estado'); if (r.error) return null; return r.data || null; }
   async function clavePropia(pass) { var r = check(await rest.rpc('rest_clave_propia', { p_pass: pass })); bust(); return r; }
-  async function adminClaveTemporal(key, id) { await ensureCust(); return check(await cust.rpc('admin_clave_temporal', { p_key: key, p_id: id })); }
+  async function adminClaveTemporal(key, id) { await ensureAdm(); return check(await adm.rpc('admin_clave_temporal', { p_key: key, p_id: id })); }
   // Código de recuperación (017-lanzamiento.sql): se muestra una sola vez.
   async function newRecoveryCode() { return check(await rest.rpc('new_recovery_code')); }
   async function resetClave(phone, code, pass) {
@@ -455,16 +479,16 @@
     return check(await cust.rpc('reset_clave', { p_phone: String(phone).replace(/\D/g, '').slice(-10), p_code: code, p_pass: pass }));
   }
   // Administración de Pido y Ido (018-sin-revision.sql).
-  async function adminGratis(key, id, meses, hasta) { await ensureCust(); return check(await cust.rpc('admin_gratis', { p_key: key, p_id: id || null, p_meses: meses || null, p_hasta: hasta || null })); }
-  async function adminList(key) { await ensureCust(); return check(await cust.rpc('admin_list', { p_key: key })); }
-  async function adminSetKind(key, id, kind) { await ensureCust(); return check(await cust.rpc('admin_set_kind', { p_key: key, p_id: id, p_kind: kind })); }
-  async function adminSet(key, id, visible) { await ensureCust(); return check(await cust.rpc('admin_set_visible', { p_key: key, p_id: id, p_visible: visible })); }
-  async function adminSettings(key) { await ensureCust(); return check(await cust.rpc('admin_settings', { p_key: key })); }
-  async function adminSetAuto(key, on) { await ensureCust(); return check(await cust.rpc('admin_set_auto', { p_key: key, p_on: on })); }
-  async function adminClientes(key) { await ensureCust(); return check(await cust.rpc('admin_clientes', { p_key: key })); }
-  async function adminCliente(key, phone) { await ensureCust(); return check(await cust.rpc('admin_cliente', { p_key: key, p_phone: phone })); }
-  async function adminBlock(key, phone, on, reason) { await ensureCust(); return check(await cust.rpc('admin_block', { p_key: key, p_phone: phone, p_on: !!on, p_reason: reason || '' })); }
-  async function adminSetNeedPhone(key, on) { await ensureCust(); return check(await cust.rpc('admin_set_need_phone', { p_key: key, p_on: !!on })); }
+  async function adminGratis(key, id, meses, hasta) { await ensureAdm(); return check(await adm.rpc('admin_gratis', { p_key: key, p_id: id || null, p_meses: meses || null, p_hasta: hasta || null })); }
+  async function adminList(key) { await ensureAdm(); return check(await adm.rpc('admin_list', { p_key: key })); }
+  async function adminSetKind(key, id, kind) { await ensureAdm(); return check(await adm.rpc('admin_set_kind', { p_key: key, p_id: id, p_kind: kind })); }
+  async function adminSet(key, id, visible) { await ensureAdm(); return check(await adm.rpc('admin_set_visible', { p_key: key, p_id: id, p_visible: visible })); }
+  async function adminSettings(key) { await ensureAdm(); return check(await adm.rpc('admin_settings', { p_key: key })); }
+  async function adminSetAuto(key, on) { await ensureAdm(); return check(await adm.rpc('admin_set_auto', { p_key: key, p_on: on })); }
+  async function adminClientes(key) { await ensureAdm(); return check(await adm.rpc('admin_clientes', { p_key: key })); }
+  async function adminCliente(key, phone) { await ensureAdm(); return check(await adm.rpc('admin_cliente', { p_key: key, p_phone: phone })); }
+  async function adminBlock(key, phone, on, reason) { await ensureAdm(); return check(await adm.rpc('admin_block', { p_key: key, p_phone: phone, p_on: !!on, p_reason: reason || '' })); }
+  async function adminSetNeedPhone(key, on) { await ensureAdm(); return check(await adm.rpc('admin_set_need_phone', { p_key: key, p_on: !!on })); }
   // Cerrar sesión SOLO en este celular (17-12: antes cerraba en todos, y el celular de la caja dejaba de recibir pedidos).
   async function restLogout() { try { await rest.auth.signOut({ scope: 'local' }); } catch (e) {} restUid = null; myRest = null; }
   async function updateRest(fields) { return check(await rest.from('restaurants').update(fields).eq('id', myRest)); }
@@ -523,8 +547,8 @@
     if (h.path) try { await rest.storage.from('estados').remove([h.path]); } catch (e) {}
   }
   async function histVisto(id) { try { await ensureCust(); await cust.rpc('estado_visto', { p_id: id }); } catch (e) {} }
-  async function adminEstados(key) { await ensureCust(); return check(await cust.rpc('admin_estados', { p_key: key })).map(function (e) { var h = mapHist(e); h.restName = e.rest_name; return h; }); }
-  async function adminEstadoOcultar(key, id, on) { await ensureCust(); return check(await cust.rpc('admin_estado_ocultar', { p_key: key, p_id: id, p_on: !!on, p_nota: '' })); }
+  async function adminEstados(key) { await ensureAdm(); return check(await adm.rpc('admin_estados', { p_key: key })).map(function (e) { var h = mapHist(e); h.restName = e.rest_name; return h; }); }
+  async function adminEstadoOcultar(key, id, on) { await ensureAdm(); return check(await adm.rpc('admin_estado_ocultar', { p_key: key, p_id: id, p_on: !!on, p_nota: '' })); }
 
   // Restaurant's own photo (cover or dish) -> public URL. Needs the 'fotos' bucket (supabase/003-fotos.sql).
   async function uploadPhoto(blob) {
@@ -620,22 +644,22 @@
   async function prontoLink(slug) { if (!restUid) return; return check(await rest.rpc('rest_pronto_link', { p_slug: slug })); }
   async function prontoMeta() { await ensureCust(); return check(await cust.rpc('pronto_meta')); }
   async function alcaldeRanking(town, mes) { await ensureCust(); return check(await cust.rpc('alcalde_ranking', { p_town: town, p_mes: mes || null })) || []; }
-  async function adminPronto(key) { await ensureCust(); return check(await cust.rpc('admin_pronto', { p_key: key })); }
-  async function adminDomis(key) { await ensureCust(); return check(await cust.rpc('admin_domiciliarios', { p_key: key })); }
-  async function adminProntoKind(key, slug, kind) { await ensureCust(); return check(await cust.rpc('admin_pronto_kind', { p_key: key, p_slug: slug, p_kind: kind || '' })); }
-  async function adminProntoName(key, slug, name) { await ensureCust(); return check(await cust.rpc('admin_pronto_name', { p_key: key, p_slug: slug, p_name: name || '' })); }
-  async function adminSetName(key, id, name) { await ensureCust(); return check(await cust.rpc('admin_set_name', { p_key: key, p_id: id, p_name: name })); }
-  async function adminProntoSet(key, slug, inv, restId, sug) { await ensureCust(); return check(await cust.rpc('admin_pronto_set', { p_key: key, p_slug: slug, p_invitado: inv, p_rest: restId, p_sug: sug })); }
-  async function adminSetReto(key, at, meta, premio) { await ensureCust(); return check(await cust.rpc('admin_set_reto', { p_key: key, p_invite_at: at, p_meta: meta, p_premio: premio })); }
+  async function adminPronto(key) { await ensureAdm(); return check(await adm.rpc('admin_pronto', { p_key: key })); }
+  async function adminDomis(key) { await ensureAdm(); return check(await adm.rpc('admin_domiciliarios', { p_key: key })); }
+  async function adminProntoKind(key, slug, kind) { await ensureAdm(); return check(await adm.rpc('admin_pronto_kind', { p_key: key, p_slug: slug, p_kind: kind || '' })); }
+  async function adminProntoName(key, slug, name) { await ensureAdm(); return check(await adm.rpc('admin_pronto_name', { p_key: key, p_slug: slug, p_name: name || '' })); }
+  async function adminSetName(key, id, name) { await ensureAdm(); return check(await adm.rpc('admin_set_name', { p_key: key, p_id: id, p_name: name })); }
+  async function adminProntoSet(key, slug, inv, restId, sug) { await ensureAdm(); return check(await adm.rpc('admin_pronto_set', { p_key: key, p_slug: slug, p_invitado: inv, p_rest: restId, p_sug: sug })); }
+  async function adminSetReto(key, at, meta, premio) { await ensureAdm(); return check(await adm.rpc('admin_set_reto', { p_key: key, p_invite_at: at, p_meta: meta, p_premio: premio })); }
   async function bizCounts() { await ensureCust(); return check(await cust.rpc('pronto_counts')) || []; }
   // Resumen del mes del negocio (supabase/010-resumen-mes.sql). ym = 'AAAA-MM'.
   // Facturación (020-facturacion.sql): pagos que el negocio avisó, y «Ya pagué».
   async function factPagos() { if (!restUid) throw new Error('no_rest'); return check(await rest.from('factura_pagos').select('*').eq('rest_id', myRest)) || []; }
   async function factPagar(ym, metodo, monto, ref) { return check(await rest.rpc('rest_factura_pagada', { p_mes: ym, p_metodo: metodo, p_monto: monto, p_ref: ref || '' })); }
   // Operación en vivo para #/admin (038-operacion.sql): pedidos de los últimos días + negocios + domiciliarios (solo cifras).
-  async function adminOperacion(key, dias) { await ensureCust(); return check(await cust.rpc('admin_operacion', { p_key: key, p_dias: dias || 30 })); }
-  async function adminFacturas(key) { await ensureCust(); return check(await cust.rpc('admin_facturas', { p_key: key })); }
-  async function adminFacturaSet(key, rest_id, ym, estado) { await ensureCust(); return check(await cust.rpc('admin_factura_set', { p_key: key, p_rest: rest_id, p_mes: ym, p_estado: estado })); }
+  async function adminOperacion(key, dias) { await ensureAdm(); return check(await adm.rpc('admin_operacion', { p_key: key, p_dias: dias || 30 })); }
+  async function adminFacturas(key) { await ensureAdm(); return check(await adm.rpc('admin_facturas', { p_key: key })); }
+  async function adminFacturaSet(key, rest_id, ym, estado) { await ensureAdm(); return check(await adm.rpc('admin_factura_set', { p_key: key, p_rest: rest_id, p_mes: ym, p_estado: estado })); }
   async function restMonth(ym) { if (!restUid) throw new Error('no_rest'); return check(await rest.rpc('rest_resumen_mes', { p_mes: ym })); }
   async function promoOrders() { await ensureCust(); return check(await cust.rpc('promo_orders')); }
 
@@ -664,8 +688,8 @@
   async function vendAsignar(code) { if (!restUid) return 'no_rest'; return check(await rest.rpc('vend_asignar', { p_codigo: code })); }
   async function restEmbajador() { if (!restUid) return null; return check(await rest.rpc('rest_embajador')); }
   async function restEmbajadorResponder(ok) { return check(await rest.rpc('rest_embajador_responder', { p_ok: !!ok })); }
-  async function adminVendedores(key) { await ensureCust(); return check(await cust.rpc('admin_vendedores', { p_key: key })) || []; }
-  async function adminVendSet(key, accion, restId, codigo) { await ensureCust(); return check(await cust.rpc('admin_vend_set', { p_key: key, p_accion: accion, p_rest: restId || '', p_codigo: codigo || '' })); }
+  async function adminVendedores(key) { await ensureAdm(); return check(await adm.rpc('admin_vendedores', { p_key: key })) || []; }
+  async function adminVendSet(key, accion, restId, codigo) { await ensureAdm(); return check(await adm.rpc('admin_vend_set', { p_key: key, p_accion: accion, p_rest: restId || '', p_codigo: codigo || '' })); }
 
   // ---------- live updates ----------
   function live(onChange) {
@@ -688,7 +712,7 @@
     deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
     restLogin: restLogin, factClaveEstado: factClaveEstado, factClaveCrear: factClaveCrear, factClaveOk: factClaveOk, factClaveCambiar: factClaveCambiar, factClaveOlvido: factClaveOlvido, adminFactClaveBorrar: adminFactClaveBorrar, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone,
     addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
-    restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminEntrar: adminEntrar, soporteSalir: soporteSalir, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
+    restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminEntrar: adminEntrar, adminSesion: adminSesion, adminCodigo: adminCodigo, adminConCodigo: adminConCodigo, adminSalir: adminSalir, soporteSalir: soporteSalir, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
     newRecoveryCode: newRecoveryCode, vendAyudaMarcar: vendAyudaMarcar, vendAprobado: vendAprobado, claveEstado: claveEstado, clavePropia: clavePropia, adminClaveTemporal: adminClaveTemporal, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSetKind: adminSetKind, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,

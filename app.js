@@ -2340,7 +2340,7 @@
       '<button class="link xs" style="white-space:nowrap" data-a="admVivoAct">' + (A2.opLoading ? 'Actualizando…' : horaCo(A2.opAt || t)) + ' ↻</button></div>';
     h += avisoAdm;
     // Versión grande para el computador (beheer/): misma clave, más detalle (13-12).
-    h += '<a class="btn btn-outline btn-sm btn-block mt12" target="_blank" rel="noopener" href="' + (location.pathname.indexOf('/live/') >= 0 ? '../' : '') + 'beheer/#k=' + encodeURIComponent(A2.key || '') + '">' + ic('right', 15) + ' Abrir en el computador (versión completa)</a>';
+    h += '<a class="btn btn-outline btn-sm btn-block mt12" target="_blank" rel="noopener" href="' + (location.pathname.indexOf('/live/') >= 0 ? '../' : '') + 'beheer/' + (A2.key ? '#k=' + encodeURIComponent(A2.key) : '') + '">' + ic('right', 15) + ' Abrir en el computador (versión completa)</a>';
     // Números grandes
     h += '<div class="adm-stats mt12">' + [
       [act.length, 'en curso ahora'], [ps.length, 'pedidos'], [ent.length + (ps.length ? ' <small>(' + Math.round(ent.length * 100 / ps.length) + '%)</small>' : ''), 'entregados'],
@@ -2422,18 +2422,39 @@
       (o.rating ? '<div class="small mt8" style="color:var(--orange)">' + '★★★★★'.slice(0, o.rating) + '</div>' : '') +
       '<button class="btn btn-ghost btn-block mt16" data-a="closeSheet">Cerrar</button>');
   }
-  // Página de Pido y Ido (#/admin/<clave>): ver todos los negocios y ocultar uno falso. 018-sin-revision.sql.
-  function scrAdmin(key) {
-    var A2 = ui.admin && ui.admin.key === key ? ui.admin : (ui.admin = { key: key, list: null, q: '', err: '' });
+  // Entrar a la administración: correo de la lista → código de 6 dígitos al correo → adentro (037-admin-correo.sql).
+  function admLogin(A2) {
+    var paso2 = !!A2.enviado;
+    return '<div class="screen has-cta">' + topbar('Administración', '/', 'Pido y Ido · solo para ti') +
+      '<div class="card mt12">' + (paso2
+        ? '<div class="b">Revisa tu correo</div><div class="small muted mt4">Te mandamos un código a <b>' + esc(A2.em) + '</b>. Si no llega en un minuto, mira en Spam o Promociones.</div>' +
+          '<label class="label mt12" for="adCod">Código</label><input class="input" id="adCod" data-m="ui.admin.cod" data-enter="admConCodigo" inputmode="numeric" autocomplete="one-time-code" maxlength="10" value="' + esc(A2.cod || '') + '" placeholder="123456">' +
+          '<div class="small mt12"><button class="link small b" data-a="admCodigo">Mandar otro código</button> · <button class="link small b" data-a="admOtro">Usar otro correo</button></div>'
+        : '<div class="b">Entra con tu correo</div><div class="small muted mt4">Te mandamos un código de un solo uso. Solo los correos de Pido y Ido tienen acceso.</div>' +
+          '<label class="label mt12" for="adEm">Correo</label><input class="input" id="adEm" data-m="ui.admin.em" data-enter="admCodigo" type="email" inputmode="email" autocomplete="email" value="' + esc(A2.em || '') + '" placeholder="tucorreo@gmail.com">') +
+      (A2.msg ? '<div class="err-msg">' + esc(A2.msg) + '</div>' : '') + '</div></div>' +
+      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="' + (paso2 ? 'admConCodigo' : 'admCodigo') + '"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : paso2 ? 'Entrar' : 'Mandar código') + '</button></div>';
+  }
+  // Página de Pido y Ido (#/admin): ver todos los negocios y ocultar uno falso. 018-sin-revision.sql.
+  // Se entra con correo + código (solo 2 correos, 037). La clave vieja (#/admin/<clave>) sirve solo hasta 037b y no se guarda.
+  function scrAdmin(urlKey) {
+    if (urlKey) { ui.admin = { key: urlKey, list: null, q: '', err: '', ses: 'clave' }; try { history.replaceState(null, '', '#/admin'); } catch (e) {} }
+    var A2 = ui.admin || (ui.admin = { key: '', list: null, q: '', err: '' }), key = A2.key;
+    if (A2.ses == null) {
+      if (!A2.sesLoading) { A2.sesLoading = true; CLOUD.adminSesion().then(function (em) { A2.sesLoading = false; A2.ses = em || ''; render(); }, function () { A2.sesLoading = false; A2.ses = ''; render(); }); }
+      return '<div class="screen">' + topbar('Administración', '/') + '<div class="empty">Cargando…</div></div>';
+    }
+    if (!A2.ses) return admLogin(A2);
     if (!A2.list && !A2.loading && !A2.err) {
       A2.loading = true;
       CLOUD.adminSettings(key).then(function (st) { st = st || {}; A2.auto = !!st.auto_visible; if ('need_phone' in st) { A2.need = !!st.need_phone; A2.wa = !!st.whatsapp_listo; A2.cods = st.codigos_30d; A2.codsBad = st.codigos_fallidos_30d; } render(); }, function () {});
       CLOUD.adminList(key).then(function (l) { A2.loading = false; A2.list = l || []; render(); },
-        function (e) { A2.loading = false; A2.err = /not_admin/.test(String(e && e.message)) ? 'Este enlace no es válido.' : errTxt(e); render(); });
+        function (e) { A2.loading = false; A2.err = /not_admin/.test(String(e && e.message)) ? (A2.ses === 'clave' ? 'Este enlace ya no sirve. Entra con tu correo.' : 'El correo ' + A2.ses + ' no tiene acceso a esta página.') : errTxt(e); render(); });
     }
     var tab = A2.tab || 'vivo';
     var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : tab === 'dom' ? 'Domiciliarios' : tab === 'ven' ? 'Embajadores' : 'Negocios', '/', 'Pido y Ido · solo para ti');
-    if (A2.err) return h + '<div class="empty">' + esc(A2.err) + '</div></div>';
+    if (A2.err) return h + '<div class="empty">' + esc(A2.err) + '</div><div class="center mt16"><button class="btn btn-outline btn-sm" data-a="admSalir">' + (A2.ses === 'clave' ? 'Entrar con mi correo' : 'Salir y entrar con otro correo') + '</button></div></div>';
+    h += '<div class="xs muted mt4">' + (A2.ses === 'clave' ? 'Entraste con el enlace viejo · <button class="link xs b" data-a="admSalir">Entrar con mi correo</button>' : 'Entraste como <b>' + esc(A2.ses) + '</b> · <button class="link xs b" data-a="admSalir">Salir</button>') + '</div>';
     h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button><button class="chip' + (tab === 'est' ? ' on' : '') + '" data-a="adminTab" data-v="est">Estados</button><button class="chip' + (tab === 'dom' ? ' on' : '') + '" data-a="adminTab" data-v="dom">Domiciliarios</button><button class="chip' + (tab === 'ven' ? ' on' : '') + '" data-a="adminTab" data-v="ven">Embajadores</button></div>';
     if (tab === 'vivo') return h + admVivo(A2) + '</div>';
     if (tab === 'men') return h + admMenus(A2) + '</div>';
@@ -4260,7 +4281,7 @@
   }
   // Abajo en Facturación (ya abierta): cambiar la clave; en modo soporte, Pido y Ido puede quitarla.
   function factClaveFoot() {
-    if (S.soporte) return ONLINE && ui.admin && ui.admin.key ? '<div class="card flat mt24 row" style="gap:12px"><span class="pi">' + ic('lock', 18) + '</span><div class="grow small">¿El dueño olvidó su clave de facturación?<br><button class="link" data-a="factClaveQuitar">Quitar la clave de facturación</button></div></div>' : '';
+    if (S.soporte) return ONLINE && ui.admin && ui.admin.ses ? '<div class="card flat mt24 row" style="gap:12px"><span class="pi">' + ic('lock', 18) + '</span><div class="grow small">¿El dueño olvidó su clave de facturación?<br><button class="link" data-a="factClaveQuitar">Quitar la clave de facturación</button></div></div>' : '';
     return '<div class="small center mt24"><button class="link" data-a="factClaveModo" data-v="cambiar">' + ic('lock', 14) + ' Cambiar clave de facturación</button></div>';
   }
   function scrRestFact() {
@@ -7539,6 +7560,25 @@
       }, function (e) { toast(/not_allowed/.test(String(e && e.message)) ? 'Inicia sesión con tu negocio.' : errTxt(e)); });
     },
     adminFind: function () { render(); },
+    admCodigo: function () {
+      var A2 = ui.admin; if (!A2 || ui.busy) return;
+      var em = String(A2.em || '').trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { A2.msg = 'Escribe tu correo completo.'; render(); return; }
+      ui.busy = true; A2.msg = ''; render();
+      CLOUD.adminCodigo(em).then(function () { ui.busy = false; A2.em = em; A2.enviado = true; A2.cod = ''; render(); toast('Código enviado a ' + em); },
+        function (e) { ui.busy = false; var m = String(e && e.message);
+          A2.msg = /admin_no/.test(m) ? 'Este correo no tiene acceso.' : /rate|seconds|security purposes/i.test(m) ? 'Espera un minuto antes de pedir otro código.' : /not authorized|smtp|sending|confirmation/i.test(m) ? 'No pudimos mandar el correo. Revisa la configuración de correo en Supabase.' : errTxt(e); render(); });
+    },
+    admConCodigo: function () {
+      var A2 = ui.admin; if (!A2 || ui.busy) return;
+      var c = String(A2.cod || '').replace(/\D/g, '');
+      if (c.length < 6) { A2.msg = 'Escribe el código que te llegó al correo.'; render(); return; }
+      ui.busy = true; A2.msg = ''; render();
+      CLOUD.adminConCodigo(A2.em, c).then(function (em) { ui.busy = false; ui.admin = { key: '', list: null, q: '', err: '', ses: em || A2.em }; render(); },
+        function (e) { ui.busy = false; A2.msg = /expired|invalid|token/i.test(String(e && e.message)) ? 'Ese código no sirve o ya venció. Pide otro.' : errTxt(e); render(); });
+    },
+    admOtro: function () { if (ui.admin) { ui.admin.enviado = false; ui.admin.cod = ''; ui.admin.msg = ''; } render(); },
+    admSalir: function () { CLOUD.adminSalir().then(function () { ui.admin = { key: '', list: null, q: '', err: '', ses: '' }; render(); }); },
     admVivoPer: function (el) { if (ui.admin) ui.admin.opPer = el.dataset.v; render(); },
     admVivoAct: function () { if (ui.admin) ui.admin.opAt = 0; render(); },
     admVivoTip: function (el) { toast(el.dataset.v); },
@@ -8503,12 +8543,12 @@
       }, function (e) { ui.busy = false; var m = String(e && e.message); ui.fclaveMsg = /sin_codigo/.test(m) ? 'Este negocio no tiene código de recuperación. Escríbele a Pido y Ido.' : /demasiados/.test(m) ? 'Demasiados intentos con el código. Escríbele a Pido y Ido.' : errTxt(e); render(); });
     },
     factClaveQuitar: function () {
-      if (!S.soporte || !ui.admin || !ui.admin.key || ui.busy) return;
+      if (!S.soporte || !ui.admin || !ui.admin.ses || ui.busy) return;
       sheet('<div class="t-h3">¿Quitar la clave de facturación?</div><div class="small muted mt8">' + esc(S.soporte.name || 'El negocio') + ' crea una clave nueva la próxima vez que el dueño abra Facturación (le pedimos su clave para entrar).</div>' +
         '<button class="btn btn-primary btn-block mt16" data-a="factClaveQuitarSi">Sí, quitarla</button><button class="btn btn-block mt8" data-a="closeSheet">Cancelar</button>');
     },
     factClaveQuitarSi: function () {
-      if (!S.soporte || !ui.admin || !ui.admin.key || ui.busy) return;
+      if (!S.soporte || !ui.admin || !ui.admin.ses || ui.busy) return;
       sheet(null); ui.busy = true; render();
       CLOUD.adminFactClaveBorrar(ui.admin.key, S.restId).then(function () { ui.busy = false; ui.fclave = null; render(); toast('Listo: el dueño crea una clave nueva al abrir Facturación'); }, function (e) { ui.busy = false; render(); toast(errTxt(e)); });
     },
