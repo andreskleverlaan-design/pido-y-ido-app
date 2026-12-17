@@ -2843,7 +2843,18 @@
   // Hoja con la foto grande del plato.
   // «¿Le agregas algo?»: los Adicionales del restaurante (queso extra, salsas…) salen al abrir cada plato.
   // Desde 2026-12-15 van DENTRO del plato que estás armando: 3 perros = 3 líneas, cada una con sus adicionales y su nota.
-  function extrasOf(r, d) { if (!d || isMd(d) || secOf(d) === 'Adicionales') return []; return r.dishes.filter(function (x) { return secOf(x) === 'Adicionales' && !optsOf(x).length; }); }
+  function extrasOf(r, d) { if (!d || isMd(d) || secOf(d) === 'Adicionales') return []; var sd = secOf(d); return r.dishes.filter(function (x) { return secOf(x) === 'Adicionales' && !optsOf(x).length && paraOk(x, sd); }); }
+  // Adicional solo en ciertas secciones (2026-12-17): x.para = ['Pizzas', …]; sin campo o vacío = sale en todos los platos.
+  function paraOf(x) { return Array.isArray(x && x.para) ? x.para.filter(function (s) { return s && s !== 'Adicionales'; }) : []; }
+  function paraOk(x, sec) { var p = paraOf(x); return !p.length || p.indexOf(sec) >= 0; }
+  function paraTxt(x) { var p = paraOf(x); return p.length ? 'Solo en ' + p.map(secTxt).join(', ') : 'En todos los platos'; }
+  function paraChips() {
+    var r = R(S.restId), p = ui.dish.para || [], secs = allSecs(r && r.dishes).filter(function (sx) { return sx !== 'Adicionales' && (r.dishes || []).some(function (d) { return !isMd(d) && secOf(d) === sx; }); });
+    return '<div class="label mt12">¿En qué platos sale?</div><div class="chips">' +
+      '<button class="chip sm' + (p.length ? '' : ' on') + '" data-a="dishPara" data-v="">Todos</button>' +
+      secs.map(function (sx) { return '<button class="chip sm' + (p.indexOf(sx) >= 0 ? ' on' : '') + '" data-a="dishPara" data-v="' + esc(sx) + '">' + esc(secTxt(sx)) + '</button>'; }).join('') + '</div>' +
+      '<div class="xs muted mt4">' + (p.length ? 'El cliente lo ve solo al abrir un plato de ' + esc(p.map(secTxt).join(' o ')) + '.' : 'El cliente lo ve al abrir cualquier plato. Ej.: «Extra queso» solo en Pizzas: toca Pizzas.') + '</div>';
+  }
   function cfgOn(r, d) { return !!d && secOf(d) !== 'Adicionales'; }
   // Lo que estás armando en la hoja: cuántos (qty) y, por cada uno, sus adicionales (x), nota (n) o «Sin adicionales» (none).
   function cfgOf(d) {
@@ -5369,7 +5380,7 @@
       (sinMd(r.dishes).length ? allSecs(r.dishes).map(function (sx) {
         var list = sinMd(r.dishes).filter(function (d) { return secOf(d) === sx; }); if (!list.length) return '';
         return '<div class="menu-sec-h">' + esc(secTxt(sx)) + ' <span class="muted">' + list.length + '</span></div><div class="card" style="padding:4px 14px">' + list.map(function (d) {
-          return '<div class="list-row">' + photo(d.img, 'thumb') + '<div class="grow"><div class="b ellipsis">' + esc(d.name) + '</div><div class="small muted ellipsis">' + (d.desc ? esc(d.desc) : 'Sin descripción') + '</div><div class="row mt4" style="gap:8px"><span class="b" style="font-size:14px">' + priceTxt(d.price) + '</span><button class="sec-pill" data-a="dishSec" data-v="' + esc(d.id) + '">' + esc(secTxt(secOf(d))) + ' ' + ic('down', 12) + '</button><button class="sec-pill' + (agotado(d) ? ' off' : '') + '" data-a="agotadoSet" data-v="' + esc(d.id) + '">' + (agotado(d) ? 'Agotado hoy' : 'Hay hoy') + '</button>' + (optsOf(d).length ? '<button class="sec-pill" data-a="cpOpen" data-v="' + esc(d.id) + '" title="Copiar opciones a otros platos">' + esc(optsOf(d)[0].t) + (optsOf(d).length > 1 ? ' +' + (optsOf(d).length - 1) : '') + ' · ' + ic('copy', 12) + ' Copiar</button>' : '') + '</div>' + (d.ing || algKnown(d) ? '<div class="xs mt4" style="color:var(--green);white-space:nowrap">' + ic('check', 12, { sw: 2.6 }) + ' Alérgenos</div>' : '') + '</div>' +
+          return '<div class="list-row">' + photo(d.img, 'thumb') + '<div class="grow"><div class="b ellipsis">' + esc(d.name) + '</div><div class="small muted ellipsis">' + (d.desc ? esc(d.desc) : 'Sin descripción') + '</div><div class="row mt4" style="gap:8px"><span class="b" style="font-size:14px">' + priceTxt(d.price) + '</span><button class="sec-pill" data-a="dishSec" data-v="' + esc(d.id) + '">' + esc(secTxt(secOf(d))) + ' ' + ic('down', 12) + '</button><button class="sec-pill' + (agotado(d) ? ' off' : '') + '" data-a="agotadoSet" data-v="' + esc(d.id) + '">' + (agotado(d) ? 'Agotado hoy' : 'Hay hoy') + '</button>' + (optsOf(d).length ? '<button class="sec-pill" data-a="cpOpen" data-v="' + esc(d.id) + '" title="Copiar opciones a otros platos">' + esc(optsOf(d)[0].t) + (optsOf(d).length > 1 ? ' +' + (optsOf(d).length - 1) : '') + ' · ' + ic('copy', 12) + ' Copiar</button>' : '') + '</div>' + (secOf(d) === 'Adicionales' ? '<div class="xs mt4" style="color:var(--green)">' + esc(paraTxt(d)) + '</div>' : '') + (d.ing || algKnown(d) ? '<div class="xs mt4" style="color:var(--green);white-space:nowrap">' + ic('check', 12, { sw: 2.6 }) + ' Alérgenos</div>' : '') + '</div>' +
             '<button class="icon-btn" style="width:40px;height:40px;box-shadow:none;background:var(--track);margin-right:6px" data-a="dishForm" data-v="' + esc(d.id) + '" aria-label="Editar ' + esc(d.name) + '">' + ic('edit', 17) + '</button>' +
             '<button class="icon-btn" style="width:40px;height:40px;box-shadow:none;background:var(--track)" data-a="dishDel" data-v="' + esc(d.id) + '" aria-label="Quitar">' + ic('x', 18) + '</button></div>';
         }).join('') + '</div>';
@@ -8580,9 +8591,10 @@
       d = d || {};
       if (isCatalog(r)) { prodForm(d); return; }
       var sec = d.id ? secOf(d) : 'Platos', more = !!(d.ing || algKnown(d));
-      ui.dish = { id: d.id || '', img: d.img || '', fotos: Array.isArray(d.fotos) ? d.fotos.slice(0, FOTOS_MAS) : [], ilus: !!d.ilus, sec: sec, alg: algKnown(d) ? d.alg.slice() : [], algNone: algKnown(d) && !d.alg.length, opts: optsOf(d).map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { return { n: c.n, p: +c.p ? String(c.p) : '' }; }) }; }) };
+      ui.dish = { id: d.id || '', img: d.img || '', fotos: Array.isArray(d.fotos) ? d.fotos.slice(0, FOTOS_MAS) : [], ilus: !!d.ilus, sec: sec, alg: algKnown(d) ? d.alg.slice() : [], algNone: algKnown(d) && !d.alg.length, para: paraOf(d).slice(), opts: optsOf(d).map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { return { n: c.n, p: +c.p ? String(c.p) : '' }; }) }; }) };
       sheet('<div class="t-h2">' + (d.id ? 'Editar plato' : 'Agregar un plato') + '</div>' +
         '<div class="label mt12">1. Categoría' + REQ + '</div><div class="chips" id="dSec">' + secChips(sec, 'dishSecPick') + '</div><div class="xs muted mt4" id="dSecHint">' + (SEC_HINT[sec] || '') + '</div>' +
+        '<div id="dPara">' + (sec === 'Adicionales' ? paraChips() : '') + '</div>' +
         '<label class="label mt12" for="dn">2. Nombre' + REQ + '</label><input class="input" id="dn" placeholder="Carne a la llanera" autocomplete="off" value="' + esc(d.name || '') + '">' +
         '<label class="label mt12" for="dd">3. Descripción (opcional)</label><input class="input" id="dd" placeholder="300 g, yuca, papa y ají" autocomplete="off" value="' + esc(d.desc || '') + '">' +
         '<label class="label mt12" for="dp">4. Precio' + REQ + '</label><input class="input" id="dp" inputmode="numeric" placeholder="25000" value="' + (d.id ? esc(d.price) : '') + '">' +
@@ -8604,6 +8616,7 @@
 
         '<div id="dErr" class="err-msg"></div><button class="btn btn-primary btn-block mt16" data-a="dishAdd">' + (d.id ? 'Guardar cambios' : 'Agregar al menú') + '</button>');
     },
+    dishPara: function (el) { var p = ui.dish.para || (ui.dish.para = []), v = el.dataset.v; if (!v) p.length = 0; else { var k = p.indexOf(v); if (k >= 0) p.splice(k, 1); else p.push(v); } document.getElementById('dPara').innerHTML = paraChips(); },
     optGrAdd: function () { optsSync(); ui.dish.opts.push({ t: '', ch: [{ n: '', p: '' }, { n: '', p: '' }] }); optsRedraw('.oq[data-g="' + (ui.dish.opts.length - 1) + '"]'); },
     optGrDel: function (el) { optsSync(); ui.dish.opts.splice(+el.dataset.g, 1); optsRedraw(); },
     optChAdd: function (el) { optsSync(); var g = ui.dish.opts[+el.dataset.g]; g.ch.push({ n: '', p: '' }); optsRedraw('.ocn[data-g="' + el.dataset.g + '"][data-c="' + (g.ch.length - 1) + '"]'); },
@@ -8634,7 +8647,7 @@
       if (b.dataset.act === 'dishSecSet') { A.dishSecSet({ dataset: { d: b.dataset.d, v: t } }); return; }
       A.dishSecPick({ dataset: { v: t } });
     },
-    dishSecPick: function (el) { ui.dish.sec = el.dataset.v; document.getElementById('dSec').innerHTML = secChips(ui.dish.sec, 'dishSecPick'); var hn = document.getElementById('dSecHint'); if (hn) hn.textContent = SEC_HINT[ui.dish.sec] || ''; },
+    dishSecPick: function (el) { ui.dish.sec = el.dataset.v; var dpa = document.getElementById('dPara'); if (dpa) dpa.innerHTML = ui.dish.sec === 'Adicionales' ? paraChips() : ''; document.getElementById('dSec').innerHTML = secChips(ui.dish.sec, 'dishSecPick'); var hn = document.getElementById('dSecHint'); if (hn) hn.textContent = SEC_HINT[ui.dish.sec] || ''; },
     dishSec: function (el) {
       var r = R(S.restId), d = r.dishes.filter(function (x) { return x.id === el.dataset.v; })[0]; if (!d) return;
       sheet('<div class="t-h2">¿En qué sección va?</div><div class="muted mt4">' + esc(d.name) + '</div><div class="chips mt16">' + secChips(secOf(d), 'dishSecSet', d.id) + '</div><div class="xs muted mt12">Tus clientes ven el menú separado por secciones y pueden saltar directo a Bebidas, Adicionales, etc.</div>');
@@ -8733,6 +8746,7 @@
       var ing = ((document.getElementById('di') || {}).value || '').trim().slice(0, 300);
       if (ing) nd.ing = ing; else delete nd.ing;
       if (ui.dish.alg.length) nd.alg = ALG.map(function (x) { return x[0]; }).filter(function (k) { return ui.dish.alg.indexOf(k) >= 0; }); else if (ui.dish.algNone) nd.alg = []; else delete nd.alg;
+      if (nd.sec === 'Adicionales' && (ui.dish.para || []).length) nd.para = ui.dish.para.slice(0, 20); else delete nd.para;
       var op = optsFrom();
       if (op.bad) { document.getElementById('dErr').textContent = op.bad; return; }
       if (op.opts.length) nd.opts = op.opts; else delete nd.opts;
