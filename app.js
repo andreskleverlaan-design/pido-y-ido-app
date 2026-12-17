@@ -2146,7 +2146,7 @@
     return '<div class="field"><label class="label" for="' + id + '">' + label + '</label><div class="input-ic">' + ic(icon, 18) + (prefix ? '<span class="pre">' + prefix + '</span>' : '') + input + '</div>' + (hint ? '<div class="xs muted mt4">' + hint + '</div>' : '') + '</div>';
   }
   var SETUP_STEPS = ['Cuenta', 'Menú', 'Ubicación', 'Abrir'], SHOP_STEPS = ['Cuenta', 'Tu tienda', 'Ubicación', 'Abrir'];
-  // ---------- Clave temporal (057-clave-temporal.sql) ----------
+  // ---------- Clave temporal (058-clave-temporal.sql) ----------
   // Registro asistido: alguien de Pido y Ido o un embajador registra el negocio con el WhatsApp del dueño y una clave temporal.
   function genClave() {
     var L = 'ABCDEFGHJKMNPQRSTUVWXYZ', b = new Uint8Array(8), out = '';
@@ -6941,7 +6941,7 @@
         (sup ? '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" href="' + waLink(sup, 'Hola, mi negocio ' + (R(S.restId) || {}).name + ' todavía no aparece en Pido y Ido.') + '">' + ic('msg', 18) + ' Escribirle a Pido y Ido</a>' : '') +
         '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Entendido</button>');
     },
-    // ---------- Clave temporal (057-clave-temporal.sql) ----------
+    // ---------- Clave temporal (058-clave-temporal.sql) ----------
     ayudaReg: function () {
       var f = ui.reg || (ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: '' });
       f.ayuda = !f.ayuda; f.pass = f.ayuda ? genClave() : ''; render();
@@ -7000,7 +7000,7 @@
           '<div class="xs muted mt8">Solo la ves ahora. Si la pierdes, crea otra.</div>' +
           (d.phone ? '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" href="' + waLink(d.phone, claveTxt(n, d.phone, d.clave, d.expira)) + '">' + ic('msg', 18) + ' Enviársela por WhatsApp</a>' : '') +
           '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cerrar</button>');
-      }, function (e) { ui.busy = false; toast(/function|schema cache/i.test(String(e && e.message)) ? 'Falta el paso 057-clave-temporal.sql en la base de datos.' : errTxt(e)); });
+      }, function (e) { ui.busy = false; toast(/function|schema cache/i.test(String(e && e.message)) ? 'Falta el paso 058-clave-temporal.sql en la base de datos.' : errTxt(e)); });
     },
     recoveryNew: function () {
       if (!ONLINE || ui.busy) return;

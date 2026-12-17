@@ -191,7 +191,7 @@
     // ¿Ya guardó su código para recuperar la clave? (null = falta 017-lanzamiento.sql)
     out.hasRecovery = null;
     if (myRest) try { var hr = await slow('recov', 300000, force, function () { return rest.rpc('has_recovery_code'); }); if (!hr.error) out.hasRecovery = !!hr.data; } catch (e) {}
-    // 057-clave-temporal.sql: ¿el dueño entró con una clave temporal? null = no (o falta el paso 057).
+    // 058-clave-temporal.sql: ¿el dueño entró con una clave temporal? null = no (o falta el paso 058).
     out.claveTemp = null;
     if (myRest && out.restRole === 'owner') try { var ct = await slow('ctemp', 60000, force, function () { return rest.rpc('rest_clave_estado'); }); if (!ct.error && ct.data) out.claveTemp = ct.data; } catch (e) {}
 
@@ -412,7 +412,7 @@
     myRest = row.id;
     return row.id;
   }
-  // Clave temporal (057-clave-temporal.sql): registro asistido por un ayudante; el dueño crea su propia clave al entrar.
+  // Clave temporal (058-clave-temporal.sql): registro asistido por un ayudante; el dueño crea su propia clave al entrar.
   async function claveTemporalMarcar() { return check(await rest.rpc('rest_clave_temporal_marcar')); }
   async function claveEstado() { var r = await rest.rpc('rest_clave_estado'); if (r.error) return null; return r.data || null; }
   async function clavePropia(pass) { var r = check(await rest.rpc('rest_clave_propia', { p_pass: pass })); bust(); return r; }

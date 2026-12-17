@@ -1,4 +1,4 @@
--- 057-clave-temporal.sql: clave temporal para ayudar a un negocio a registrarse.
+-- 058-clave-temporal.sql: clave temporal para ayudar a un negocio a registrarse.
 -- Alguien de Pido y Ido (o un embajador) registra el negocio con el WhatsApp del dueño y una clave temporal.
 -- * La clave temporal vale 7 días. Después deja de funcionar sola (reloj cada 15 min).
 -- * Cuando el dueño entra, la app le pide crear su propia clave. Al cambiarla se cierran las demás sesiones
