@@ -325,31 +325,43 @@
   var OLD_KIND = { polleria: 'restaurante', carniceria: 'otro', comida_rapida: 'restaurante', asadero: 'restaurante', pizzeria: 'restaurante', heladeria: 'restaurante', panaderia: 'restaurante', cafeteria: 'restaurante', pasteleria: 'restaurante', comida_tipica: 'restaurante', comida_otra: 'restaurante' };
   function abreDe(r) { return (r && r.abre) || (enTiendas(r) ? '08:00' : '11:00'); }
   function cierraDe(r) { return (r && r.cierra) || (enTiendas(r) ? '20:00' : '21:00'); }
-  // ---------- Horario por día (r.horario = 7 días desde el domingo; cada día ['11:00','21:00'] o null = cerrado) ----------
+  // ---------- Horario por día (r.horario = 7 días desde el domingo; cada día null = cerrado, o turnos seguidos de a dos:
+  // ['11:00','21:00'] = un turno; ['11:00','15:00','18:00','23:00'] = turno partido; ['16:00','02:00'] = cierra después de
+  // medianoche (si cierra a la misma hora o antes de abrir, termina al día siguiente y cuenta como turno del día en que empezó). ----------
   var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   function dowCo(t) { return new Date(t - CO_OFF).getUTCDay(); }
   function minCo(t) { var d = new Date(t - CO_OFF); return d.getUTCHours() * 60 + d.getUTCMinutes(); }
   function diaHoras(r, dow) { return r && r.horario ? (r.horario[dow] || null) : [abreDe(r), cierraDe(r)]; }
-  function rangoTxt(d) { return d ? hmTxt(d[0]) + ' – ' + hmTxt(d[1]) : 'Cerrado'; }
+  function turnos(d) { var o = []; if (!d) return o; for (var i = 0; i + 1 < d.length; i += 2) o.push([d[i], d[i + 1]]); return o; }
+  function rangoTxt(d, sep) { var t = turnos(d); return t.length ? t.map(function (p) { return hmTxt(p[0]) + (sep || ' – ') + hmTxt(p[1]); }).join(' y ') : 'Cerrado'; }
+  function cerradoDia(r, day) { return !!r && (r.cerradoDias || []).indexOf(new Date(day * 86400000).toISOString().slice(0, 10)) >= 0; }
+  // Turnos que empiezan el día «day» (coDay), como [desde, hasta] en ms; un turno que pasa la medianoche termina al otro día.
+  function turnosAbs(r, day) {
+    if (cerradoDia(r, day)) return [];
+    var base = day * 86400000 + CO_OFF;
+    return turnos(diaHoras(r, new Date(day * 86400000).getUTCDay())).map(function (p) { var a = hm(p[0]), c = hm(p[1]); if (c <= a) c += 1440; return [base + a * 60000, base + c * 60000]; });
+  }
+  // El turno en el que cae «t» (también el de anoche que sigue abierto después de medianoche), o null.
+  function turnoEn(r, t) { var day = coDay(t), l = turnosAbs(r, day - 1).concat(turnosAbs(r, day)); for (var i = 0; i < l.length; i++) if (t >= l[i][0] && t < l[i][1]) return l[i]; return null; }
   function horarioTxt(r, dow) { var d = diaHoras(r, dow == null ? dowCo(now()) : dow); return d ? rangoTxt(d) : 'cerrado ese día'; }
   // Dentro del horario ahora (sin horario puesto: siempre, como antes, solo cuenta el botón Abierto/Cerrado).
-  function enHorario(r, t) { if (cerradoHoy(r, t)) return false; if (!r || !r.horario) return true; var d = diaHoras(r, dowCo(t)), m = minCo(t); return !!d && m >= hm(d[0]) && m < hm(d[1]); }
+  function enHorario(r, t) { if (!r || !r.horario) return !cerradoHoy(r, t); return !!turnoEn(r, t); }
   function abierto(r) { return !!r && !!S.open[r.id] && !enPausa(r) && enHorario(r, now()); }
   // Próxima vez que abre (hoy más tarde, mañana, o el día que toque), o null.
   function proxAbre(r) {
     if (!r || !r.horario) return null;
     for (var k = 0; k < 8; k++) {
-      var day = coDay(now()) + k, d = diaHoras(r, new Date(day * 86400000).getUTCDay());
-      if (d) { var t = day * 86400000 + CO_OFF + hm(d[0]) * 60000; if (t > now()) return t; }
+      var l = turnosAbs(r, coDay(now()) + k).map(function (iv) { return iv[0]; }).filter(function (t) { return t > now(); }).sort(function (a, b) { return a - b; });
+      if (l.length) return l[0];
     }
     return null;
   }
   // Lo que ve el cliente: "Abierto hasta las 9:00 p. m." / "Cerrado · abre mañana a las 11:00 a. m."
   function estadoTxt(r) {
     if (S.open[r.id] && enPausa(r)) return 'En pausa · vuelve a las ' + hora(r.pausaHasta);
-    if (S.open[r.id] && cerradoHoy(r, now())) return 'Cerrado hoy';
+    if (S.open[r.id] && cerradoHoy(r, now()) && !(r.horario && turnoEn(r, now()))) return 'Cerrado hoy';
     if (!r.horario) return abierto(r) ? 'Abierto' : 'Cerrado ahora';
-    if (abierto(r)) return 'Abierto hasta ' + (hm(diaHoras(r, dowCo(now()))[1]) >= 13 * 60 ? 'las ' : 'la ') + hmTxt(diaHoras(r, dowCo(now()))[1]);
+    if (abierto(r)) { var tu = turnoEn(r, now()); return 'Abierto hasta ' + aLasCo(tu[1]).replace(/^a /, ''); }
     var t = S.open[r.id] ? proxAbre(r) : null;
     return t ? 'Cerrado · abre ' + cuandoCo(t) : 'Cerrado ahora';
   }
@@ -369,9 +381,8 @@
   // Horas para programar: cada 30 min, desde 30 min después de abrir hasta la hora de cerrar de ese día, y al menos 1 hora desde ahora.
   function slotsDe(r, dayOff) {
     var day = coDay(now()) + dayOff, base = day * 86400000 + CO_OFF, out = [], min = now() + 60 * 60000;
-    var d = diaHoras(r, new Date(day * 86400000).getUTCDay());
-    if (!d) return out;
-    for (var m = Math.ceil((hm(d[0]) + 30) / 30) * 30; m <= hm(d[1]); m += 30) { var t = base + m * 60000; if (t >= min) out.push(t); }
+    var l = turnosAbs(r, day - 1).concat(turnosAbs(r, day));
+    for (var m = 0; m < 1440; m += 30) { var t = base + m * 60000; if (t >= min && l.some(function (iv) { return t >= iv[0] + 30 * 60000 && t <= iv[1]; })) out.push(t); }
     return out;
   }
   // Programar solo cuando la base de datos ya tiene el paso 009-programar.sql (si no, el pedido saldría como "lo antes posible").
@@ -416,8 +427,8 @@
       ] },
     { id: 'rosa', name: 'Piqueteadero Doña Rosa', short: 'Doña Rosa', img: IMG.pincho, rating: 4.8, count: 54, eta: '20–30 min', pickup: '10 min', min: 12000, fee: 0,
       cats: ['Asados', 'Empanadas', 'Arepas'], sub: 'Picadas · Chorizo · Pinchos', address: 'Calle 8 # 6-40, Barrio Libertadores', phone: '3100000003', nequi: '310 000 0003',
-      // Demo del horario por día: abre por la tarde; los lunes no abre.
-      horario: [['12:00', '22:00'], null, ['16:00', '23:00'], ['16:00', '23:00'], ['16:00', '23:00'], ['16:00', '23:30'], ['12:00', '23:30']],
+      // Demo del horario por día: abre por la tarde; los lunes no abre; viernes y sábado hasta las 2 a. m. (sábado en dos turnos).
+      horario: [['12:00', '22:00'], null, ['16:00', '23:00'], ['16:00', '23:00'], ['16:00', '23:00'], ['16:00', '02:00'], ['12:00', '15:00', '17:00', '02:00']],
       dishes: [
         { id: 'picada', name: 'Picada para dos', desc: 'Carne, chorizo, morcilla, papa criolla y arepa', price: 38000, img: IMG.pincho, top: true },
         { id: 'pincho', name: 'Pincho de res', desc: 'Con papa salada y ají', price: 9000, img: IMG.carne },
@@ -4958,8 +4969,8 @@
     var fields = { name: f.name.trim(), short: shortName(f.name), sub: String(f.sub || '').trim(), address: String(f.address || '').trim(),
       phone: String(f.phone || '').replace(/\D/g, ''), nequi: String(f.nequi || '').trim(), fee: fee, min: min, eta: ea + '–' + eb + ' min', pickup: (pa === pb ? pa : pa + '–' + pb) + ' min', img: f.img, cats: f.cats.slice(), radius_km: rad };
     if (horOn()) {
-      var bad = [1, 2, 3, 4, 5, 6, 0].filter(function (i) { return f.hor[i] && hm(f.hor[i][1]) < hm(f.hor[i][0]) + 60; })[0];
-      if (bad != null) { fail(capi(DIAS[bad]) + ': la hora de cerrar debe ser al menos 1 hora después de abrir'); return; }
+      var hErr = horCheck(f.hor);
+      if (hErr) { fail(hErr); return; }
       if (!f.hor.some(function (d) { return d; })) { fail('Deja al menos un día abierto'); return; }
       if (!R(S.restId).horario || JSON.stringify(f.hor) !== JSON.stringify(R(S.restId).horario)) fields.horario = f.hor;
     } else {
@@ -5008,22 +5019,43 @@
     }, AUTO_MS);
   }
   function rmDirty(r, f) { return RM_KEYS.some(function (k) { return rmVal(f, k) !== rmVal(r, k); }); }
+  // Revisa el horario del editor (y deja los turnos de cada día en orden). Devuelve el error o ''.
+  function horCheck(h) {
+    for (var x = 0; x < 7; x++) {
+      var i = [1, 2, 3, 4, 5, 6, 0][x], tl = turnos(h[i]), dia = capi(DIAS[i]);
+      if (!h[i]) continue;
+      var iv = tl.map(function (p) { var a = hm(p[0]), c = hm(p[1]); return [a, c <= a ? c + 1440 : c, p]; }).sort(function (a, b) { return a[0] - b[0]; });
+      for (var k = 0; k < iv.length; k++) {
+        if (iv[k][1] - iv[k][0] < 60) return dia + ': la hora de cerrar debe ser al menos 1 hora después de abrir';
+        if (iv[k][1] > 1440 && iv[k][1] - iv[k][0] < 1440 && iv[k][1] - 1440 > 8 * 60) return dia + ': si cierras después de medianoche, cierra a más tardar a las 8:00 a. m.';
+        if (k && iv[k][0] < iv[k - 1][1]) return dia + ': los turnos se cruzan. El segundo turno debe empezar después de cerrar el primero.';
+      }
+      h[i] = [].concat.apply([], iv.map(function (v) { return v[2]; }));
+    }
+    return '';
+  }
   function hourSelect(id, path, cur, from, to) {
     var h = '<select class="input" id="' + id + '" data-m="' + path + '" data-dirty="1">';
     for (var m = from; m <= to; m += 30) { var v = (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 ? '30' : '00'); h += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + hmTxt(v) + '</option>'; }
     return h + '</select>';
   }
-  // Editor del horario: una fila por día, empezando el lunes. Cada día abierto (abre / cierra) o cerrado.
+  // Editor del horario: una fila por día, empezando el lunes. Cada día cerrado, o uno a tres turnos (abre / cierra).
+  // Cerrar a la misma hora o antes de abrir = cierra después de medianoche (p. ej. 4:00 p. m. a 2:00 a. m.).
   function horEditor(f) {
     var rows = [1, 2, 3, 4, 5, 6, 0].map(function (i) {
-      var d = f.hor[i];
-      return '<div class="hor-row' + (d ? '' : ' off') + '"><button class="hor-day" data-a="horDay" data-v="' + i + '" aria-pressed="' + !!d + '"><span class="tr-mini"></span>' + capi(DIAS[i]).slice(0, 3) + '</button>' +
-        (d ? '<div class="hor-sel">' + hourSelect('rmH' + i + 'a', 'ui.rm.hor.' + i + '.0', d[0], 5 * 60, 20 * 60) + '<span class="muted">a</span>' + hourSelect('rmH' + i + 'c', 'ui.rm.hor.' + i + '.1', d[1], 8 * 60, 23 * 60 + 30) + '</div>'
+      var d = f.hor[i], tl = turnos(d);
+      return '<div class="hor-row dom-row' + (d ? '' : ' off') + '"><button class="hor-day" data-a="horDay" data-v="' + i + '" aria-pressed="' + !!d + '"><span class="tr-mini"></span>' + capi(DIAS[i]).slice(0, 3) + '</button>' +
+        (d ? '<div class="dom-turnos">' + tl.map(function (p, k) {
+          return '<div class="hor-sel">' + hourSelect('rmH' + i + 'a' + k, 'ui.rm.hor.' + i + '.' + (2 * k), p[0], 0, 23 * 60 + 30) + '<span class="muted">a</span>' + hourSelect('rmH' + i + 'c' + k, 'ui.rm.hor.' + i + '.' + (2 * k + 1), p[1], 0, 23 * 60 + 30) + '</div>' +
+            (hm(p[1]) <= hm(p[0]) ? '<div class="xs muted">' + (p[0] === p[1] ? 'Abierto 24 horas' : 'Cierra el ' + DIAS[(i + 1) % 7] + ' en la madrugada') + '</div>' : '');
+        }).join('') + '<div class="row" style="gap:14px">' + (tl.length < 3 ? '<button class="link xs b" data-a="horMas" data-v="' + i + '">+ Otro turno</button>' : '') +
+          (tl.length > 1 ? '<button class="link xs muted" data-a="horMenos" data-v="' + i + '">Quitar el último</button>' : '') + '</div></div>'
           : '<div class="hor-closed muted">Cerrado todo el día</div>') + '</div>';
     }).join('');
     return '<h2 class="t-h2 mt24" id="rmHor">Horarios</h2><div class="card mt12 hor-card">' + rows +
       '<button class="chip sm mt12" data-a="horCopy">' + ic('refresh', 14) + 'Copiar el lunes a los demás días</button>' +
-      '<div class="xs muted mt12">Los clientes ven <b>«Abierto hasta …»</b> o <b>«Cerrado · abre …»</b>. Fuera de este horario no te llegan pedidos para ya, solo <b>pedidos programados</b> para cuando abras. ¿Un día no abres o estás muy ocupado? Toca <b>Abierto</b> arriba para pausar.</div></div>';
+      '<div class="xs muted mt12">¿Cierras después de medianoche? Pon la hora de cerrar, por ejemplo <b>4:00 p. m. a 2:00 a. m.</b> ¿Cierras al mediodía y vuelves a abrir? Toca <b>+ Otro turno</b>.</div>' +
+      '<div class="xs muted mt8">Los clientes ven <b>«Abierto hasta …»</b> o <b>«Cerrado · abre …»</b>. Fuera de este horario no te llegan pedidos para ya, solo <b>pedidos programados</b> para cuando abras. ¿Un día no abres o estás muy ocupado? Toca <b>Abierto</b> arriba para pausar.</div></div>';
   }
 
   // ---------- Menú: barrios, promoción, días cerrados (se guardan al tocar, sin el botón verde) ----------
@@ -5138,7 +5170,7 @@
         row('/rest/negocio/fotos', 'camera', 'Fotos y logo', own ? 'Foto de portada' + (r.logo ? ' y logo' : ' · falta el logo') : 'Usas una foto de ejemplo: sube una tuya', !own) +
         row('/rest/negocio/datos', 'store', 'Datos ' + (shop ? 'de la tienda' : 'del restaurante'), esc([r.address, r.phone ? 'WhatsApp ' + phoneFmt(r.phone) : ''].filter(Boolean).join(' · ') || 'Nombre, dirección, WhatsApp, Nequi')) +
         row('/rest/negocio/domicilios', 'bike', 'Domicilios y tiempos', 'Hasta ' + String(r.radius || 3).replace('.', ',') + ' km · ' + (r.fee ? fmt(r.fee) : 'domicilio gratis') + (shop || !r.min ? '' : ' · mínimo ' + fmt(r.min)) + ' · ' + esc(r.eta || '') + ' · recoger ' + esc(r.pickup || '15 min') + (z ? ' · ' + z + (z === 1 ? ' barrio' : ' barrios') + ' con otro precio' : ''), !hasLoc(r)) +
-        row('/rest/negocio/horario', 'clock', 'Horarios y días cerrados', (hoy ? 'Hoy ' + hmTxt(hoy[0]) + ' a ' + hmTxt(hoy[1]) : 'Hoy no abres') + (cd ? ' · ' + cd + (cd === 1 ? ' día cerrado' : ' días cerrados') : '')) +
+        row('/rest/negocio/horario', 'clock', 'Horarios y días cerrados', (hoy ? 'Hoy ' + rangoTxt(hoy, ' a ') : 'Hoy no abres') + (cd ? ' · ' + cd + (cd === 1 ? ' día cerrado' : ' días cerrados') : '')) +
         (shop ? '' : row('/rest/negocio/costos', 'bag', 'Costos adicionales <span class="badge-new">Nuevo</span>', (function () { var g = gastosOf(r); return g.length ? esc(g.map(function (x) { return x.n + ' ' + fmt(x.p); }).join(' · ')) : 'Icopor, bolsa, vaso… se suman solos a cada pedido'; })())) +
         (shop || !(r.gemOk || !ONLINE) ? '' : row('/rest/negocio/promocion', 'gift', 'Promoción', promoOn(r) ? '<b style="color:var(--green)">Activa:</b> ' + esc(promoTxt(r)) : 'Ninguna. Atrae clientes nuevos con un descuento')) +
       '</div>' +
@@ -7920,6 +7952,12 @@
       else { var prev = [1, 2, 3, 4, 5, 6, 0].map(function (j) { return h[j]; }).filter(function (d) { return d; })[0]; h[i] = prev ? prev.slice() : [abreDe(ui.rm), cierraDe(ui.rm)]; }
       render();
     },
+    horMas: function (el) {
+      var d = ui.rm.hor[+el.dataset.v], last = hm(d[d.length - 1]), a = (last + 60) % 1440, c = (a + 180) % 1440;
+      var t = function (m) { return (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 ? '30' : '00'); };
+      d.push(t(a), t(c)); render();
+    },
+    horMenos: function (el) { var d = ui.rm.hor[+el.dataset.v]; if (d.length > 2) d.splice(d.length - 2, 2); render(); },
     horCopy: function () { var h = ui.rm.hor, mon = h[1] || [abreDe(ui.rm), cierraDe(ui.rm)]; for (var i = 0; i < 7; i++) if (h[i]) h[i] = mon.slice(); render(); toast('Mismo horario todos los días abiertos'); },
     rmPk: function (el) { var v = el.dataset.v.split('-'); ui.rm.pkA = +v[0]; ui.rm.pkB = +v[1]; render(); },
     rmEta: function (el) { var v = el.dataset.v.split('-'); ui.rm.etaA = +v[0]; ui.rm.etaB = +v[1]; render(); },
@@ -9496,6 +9534,7 @@
       var cb = document.getElementById('cbar'); if (cb) cb.innerHTML = cartBar(false);
     }
     // Solo cuenta como cambio si el valor de verdad es distinto de lo guardado (escribir y borrar = sin cambios).
+    if (t.dataset.m && /^ui\.rm\.hor\./.test(t.dataset.m) && t.tagName === 'SELECT') setTimeout(safeRender, 0);
     if (t.dataset.dirty) { var sb = document.getElementById('saveBar'), rd0 = R(S.restId), dz = !!(ui.rm && rd0 && rmDirty(rd0, ui.rm)); if (sb && !ui.busy) sb.innerHTML = saveBtn(dz); if (dz) autoSave(); else clearTimeout(autoSave.t); }
     if (t.dataset.live === 'q') { ui.q = t.value; var res = document.getElementById('results'); if (res) res.innerHTML = searchResults(); }
   });
