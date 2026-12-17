@@ -4174,23 +4174,58 @@
     return 'Durante tus 3 meses sin comisión no tienes nada que pagar. Desde el ' + fechaLarga(d1) + ' empieza la comisión; esa primera factura se emite el 1 de ' + ymTxt(m1) + ' de ' + m1.slice(0, 4) + ' y vence el ' + FACT_VENCE + ' de ' + ymTxt(m1) + '.';
   }
   function planTxt(pct) { return pct === 0 ? 'Sin comisión' : pctTxt(pct) + ' por pedido entregado'; }
-  // Facturación (y «Tu mes») solo para el dueño: pide la clave del negocio otra vez, abierta FACT_MIN minutos.
-  // Solo en memoria: si se cierra la app, la vuelve a pedir. Modo soporte (admin) entra sin clave.
+  // Facturación (y «Tu mes») solo para el dueño, con una clave de facturación APARTE de la clave para entrar (062-clave-facturacion.sql).
+  // Abierta FACT_MIN minutos, solo en memoria: si se cierra la app, la vuelve a pedir. Modo soporte (admin) entra sin clave.
+  // Demo: la clave se guarda en este celular (S.factClaveDemo).
   var FACT_MIN = 10, factHasta = 0;
   function factLibre() { return !!S.soporte || Date.now() < factHasta; }
+  function factPwd(id, label, model, ph, enter, auto) {
+    return fieldIc(id, label, 'lock', '<input class="input" id="' + id + '" data-m="ui.fclave.' + model + '" type="password" autocomplete="' + (auto || 'off') + '"' + (enter ? ' data-enter="' + enter + '"' : '') + ' value="' + esc((ui.fclave || {})[model] || '') + '" placeholder="' + ph + '">');
+  }
   function scrFactClave() {
-    var r = R(S.restId) || {}, f = ui.fclave || (ui.fclave = { pass: '' }), bloq = (S.factBloq || 0) > Date.now();
-    return '<div class="screen has-tabs">' + topbar('Facturación', null, esc(r.name || '')) +
-      '<div class="card mt16 center"><span class="pi" style="margin:0 auto">' + ic('lock', 22) + '</span>' +
-      '<div class="t-h2 mt12">Solo para el dueño</div>' +
-      '<div class="small muted mt8">Escribe la clave de tu negocio para ver tus facturas y tus cifras del mes. Así nadie más que use este celular puede verlas.</div></div>' +
-      '<div class="card mt12">' + fieldIc('fc1', 'Clave del negocio', 'lock', '<input class="input" id="fc1" data-m="ui.fclave.pass" type="password" autocomplete="current-password" data-enter="factClaveDo" value="' + esc(f.pass) + '" placeholder="Tu clave"' + (bloq ? ' disabled' : '') + '>') +
-      (bloq ? '<div class="err-msg">Demasiados intentos. Espera 5 minutos y vuelve a intentar.</div>' : ui.fclaveMsg ? '<div class="err-msg">' + esc(ui.fclaveMsg) + '</div>' : '') +
-      (ONLINE ? '' : '<div class="xs muted mt4">En la demo sirve cualquier clave.</div>') +
-      '<button class="btn btn-primary btn-block mt12" data-a="factClaveDo"' + (ui.busy || bloq ? ' disabled' : '') + '>' + (ui.busy ? 'Revisando…' : 'Abrir Facturación') + '</button>' +
-      '<div class="xs muted center mt12">Queda abierta ' + FACT_MIN + ' minutos.</div></div>' +
-      (ONLINE ? '<div class="small center mt16"><a class="link" href="#/rest/clave">¿Olvidaste tu clave?</a></div>' : '') +
-      '</div>' + tabs('rest', 'fact');
+    var r = R(S.restId) || {}, f = ui.fclave || (ui.fclave = {}), bloq = (f.bloqHasta || 0) > Date.now();
+    if (ONLINE && f.tiene == null && !f.cargando) {
+      f.cargando = true;
+      CLOUD.factClaveEstado().then(function (t) { f.cargando = false; f.tiene = !!t; render(); }, function (e) { f.cargando = false; f.tiene = true; ui.fclaveMsg = errTxt(e); render(); });
+    }
+    if (!ONLINE) f.tiene = !!S.factClaveDemo;
+    var head = '<div class="screen has-tabs">' + topbar('Facturación', null, esc(r.name || '')), foot = '</div>' + tabs('rest', 'fact');
+    var msg = ui.fclaveMsg ? '<div class="err-msg">' + esc(ui.fclaveMsg) + '</div>' : '';
+    var btn = function (a, t, tb) { return '<button class="btn btn-primary btn-block mt12" data-a="' + a + '"' + (ui.busy || bloq ? ' disabled' : '') + '>' + (ui.busy ? (tb || 'Revisando…') : t) + '</button>'; };
+    var intro = function (t, x) { return '<div class="card mt16 center"><span class="pi" style="margin:0 auto">' + ic('lock', 22) + '</span><div class="t-h2 mt12">' + t + '</div><div class="small muted mt8">' + x + '</div></div>'; };
+    if (f.tiene == null) return head + '<div class="empty">' + ic('lock', 26) + '<div class="mt8">Un momento…</div></div>' + foot;
+    // Olvidó la clave de facturación: código de recuperación del negocio, o Pido y Ido.
+    if (f.modo === 'olvido') {
+      var sup = supportWa();
+      return head + intro('Olvidé mi clave de facturación', 'Escribe tu <b>código de recuperación</b>: el código de 8 letras que te dimos para recuperar la clave del negocio. Después creas una clave de facturación nueva.') +
+        '<div class="card mt12">' + fieldIc('fc4', 'Código de recuperación', 'lock', '<input class="input" id="fc4" data-m="ui.fclave.codigo" autocapitalize="characters" autocomplete="off" data-enter="factClaveOlvido" value="' + esc(f.codigo || '') + '" placeholder="ABCD2345">') + msg +
+        btn('factClaveOlvido', 'Seguir') + '</div>' +
+        '<div class="xs muted center mt16">¿No tienes el código? ' + (sup ? '<a class="link" target="_blank" rel="noopener" href="' + waLink(sup, 'Hola Pido y Ido, olvidé la clave de facturación de mi negocio ' + (r.name || '') + '.') + '">Escríbele a Pido y Ido</a> y te ayudamos.' : 'Escríbele a Pido y Ido y te ayudamos.') + '</div>' +
+        '<div class="small center mt12"><button class="link" data-a="factClaveModo" data-v="">Volver</button></div>' + foot;
+    }
+    // Primera vez: crear la clave de facturación (pide la clave de entrar; la nueva debe ser distinta).
+    if (!f.tiene) return head + intro('Crea tu clave de facturación', 'Facturación es solo para el dueño. Crea una clave aparte, <b>distinta</b> de la clave con la que entras, y no se la des a tus empleados. Así nadie que use el celular del negocio puede ver tus facturas ni tus cifras.') +
+      '<div class="card mt12">' + factPwd('fc1', 'Tu clave para entrar a Pido y Ido', 'entrar', 'La clave de siempre', '', 'current-password') +
+      factPwd('fc2', 'Nueva clave de facturación', 'nueva', 'Mínimo 4 letras o números', '', 'new-password') +
+      factPwd('fc3', 'Escríbela otra vez', 'nueva2', 'La misma clave', 'factClaveCrear', 'new-password') + msg +
+      (ONLINE ? '' : '<div class="xs muted mt4">En la demo la clave queda solo en este celular.</div>') +
+      btn('factClaveCrear', 'Crear y abrir Facturación', 'Guardando…') + '</div>' + foot;
+    // Cambiar la clave de facturación (desde Facturación abierta).
+    if (f.modo === 'cambiar') return head + intro('Cambiar clave de facturación', 'Escribe tu clave de facturación actual y la nueva. La nueva también debe ser distinta de la clave para entrar.') +
+      '<div class="card mt12">' + factPwd('fc1', 'Clave de facturación actual', 'actual', 'Tu clave de facturación', '', 'current-password') +
+      factPwd('fc2', 'Nueva clave de facturación', 'nueva', 'Mínimo 4 letras o números', '', 'new-password') +
+      factPwd('fc3', 'Escríbela otra vez', 'nueva2', 'La misma clave', 'factClaveCambiar', 'new-password') + msg + btn('factClaveCambiar', 'Guardar', 'Guardando…') + '</div>' +
+      '<div class="small center mt12"><button class="link" data-a="factClaveModo" data-v="">Cancelar</button></div>' + foot;
+    return head + intro('Solo para el dueño', 'Escribe tu <b>clave de facturación</b> para ver tus facturas y tus cifras del mes. Es distinta de la clave con la que entras.') +
+      '<div class="card mt12">' + factPwd('fc1', 'Clave de facturación', 'pass', 'Tu clave de facturación', 'factClaveDo', 'current-password') +
+      (bloq ? '<div class="err-msg">Demasiados intentos. Espera 5 minutos y vuelve a intentar.</div>' : msg) +
+      btn('factClaveDo', 'Abrir Facturación') + '<div class="xs muted center mt12">Queda abierta ' + FACT_MIN + ' minutos.</div></div>' +
+      '<div class="small center mt16"><button class="link" data-a="factClaveModo" data-v="olvido">¿Olvidaste tu clave de facturación?</button></div>' + foot;
+  }
+  // Abajo en Facturación (ya abierta): cambiar la clave; en modo soporte, Pido y Ido puede quitarla.
+  function factClaveFoot() {
+    if (S.soporte) return ONLINE && ui.admin && ui.admin.key ? '<div class="card flat mt24 row" style="gap:12px"><span class="pi">' + ic('lock', 18) + '</span><div class="grow small">¿El dueño olvidó su clave de facturación?<br><button class="link" data-a="factClaveQuitar">Quitar la clave de facturación</button></div></div>' : '';
+    return '<div class="small center mt24"><button class="link" data-a="factClaveModo" data-v="cambiar">' + ic('lock', 14) + ' Cambiar clave de facturación</button></div>';
   }
   function scrRestFact() {
     var r = R(S.restId), cur = ymOf(now()), pagos = factPagos();
@@ -4230,6 +4265,7 @@
     // Cómo pagar
     if (pctNow || sum) h += '<h2 class="t-h2 mt24">Cómo pagar</h2><div class="card mt12">' + payMethodsHtml() + '<div class="xs muted mt8">Después de pagar toca la factura y <b>Ya pagué</b>. Nosotros lo revisamos y queda como pagada.</div></div>';
     if (ONLINE && ui.fact && ui.fact.off) h += '<div class="xs muted mt12 center">El aviso «Ya pagué» se activa muy pronto.</div>';
+    h += factClaveFoot();
     return h + '</div>' + tabs('rest', 'fact');
   }
   function due(o) { return o.scheduledFor || (o.acceptedAt || o.createdAt || 0) + (o.etaMin || 30) * 60000; }
@@ -5515,7 +5551,7 @@
         if (ONLINE && !S.restId) return scrRestRegistro();
         if (ONLINE && S.claveTemp && !S.soporte && !ayudaMio() && !esStaff()) return scrClavePropia();
         if (esStaff() && ['menu', 'negocio', 'facturacion', 'mes', 'equipo', 'qr'].indexOf(p[1]) >= 0) return scrRest(rt.query);
-        if ((p[1] === 'facturacion' || p[1] === 'mes') && !factLibre()) return scrFactClave();
+        if ((p[1] === 'facturacion' || p[1] === 'mes') && (!factLibre() || (ui.fclave && ui.fclave.modo === 'cambiar'))) return scrFactClave();
         if (p[1] === 'negocio' && p[2] === 'estado') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } return scrHistRest(); }
         if (p[1] === 'menu' || p[1] === 'negocio') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } if (p[1] === 'menu' && isShop(R(S.restId)) && madeRest(R(S.restId))) { try { history.replaceState(null, '', '#/rest/negocio'); } catch (e) {} return scrRestMenu('negocio'); } return scrRestMenu(p[1], p[2]); }
         if (p[1] === 'resenas') return scrRestResenas();
@@ -7162,7 +7198,7 @@
       }, function (e) { ui.busy = false; var m = String(e && e.message); toast(m === 'not_admin' ? 'Solo para la administración de Pido y Ido.' : /Failed to send|not found|404/i.test(m) ? 'Falta la función admin-entrar en Supabase.' : 'No se pudo entrar (' + m + ').'); });
     },
     soporteSalir: function () {
-      factHasta = 0;
+      factHasta = 0; ui.fclave = null;
       var back = (S.soporte && S.soporte.back) || '#/admin';
       CLOUD.soporteSalir().then(function () {
         S.soporte = null; S.restId = null; S.role = null; S.claveTemp = null; S.myRiders = {}; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.fact = null; ui.mes = null; ui.pushTried = false; save();
@@ -8104,19 +8140,72 @@
         onPick: function (g, addr) { f.lat = g.lat; f.lng = g.lng; if (addr) f.address = addr; render(); toast('Ubicación confirmada.'); if (typeof autoSave === 'function') autoSave(); } });
     },
     // online: restaurant account, menu, rider delivery link
+    factClaveModo: function (el) { var f = ui.fclave || (ui.fclave = {}); f.modo = el.dataset.v || ''; f.actual = f.nueva = f.nueva2 = f.codigo = f.pass = ''; ui.fclaveMsg = ''; render(); },
     factClaveDo: function () {
       var f = ui.fclave || {}, pass = String(f.pass || '');
-      if ((S.factBloq || 0) > Date.now() || ui.busy) return;
-      if (!pass) { ui.fclaveMsg = 'Escribe tu clave.'; render(); return; }
-      var ok = function () { ui.busy = false; ui.fclave = null; ui.fclaveMsg = ''; ui.fclaveFails = 0; factHasta = Date.now() + FACT_MIN * 60000; render(); };
-      if (!ONLINE) { ok(); return; }
+      if ((f.bloqHasta || 0) > Date.now() || ui.busy) return;
+      if (!pass) { ui.fclaveMsg = 'Escribe tu clave de facturación.'; render(); return; }
+      if (!ONLINE) { if (pass === S.factClaveDemo) A.factAbrir(); else { f.pass = ''; ui.fclaveMsg = 'Esa no es tu clave de facturación.'; render(); } return; }
       ui.busy = true; ui.fclaveMsg = ''; render();
-      CLOUD.restCheckPass(pass).then(function (good) {
-        if (good) { ok(); return; }
-        ui.busy = false; f.pass = ''; ui.fclaveFails = (ui.fclaveFails || 0) + 1;
-        if (ui.fclaveFails >= 5) { ui.fclaveFails = 0; S.factBloq = Date.now() + 5 * 60000; save(); }
-        ui.fclaveMsg = 'Esa no es la clave del negocio.'; render();
+      CLOUD.factClaveOk(pass).then(function (r) {
+        ui.busy = false; r = r || {};
+        if (r.ok) { A.factAbrir(); return; }
+        if (r.sin_clave) { f.tiene = false; ui.fclaveMsg = ''; render(); return; }
+        f.pass = ''; if (r.bloq_hasta) f.bloqHasta = new Date(r.bloq_hasta).getTime();
+        ui.fclaveMsg = 'Esa no es tu clave de facturación.'; render();
       }, function (e) { ui.busy = false; ui.fclaveMsg = errTxt(e); render(); });
+    },
+    factAbrir: function () { ui.busy = false; ui.fclave = null; ui.fclaveMsg = ''; factHasta = Date.now() + FACT_MIN * 60000; render(); },
+    factClaveCrear: function () {
+      var f = ui.fclave || {}, n = String(f.nueva || '');
+      if (ui.busy) return;
+      if (!f.entrar) { ui.fclaveMsg = 'Escribe tu clave para entrar a Pido y Ido.'; render(); return; }
+      if (n.length < 4) { ui.fclaveMsg = 'La clave de facturación debe tener mínimo 4 letras o números.'; render(); return; }
+      if (n !== f.nueva2) { ui.fclaveMsg = 'Las dos claves nuevas no son iguales.'; render(); return; }
+      if (n === f.entrar) { ui.fclaveMsg = 'Usa una clave distinta de la clave para entrar.'; render(); return; }
+      if (!ONLINE) { S.factClaveDemo = n; save(); A.factAbrir(); toast('Listo: tu clave de facturación quedó creada'); return; }
+      ui.busy = true; ui.fclaveMsg = ''; render();
+      CLOUD.factClaveCrear(f.entrar, n).then(function (ok) { if (ok) { A.factAbrir(); toast('Listo: tu clave de facturación quedó creada'); return; } ui.busy = false; f.entrar = ''; ui.fclaveMsg = 'La clave para entrar no es correcta.'; render(); }, function (e) {
+        ui.busy = false; var m = String(e && e.message);
+        ui.fclaveMsg = /clave_entrar_mal/.test(m) ? 'La clave para entrar no es correcta.' : /igual_a_entrar/.test(m) ? 'Usa una clave distinta de la clave para entrar.' : /ya_existe/.test(m) ? 'Este negocio ya tiene clave de facturación.' : /muy_corta/.test(m) ? 'Mínimo 4 letras o números.' : /demasiados/.test(m) ? 'Demasiados intentos. Espera 5 minutos y vuelve a intentar.' : errTxt(e);
+        if (/ya_existe/.test(m)) { f.tiene = true; f.modo = ''; }
+        render();
+      });
+    },
+    factClaveCambiar: function () {
+      var f = ui.fclave || {}, n = String(f.nueva || '');
+      if (ui.busy) return;
+      if (!f.actual) { ui.fclaveMsg = 'Escribe tu clave de facturación actual.'; render(); return; }
+      if (n.length < 4) { ui.fclaveMsg = 'La clave nueva debe tener mínimo 4 letras o números.'; render(); return; }
+      if (n !== f.nueva2) { ui.fclaveMsg = 'Las dos claves nuevas no son iguales.'; render(); return; }
+      var listo = function () { ui.busy = false; ui.fclave = null; ui.fclaveMsg = ''; render(); toast('Listo: cambiaste tu clave de facturación'); };
+      if (!ONLINE) { if (f.actual !== S.factClaveDemo) { ui.fclaveMsg = 'La clave actual no es correcta.'; render(); return; } S.factClaveDemo = n; save(); listo(); return; }
+      ui.busy = true; ui.fclaveMsg = ''; render();
+      CLOUD.factClaveCambiar(f.actual, n).then(function (ok) { if (ok) { listo(); return; } ui.busy = false; f.actual = ''; ui.fclaveMsg = 'La clave actual no es correcta (o hubo muchos intentos: espera 5 minutos).'; render(); }, function (e) {
+        ui.busy = false; ui.fclaveMsg = /igual_a_entrar/.test(String(e && e.message)) ? 'Usa una clave distinta de la clave para entrar.' : errTxt(e); render();
+      });
+    },
+    factClaveOlvido: function () {
+      var f = ui.fclave || {}, c = String(f.codigo || '').replace(/\s+/g, '').toUpperCase();
+      if (ui.busy) return;
+      if (c.length < 6) { ui.fclaveMsg = 'Escribe tu código de recuperación.'; render(); return; }
+      if (!ONLINE) { S.factClaveDemo = null; save(); f.tiene = false; f.modo = ''; ui.fclaveMsg = ''; render(); return; }
+      ui.busy = true; ui.fclaveMsg = ''; render();
+      CLOUD.factClaveOlvido(c).then(function (ok) {
+        ui.busy = false;
+        if (ok) { ui.fclave = { tiene: false }; ui.fclaveMsg = ''; render(); toast('Código correcto: crea tu clave de facturación nueva'); return; }
+        f.codigo = ''; ui.fclaveMsg = 'Ese código no es correcto.'; render();
+      }, function (e) { ui.busy = false; var m = String(e && e.message); ui.fclaveMsg = /sin_codigo/.test(m) ? 'Este negocio no tiene código de recuperación. Escríbele a Pido y Ido.' : /demasiados/.test(m) ? 'Demasiados intentos con el código. Escríbele a Pido y Ido.' : errTxt(e); render(); });
+    },
+    factClaveQuitar: function () {
+      if (!S.soporte || !ui.admin || !ui.admin.key || ui.busy) return;
+      sheet('<div class="t-h3">¿Quitar la clave de facturación?</div><div class="small muted mt8">' + esc(S.soporte.name || 'El negocio') + ' crea una clave nueva la próxima vez que el dueño abra Facturación (le pedimos su clave para entrar).</div>' +
+        '<button class="btn btn-primary btn-block mt16" data-a="factClaveQuitarSi">Sí, quitarla</button><button class="btn btn-block mt8" data-a="closeSheet">Cancelar</button>');
+    },
+    factClaveQuitarSi: function () {
+      if (!S.soporte || !ui.admin || !ui.admin.key || ui.busy) return;
+      sheet(null); ui.busy = true; render();
+      CLOUD.adminFactClaveBorrar(ui.admin.key, S.restId).then(function () { ui.busy = false; ui.fclave = null; render(); toast('Listo: el dueño crea una clave nueva al abrir Facturación'); }, function (e) { ui.busy = false; render(); toast(errTxt(e)); });
     },
     restLoginDo: function () {
       var f = ui.login || {}, ph = String(f.phone || '').replace(/\D/g, '');
@@ -8129,7 +8218,7 @@
       }, function (e) { ui.busy = false; ui.loginMsg = /invalid/i.test(e.message) ? 'Número o clave incorrectos.' : errTxt(e); render(); });
     },
     restLogout: function () {
-      factHasta = 0;
+      factHasta = 0; ui.fclave = null;
       if (S.soporte) { A.soporteSalir(); return; }
       // Al cerrar sesión vuelve al inicio (elegir qué hacer), sin nada marcado. Desde ahí: «¿Tienes negocio? Iniciar sesión».
       var rp = R(S.restId); if (rp && rp.phone) S.lastRestPhone = String(rp.phone).replace(/\D/g, '').slice(-10);

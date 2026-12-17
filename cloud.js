@@ -412,17 +412,13 @@
     var r = await rest.auth.signInWithPassword({ email: phoneEmail(phone), password: pass });
     check(r); restUid = r.data.user.id; return restUid;
   }
-  // Facturación solo para el dueño: comprueba la clave sin tocar la sesión abierta (cliente aparte, sin guardar nada).
-  var chk = null;
-  async function restCheckPass(pass) {
-    var s = (await rest.auth.getSession()).data.session, email = s && s.user && s.user.email;
-    if (!email) throw new Error('no_session');
-    chk = chk || window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { storageKey: 'pyi-check', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-    var r = await chk.auth.signInWithPassword({ email: email, password: pass });
-    if (r.error) { if (/invalid/i.test(r.error.message || '')) return false; throw r.error; }
-    try { await chk.auth.signOut({ scope: 'local' }); } catch (e) {}
-    return true;
-  }
+  // Clave de facturación aparte de la clave para entrar (062-clave-facturacion.sql).
+  async function factClaveEstado() { return check(await rest.rpc('fact_clave_estado')); }
+  async function factClaveCrear(entrar, nueva) { return check(await rest.rpc('fact_clave_crear', { p_entrar: entrar, p_nueva: nueva })); }
+  async function factClaveOk(clave) { return check(await rest.rpc('fact_clave_ok', { p_clave: clave })); }
+  async function factClaveCambiar(actual, nueva) { return check(await rest.rpc('fact_clave_cambiar', { p_actual: actual, p_nueva: nueva })); }
+  async function factClaveOlvido(codigo) { return check(await rest.rpc('fact_clave_olvido', { p_codigo: codigo })); }
+  async function adminFactClaveBorrar(key, id) { await ensureCust(); return check(await cust.rpc('admin_fact_clave_borrar', { p_key: key, p_id: id })); }
   async function restSignup(phone, pass, data) {
     var r = await rest.auth.signUp({ email: phoneEmail(phone), password: pass });
     // El número ya tiene cuenta (por ejemplo un registro que quedó a medias): entra con esa clave y sigue.
@@ -689,7 +685,7 @@
   var API = {
     fetchAll: fetchAll, probarAviso: probarAviso, adminPushSave: adminPushSave, placeOrder: placeOrder, orderContact: orderContact, markPaid: markPaid, cancelOrder: cancelOrder, rateOrder: rateOrder,
     deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
-    restLogin: restLogin, restCheckPass: restCheckPass, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone,
+    restLogin: restLogin, factClaveEstado: factClaveEstado, factClaveCrear: factClaveCrear, factClaveOk: factClaveOk, factClaveCambiar: factClaveCambiar, factClaveOlvido: factClaveOlvido, adminFactClaveBorrar: adminFactClaveBorrar, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone,
     addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
     restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminEntrar: adminEntrar, soporteSalir: soporteSalir, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
     newRecoveryCode: newRecoveryCode, vendAyudaMarcar: vendAyudaMarcar, vendAprobado: vendAprobado, claveEstado: claveEstado, clavePropia: clavePropia, adminClaveTemporal: adminClaveTemporal, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSetKind: adminSetKind, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
