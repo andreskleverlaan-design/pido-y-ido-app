@@ -2442,7 +2442,7 @@
         '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Aprobar') + '</button></div>' +
         (r.visible ? '' : '<div class="xs amber-t b mt4">En revisión: los clientes no lo ven.</div>') +
         (r.phone ? '<a class="link small mt8" style="display:inline-block" target="_blank" rel="noopener" href="' + waLink(r.phone) + '">' + ic('msg', 14) + ' ' + phoneFmt(r.phone) + '</a>' : '') +
-        '<button class="link xs mt8" style="display:inline-block;margin-left:12px" data-a="adminClaveTemp" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('lock', 13) + ' Clave temporal</button>' +
+        '<button class="btn btn-outline btn-sm btn-block mt8" data-a="adminEntrar" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('store', 15) + ' Entrar como este negocio</button>' +
         (r.phone && r.visible && A2.recien && A2.recien[r.id] ? '<a class="btn btn-green btn-sm btn-block mt8" target="_blank" rel="noopener" href="' + waLink(r.phone, activoTxt(r)) + '">' + ic('msg', 15) + ' Avisarle por WhatsApp que ya está activo</a>' : '') +
         (r.visible ? '<a class="link xs mt8" style="display:inline-block;margin-left:12px" href="#/kit/' + esc(r.id) + '">' + ic('megaphone', 13) + ' Kit para redes</a>' : '') + '</div>';
     }).join('');
@@ -2619,7 +2619,7 @@
         cierre + vigente('12 de diciembre de 2026');
     } else if (which === 'negocios') {
       h += sec('Qué es Pido y Ido para tu negocio', 'Pido y Ido es una herramienta tecnológica para que los clientes de tu municipio te hagan pedidos. ' + quien + ' opera la app. Tu negocio es el vendedor: tú pones los productos y los precios, preparas, entregas y cobras. Al registrarte aceptas estos términos.') +
-        sec('Tu cuenta', 'Registrarse es gratis. Usa datos reales: nombre, WhatsApp, dirección y tipo de negocio. Cuida tu clave y tu código de recuperación; respondes por lo que se haga con tu cuenta, también por tu personal. Pido y Ido puede revisar los negocios nuevos antes de mostrarlos.') +
+        sec('Tu cuenta', 'Registrarse es gratis. Usa datos reales: nombre, WhatsApp, dirección y tipo de negocio. Cuida tu clave y tu código de recuperación; respondes por lo que se haga con tu cuenta, también por tu personal. Pido y Ido puede revisar los negocios nuevos antes de mostrarlos. Para ayudarte, el equipo de soporte de Pido y Ido puede entrar a tu panel sin conocer ni cambiar tu clave; cada entrada queda registrada.') +
         sec('Menú, precios y fotos', 'Mantén al día tu menú, precios, horario y lo que tienes disponible. Si pones ingredientes o alérgenos, deben ser correctos. Usa fotos tuyas o que tengas permiso de usar; nos das permiso para mostrarlas en la app y en la publicidad de Pido y Ido mientras estés en la app. Licor y cigarrillos solo se venden a mayores de 18 años: pide la cédula si hay duda.') +
         sec('Pedidos y clientes', 'Acepta o rechaza cada pedido lo antes posible. Si algo se acabó o un precio cambió, avísale al cliente antes de preparar. Cobra solo el total que el cliente vio. Tú respondes ante el cliente por tus productos, la garantía, la factura cuando aplique, la entrega y los reclamos, según la Ley 1480 de 2011. Si hay que devolverle dinero a un cliente, devuélvelo por el mismo medio en máximo 15 días calendario. Contesta los reclamos de «¿Algo salió mal?» por WhatsApp.') +
         sec('Tus domiciliarios', '<b>Tú eliges, contratas y le pagas a tus propios domiciliarios, y respondes por ellos.</b> Pido y Ido no los asigna, no les paga, no los califica y no fija sus tarifas, horarios ni zonas. La bolsa de domiciliarios es solo un tablero de anuncios para que los encuentres; lo que acuerdes con cada uno (pago, horario, seguridad social) es entre ustedes y debe cumplir la ley.') +
@@ -3874,7 +3874,7 @@
         : '<button class="btn btn-ghost btn-sm mt8" data-a="reviewInfo">' + ic('msg', 15) + ' Escribirnos</button>') + '</div>';
   }
   function recoveryCard() {
-    if (!ONLINE || S.hasRecovery !== false || ayudaMio()) return '';
+    if (!ONLINE || S.hasRecovery !== false || ayudaMio() || S.soporte) return '';
     return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('lock', 18) + '</span><div class="grow"><div class="b">Guarda tu código para recuperar la clave</div>' +
       '<div class="xs muted mt4">Si un día olvidas tu clave, con este código creas una nueva tú mismo.</div>' +
       '<button class="btn btn-green btn-sm mt8" data-a="recoveryNew">Ver mi código</button></div></div>';
@@ -3894,7 +3894,7 @@
   }
   function notifCard() {
     if (pruebaCard()) return pruebaCard();
-    if (pushOk() && Notification.permission === 'granted' && S.pushOn !== S.restId) return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos con la app cerrada</div><div class="xs muted mt4">Te suena el celular con cada pedido nuevo, aunque Pido y Ido esté cerrado.' + (/iPhone|iPad/.test(navigator.userAgent) && !NATIVE ? ' En iPhone funciona si agregaste Pido y Ido a tu pantalla de inicio.' : '') + '</div><button class="btn btn-green btn-sm mt8" data-a="pushOn">Activar</button></div></div>';
+    if (!S.soporte && pushOk() && Notification.permission === 'granted' && S.pushOn !== S.restId) return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos con la app cerrada</div><div class="xs muted mt4">Te suena el celular con cada pedido nuevo, aunque Pido y Ido esté cerrado.' + (/iPhone|iPad/.test(navigator.userAgent) && !NATIVE ? ' En iPhone funciona si agregaste Pido y Ido a tu pantalla de inicio.' : '') + '</div><button class="btn btn-green btn-sm mt8" data-a="pushOn">Activar</button></div></div>';
     if (ONLINE && !NATIVE && /iPhone|iPad/.test(navigator.userAgent) && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone) && S.notifIosOk !== 1)
       return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos de pedidos en iPhone</div><div class="xs muted mt4">En iPhone los avisos solo funcionan si agregas Pido y Ido a tu pantalla de inicio (o con la app de la App Store).</div><div class="row mt8" style="gap:8px"><button class="btn btn-green btn-sm" data-a="pushHow">Ver cómo</button><button class="btn btn-ghost btn-sm" data-a="notifIosOk">Ahora no</button></div></div></div>';
     if (!ONLINE || !('Notification' in window) || Notification.permission !== 'default') return '';
@@ -5474,7 +5474,7 @@
         if (ONLINE && !ui.synced && !S.restId) return scrLoading('Panel del restaurante');
         if (ONLINE && !CLOUD.restUid() && ui.synced) return scrRestLogin();
         if (ONLINE && !S.restId) return scrRestRegistro();
-        if (ONLINE && S.claveTemp && !ayudaMio() && !esStaff()) return scrClavePropia();
+        if (ONLINE && S.claveTemp && !S.soporte && !ayudaMio() && !esStaff()) return scrClavePropia();
         if (esStaff() && ['menu', 'negocio', 'facturacion', 'mes', 'equipo', 'qr'].indexOf(p[1]) >= 0) return scrRest(rt.query);
         if (p[1] === 'negocio' && p[2] === 'estado') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } return scrHistRest(); }
         if (p[1] === 'menu' || p[1] === 'negocio') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } if (p[1] === 'menu' && isShop(R(S.restId)) && madeRest(R(S.restId))) { try { history.replaceState(null, '', '#/rest/negocio'); } catch (e) {} return scrRestMenu('negocio'); } return scrRestMenu(p[1], p[2]); }
@@ -5579,6 +5579,8 @@
     if (rt.parts[0] === 'rest' && S.restId && S.role !== 'cliente' && html.indexOf('class="tabbar') < 0 && ['registro', 'login', 'clave'].indexOf(rt.parts[1]) < 0) {
       try { var tb = tabs('rest', { mes: 'fact', qr: 'negocio', bolsa: 'riders' }[rt.parts[1]] || 'pedidos'); html += tb.slice(tb.indexOf('<nav')).replace('class="tabbar ', 'class="tabbar tb-desk '); } catch (e) {}
     }
+    // Modo soporte (060): Pido y Ido está dentro del panel de un negocio. Barra fija arriba con «Salir».
+    if (ONLINE && S.soporte && rt.parts[0] === 'rest') html = '<div class="soporte-bar" style="position:sticky;top:0;z-index:60;background:#FF6B2C;color:#fff;padding:calc(8px + var(--safe-t, 0px)) 14px 8px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600">' + ic('users', 16) + '<span style="flex:1;min-width:0">Modo soporte: estás viendo <b>' + esc(S.soporte.name || '') + '</b></span><button class="btn btn-sm" style="background:#fff;color:#1F4D3A" data-a="soporteSalir">Salir</button></div>' + html;
     document.getElementById('app').innerHTML = html;
     document.getElementById('app').classList.toggle('alert-on', !!document.getElementById('newAlert'));
     var nav = document.querySelector('#app .tabbar'), nk = nav ? (nav.className.match(/tb-(?!desk)(\w+)/) || [])[1] || 'x' : '';
@@ -6646,7 +6648,7 @@
       (supportWa() ? '<a class="btn btn-ghost btn-block mt8" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola, no me dejan activar los avisos de Pido y Ido (' + (NATIVE ? 'app ' + NATIVE.platform : ios ? 'iPhone navegador' : 'navegador') + ', ' + m.slice(0, 60) + ').') + '">' + ic('msg', 16) + ' Escribirnos</a>' : ''));
   }
   function pushSubscribe(quiet) {
-    if (!pushOk() || Notification.permission !== 'granted' || !CLOUD.restUid()) return Promise.resolve(false);
+    if (S.soporte || !pushOk() || Notification.permission !== 'granted' || !CLOUD.restUid()) return Promise.resolve(false);
     if (NATIVE) return NATIVE.getToken().then(function (t) { if (!t) throw new Error('no_token'); return CLOUD.pushNative(t, NATIVE.platform, true); }).then(function () { S.pushOn = S.restId; save(); if (!quiet) toast('Listo: te avisamos aunque la app esté cerrada'); return true; },
       function (e) { console.warn('push', e); if (!quiet) pushFail(e); return false; });
     return (vapidKey() ? Promise.resolve(vapidKey()) : CLOUD.pushKey().then(function (k) { if (!k) throw new Error('no_key'); S.vapid = k; save(); return k; })).then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
@@ -7087,6 +7089,22 @@
         setTimeout(function () { A.recoveryNew(); }, 700);
         sync(true);
       }, function (e) { ui.busy = false; ui.cpropMsg = errTxt(e); render(); });
+    },
+    adminEntrar: function (el) {
+      var A2 = ui.admin, id = el.dataset.v, n = el.dataset.n || '';
+      if (!A2 || ui.busy) return;
+      ui.busy = true; toast('Entrando a ' + n + '…');
+      CLOUD.adminEntrar(A2.key, id).then(function () {
+        ui.busy = false; S.soporte = { restId: id, name: n, back: location.hash, at: Date.now() }; S.role = 'rest'; S.claveTemp = null; S.restId = null; ui.rm = null; ui.fact = null; ui.mes = null; save();
+        return sync(true).then(function () { go('/rest'); toast('Estás en el panel de ' + n + '. La clave del dueño no cambió.'); });
+      }, function (e) { ui.busy = false; var m = String(e && e.message); toast(m === 'not_admin' ? 'Solo para la administración de Pido y Ido.' : /Failed to send|not found|404/i.test(m) ? 'Falta la función admin-entrar en Supabase.' : 'No se pudo entrar (' + m + ').'); });
+    },
+    soporteSalir: function () {
+      var back = (S.soporte && S.soporte.back) || '#/admin';
+      CLOUD.soporteSalir().then(function () {
+        S.soporte = null; S.restId = null; S.role = null; S.claveTemp = null; S.myRiders = {}; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.fact = null; ui.mes = null; ui.pushTried = false; save();
+        location.hash = back; return sync(true);
+      }).then(function () { toast('Saliste del modo soporte.'); render(); });
     },
     adminClaveTemp: function (el) {
       var id = el.dataset.v, n = el.dataset.n || '';
@@ -8026,6 +8044,7 @@
       }, function (e) { ui.busy = false; ui.loginMsg = /invalid/i.test(e.message) ? 'Número o clave incorrectos.' : errTxt(e); render(); });
     },
     restLogout: function () {
+      if (S.soporte) { A.soporteSalir(); return; }
       // Al cerrar sesión vuelve al inicio (elegir qué hacer), sin nada marcado. Desde ahí: «¿Tienes negocio? Iniciar sesión».
       var rp = R(S.restId); if (rp && rp.phone) S.lastRestPhone = String(rp.phone).replace(/\D/g, '').slice(-10);
       CLOUD.restLogout().then(function () { S.restId = null; S.role = null; S.myRiders = {}; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; ui.rolePick = null; ui.fact = null; ui.mes = null; save(); sheet(null); go('/'); toast('Cerraste sesión. ¡Hasta pronto!'); sync(true); });
@@ -8802,7 +8821,7 @@
     S.claveTemp = d.claveTemp || null;
     S.restId = d.myRest; S.restRole = d.restRole || null;
     save();
-    if (d.myRest && pushOk() && Notification.permission === 'granted' && S.pushOn !== d.myRest && !ui.pushTried) { ui.pushTried = true; pushSubscribe(true); }
+    if (d.myRest && !S.soporte && pushOk() && Notification.permission === 'granted' && S.pushOn !== d.myRest && !ui.pushTried) { ui.pushTried = true; pushSubscribe(true); }
     // new order sound for the restaurant
     var fresh = d.orders.filter(function (o) { return o.restId === d.myRest && o.status === 'recibido'; }).map(function (o) { return o.id; });
     if (seenNew) {
