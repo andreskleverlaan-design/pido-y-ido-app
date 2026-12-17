@@ -1,5 +1,6 @@
 -- 058-clave-temporal.sql: clave temporal para ayudar a un negocio a registrarse.
--- Alguien de Pido y Ido (o un embajador) registra el negocio con el WhatsApp del dueño y una clave temporal.
+-- Un embajador aprobado registra el negocio con el WhatsApp del dueño y una clave temporal.
+-- Pido y Ido mismo usa el botón «Clave temporal» en #/admin.
 -- * La clave temporal vale 7 días. Después deja de funcionar sola (reloj cada 15 min).
 -- * Cuando el dueño entra, la app le pide crear su propia clave. Al cambiarla se cierran las demás sesiones
 --   (el ayudante queda afuera) y se borra un código de recuperación que el ayudante hubiera podido ver.
@@ -8,34 +9,46 @@
 create table if not exists public.pyi_clave_temp (
   uid uuid primary key references auth.users(id) on delete cascade,
   expira timestamptz not null,
-  origen text not null default 'ayudante',   -- 'ayudante' (registro asistido) o 'admin'
+  origen text not null default 'embajador',  -- 'embajador' (registro asistido) o 'admin'
   vencida boolean not null default false,
   created_at timestamptz not null default now()
 );
 alter table public.pyi_clave_temp enable row level security;
 revoke all on public.pyi_clave_temp from anon, authenticated;
 
--- El ayudante, justo después de crear la cuenta: marca la clave de esta cuenta como temporal.
--- Solo vale para cuentas de negocio nuevas (menos de 1 día), para su propia cuenta.
-create or replace function public.rest_clave_temporal_marcar() returns timestamptz
+-- Solo un EMBAJADOR APROBADO puede marcar una cuenta como temporal (no cualquiera que abra la app).
+-- Lo llama la app con la sesión de embajador justo después de crear el negocio. Queda anotado quién ayudó
+-- y el negocio queda unido a ese embajador (el dueño igual confirma «Te ayudó X. ¿Es correcto?»).
+alter table public.pyi_clave_temp add column if not exists ayudante uuid references public.vendedores(id) on delete set null;
+drop function if exists public.rest_clave_temporal_marcar();
+create or replace function public.vend_ayuda_marcar(p_rest text) returns timestamptz
 language plpgsql security definer set search_path = public as $$
-declare u auth.users; e timestamptz := now() + interval '7 days';
+declare v public.vendedores; r public.restaurants; u auth.users; e timestamptz := now() + interval '7 days';
 begin
-  select * into u from auth.users where id = auth.uid();
-  if u.id is null or coalesce(u.is_anonymous, false) or u.email not like 'r%@pidoyido.app' then raise exception 'not_allowed'; end if;
-  if u.created_at < now() - interval '1 day' then raise exception 'cuenta_vieja'; end if;
-  insert into public.pyi_clave_temp (uid, expira, origen) values (u.id, e, 'ayudante')
-    on conflict (uid) do update set expira = excluded.expira, origen = excluded.origen, vencida = false;
+  select * into v from public.vendedores where id = auth.uid() and activo and estado = 'aprobado';
+  if v.id is null then raise exception 'no_embajador'; end if;
+  select * into r from public.restaurants where id = p_rest;
+  if r.id is null then raise exception 'no_existe'; end if;
+  select * into u from auth.users where id = r.owner;
+  -- Solo una cuenta de negocio recién creada (última hora), que todavía no tenga clave temporal.
+  if u.id is null or u.email not like 'r%@pidoyido.app' or u.created_at < now() - interval '1 hour' or r.created_at < now() - interval '1 hour' then raise exception 'cuenta_vieja'; end if;
+  if exists (select 1 from public.pyi_clave_temp where uid = u.id) then raise exception 'ya'; end if;
+  if public.vend_rest_phone(r.id) = v.phone then raise exception 'propio'; end if;
+  -- Máximo 15 negocios ayudados por embajador por día.
+  if (select count(*) from public.pyi_clave_temp where ayudante = v.id and created_at > now() - interval '1 day') >= 15 then raise exception 'limite'; end if;
+  insert into public.pyi_clave_temp (uid, expira, origen, ayudante) values (u.id, e, 'embajador', v.id);
+  insert into public.vendedor_negocios (rest_id, vendedor_id, meses)
+    values (r.id, v.id, case when public.vend_es_oro(v.id) then 18 else 12 end) on conflict (rest_id) do nothing;
   return e;
 end $$;
-revoke execute on function public.rest_clave_temporal_marcar() from public, anon;
-grant execute on function public.rest_clave_temporal_marcar() to authenticated;
+revoke execute on function public.vend_ayuda_marcar(text) from public, anon;
+grant execute on function public.vend_ayuda_marcar(text) to authenticated;
 
 -- ¿Mi clave es temporal? null = no; si sí: { expira, origen }.
 create or replace function public.rest_clave_estado() returns jsonb
 language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('expira', t.expira, 'origen', t.origen)
-  from public.pyi_clave_temp t where t.uid = auth.uid() and not t.vencida
+  select jsonb_build_object('expira', t.expira, 'origen', t.origen, 'ayudante', coalesce(v.nombre, ''))
+  from public.pyi_clave_temp t left join public.vendedores v on v.id = t.ayudante where t.uid = auth.uid() and not t.vencida
 $$;
 revoke execute on function public.rest_clave_estado() from public, anon;
 grant execute on function public.rest_clave_estado() to authenticated;
@@ -71,8 +84,8 @@ begin
   update auth.users set encrypted_password = crypt(c, gen_salt('bf')), updated_at = now() where id = o;
   delete from auth.sessions where user_id = o;
   delete from public.rest_recovery where owner = o;
-  insert into public.pyi_clave_temp (uid, expira, origen) values (o, e, 'admin')
-    on conflict (uid) do update set expira = excluded.expira, origen = excluded.origen, vencida = false;
+  insert into public.pyi_clave_temp (uid, expira, origen, ayudante) values (o, e, 'admin', null)
+    on conflict (uid) do update set expira = excluded.expira, origen = excluded.origen, ayudante = null, vencida = false, created_at = now();
   return jsonb_build_object('clave', c, 'phone', right(regexp_replace(coalesce(ph, ''), '\D', '', 'g'), 10), 'expira', e);
 end $$;
 revoke execute on function public.admin_clave_temporal(text, text) from public;
