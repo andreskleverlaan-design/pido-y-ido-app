@@ -1171,7 +1171,7 @@
   PRONTO = PRONTO.concat(PRONTO2.map(function (x) { return { id: x[5], kind: x[1], name: x[2], sub: x[3] || kindOf({ kind: x[1] }).t, cats: x[4], town: TOWNS2[x[0]] }; }));
   // Businesses customers suggested (online: approved ones from Supabase; demo: the ones you suggested on this phone)
   var EXTRA = [], SK = 'pyi-sug';
-  function extraFrom(r) { return { id: r.slug, kind: r.kind, tipo: r.tipo || '', name: r.name, sub: kindOf(r).t, cats: [], town: r.town || 'Villanueva', extra: true }; }
+  function extraFrom(r) { return { id: r.slug, kind: r.kind, tipo: r.tipo || '', name: r.name, sub: kindOf(r).t, cats: [], town: normTown(r.town) || 'Villanueva', extra: true }; }
   if (!ONLINE) try { EXTRA = (JSON.parse(localStorage.getItem(SK) || '[]') || []).map(extraFrom); } catch (e) { EXTRA = []; }
   // Kind corrected by the admin («Cambiar» in Lo piden), stored per slug in Supabase (pronto_kinds, via pronto_meta).
   function fixKind(p) {
@@ -1183,7 +1183,15 @@
     return o;
   }
   function allPronto() { var have = {}; PRONTO.forEach(function (p) { have[p.id] = 1; }); return PRONTO.concat(EXTRA.filter(function (p) { return !have[p.id]; })).map(fixKind); }
-  function myTown() { if (ui.ptown == null) { try { ui.ptown = localStorage.getItem('pyi-town') || ''; } catch (e) { ui.ptown = ''; } } return ui.ptown || 'Villanueva'; }
+  // Un solo Villanueva (17 dic): 'Villanueva' es Villanueva, Casanare (así se guarda, también en la app del iPhone).
+  // Se muestra «Villanueva, Casanare». «Villanueva Casanare», «villanueva» … pasan a 'Villanueva' (igual que 059-villanueva-una.sql).
+  function normTown(t) {
+    t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+    var k = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim();
+    return /^villanueva( casanare)?( colombia)?$/.test(k) ? 'Villanueva' : t;
+  }
+  function townLabel(t) { return t === 'Villanueva' ? 'Villanueva, Casanare' : t; }
+  function myTown() { if (ui.ptown == null) { try { ui.ptown = normTown(localStorage.getItem('pyi-town') || ''); } catch (e) { ui.ptown = ''; } } return ui.ptown || 'Villanueva'; }
   function townsOf(list) { var t = []; list.forEach(function (p) { if (t.indexOf(p.town) < 0) t.push(p.town); }); return t; }
   function normName(s) {
     return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ')
@@ -1241,7 +1249,7 @@
   function sugLink(q) { return '<a class="pr-suggest mt16" href="#/sugerir?n=' + encodeURIComponent(String(q || '').trim()) + '">' + ic('plus', 18, { sw: 2.4 }) + '<span><b>¿No encuentras un negocio?</b> Sugiérelo y lo agregamos a “Pronto en Pido y Ido”.</span></a>'; }
   // Customer suggests a business that is not in the list yet. Online it appears after approval (or 3 different people).
   function scrSugerir(query) {
-    if (!ui.sug || (query && query.n && ui.sug.from !== query.n)) ui.sug = { name: (query && query.n) || '', kind: 'restaurante', town: myTown(), note: '', from: query && query.n };
+    if (!ui.sug || (query && query.n && ui.sug.from !== query.n)) ui.sug = { name: (query && query.n) || '', kind: 'restaurante', town: townLabel(myTown()), note: '', from: query && query.n };
     var f = ui.sug, err = ui.sugErr || '';
     if (ui.sugDone) return '<div class="screen">' + topbar('¡Gracias!', '/inicio') + '<div class="card center" style="padding:28px 18px"><div class="pr-owner-ic" style="margin:0 auto">' + ic('check', 26, { sw: 2.6 }) + '</div>' +
       '<div class="t-h2 mt12">Recibimos tu sugerencia</div><div class="muted mt8" style="line-height:1.45">Revisamos <b>' + esc(ui.sugDone) + '</b> y, si está bien, aparece en “Pronto en Pido y Ido” para que más vecinos lo pidan. Tu voto ya cuenta.</div>' +
@@ -1250,7 +1258,7 @@
     return '<div class="screen has-cta">' + topbar('Sugerir un negocio', '/inicio', 'Restaurante o tienda que te gustaría ver aquí') +
       '<div class="card"><div class="field"><label class="label" for="sg1">Nombre del negocio</label><input class="input' + (err === 'name' ? ' err' : '') + '" id="sg1" data-m="ui.sug.name" value="' + esc(f.name) + '" maxlength="80" placeholder="Ej.: Asadero Los Compadres" autocomplete="off"></div>' +
       '<div class="label mt12">¿Qué es?</div>' + kindGroups(f.kind, 'sugKind', { tipo: { path: 'ui.sug.tipo', val: f.tipo, err: err === 'tipo' } }) +
-      '<div class="field mt12"><label class="label" for="sg2">Municipio</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns">' + towns.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist></div>' +
+      '<div class="field mt12"><label class="label" for="sg2">Municipio</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns">' + towns.map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist></div>' +
       '<div class="field"><label class="label" for="sg3">Algo más (opcional)</label><textarea class="input" id="sg3" data-m="ui.sug.note" rows="2" maxlength="300" placeholder="Dónde queda, qué venden…">' + esc(f.note) + '</textarea></div></div>' +
       '<div class="small muted mt12">No pongas teléfonos ni datos personales. Revisamos cada sugerencia antes de mostrarla.</div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="sugSend"' + (ui.sugBusy ? ' disabled' : '') + '>' + (ui.sugBusy ? 'Enviando…' : 'Enviar sugerencia') + '</button></div></div>';
@@ -1630,14 +1638,14 @@
   // A town is "Activo" as soon as it has one business customers can order from (menu, or shop on the map);
   // until then it shows "Pronto" businesses only (invite + suggest). Businesses without a town are in Villanueva.
   var LIVE_TOWN = 'Villanueva';
-  function townOf(r) { return (r && r.town) || LIVE_TOWN; }
+  function townOf(r) { return (r && normTown(r.town)) || LIVE_TOWN; }
   function isLive(t) { return shown().some(function (r) { return townOf(r) === t; }); }
   function shownHere() { var t = myTown(); return shown().filter(function (r) { return townOf(r) === t; }); }
   var TOWN_GEO = { 'Villanueva': [4.6075, -72.9289], 'Acacías': [3.987, -73.758], 'Aguazul': [5.172, -72.547], 'Arauca': [7.084, -70.759], 'Chiquinquirá': [5.617, -73.818],
     'Granada': [3.546, -73.707], 'Paz de Ariporo': [5.88, -71.892], 'Puerto López': [4.084, -72.957], 'Saravena': [6.953, -71.873], 'Tame': [6.461, -71.73], 'Tauramena': [5.017, -72.748] };
   var TOWN_DEP = { 'Villanueva': 'Casanare', 'Acacías': 'Meta', 'Aguazul': 'Casanare', 'Arauca': 'Arauca', 'Chiquinquirá': 'Boyacá', 'Granada': 'Meta', 'Paz de Ariporo': 'Casanare', 'Puerto López': 'Meta', 'Saravena': 'Arauca', 'Tame': 'Arauca', 'Tauramena': 'Casanare' };
   function hasTown() { myTown(); return !!ui.ptown; }
-  function setTown(t) { ui.ptown = t; ui.prontoAll = false; ui.cat = null; ui.kind = null; saveFiltros(); try { localStorage.setItem('pyi-town', t); } catch (e) {} if (ONLINE) setTimeout(function () { sync(); }, 0); }
+  function setTown(t) { t = normTown(t); ui.ptown = t; ui.prontoAll = false; ui.cat = null; ui.kind = null; saveFiltros(); try { localStorage.setItem('pyi-town', t); } catch (e) {} if (ONLINE) setTimeout(function () { sync(); }, 0); }
   function allTowns() {
     var t = [];
     shown().forEach(function (r) { if (t.indexOf(townOf(r)) < 0) t.push(townOf(r)); });
@@ -1651,7 +1659,7 @@
     var rows = allTowns().map(function (t) {
       var live = isLive(t), n = townCount(t);
       return '<button class="town-row' + (t === cur ? ' on' : '') + '" data-a="pickTown" data-v="' + esc(t) + '"><span class="town-ic' + (live ? ' live' : '') + '">' + ic('pin', 20, { sw: 2.2 }) + '</span>' +
-        '<span class="grow"><span class="b" style="display:block">' + esc(t) + '</span><span class="small muted">' + esc(TOWN_DEP[t] || '') + ' · ' + (live ? 'Ya puedes pedir a domicilio' : n + ' negocios por invitar') + '</span></span>' +
+        '<span class="grow"><span class="b" style="display:block">' + esc(townLabel(t)) + '</span><span class="small muted">' + (townLabel(t) !== t || !TOWN_DEP[t] ? '' : esc(TOWN_DEP[t]) + ' · ') + (live ? 'Ya puedes pedir a domicilio' : n + ' negocios por invitar') + '</span></span>' +
         (live ? '<span class="town-live">Activo</span>' : '<span class="town-soon">Pronto</span>') + '</button>';
     }).join('');
     return '<div class="screen">' + (first ? '<div class="row" style="gap:10px">' + logo(40, 'mark') + '<span class="b" style="font-size:17px">Pido y Ido</span></div>' : topbar('Elige tu municipio', '/inicio')) +
@@ -1663,7 +1671,7 @@
   // Home for a town where Pido y Ido does not take orders yet
   function scrInicioPronto() {
     var t = myTown(), pr = prontoHere(), prShops = pr.filter(enTiendas), tiendas = prShops.length && ui.home === 'tiendas';
-    var h = '<div class="screen has-tabs"><div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="goPueblo"><div class="xs muted">Tu municipio</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + esc(t) + '</span><span class="town-soon sm">Pronto</span>' + ic('down', 16) + '</div></button></div>' +
+    var h = '<div class="screen has-tabs"><div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="goPueblo"><div class="xs muted">Tu municipio</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + esc(townLabel(t)) + '</span><span class="town-soon sm">Pronto</span>' + ic('down', 16) + '</div></button></div>' +
       '<div class="card mt16 town-soon-card"><div class="t-h2">Pido y Ido llega pronto a ' + esc(t) + '</div><div class="muted mt8" style="line-height:1.45">Todavía no puedes pedir aquí. Mira qué negocios de ' + esc(t) + ' queremos sumar, y pídeles que se unan: entre más vecinos lo pidan, más rápido llegamos.</div>' +
       '<a class="btn btn-outline btn-block mt12" href="#/rest/registro">¿Tienes un negocio en ' + esc(t) + '? Inscríbete gratis</a></div>' + retoCard(t) +
       (prShops.length && prShops.length < pr.length ? '<div class="seg home-seg mt16"><button class="' + (tiendas ? '' : 'on') + '" data-a="homeTab" data-v="comida">' + ic('utensils', 17) + 'Comida</button><button class="' + (tiendas ? 'on' : '') + '" data-a="homeTab" data-v="tiendas">' + ic('basket', 17) + 'Tiendas</button></div>' : '');
@@ -2160,7 +2168,7 @@
   function scrRestRegistroLive() {
     var f = ui.reg || (ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: '' });
     if (!ONLINE && !f.demoFill) demoFill(f);
-    var logged = ONLINE && !!CLOUD.restUid(), err = ui.regErr || {}, k = kindOf(f), shop = isShop(f), noCats = shop || isCatalog(f);
+    var logged = ONLINE && !!CLOUD.restUid() && !CLOUD.myRest(), err = ui.regErr || {}, k = kindOf(f), shop = isShop(f), noCats = shop || isCatalog(f);
     var perks = [['gift', '<span><b>0% de comisión</b> los primeros 3 meses. Sin mensualidad ni contrato</span>'], ['bell', 'Cada pedido nuevo te llega como notificación al celular'], ['bike', 'Despachas con tus propios domiciliarios'], shop ? ['list', 'Sin menú: el cliente escribe su lista y tú pones el precio'] : isCatalog(f) ? ['basket', 'Subes tus productos con precio por kilo, libra o unidad'] : ['clock', 'Listo en 10 minutos, sin papeleo']];
     return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu municipio'), '/', 'Negocios', IMG.fresh) +
       '<div class="auth-body">' + steps(shop ? SHOP_STEPS : SETUP_STEPS, 0) +
@@ -2175,7 +2183,7 @@
       '<div class="label mt16">' + (noCats ? '2' : '3') + '. Tus datos</div><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
       fieldIc('rg1', 'Nombre del negocio' + REQ, k.icon, '<input class="input' + (err.name ? ' err' : '') + '" id="rg1" enterkeyhint="next" data-m="ui.reg.name" value="' + esc(f.name) + '" placeholder="' + esc(k.ex) + '" autocomplete="organization">') +
       (logged ? '' : fieldIc('rg2', 'WhatsApp del negocio' + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="rg2" enterkeyhint="next" data-m="ui.reg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', 'Con este número entras a tu panel.', '+57')) +
-      fieldIc('rgT', 'Municipio' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>') +
+      fieldIc('rgT', 'Municipio' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist>') +
       fieldIc('rg3', 'Dirección' + REQ, 'pin', '<input class="input' + (err.addr ? ' err' : '') + '" id="rg3" enterkeyhint="next" data-m="ui.reg.addr" value="' + esc(f.addr) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">') +
       (logged ? '' : fieldIc('rg4', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="rg4" data-m="ui.reg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.regMsg ? '<div class="err-msg">' + esc(ui.regMsg) + '</div>' : '') +
@@ -4813,15 +4821,30 @@
       }).join('')) + '</div>';
   }
   // Shrink + crop a phone photo before upload (cover 3:2, dish square), JPEG.
+  // 17 dic: si el navegador no abre la foto con <img> (p. ej. HEIC), se prueba createImageBitmap; y el JPG queda por debajo
+  // del límite del almacenamiento (1 MB), bajando calidad/tamaño si hace falta.
+  var FOTO_MAX = 950 * 1024;
+  function underMax(canvas, q, ok, bad) {
+    canvas.toBlob(function (b) {
+      if (!b) { bad(new Error('img')); return; }
+      if (b.size <= FOTO_MAX) { ok({ blob: b, dataUrl: canvas.toDataURL('image/jpeg', Math.min(q, 0.72)) }); return; }
+      if (q > 0.5) { underMax(canvas, q - 0.12, ok, bad); return; }
+      var c2 = document.createElement('canvas'); c2.width = Math.round(canvas.width * 0.75); c2.height = Math.round(canvas.height * 0.75);
+      if (c2.width < 300) { bad(new Error('foto_pesada')); return; }
+      c2.getContext('2d').drawImage(canvas, 0, 0, c2.width, c2.height); underMax(c2, 0.72, ok, bad);
+    }, 'image/jpeg', q);
+  }
   function shrinkPhoto(file, kind) {
-    return new Promise(function (ok, bad) {
+    return new Promise(function (ok0, bad) {
+      if (!file) { bad(new Error('img')); return; }
       var url = URL.createObjectURL(file), im = new Image();
-      im.onload = function () {
+      var ok = function (x) { ok0(x); };
+      var draw = function (im) {
         if (kind === 'list') {
           var m = Math.min(1, 1400 / Math.max(im.width, im.height)), c0 = document.createElement('canvas');
           c0.width = Math.round(im.width * m); c0.height = Math.round(im.height * m);
           c0.getContext('2d').drawImage(im, 0, 0, c0.width, c0.height); URL.revokeObjectURL(url);
-          return c0.toBlob(function (b) { b ? ok({ blob: b, dataUrl: c0.toDataURL('image/jpeg', 0.7) }) : bad(new Error('img')); }, 'image/jpeg', 0.8);
+          return underMax(c0, 0.8, ok, bad);
         }
         var W = kind === 'dish' ? 640 : kind === 'logo' ? 400 : 1200, H = kind === 'dish' ? 640 : kind === 'logo' ? 400 : 800;
         var sc = Math.max(W / im.width, H / im.height), sw = W / sc, sh = H / sc;
@@ -4829,11 +4852,42 @@
         var c = document.createElement('canvas'); c.width = W; c.height = H;
         c.getContext('2d').drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, 0, 0, W, H);
         URL.revokeObjectURL(url);
-        c.toBlob(function (b) { b ? ok({ blob: b, dataUrl: c.toDataURL('image/jpeg', 0.72) }) : bad(new Error('img')); }, 'image/jpeg', 0.78);
+        underMax(c, 0.78, ok, bad);
       };
-      im.onerror = function () { URL.revokeObjectURL(url); bad(new Error('img')); };
+      im.onload = function () { try { draw(im); } catch (e) { bad(new Error('img')); } };
+      im.onerror = function () {
+        URL.revokeObjectURL(url);
+        if (!window.createImageBitmap) { bad(new Error('img')); return; }
+        createImageBitmap(file).then(function (bm) { try { draw(bm); } catch (e) { bad(new Error('img')); } }, function () { bad(new Error('img')); });
+      };
       im.src = url;
     });
+  }
+  // Subida con límite de tiempo: si la red se queda colgada, la app no se queda «Subiendo…» para siempre
+  // (antes eso bloqueaba en silencio todas las fotos siguientes, también al inscribir el próximo negocio).
+  function conTiempo(p, ms) {
+    return new Promise(function (ok, bad) {
+      var t = setTimeout(function () { bad(new Error('tiempo')); }, ms || 45000);
+      p.then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); bad(e); });
+    });
+  }
+  function subirFoto(blob) { if (!CLOUD.uploadPhoto) return Promise.reject(new Error('no_upload')); return conTiempo(CLOUD.uploadPhoto(blob)); }
+  // ¿Hay otra subida en curso? Si lleva más de 90 s, se da por perdida y se puede subir otra vez.
+  function upOcupado() {
+    if (ui.upBusy && ui.upAt && now() - ui.upAt > 90000) ui.upBusy = null;
+    if (ui.upBusy) { toast('Espera un momento: todavía se está subiendo la otra foto.'); return true; }
+    ui.upAt = now(); return false;
+  }
+  function fotoErr(e) {
+    var m = String((e && (e.message || e.error)) || e || '');
+    if (m === 'img') return 'No pudimos abrir esa foto. Prueba con otra (JPG o PNG), o tómale una captura de pantalla y sube la captura.';
+    if (m === 'foto_pesada') return 'Esa foto es muy pesada. Prueba con otra foto o con una captura de pantalla.';
+    if (m === 'tiempo') return 'La foto tardó mucho en subir. Revisa tu internet e inténtalo otra vez.';
+    if (/not_logged|no_login|JWT|jwt|session/i.test(m)) return 'Tu sesión se cerró. Entra otra vez a tu negocio y vuelve a subir la foto.';
+    if (/size|too large|413|exceeded/i.test(m)) return 'Esa foto es muy pesada. Prueba con otra foto o con una captura de pantalla.';
+    if (/mime|type/i.test(m)) return 'Ese tipo de archivo no sirve. Sube una foto JPG o PNG.';
+    if (/fetch|network|Failed|Load failed/i.test(m)) return 'Sin conexión. Revisa tu internet e inténtalo otra vez.';
+    return 'No se pudo subir la foto (' + m.slice(0, 60) + '). Inténtalo otra vez.';
   }
   // Foto de perfil o documento del domiciliario (carpeta privada). En la demo se queda en este celular.
   function uploadDomiFile(file, kind) {
@@ -4853,31 +4907,38 @@
     });
   }
   function uploadOwnPhoto(file, kind) {
-    if (ui.upBusy) return;
+    if (upOcupado()) return;
+    var rid = S.restId;
     ui.upBusy = true; refreshPick(kind);
     shrinkPhoto(file, kind).then(function (x) {
       if (!ONLINE) return x.dataUrl; // demo: stays on this phone
-      if (!CLOUD.uploadPhoto) throw new Error('no_upload');
-      return CLOUD.uploadPhoto(x.blob);
+      return subirFoto(x.blob);
     }).then(function (src) {
       ui.upBusy = false;
-      if (kind === 'dish') { ui.dish.img = src; } else if (kind === 'logo' && ui.rm) { ui.rm.logo = src; } else if (ui.rm) { ui.rm.img = src; }
-      refreshPick(kind); toast(kind === 'dish' ? 'Foto lista' : kind === 'logo' ? 'Logo listo. Se guarda solo.' : 'Foto lista. Se guarda sola.');
-    }, function (e) {
+      if (kind === 'dish') { if (ui.dish) ui.dish.img = src; refreshPick(kind); toast('Foto lista'); return; }
+      // Logo y foto del negocio se guardan enseguida, aparte del resto del formulario: así no se pierden
+      // si otro dato (por ejemplo el horario) todavía no se puede guardar.
+      var col = kind === 'logo' ? 'logo' : 'img', r = R(rid);
+      if (ui.rm && ui.rm.id === rid) ui.rm[col] = src;
+      var listo = function () { if (r) r[col] = src; refreshPick(kind); toast(kind === 'logo' ? 'Logo guardado' : 'Foto guardada'); };
+      if (!ONLINE || !r || rid !== S.restId) { if (!ONLINE && r) restUpdate(kind === 'logo' ? { logo: src } : { img: src }); listo(); return; }
+      var f = {}; f[col] = src;
+      return CLOUD.updateRest(f).then(function () { listo(); sync(); }, function (e) { refreshPick(kind); toast(errTxt(e)); });
+    }).catch(function (e) {
       ui.upBusy = false; refreshPick(kind);
-      toast(/bucket|not found|no_upload|row-level|policy/i.test(String(e && e.message)) ? 'Subir tus propias fotos se activa muy pronto. Por ahora elige una de la lista.' : 'No se pudo subir la foto. Revisa tu internet.');
+      toast(/bucket|not found|no_upload|row-level|policy/i.test(String(e && e.message)) ? 'Subir tus propias fotos se activa muy pronto. Por ahora elige una de la lista.' : fotoErr(e));
     });
   }
   function uploadDishMas(files) {
-    if (ui.upBusy || !ui.dish) return;
+    if (!ui.dish || upOcupado()) return;
     files = files.slice(0, FOTOS_MAS - (ui.dish.fotos || []).length); if (!files.length) return;
     ui.upBusy = 'mas'; refreshPick('dish');
     var next = function () {
       var file = files.shift();
       if (!file) { ui.upBusy = false; refreshPick('dish'); toast('Fotos listas'); return; }
-      shrinkPhoto(file, 'dish').then(function (x) { return ONLINE ? CLOUD.uploadPhoto(x.blob) : x.dataUrl; }).then(function (src) {
+      shrinkPhoto(file, 'dish').then(function (x) { return ONLINE ? subirFoto(x.blob) : x.dataUrl; }).then(function (src) {
         if (ui.dish) { ui.dish.fotos = (ui.dish.fotos || []).concat([src]).slice(0, FOTOS_MAS); refreshPick('dish'); } next();
-      }, function () { ui.upBusy = false; refreshPick('dish'); toast('No se pudo subir la foto. Revisa tu internet.'); });
+      }, function (e) { ui.upBusy = false; refreshPick('dish'); toast(fotoErr(e)); });
     };
     next();
   }
@@ -6305,12 +6366,16 @@
   }
   function subirFotosCarta(files) {
     var list = Array.prototype.slice.call(files, 0, 6);
-    return Promise.all(list.map(function (f) { return shrinkPhoto(f, 'list').then(function (x) { return CLOUD.uploadPhoto(x.blob); }); }));
+    if (!list.length) return Promise.reject(new Error('sin_fotos'));
+    // Una por una (en celulares con poca señal, varias a la vez se cuelgan).
+    var urls = [];
+    return list.reduce(function (p, f) { return p.then(function () { return shrinkPhoto(f, 'list').then(function (x) { return subirFoto(x.blob); }).then(function (u) { urls.push(u); }); }); }, Promise.resolve()).then(function () { return urls; });
   }
   function uploadMenuFotos(files) {
     var r = R(S.restId); if (!r) return;
     sheet(null);
     if (!ONLINE) { r.menuFotos = (r.menuFotos || []).concat(['demo']); restUpdate({ menuFotos: r.menuFotos }); render(); toast('Demo: en la app real nos llega tu foto'); return; }
+    if (upOcupado()) return;
     ui.upBusy = 'menu'; render();
     subirFotosCarta(files)
       .then(function (urls) {
@@ -6318,9 +6383,12 @@
         return CLOUD.updateRest({ menu_fotos: all, menu_fotos_at: new Date().toISOString() }).then(function () { r.menuFotos = all; });
       })
       .then(function () { ui.upBusy = null; render(); toast('¡Listo! Armamos tu menú y te avisamos'); sync(); },
-        function (e) { ui.upBusy = null; render(); toast(errTxt(e)); });
+        function (e) { ui.upBusy = null; render(); toast(fotoErr(e)); });
   }
   var IA_ERR = {
+    img: 'No pudimos abrir esa foto. Prueba con otra (JPG o PNG), o tómale una captura de pantalla y sube la captura.',
+    foto_pesada: 'Esa foto es muy pesada. Prueba con otra foto o con una captura de pantalla.',
+    tiempo: 'La subida tardó mucho. Revisa tu internet e inténtalo otra vez.',
     ia_limite: 'Ya usaste la lectura con IA 10 veces hoy. Inténtalo mañana, o mándanos la foto y lo hace nuestro equipo.',
     ia_no: 'La IA no encontró platos con precio en la foto. Prueba con una foto más cerca, derecha y con buena luz.',
     sin_fotos: 'No llegó la foto. Inténtalo otra vez.',
@@ -6332,14 +6400,14 @@
     not_logged: 'Entra otra vez a tu panel y vuelve a intentarlo.'
   };
   function cartaIA(files) {
-    var r = R(S.restId); if (!r || ui.upBusy) return;
+    var r = R(S.restId); if (!r) { toast('Entra otra vez a tu negocio y vuelve a intentarlo.'); return; } if (upOcupado()) return;
     ui.upBusy = 'ia'; render();
-    iaJob(ONLINE ? subirFotosCarta(files).then(function (urls) { return CLOUD.leerCarta(urls); }) : demoCarta());
+    iaJob(ONLINE ? subirFotosCarta(files).then(function (urls) { return conTiempo(CLOUD.leerCarta(urls), 120000); }) : demoCarta());
   }
   // Carta en PDF o Excel/CSV: el PDF va entero a la IA; el Excel se lee en el celular y van las filas como texto.
   var DOC_ACCEPT = 'application/pdf,.pdf,.xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel';
   function cartaDoc(file) {
-    var r = R(S.restId); if (!r || ui.upBusy || !file) return;
+    var r = R(S.restId); if (!file) return; if (!r) { toast('Entra otra vez a tu negocio y vuelve a intentarlo.'); return; } if (upOcupado()) return;
     var name = String(file.name || '').toLowerCase(), type = String(file.type || '');
     var kind = /\.pdf$/.test(name) || type === 'application/pdf' ? 'pdf' : /\.xlsx$/.test(name) || /spreadsheetml/.test(type) ? 'xlsx' : /\.csv$/.test(name) || /csv/.test(type) ? 'csv' : /\.xls$/.test(name) || type === 'application/vnd.ms-excel' ? 'xls' : '';
     if (!kind) { sheet(iaFallo('doc_tipo')); return; }
@@ -6350,7 +6418,7 @@
       : (kind === 'xlsx' ? xlsxRows(file) : file.text().then(csvRows)).then(function (rows) {
         var t = rowsTxt(rows); if (!t) throw new Error('doc_vacio'); return { texto: t };
       });
-    iaJob(body.then(function (b) { return ONLINE ? CLOUD.leerCarta(b) : demoCarta(); }));
+    iaJob(body.then(function (b) { return ONLINE ? conTiempo(CLOUD.leerCarta(b), 120000) : demoCarta(); }));
   }
   function fileB64(file) {
     return new Promise(function (ok, bad) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result).split(',')[1] || ''); }; fr.onerror = function () { bad(new Error('doc_vacio')); }; fr.readAsDataURL(file); });
@@ -6545,7 +6613,7 @@
   function addrSheet() {
     var l = addrList(), cur = (S.user.address || '').trim();
     return '<div class="t-h2">¿Dónde te lo llevamos?</div>' +
-      '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(myTown()) + '</span></span><span class="link b">Cambiar</span></button>' +
+      '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(townLabel(myTown())) + '</span></span><span class="link b">Cambiar</span></button>' +
       (l.length ? '<div class="label mt8">Tus direcciones</div>' + l.map(function (a, i) {
         var on = a.address === cur;
         return '<div class="addr-row' + (on ? ' on' : '') + '"><button class="grow row" style="gap:10px;text-align:left" data-a="addrPick" data-v="' + i + '"><span class="pi">' + ic(a.label === 'Casa' ? 'home' : a.label === 'Trabajo' ? 'store' : 'pin', 16) + '</span><span class="grow" style="min-width:0"><span class="b" style="display:block">' + esc(a.label || 'Dirección') + '</span><span class="xs muted ellipsis" style="display:block">' + esc(a.address) + '</span></span>' + (on ? ic('check', 16, { sw: 3 }) : '') + '</button>' +
@@ -6920,7 +6988,7 @@
     notifOn: function () {
       try { Notification.requestPermission().then(function (p) { render(); if (p === 'granted' && pushOk()) { pushSubscribe(false); return; } if (p === 'granted') toast('Listo: te avisamos cada pedido nuevo'); else pushFail(new Error('denied')); }); } catch (e) {}
     },
-    probarSonido: function () { beep('nuevo'); toast('Así suena un pedido nuevo. Sube el volumen del celular.'); },
+    probarSonido: function () { desbloquear(); beep('nuevo'); toast(/iPhone|iPad/.test(navigator.userAgent) ? 'Así suena un pedido nuevo. Sube el volumen. Si no oyes nada, revisa el botón de silencio al lado del iPhone.' : 'Así suena un pedido nuevo. Sube el volumen del celular.'); },
     setupHide: function (el) { (S.setupHide = S.setupHide || {})[el.dataset.v] = 1; save(); render(); },
     aprobOk: function (el) { if (S.aprobNuevo) delete S.aprobNuevo[el.dataset.v]; save(); render(); },
     reviewInfo: function () {
@@ -7276,7 +7344,7 @@
     },
     editAddressOld: function () {
       sheet('<div class="t-h2">¿Dónde te lo llevamos?</div>' +
-        '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(myTown()) + '</span></span><span class="link b">Cambiar</span></button>' +
+        '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(townLabel(myTown())) + '</span></span><span class="link b">Cambiar</span></button>' +
         '<label class="label mt8" for="addrS">Dirección en ' + esc(myTown()) + '</label><textarea class="input" id="addrS" rows="3" placeholder="Calle, número y barrio">' + esc(S.user.address) + '</textarea><button class="btn btn-primary btn-block mt12" data-a="saveAddrSheet">Guardar dirección</button>');
     },
     editAddress: function () { ui.addrLbl = addrList().some(function (a) { return a.label === 'Casa'; }) ? 'Otra' : 'Casa'; sheet(addrSheet()); },
@@ -7846,13 +7914,13 @@
       if (ui.busy) return;
       ui.busy = true; ui.loginMsg = ''; render();
       CLOUD.restLogin(ph, f.pass).then(function () { return sync(true); }).then(function () {
-        ui.busy = false; ui.login = null; S.role = 'rest'; S.lastRestPhone = ph; S.seen = S.seen || {}; S.seen.rest = true; save(); go('/rest');
+        ui.busy = false; ui.login = null; ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; S.role = 'rest'; S.lastRestPhone = ph; S.seen = S.seen || {}; S.seen.rest = true; save(); go('/rest');
       }, function (e) { ui.busy = false; ui.loginMsg = /invalid/i.test(e.message) ? 'Número o clave incorrectos.' : errTxt(e); render(); });
     },
     restLogout: function () {
       // Al cerrar sesión vuelve al inicio (elegir qué hacer), sin nada marcado. Desde ahí: «¿Tienes negocio? Iniciar sesión».
       var rp = R(S.restId); if (rp && rp.phone) S.lastRestPhone = String(rp.phone).replace(/\D/g, '').slice(-10);
-      CLOUD.restLogout().then(function () { S.restId = null; S.role = null; S.myRiders = {}; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.rolePick = null; ui.fact = null; ui.mes = null; save(); sheet(null); go('/'); toast('Cerraste sesión. ¡Hasta pronto!'); sync(true); });
+      CLOUD.restLogout().then(function () { S.restId = null; S.role = null; S.myRiders = {}; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; ui.rolePick = null; ui.fact = null; ui.mes = null; save(); sheet(null); go('/'); toast('Cerraste sesión. ¡Hasta pronto!'); sync(true); });
     },
     rmSet: function (el) { var k = el.dataset.k; ui.rm[k] = (k === 'fee' || k === 'min' || k === 'radius') ? +el.dataset.v : el.dataset.v; render(); },
     rmCatAdd: function () {
@@ -8161,7 +8229,7 @@
     sugAgain: function () { ui.sug = null; ui.sugDone = null; render(); },
     sugSend: function () {
       var f = ui.sug; if (!f || ui.sugBusy) return;
-      var name = String(f.name || '').replace(/\s+/g, ' ').trim(), town = String(f.town || '').replace(/\s+/g, ' ').trim();
+      var name = String(f.name || '').replace(/\s+/g, ' ').trim(), town = normTown(f.town);
       if (name.length < 3 || /\d{6,}|https?:|www\./i.test(name)) { ui.sugErr = 'name'; render(); toast('Escribe el nombre del negocio, sin teléfonos ni enlaces.'); return; }
       if (town.length < 3) { ui.sugErr = 'town'; render(); toast('¿En qué municipio queda?'); return; }
       var tipo = needsTipo(f.kind) ? String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
@@ -8237,7 +8305,7 @@
     },
     claim: function (el) {
       var p = prontoById(el.dataset.v); if (!p) return;
-      ui.reg = { kind: p.kind, name: p.name, phone: '', addr: '', pass: '', town: p.town, pslug: p.id };
+      ui.reg = { kind: p.kind, name: p.name, phone: '', addr: '', pass: '', town: townLabel(p.town), pslug: p.id };
       go('/rest/registro');
     },
     homeTab: function (el) { ui.home = el.dataset.v; ui.kind = null; ui.cat = null; ui.fk = null; saveFiltros(); render(); },
@@ -8342,7 +8410,7 @@
     if (!f.name || f.name === f.demoFill) f.name = ej;
     f.demoFill = ej;
     if (!f.phone) f.phone = '3101234567';
-    if (!f.town) f.town = 'Villanueva';
+    if (!f.town) f.town = 'Villanueva, Casanare';
     if (!f.addr) f.addr = 'Calle 10 # 8-24, El Centro';
     if (!f.pass) f.pass = 'demo123';
     if (needsTipo(f.kind) && !f.tipo) f.tipo = f.kind === 'otro' ? 'Papelería' : 'Comida china';
@@ -8373,7 +8441,7 @@
     return Promise.resolve({});
   }
   function regLive() {
-    var f = ui.reg || {}, logged = ONLINE && !!CLOUD.restUid(), err = {}, ph = String(f.phone || '').replace(/\D/g, '');
+    var f = ui.reg || {}, logged = ONLINE && !!CLOUD.restUid() && !CLOUD.myRest(), err = {}, ph = String(f.phone || '').replace(/\D/g, '');
     if (!String(f.name || '').trim()) err.name = 1;
     if (needsTipo(f.kind) && String(f.tipo || '').trim().length < 3) err.tipo = 1;
     if (!logged && ph.length !== 10) err.phone = 1;
@@ -8395,12 +8463,13 @@
     var slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) + '-' + Math.random().toString(36).slice(2, 6);
     var shop = isShop(f);
     var data = { id: slug, name: name, short: shortName(name), sub: '', img: '', cats: shop ? [] : (f.cats || []).slice(), address: f.addr.trim(), phone: ph, nequi: ph ? phoneFmt(ph) : '', dishes: [], open: false };
-    var tw = String(f.town || '').replace(/\s+/g, ' ').trim(), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase(); })[0];
+    var tw = normTown(f.town), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase(); })[0];
     data.town = known || tw.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
     if ((f.kind || 'restaurante') !== 'restaurante') data.kind = f.kind;
     if (needsTipo(f.kind)) data.tipo = String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     // Sin el paso 021 la base no conoce «polleria» / «carniceria»: se guarda con el tipo de antes.
-    var create = function (d) { return !ONLINE ? demoCrear(d) : CLOUD.restUid() ? CLOUD.createRest(d) : CLOUD.restSignup(ph, f.pass, d); };
+    // Ya con sesión de otro negocio en este celular: el nuevo negocio es otra cuenta (su WhatsApp y su clave), no se mezcla con el anterior.
+    var create = function (d) { return !ONLINE ? demoCrear(d) : logged ? CLOUD.createRest(d) : CLOUD.restSignup(ph, f.pass, d); };
     var withOld = function (e) {
       if (!/kind/.test(String(e && e.message)) || !OLD_KIND[data.kind]) throw e;
       var d = Object.assign({}, data, { kind: OLD_KIND[data.kind] }); if (d.kind === 'restaurante') delete d.kind;
@@ -8411,7 +8480,7 @@
     var res;
     var pslug = f.pslug, vcode = String(f.vend || '').trim();
     create(data).catch(withOld).then(function (r) { res = r; if (ONLINE && pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); if (vcode && !(r && r.existing)) return CLOUD.vendAsignar(vcode).then(function () { try { localStorage.removeItem('pyi-vref'); } catch (e) {} }, function () {}).then(function () { return sync(true); }); return sync(true); }).then(function () {
-      ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; S.role = 'rest'; if (String(f.phone || '').replace(/\D/g, '').length >= 10) S.lastRestPhone = String(f.phone).replace(/\D/g, '').slice(-10); S.seen = S.seen || {}; S.seen.rest = true; save();
+      ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; S.role = 'rest'; if (String(f.phone || '').replace(/\D/g, '').length >= 10) S.lastRestPhone = String(f.phone).replace(/\D/g, '').slice(-10); S.seen = S.seen || {}; S.seen.rest = true; save();
       // Ya tenía cuenta y negocio con ese número: entra directo a su panel.
       if (res && res.existing) { go('/rest'); toast('Ya tenías cuenta con este número. Entraste a tu negocio.'); return; }
       go('/rest/menu'); toast(!ONLINE ? '¡Listo! Llenamos un ejemplo. Baja y toca «Crear mi negocio».' : shop ? '¡Bienvenido! Ahora marca tu tienda en el mapa.' : '¡Bienvenido! Ahora agrega tus primeros ' + MIN_DISHES + ' platos.');
@@ -8486,11 +8555,22 @@
     try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
     var A2 = window.AudioContext || window.webkitAudioContext; if (!A2) return null;
     var c = beep.c || (beep.c = new A2());
-    if (c.state === 'suspended' && c.resume) c.resume().catch(function () {});
+    // iPhone pone el audio en «interrupted» al volver de otra app o de una llamada: hay que reanudarlo.
+    if (c.state !== 'running' && c.resume) c.resume().catch(function () {});
     return c;
   }
-  // iPhone: el sonido solo se desbloquea con un toque del usuario.
-  document.addEventListener('pointerdown', function () { try { audioCtx(); } catch (e) {} }, { capture: true, passive: true });
+  // iPhone: el sonido solo se desbloquea con un toque del usuario. En iPhone «pointerdown» con el dedo NO cuenta como toque
+  // (solo touchend/click), por eso el sonido no se activaba (feedback 17-12). Se escucha en los tres y se toca un silencio
+  // cortito, que es lo que de verdad deja el audio abierto en Safari y en la app de la App Store.
+  function desbloquear() {
+    try {
+      var c = audioCtx(); if (!c) return;
+      if (!desbloquear.ok) { var b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); }
+      if (c.state === 'running') desbloquear.ok = true;
+    } catch (e) {}
+  }
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, desbloquear, { capture: true, passive: true }); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && beep.c && beep.c.state !== 'running') { desbloquear.ok = false; try { beep.c.resume().catch(function () {}); } catch (e) {} } });
   // Voz «¡Pido!» con cada pedido nuevo (persona, 12-12: voz de mujer). Si config.js tiene sonidoPedido (un archivo grabado), suena ese;
   // si no, la voz en español del propio celular, eligiendo una voz de mujer cuando el celular la tiene.
   var VOCES_MUJER = /paulina|m[oó]nica|helena|laura|lucia|luc[ií]a|elvira|sabina|marisol|dalia|salom[eé]|camila|paloma|esperanza|female|mujer|femenin|google espa/i;
@@ -8826,7 +8906,7 @@
       '<div class="auth-body"><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
       fieldIc('vr1', 'Nombre y apellido' + REQ, 'user', '<input class="input' + (err.nombre ? ' err' : '') + '" id="vr1" data-m="ui.vreg.nombre" value="' + esc(f.nombre) + '" placeholder="Ana Pérez" autocomplete="name">', 'En el ranking sale solo tu nombre y la inicial del apellido.') +
       (completar ? '' : fieldIc('vr2', 'Tu WhatsApp' + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="vr2" data-m="ui.vreg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', 'Con este número entras a tu panel.', '+57')) +
-      fieldIc('vr3', 'Municipio donde vendes' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="vr3" data-m="ui.vreg.town" value="' + esc(f.town) + '" list="vrTowns" autocomplete="off"><datalist id="vrTowns">' + allTowns().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>') +
+      fieldIc('vr3', 'Municipio donde vendes' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="vr3" data-m="ui.vreg.town" value="' + esc(f.town) + '" list="vrTowns" autocomplete="off"><datalist id="vrTowns">' + allTowns().map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist>') +
       fieldIc('vr4', 'Nequi para pagarte', 'wallet', '<input class="input" id="vr4" data-m="ui.vreg.nequi" inputmode="tel" value="' + esc(f.nequi) + '" placeholder="Si es tu mismo WhatsApp, déjalo vacío">', 'Lo puedes cambiar después.') +
       (completar ? '' : fieldIc('vr5', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="vr5" data-m="ui.vreg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.vregMsg ? '<div class="err-msg">' + esc(ui.vregMsg) + '</div>' : '') +
@@ -9054,7 +9134,7 @@
       ui.vregErr = err;
       ui.vregMsg = err.nombre ? 'Escribe tu nombre y apellido.' : err.phone ? 'El WhatsApp debe tener 10 números.' : err.town ? 'Escribe tu municipio.' : err.pass ? 'La clave debe tener mínimo 6 letras o números.' : err.legal ? 'Autoriza el uso de tus datos para seguir.' : '';
       if (ui.vregMsg || ui.busy) return render();
-      var d = { nombre: f.nombre.trim().replace(/\s+/g, ' '), phone: ph, town: f.town.trim(), nequi: String(f.nequi || '').replace(/\D/g, '') };
+      var d = { nombre: f.nombre.trim().replace(/\s+/g, ' '), phone: ph, town: normTown(f.town), nequi: String(f.nequi || '').replace(/\D/g, '') };
       if (!ONLINE) { S.vendDemo = { nombre: d.nombre, phone: ph, town: d.town, nequi: d.nequi, codigo: (first(d.nombre).toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').slice(0, 8) || 'emb') + '27', activo: true, estado: 'pendiente', acepta_version: VD.version, acepta_at: new Date().toISOString() }; save(); ui.vreg = null; go('/embajadores'); toast('¡Solicitud enviada!'); return; }
       ui.busy = true; render();
       CLOUD.vendSignup(ph, f.pass, Object.assign(d, { version: VD.version })).then(function () {
