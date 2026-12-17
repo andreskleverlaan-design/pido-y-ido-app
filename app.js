@@ -2118,6 +2118,20 @@
     rider: '<svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><circle cx="12" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><circle cx="36" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M17.5 33H29l3-10h-6l-3 5h-9a4 4 0 0 0-4 4" fill="#fff"/><path d="M29 14h4l3.5 13" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 22h10" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>',
     emb: '<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="18" r="8" fill="#fff"/><path d="M10 41c1.5-8 7-12 14-12s12.5 4 14 12z" fill="#fff"/><path d="M36 6l1.6 3.4 3.7.5-2.7 2.6.7 3.7-3.3-1.8-3.3 1.8.7-3.7-2.7-2.6 3.7-.5z" fill="#fff"/></svg>'
   };
+  // «Iniciar sesión como» (arriba a la derecha de la portada, 2026-12-17): un menú con los cuatro roles.
+  var ST_LOGIN = [
+    { id: 'rest', t: 'Negocio', s: 'Tu panel de pedidos y tu menú' },
+    { id: 'cliente', t: 'Cliente', s: 'Tus pedidos, favoritos y sellos' },
+    { id: 'rider', t: 'Domiciliario', s: 'Tus mensajes y tu perfil' },
+    { id: 'emb', t: 'Embajador', s: 'Tus referidos y lo que ganas' }
+  ];
+  function stLoginMenu() {
+    return '<div class="st-menu-bg" data-a="stMenu"></div><div class="st-menu" role="menu"><div class="st-menu-h">Iniciar sesión como</div>' +
+      ST_LOGIN.map(function (o) {
+        return '<button class="st-mi sc-' + o.id + '" role="menuitem" data-a="stLogin" data-v="' + o.id + '"><span class="ic">' + ST_ICO[o.id].replace(/width="\d+" height="\d+"/, 'width="24" height="24"') + '</span><span class="grow"><span class="b">' + o.t + '</span><span class="xs muted">' + o.s + '</span></span>' + ic('right', 18) + '</button>';
+      }).join('') +
+      '<div class="st-menu-f">¿Primera vez? Elige abajo qué quieres hacer.</div></div>';
+  }
   function scrStart() {
     // Portada: logo, titular con Pido e Ido sobre una foto de comida, buscador y las cuatro opciones (un toque y entras).
     var cta = ONLINE ? '<a class="st-login" href="#/rest/login">¿Tienes negocio? <b>Iniciar sesión</b></a>' +
@@ -2126,7 +2140,8 @@
       '<div class="xs muted center">Prototipo de demostración: los datos quedan solo en este celular.</div>';
     return '<div class="start">' +
       '<div class="st-top"><span class="st-brand">' + logo(40) + '<span>Pido <i>y</i> Ido</span></span>' +
-      (ONLINE ? '<a class="st-round" href="#/rest/login" aria-label="Iniciar sesión">' + ic('user', 22) + '</a>' : '<button class="st-round" data-a="login" aria-label="Iniciar sesión">' + ic('user', 22) + '</button>') + '</div>' +
+      '<button class="st-signin' + (ui.stMenu ? ' on' : '') + '" data-a="stMenu" aria-haspopup="true" aria-expanded="' + !!ui.stMenu + '">' + ic('user', 18, { sw: 2.4 }) + '<span>Iniciar sesión</span>' + ic('down', 16, { sw: 2.6 }) + '</button></div>' +
+      (ui.stMenu ? stLoginMenu() : '') +
       '<div class="st-hero"><img class="st-art" src="' + BASE + 'img/portada.jpg?v=1" alt="" aria-hidden="true">' +
       '<h1>Tu comunidad,<br>más cerca<br>que nunca</h1><p>Pide, vende y recibe lo que necesitas en tu municipio.</p></div>' +
       '<div class="st-roles">' + ROLES.map(function (r) {
@@ -7558,7 +7573,7 @@
     // Portada: un toque en la opción entra directo (antes: marcar y luego el botón).
     startGo: function (el) {
       var r = roleById(el.dataset.v), firstTime = !(S.seen || {})[r.id];
-      S.role = r.id; S.seen = S.seen || {}; S.seen[r.id] = true; ui.rolePick = null; save();
+      S.role = r.id; S.seen = S.seen || {}; S.seen[r.id] = true; ui.rolePick = null; ui.stMenu = false; save();
       // Demo: «Tengo un negocio» empieza con el registro, hasta que registras uno propio (después vas a su panel).
       if (!ONLINE && r.id === 'rest' && !el.dataset.to) { var mio = (S.demoNew || [])[(S.demoNew || []).length - 1]; if (mio) { S.restId = mio.id; save(); go('/rest'); } else go('/rest/registro'); return; }
       go(el.dataset.to || (firstTime && r.first && !(r.id === 'rider' && S.myProfile) ? r.first : r.home));
@@ -7570,6 +7585,14 @@
       go(firstTime && r.first && !(r.id === 'rider' && S.myProfile) ? r.first : r.home);
     },
     login: function () { toast('En la demo no necesitas cuenta. Elige cómo quieres usar la app.'); },
+    stMenu: function () { ui.stMenu = !ui.stMenu; render(); },
+    stLogin: function (el) {
+      var v = el.dataset.v; ui.stMenu = false;
+      if (v === 'emb') { go(ONLINE ? '/embajadores/entrar' : '/embajadores'); return; }
+      var to = v === 'rest' && ONLINE ? '/rest/login' : v === 'cliente' ? (ONLINE && loginOn() && !S.custPhone ? '/cuenta?next=/inicio' : '/inicio') : '';
+      if (to) el.dataset.to = to;
+      A.startGo(el);
+    },
     regDo: function () { return regLive(); },
     install: function () {
       var e = ui.installEvt; if (!e) return render();
