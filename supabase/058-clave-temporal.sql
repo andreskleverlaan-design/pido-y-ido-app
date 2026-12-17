@@ -20,7 +20,6 @@ revoke all on public.pyi_clave_temp from anon, authenticated;
 -- Lo llama la app con la sesión de embajador justo después de crear el negocio. Queda anotado quién ayudó
 -- y el negocio queda unido a ese embajador (el dueño igual confirma «Te ayudó X. ¿Es correcto?»).
 alter table public.pyi_clave_temp add column if not exists ayudante uuid references public.vendedores(id) on delete set null;
-drop function if exists public.rest_clave_temporal_marcar();
 create or replace function public.vend_ayuda_marcar(p_rest text) returns timestamptz
 language plpgsql security definer set search_path = public as $$
 declare v public.vendedores; r public.restaurants; u auth.users; e timestamptz := now() + interval '7 days';
