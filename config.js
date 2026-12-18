@@ -22,6 +22,8 @@ window.PYI_CONFIG = {
   vozPido: false,
   // Sonido de pedido nuevo: sin poner nada = img/pido.mp3 (voz de mujer «¡Pido!»). Otra grabación: pon su dirección. '' = voz del celular.
   // sonidoPedido: './img/otra.mp3',
+  // Biblioteca de fotos de ejemplo («Foto de ejemplo») en el editor de platos. false = apagada (18 dic 2026: encendida).
+  fotosEjemplo: true,
   soporteMenuLink: 'https://wa.me/message/GBW3YSWHVORYB1',
   // Cómo le pagan los negocios sus facturas a Pido y Ido (pestaña Facturación). Solo salen los que tienen datos.
   // Ej.: nequi: '3001234567', banco: 'Bancolombia', tipoCuenta: 'ahorros', cuenta: '123-456789-00', titular: 'Nombre Apellido', documento: 'C.C. 123', llaveBreB: '@pidoyido'
