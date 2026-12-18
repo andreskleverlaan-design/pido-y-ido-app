@@ -5730,15 +5730,31 @@
     flashUpd();
     if (!same && rt.parts[0] === 'r' && rt.query.cat && catRe(rt.query.cat)) jumpToCat(R(rt.parts[1]), rt.query.cat);
     if (document.getElementById('secTabs')) { secMark.last = -1; window.dispatchEvent(new Event('scroll')); }
-    if (rt.parts[0] === 'promo' && !rt.parts[1]) drawQR();
-    if (rt.parts[0] === 'rest' && rt.parts[1] === 'qr') drawRestQR();
-    if (rt.parts[0] === 'kit') drawKit(rt.parts[1]);
+    // qrcode.js llega después de abrir la app (needQr). Si esta pantalla lleva un QR y aún no está, se vuelve a dibujar al llegar.
+    if (!window.qrcode && (rt.parts[0] === 'promo' || rt.parts[0] === 'kit' || rt.parts[0] === 'hoja' || (rt.parts[0] === 'rest' && rt.parts[1] === 'qr'))) needQr(function () { if (location.hash === key) render(); });
+    else {
+      if (rt.parts[0] === 'promo' && !rt.parts[1]) drawQR();
+      if (rt.parts[0] === 'rest' && rt.parts[1] === 'qr') drawRestQR();
+      if (rt.parts[0] === 'kit') drawKit(rt.parts[1]);
+    }
     if (rt.parts[0] === 'wa') { setTimeout(function () { window.scrollTo(0, document.body.scrollHeight); }, 30); }
     if (rt.parts[0] === 'buscar' && !same) { var q = document.getElementById('q'); if (q && !('ontouchstart' in window)) q.focus(); }
     if (same && active) { var el = document.getElementById(active); if (el && el.tagName === 'INPUT' && el.type !== 'file') { el.focus(); try { var v = el.value.length; el.setSelectionRange(v, v); } catch (e) {} } }
   }
 
   // ---------- QR ----------
+  // qrcode.js (57 KB) ya no se carga al abrir la app: solo cuando hace falta, o cuando el celular está libre (index.html llama PYI_needQr).
+  var qrWait = null;
+  function needQr(cb) {
+    if (window.qrcode) { if (cb) cb(); return; }
+    if (qrWait) { if (cb) qrWait.push(cb); return; }
+    qrWait = cb ? [cb] : [];
+    var s = document.createElement('script'); s.src = BASE + 'qrcode.js'; s.async = true;
+    s.onload = function () { var w = qrWait; qrWait = []; w.forEach(function (f) { try { f(); } catch (e) {} }); };
+    s.onerror = function () { qrWait = null; };
+    document.head.appendChild(s);
+  }
+  window.PYI_needQr = needQr;
   function makeQR(text) {
     var q = qrcode(0, 'H'); q.addData(text); q.make(); return q;
   }
@@ -9987,6 +10003,7 @@
     vdCopy: function () { var me = vdMe(); if (me) copyTxt(vdLink(me.codigo), 'Enlace copiado'); },
     vdQr: function () {
       var me = vdMe(); if (!me) return;
+      if (!window.qrcode) return needQr(function () { A.vdQr(); });
       sheet('<div class="t-h2">Tu código QR</div><div class="xs muted mt4">El dueño del negocio lo escanea con la cámara y se registra a tu nombre.</div><div class="qr-card mt12"><div class="qr-wrap"><canvas id="vdQrC" width="210" height="210"></canvas><div class="qr-logo">' + logo(40, 'icon') + '</div></div><div class="small b mt12">' + esc(vdLink(me.codigo).replace(/^https?:\/\//, '')) + '</div></div>');
       var c = document.getElementById('vdQrC'); if (!c || typeof qrcode === 'undefined') return;
       var q = makeQR(vdLink(me.codigo)), n = q.getModuleCount(), sc = 5; c.width = c.height = n * sc;

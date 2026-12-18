@@ -1,0 +1,43 @@
+# Empaca el sitio para pidoyido.co.
+# Cada vez que cambia la rama gh-pages, este paso hace una copia "empacada" (app.js, cloud.js y app.css
+# sin espacios ni comentarios) y la pone en la rama "publicado". El código en gh-pages sigue legible.
+# Para usarlo: Settings > Pages > Branch = "publicado" (volver atrás = elegir otra vez "gh-pages").
+name: Empacar sitio
+on:
+  push:
+    branches: [gh-pages]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: empacar-sitio
+  cancel-in-progress: true
+jobs:
+  empacar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Copiar el sitio
+        run: |
+          mkdir /tmp/site
+          tar --exclude=./.git --exclude=./.github -cf - . | tar -xf - -C /tmp/site
+      - name: Empacar app.js, cloud.js y app.css
+        run: |
+          npx --yes esbuild@0.24.0 app.js --minify --target=es2017 --charset=utf8 --legal-comments=none --outfile=/tmp/site/app.js --allow-overwrite
+          npx --yes esbuild@0.24.0 cloud.js --minify --target=es2017 --charset=utf8 --legal-comments=none --outfile=/tmp/site/cloud.js --allow-overwrite
+          npx --yes esbuild@0.24.0 app.css --minify --target=chrome61,safari11 --charset=utf8 --outfile=/tmp/site/app.css --allow-overwrite
+          node --check /tmp/site/app.js
+          node --check /tmp/site/cloud.js
+          ls -l app.js /tmp/site/app.js cloud.js /tmp/site/cloud.js app.css /tmp/site/app.css
+      - name: Subir a la rama publicado
+        run: |
+          cd /tmp/site
+          git init -q -b publicado
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Sitio empacado desde gh-pages ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" publicado
