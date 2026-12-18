@@ -5707,9 +5707,13 @@
     var active = document.activeElement && document.activeElement.id;
     // Si una pantalla falla, no queda en blanco (parecía que la app se cerraba): mostramos cómo seguir.
     var html; try { html = view(rt); } catch (e) {
+      // La copia publicada trae el panel del negocio, el beheer y la parte del domiciliario en app-extra.js (.github/empacar).
+      // Mientras llega, esta pantalla dice «Cargando…» y se vuelve a dibujar sola.
+      if (e && e.pyiCargando) { html = scrLoading(); } else {
       console.error('render', e);
       html = '<div class="screen"><div class="empty" style="padding-top:80px"><div class="t-h2">Algo no cargó bien</div><div class="small muted mt8">Tu sesión sigue abierta. Vuelve a intentarlo.</div>' +
         '<button class="btn btn-primary mt16" onclick="location.reload()">Volver a cargar</button><div class="mt12"><a class="link" href="#/' + (S.role === 'rest' && S.restId ? 'rest' : '') + '">Ir al inicio</a></div></div></div>';
+      }
     }
     // Computador: las subpantallas del negocio (elegir domiciliario, cifras, reseñas…) mantienen el menú lateral. En el celular no se ve.
     if (rt.parts[0] === 'rest' && S.restId && S.role !== 'cliente' && html.indexOf('class="tabbar') < 0 && ['registro', 'login', 'clave'].indexOf(rt.parts[1]) < 0) {
