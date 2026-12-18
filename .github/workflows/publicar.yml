@@ -8,7 +8,7 @@
 name: Empacar sitio
 on:
   push:
-    branches: [gh-pages, claude/project-thread-isuukg]
+    branches: [gh-pages]
   workflow_dispatch:
 permissions:
   contents: write
