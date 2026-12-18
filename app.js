@@ -1314,7 +1314,7 @@
     return '<div class="screen has-cta">' + topbar('Sugerir un negocio', '/inicio', 'Restaurante o tienda que te gustaría ver aquí') +
       '<div class="card"><div class="field"><label class="label" for="sg1">Nombre del negocio</label><input class="input' + (err === 'name' ? ' err' : '') + '" id="sg1" data-m="ui.sug.name" value="' + esc(f.name) + '" maxlength="80" placeholder="Ej.: Asadero Los Compadres" autocomplete="off"></div>' +
       '<div class="label mt12">¿Qué es?</div>' + kindGroups(f.kind, 'sugKind', { tipo: { path: 'ui.sug.tipo', val: f.tipo, err: err === 'tipo' } }) +
-      '<div class="field mt12"><label class="label" for="sg2">Municipio</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns">' + towns.map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist></div>' +
+      '<div class="field mt12"><label class="label" for="sg2">Municipio</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns" data-muni>' + muniOptions(towns) + '</datalist></div>' +
       '<div class="field"><label class="label" for="sg3">Algo más (opcional)</label><textarea class="input" id="sg3" data-m="ui.sug.note" rows="2" maxlength="300" placeholder="Dónde queda, qué venden…">' + esc(f.note) + '</textarea></div></div>' +
       '<div class="small muted mt12">No pongas teléfonos ni datos personales. Revisamos cada sugerencia antes de mostrarla.</div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="sugSend"' + (ui.sugBusy ? ' disabled' : '') + '>' + (ui.sugBusy ? 'Enviando…' : 'Enviar sugerencia') + '</button></div></div>';
@@ -1701,6 +1701,51 @@
     'Granada': [3.546, -73.707], 'Paz de Ariporo': [5.88, -71.892], 'Puerto López': [4.084, -72.957], 'Saravena': [6.953, -71.873], 'Tame': [6.461, -71.73], 'Tauramena': [5.017, -72.748] };
   var TOWN_DEP = { 'Villanueva': 'Casanare', 'Acacías': 'Meta', 'Aguazul': 'Casanare', 'Arauca': 'Arauca', 'Chiquinquirá': 'Boyacá', 'Granada': 'Meta', 'Paz de Ariporo': 'Casanare', 'Puerto López': 'Meta', 'Saravena': 'Arauca', 'Tame': 'Arauca', 'Tauramena': 'Casanare' };
   function hasTown() { myTown(); return !!ui.ptown; }
+  // Los 1.122 municipios de Colombia (municipios.js). Se cargan solo donde se escribe un municipio (needMunis).
+  var muniList = null, muniWait = null;
+  function muniKey(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function munis() {
+    if (muniList || !window.PYI_MUNIS) return muniList || [];
+    var M = window.PYI_MUNIS, cnt = {};
+    muniList = M.m.split('|').map(function (x) { var p = x.split('~'); cnt[p[0]] = (cnt[p[0]] || 0) + 1; return { n: p[0], d: M.d[+p[1]] }; });
+    muniList.forEach(function (m) { m.uno = cnt[m.n] === 1; m.l = m.d === 'Bogotá D.C.' ? 'Bogotá D.C.' : m.n + ', ' + m.d; m.k = muniKey(m.l); m.kn = muniKey(m.n); });
+    return muniList;
+  }
+  // «Aguazul, Casanare» o «aguazul» -> 'Aguazul' (así se guardan los municipios). Si el nombre existe en varios
+  // departamentos (San Martín, Granada…) queda «San Martín, Meta», salvo el que ya conocemos sin departamento (TOWN_DEP).
+  function muniFind(v) {
+    var t = normTown(v); if (t === 'Villanueva') return t;
+    var k = muniKey(t); if (!k) return null;
+    var m = munis().filter(function (x) { return x.k === k; })[0] || munis().filter(function (x) { return x.uno && x.kn === k; })[0];
+    if (!m) return null;
+    return m.uno || TOWN_DEP[m.n] === m.d ? m.n : m.l;
+  }
+  function muniNorm(v) { return muniFind(v) || normTown(v); }
+  // Opciones para un <datalist data-muni>: primero los municipios de la app, después todos los de Colombia.
+  function muniOptions(extra) {
+    var seen = {}, h = '', ms = munis();
+    var add = function (l) { var k = muniKey(l); if (!k || seen[k]) return; seen[k] = 1; h += '<option value="' + esc(l) + '">'; };
+    (extra || allTowns()).forEach(function (t) {
+      if (!t) return;
+      var k = muniKey(townDep(t)), kn = muniKey(t), m = ms.filter(function (x) { return x.k === k || (x.uno && x.kn === kn); })[0];
+      add(m ? m.l : townDep(t));
+    });
+    ms.forEach(function (m) { add(m.l); });
+    return h;
+  }
+  function needMunis(cb) {
+    if (window.PYI_MUNIS) { if (cb) cb(); return; }
+    if (muniWait) { if (cb) muniWait.push(cb); return; }
+    muniWait = cb ? [cb] : [];
+    var s = document.createElement('script'); s.src = BASE + 'municipios.js'; s.async = true;
+    s.onload = function () { var w = muniWait; muniWait = null; w.forEach(function (f) { try { f(); } catch (e) {} }); };
+    s.onerror = function () { muniWait = null; };
+    document.head.appendChild(s);
+  }
+  // Llena las listas que ya están en pantalla (sin volver a dibujar: no se pierde lo que se está escribiendo).
+  function fillMunis() {
+    needMunis(function () { Array.prototype.forEach.call(document.querySelectorAll('datalist[data-muni]'), function (dl) { if (dl.options.length < 500) dl.innerHTML = muniOptions(); }); });
+  }
   function setTown(t) { t = normTown(t); ui.ptown = t; ui.prontoAll = false; ui.cat = null; ui.kind = null; saveFiltros(); try { localStorage.setItem('pyi-town', t); } catch (e) {} if (ONLINE) setTimeout(function () { sync(); }, 0); }
   function allTowns() {
     var t = [];
@@ -2318,7 +2363,7 @@
       '<div class="label mt16">' + (noCats ? '2' : '3') + '. Tus datos</div><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
       fieldIc('rg1', 'Nombre del negocio' + REQ, k.icon, '<input class="input' + (err.name ? ' err' : '') + '" id="rg1" enterkeyhint="next" data-m="ui.reg.name" value="' + esc(f.name) + '" placeholder="' + esc(k.ex) + '" autocomplete="organization">') +
       (logged ? '' : fieldIc('rg2', (f.ayuda ? 'WhatsApp del dueño del negocio' : 'WhatsApp del negocio') + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="rg2" enterkeyhint="next" data-m="ui.reg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', f.ayuda ? 'Con este número entra el dueño a su panel. Revísalo bien con él.' : 'Con este número entras a tu panel.', '+57')) +
-      fieldIc('rgT', 'Municipio' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist>') +
+      fieldIc('rgT', 'Municipio' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns" data-muni>' + muniOptions() + '</datalist>') +
       fieldIc('rg3', 'Dirección' + REQ, 'pin', '<input class="input' + (err.addr ? ' err' : '') + '" id="rg3" enterkeyhint="next" data-m="ui.reg.addr" value="' + esc(f.addr) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">') +
       (logged ? '' : f.ayuda ? '<div class="field"><div class="label">Clave temporal</div><div class="row" style="gap:8px;align-items:center"><div class="num grow center" style="font-size:22px;letter-spacing:3px;padding:10px;border-radius:12px;background:var(--soft)">' + esc(f.pass) + '</div><button class="btn btn-ghost btn-sm" data-a="ayudaOtra">Otra</button></div><div class="xs muted mt4">Vale 7 días. El dueño entra con su WhatsApp y esta clave, y la app le pide crear la suya.</div></div>' : fieldIc('rg4', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="rg4" data-m="ui.reg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.regMsg ? '<div class="err-msg">' + esc(ui.regMsg) + '</div>' : '') +
@@ -5893,6 +5938,7 @@
     flashUpd();
     if (!same && rt.parts[0] === 'r' && rt.query.cat && catRe(rt.query.cat)) jumpToCat(R(rt.parts[1]), rt.query.cat);
     if (document.getElementById('secTabs')) { secMark.last = -1; window.dispatchEvent(new Event('scroll')); }
+    if (!window.PYI_MUNIS && document.querySelector('datalist[data-muni]')) fillMunis();
     // qrcode.js llega después de abrir la app (needQr). Si esta pantalla lleva un QR y aún no está, se vuelve a dibujar al llegar.
     if (!window.qrcode && (rt.parts[0] === 'promo' || rt.parts[0] === 'kit' || rt.parts[0] === 'hoja' || (rt.parts[0] === 'rest' && rt.parts[1] === 'qr'))) needQr(function () { if (location.hash === key) render(); });
     else {
@@ -7770,17 +7816,19 @@
       var cur = townOf(r);
       sheet('<div class="t-h3">¿En qué municipio está tu negocio?</div><div class="small muted mt4">Los clientes de ese municipio ven tu negocio en la app.</div><div class="mt8">' +
         allTowns().map(function (t) { return '<button class="town-row' + (t === cur ? ' on' : '') + '" data-a="restTownSet" data-v="' + esc(t) + '"><span class="town-ic' + (t === cur ? ' live' : '') + '">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow b">' + esc(townDep(t)) + '</span>' + (t === cur ? ic('check', 18, { sw: 3 }) : '') + '</button>'; }).join('') +
-        '</div><div class="small b mt16">¿No está en la lista? Escríbelo</div><div class="row mt8" style="gap:8px"><input class="input grow" id="rtOtro" data-nofocus placeholder="Ej.: Aguazul, Casanare" autocomplete="off"><button class="btn btn-green" data-a="restTownSet">Guardar</button></div>' +
+        '</div><div class="small b mt16">¿No está en la lista? Escríbelo</div><div class="row mt8" style="gap:8px"><input class="input grow" id="rtOtro" data-nofocus placeholder="Ej.: Aguazul, Casanare" autocomplete="off" list="rtTowns"><datalist id="rtTowns" data-muni>' + muniOptions() + '</datalist><button class="btn btn-green" data-a="restTownSet">Guardar</button></div>' +
         '<button class="btn btn-ghost btn-block mt12" data-a="closeSheet">Cancelar</button>');
+      fillMunis();
     },
     restTownSet: function (el) {
       var r = R(S.restId); if (!r || esStaff()) return;
       var v = el && el.getAttribute('data-v');
       if (!v) { var inp = document.getElementById('rtOtro'); v = inp ? inp.value : ''; }
-      var tw = normTown(String(v || '').replace(/\s+/g, ' ').trim());
+      var tw = normTown(String(v || '').replace(/\s+/g, ' ').trim()), mf = muniFind(tw);
       if (tw.length < 3) { toast('Escribe el nombre del municipio'); return; }
+      if (mf) tw = mf;
       var base = tw.split(',')[0].trim().toLowerCase(), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase() || t.toLowerCase() === base; })[0];
-      tw = known || tw.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
+      tw = mf || known || tw.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
       if (tw === townOf(r)) { sheet(null); return; }
       var old = r.town;
       r.town = tw; sheet(null); render();
@@ -9231,7 +9279,7 @@
     sugAgain: function () { ui.sug = null; ui.sugDone = null; render(); },
     sugSend: function () {
       var f = ui.sug; if (!f || ui.sugBusy) return;
-      var name = String(f.name || '').replace(/\s+/g, ' ').trim(), town = normTown(f.town);
+      var name = String(f.name || '').replace(/\s+/g, ' ').trim(), town = muniNorm(f.town);
       if (name.length < 3 || /\d{6,}|https?:|www\./i.test(name)) { ui.sugErr = 'name'; render(); toast('Escribe el nombre del negocio, sin teléfonos ni enlaces.'); return; }
       if (town.length < 3) { ui.sugErr = 'town'; render(); toast('¿En qué municipio queda?'); return; }
       var tipo = needsTipo(f.kind) ? String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
@@ -9465,7 +9513,7 @@
     var slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) + '-' + Math.random().toString(36).slice(2, 6);
     var shop = isShop(f);
     var data = { id: slug, name: name, short: shortName(name), sub: '', img: '', cats: shop ? [] : (f.cats || []).slice(), address: f.addr.trim(), phone: ph, nequi: ph ? phoneFmt(ph) : '', dishes: [], open: false };
-    var tw = normTown(f.town), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase(); })[0];
+    var tw = muniNorm(f.town), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase(); })[0];
     data.town = known || tw.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
     if ((f.kind || 'restaurante') !== 'restaurante') data.kind = f.kind;
     if (needsTipo(f.kind)) data.tipo = String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -9914,7 +9962,7 @@
       '<div class="auth-body"><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
       fieldIc('vr1', 'Nombre y apellido' + REQ, 'user', '<input class="input' + (err.nombre ? ' err' : '') + '" id="vr1" data-m="ui.vreg.nombre" value="' + esc(f.nombre) + '" placeholder="Ana Pérez" autocomplete="name">', 'En el ranking sale solo tu nombre y la inicial del apellido.') +
       (completar ? '' : fieldIc('vr2', 'Tu WhatsApp' + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="vr2" data-m="ui.vreg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', 'Con este número entras a tu panel.', '+57')) +
-      fieldIc('vr3', 'Municipio donde vendes' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="vr3" data-m="ui.vreg.town" value="' + esc(f.town) + '" list="vrTowns" autocomplete="off"><datalist id="vrTowns">' + allTowns().map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist>') +
+      fieldIc('vr3', 'Municipio donde vendes' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="vr3" data-m="ui.vreg.town" value="' + esc(f.town) + '" list="vrTowns" autocomplete="off"><datalist id="vrTowns" data-muni>' + muniOptions() + '</datalist>') +
       fieldIc('vr4', 'Nequi para pagarte', 'wallet', '<input class="input" id="vr4" data-m="ui.vreg.nequi" inputmode="tel" value="' + esc(f.nequi) + '" placeholder="Si es tu mismo WhatsApp, déjalo vacío">', 'Lo puedes cambiar después.') +
       (completar ? '' : fieldIc('vr5', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="vr5" data-m="ui.vreg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.vregMsg ? '<div class="err-msg">' + esc(ui.vregMsg) + '</div>' : '') +
@@ -10007,7 +10055,7 @@
     return '<div class="screen has-tabs">' + topbar('Mi cuenta', '/embajadores', 'Embajador') +
       '<div class="card"><div class="b">' + esc(me.nombre) + '</div><div class="xs muted mt4">Entras con el WhatsApp ' + phoneFmt(me.phone) + ' · código ' + esc(me.codigo) + '</div></div>' +
       '<div class="card mt12">' + fieldIc('ve1', 'Nequi para pagarte', 'wallet', '<input class="input" id="ve1" data-m="ui.vedit.nequi" inputmode="tel" value="' + esc(f.nequi) + '" placeholder="' + esc(phoneFmt(me.phone)) + '">', 'Vacío = te pagamos al Nequi de tu WhatsApp.') +
-      fieldIc('ve2', 'Municipio donde vendes', 'map', '<input class="input" id="ve2" data-m="ui.vedit.town" value="' + esc(f.town) + '">') +
+      fieldIc('ve2', 'Municipio donde vendes', 'map', '<input class="input" id="ve2" data-m="ui.vedit.town" value="' + esc(f.town) + '" list="veTowns" autocomplete="off"><datalist id="veTowns" data-muni>' + muniOptions() + '</datalist>') +
       '<button class="btn btn-primary btn-block mt12" data-a="vdEditDo">Guardar</button></div>' +
       (supportWa() ? '<a class="card mt12 row" style="gap:12px;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola Pido y Ido, soy embajador (código ' + me.codigo + ').') + '"><span class="pi">' + ic('msg', 18) + '</span><div class="grow"><div class="b">Escríbenos por WhatsApp</div><div class="xs muted">Dudas, un negocio que no aparece, la foto del póster</div></div></a>' : '') +
       '<button class="card mt12 row" style="gap:12px;width:100%;text-align:left" data-a="vdLogout"><span class="pi" style="background:#FDECEA;color:#A1291B">' + ic('logout', 18) + '</span><div class="grow"><div class="b">Cerrar sesión</div></div></button>' +
@@ -10142,7 +10190,7 @@
       ui.vregErr = err;
       ui.vregMsg = err.nombre ? 'Escribe tu nombre y apellido.' : err.phone ? 'El WhatsApp debe tener 10 números.' : err.town ? 'Escribe tu municipio.' : err.pass ? 'La clave debe tener mínimo 6 letras o números.' : err.legal ? 'Autoriza el uso de tus datos para seguir.' : '';
       if (ui.vregMsg || ui.busy) return render();
-      var d = { nombre: f.nombre.trim().replace(/\s+/g, ' '), phone: ph, town: normTown(f.town), nequi: String(f.nequi || '').replace(/\D/g, '') };
+      var d = { nombre: f.nombre.trim().replace(/\s+/g, ' '), phone: ph, town: muniNorm(f.town), nequi: String(f.nequi || '').replace(/\D/g, '') };
       if (!ONLINE) { S.vendDemo = { nombre: d.nombre, phone: ph, town: d.town, nequi: d.nequi, codigo: (first(d.nombre).toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').slice(0, 8) || 'emb') + '27', activo: true, estado: 'pendiente', acepta_version: VD.version, acepta_at: new Date().toISOString() }; save(); ui.vreg = null; go('/embajadores'); toast('¡Solicitud enviada!'); return; }
       ui.busy = true; render();
       CLOUD.vendSignup(ph, f.pass, Object.assign(d, { version: VD.version })).then(function () {
@@ -10165,8 +10213,8 @@
     },
     vdEditDo: function () {
       var f = ui.vedit || {};
-      if (!ONLINE) { S.vendDemo.nequi = String(f.nequi || '').replace(/\D/g, ''); S.vendDemo.town = f.town || S.vendDemo.town; save(); toast('Guardado'); return go('/embajadores'); }
-      CLOUD.vendEditar(f.nequi || '', f.town || '').then(function () { ui.vedit = null; vdLoad(true); toast('Guardado'); go('/embajadores'); }, function (e) { toast(errTxt(e)); });
+      if (!ONLINE) { S.vendDemo.nequi = String(f.nequi || '').replace(/\D/g, ''); S.vendDemo.town = muniNorm(f.town) || S.vendDemo.town; save(); toast('Guardado'); return go('/embajadores'); }
+      CLOUD.vendEditar(f.nequi || '', muniNorm(f.town)).then(function () { ui.vedit = null; vdLoad(true); toast('Guardado'); go('/embajadores'); }, function (e) { toast(errTxt(e)); });
     },
     vdCopy: function () { var me = vdMe(); if (me) copyTxt(vdLink(me.codigo), 'Enlace copiado'); },
     vdQr: function () {
