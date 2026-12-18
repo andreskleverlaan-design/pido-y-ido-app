@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Pido y Ido · Beheer</title>
+<link rel="icon" href="../favicon.ico">
+<link rel="stylesheet" href="beheer.css?v=20261214a">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="logo">
+      <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#fff" fill-opacity=".14"/><path d="M22 48V18h12a10 10 0 0 1 0 20h-6" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="23" cy="48" r="4.2" fill="#FF6B2C"/></svg>
+      <div>Pido y Ido<small>Beheer · alleen voor jou</small></div>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="Onderdelen">
+      <button data-t="op" aria-pressed="true">Operatie</button>
+      <button data-t="zaken" aria-pressed="false">Zaken <span class="cnt-b" id="tb-zaken" hidden></span></button>
+      <button data-t="klanten" aria-pressed="false">Klanten</button>
+      <button data-t="bezorgers" aria-pressed="false">Bezorgers</button>
+      <button data-t="betalingen" aria-pressed="false">Betalingen <span class="cnt-b" id="tb-bet" hidden></span></button>
+    </nav>
+    <span class="sp"></span>
+    <span class="pill"><span class="dot"></span><span id="clock" class="num">Live</span></span>
+    <select id="town" aria-label="Gemeente"><option value="">Alle gemeenten</option></select>
+    <a class="pill link" id="toApp" href="../#/admin">Cartas &amp; Lo piden ↗</a>
+    <div class="seg lang" id="lang" role="group" aria-label="Idioma / Language"><button data-l="es" aria-pressed="false">ES</button><button data-l="en" aria-pressed="false">EN</button><button data-l="nl" aria-pressed="false">NL</button></div>
+  </div>
+</header>
+
+<div id="login" class="wrap login" hidden>
+  <div class="card">
+    <h2>Beheer openen</h2>
+    <p class="muted" id="loginT1">Log in met je e-mail. Je krijgt een code van 6 cijfers in je mail. Alleen de e-mails van Pido y Ido hebben toegang.</p>
+    <form id="loginF"><input id="loginM" type="email" autocomplete="email" placeholder="jouw@email.com"><button class="btn-p">Code sturen</button></form>
+    <p class="muted" id="loginT2" hidden>Kijk in je mail (ook in Spam of Promoties) en typ de code.</p>
+    <form id="loginC" hidden><input id="loginK" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"><button class="btn-p">Inloggen</button></form>
+    <p class="err" id="loginE" hidden></p>
+  </div>
+</div>
+
+<main class="wrap" id="main" hidden>
+  <!-- OPERATIE -->
+  <div id="v-op" class="view">
+    <section class="kpis" id="kpis" aria-label="Kerncijfers"></section>
+    <section class="card" aria-labelledby="h-live">
+      <div class="card-h"><h2 id="h-live">Live bestellingen</h2><span class="sub" id="live-sub"></span><span class="sp"></span><span class="sub">Rood = hangt. Klik op een bestelling voor alle details.</span></div>
+      <div class="board" id="board"></div>
+    </section>
+    <div class="row2">
+      <section class="card" aria-labelledby="h-trend">
+        <div class="card-h"><h2 id="h-trend">Bestellingen &amp; omzet</h2><span class="sp"></span>
+          <div class="seg" id="seg-per" role="group" aria-label="Periode"><button data-v="dag" aria-pressed="true">Dag</button><button data-v="week" aria-pressed="false">Week</button><button data-v="maand" aria-pressed="false">Maand</button></div>
+          <div class="seg" id="seg-met" role="group" aria-label="Wat tonen"><button data-v="n" aria-pressed="true">Bestellingen</button><button data-v="omzet" aria-pressed="false">Omzet zaken</button><button data-v="com" aria-pressed="false">Onze commissie</button></div>
+        </div>
+        <div class="bigline"><span class="v num" id="big-v"></span><span class="l" id="big-l"></span></div>
+        <div class="chart" id="trend"></div>
+        <div class="hint">Klik op een staaf om de bestellingen van die periode te zien.</div>
+      </section>
+      <section class="card" aria-labelledby="h-att">
+        <div class="card-h"><h2 id="h-att">Aandacht nodig</h2><span class="sub" id="att-sub"></span></div>
+        <div class="att" id="att"></div>
+      </section>
+    </div>
+    <div class="row2b">
+      <section class="card" aria-labelledby="h-end">
+        <div class="card-h"><h2 id="h-end">Hoe bestellingen eindigen</h2><span class="sub">laatste 30 dagen</span></div>
+        <div class="stack" id="stack"></div>
+        <div class="legend" id="legend"></div>
+        <div class="speed" id="speed"></div>
+      </section>
+      <section class="card" aria-labelledby="h-hour">
+        <div class="card-h"><h2 id="h-hour">Drukste uren</h2><span class="sub">laatste 30 dagen</span></div>
+        <div class="chart" id="hours"></div>
+        <div class="hint" id="hour-hint"></div>
+      </section>
+    </div>
+    <section class="card" aria-labelledby="h-rest">
+      <div class="card-h"><h2 id="h-rest">Per zaak</h2><span class="sub" id="rest-sub"></span><span class="sp"></span>
+        <div class="seg" id="seg-rp" role="group" aria-label="Periode per zaak"><button data-v="7" aria-pressed="false">7 dagen</button><button data-v="m" aria-pressed="true">Deze maand</button><button data-v="pm" aria-pressed="false">Vorige maand</button></div>
+      </div>
+      <div class="tbl"><table id="rest-t"></table></div>
+      <div class="hint">Commissie = producten van afgeleverde bestellingen (zonder bezorgkosten, min korting) × het percentage van de zaak, alleen na de gratis periode. Bezorgers: alleen hoeveel eigen bezorgers de zaak heeft opgeslagen; Pido y Ido wijst ze niet toe.</div>
+    </section>
+    <section class="card" aria-labelledby="h-all" id="all">
+      <div class="card-h"><h2 id="h-all">Alle bestellingen</h2><span class="sub" id="all-sub"></span></div>
+      <div class="filters">
+        <input id="f-q" type="search" placeholder="Zoek op nummer, klant, zaak of barrio" aria-label="Zoeken">
+        <select id="f-st" aria-label="Status"></select>
+        <select id="f-r" aria-label="Zaak"></select>
+        <span id="f-chips"></span>
+      </div>
+      <div class="tbl"><table id="all-t"></table></div>
+      <button class="more" id="more">Meer laden</button>
+    </section>
+    <section class="card" aria-labelledby="h-dom">
+      <div class="card-h"><h2 id="h-dom">Bezorgers</h2><span class="sub">alleen ter informatie</span><span class="sp"></span><button class="sbtn" id="toDom">Alle bezorgers bekijken →</button></div>
+      <div class="speed three" id="dom"></div>
+      <div class="hint">Elke zaak bewaart en kiest zijn eigen bezorgers. Pido y Ido wijst niet toe, betaalt niet en beoordeelt niet.</div>
+    </section>
+  </div>
+
+  <!-- ZAKEN -->
+  <div id="v-zaken" class="view" hidden>
+    <div class="kpis four" id="z-kpis"></div>
+    <section class="card">
+      <div class="card-h"><h2>Instellingen</h2></div>
+      <div class="settings" id="z-set"></div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>Alle zaken</h2><span class="sub" id="z-sub"></span><span class="sp"></span>
+        <div class="seg" id="z-f" role="group" aria-label="Filter"><button data-v="" aria-pressed="true">Alle</button><button data-v="rev" aria-pressed="false">Wacht op goedkeuring</button><button data-v="act" aria-pressed="false">Actief</button><button data-v="mis" aria-pressed="false">Mist iets</button></div>
+      </div>
+      <div class="filters"><input id="z-q" type="search" placeholder="Zoek op naam, gemeente of nummer" aria-label="Zoek zaak"></div>
+      <div class="tbl"><table id="z-t"></table></div>
+    </section>
+  </div>
+
+  <!-- KLANTEN -->
+  <div id="v-klanten" class="view" hidden>
+    <div class="kpis four" id="k-kpis"></div>
+    <section class="card">
+      <div class="card-h"><h2>Klanten</h2><span class="sub" id="k-sub">eerst wie de meeste problemen gaf</span><span class="sp"></span>
+        <div class="seg" id="k-f" role="group" aria-label="Filter"><button data-v="" aria-pressed="true">Alle</button><button data-v="prob" aria-pressed="false">Met problemen</button><button data-v="blok" aria-pressed="false">Geblokkeerd</button><button data-v="terug" aria-pressed="false">Komen terug</button></div>
+      </div>
+      <div class="filters"><input id="k-q" type="search" placeholder="Zoek op nummer of naam" aria-label="Zoek klant"></div>
+      <div class="tbl"><table id="k-t"></table></div>
+    </section>
+  </div>
+
+  <!-- BEZORGERS -->
+  <div id="v-bezorgers" class="view" hidden>
+    <div class="kpis four" id="d-kpis"></div>
+    <section class="card">
+      <div class="card-h"><h2>Bezorgers</h2><span class="sub" id="d-sub">alleen ter informatie</span><span class="sp"></span>
+        <div class="seg" id="d-f" role="group" aria-label="Filter"><button data-v="" aria-pressed="true">Alle</button><button data-v="bolsa" aria-pressed="false">In de bolsa</button><button data-v="zaak" aria-pressed="false">Bij een zaak</button><button data-v="geen" aria-pressed="false">Nog bij geen zaak</button></div>
+      </div>
+      <div class="filters"><input id="d-q" type="search" placeholder="Zoek op naam, nummer of wijk" aria-label="Zoek bezorger"></div>
+      <div class="tbl"><table id="d-t"></table></div>
+      <div class="hint">Elke zaak bewaart en kiest zijn eigen bezorgers. Pido y Ido wijst niet toe, betaalt niet en beoordeelt niet. Foto en documenten blijven privé (alleen zaken zien ze).</div>
+    </section>
+  </div>
+
+  <!-- BETALINGEN -->
+  <div id="v-betalingen" class="view" hidden>
+    <section class="card">
+      <div class="card-h"><h2>Betalingen van facturen</h2><span class="sub">zaken die melden dat ze betaald hebben</span></div>
+      <div class="tbl"><table id="b-t"></table></div>
+    </section>
+    <section class="card">
+      <div class="card-h"><h2>In de gratis periode</h2><span class="sub">wat ze met 5% commissie zouden betalen · nu te betalen: $0</span></div>
+      <div class="tbl"><table id="b-g"></table></div>
+      <div class="hint">5% van de bezorgde bestellingen (zonder bezorgkosten, na korting). De eerste 3 maanden betaalt een zaak niets.</div>
+    </section>
+  </div>
+  <p class="foot-note" id="foot">Echte gegevens uit Supabase. Tijden in Colombiaanse tijd.</p>
+</main>
+
+<div id="scrim" class="scrim" hidden></div>
+<aside id="drawer" class="drawer" hidden aria-label="Details"></aside>
+<div id="toast" class="toast" hidden></div>
+<script src="../vendor/supabase.js"></script>
+<script src="../config.js?v=20261214a"></script>
+<script src="i18n.js?v=20261217adm"></script>
+<script src="beheer.js?v=20261217adm"></script>
+</body>
+</html>

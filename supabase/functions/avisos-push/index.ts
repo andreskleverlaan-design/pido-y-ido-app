@@ -1,0 +1,331 @@
+// Pido y Ido: avisos push.
+// 1) Pedido nuevo al negocio, aunque la app esté cerrada (026-gemakken.sql). La app del cliente llama { id: <pedido> }.
+//    Llega por web push (página instalada) y por Firebase (app de iPhone/Android, 030-app-movil.sql).
+// 3) «El restaurante recibió tu pedido» al cliente con { visto: <pedido> } cuando el negocio lo ve.
+// 2) Cambio de estado al cliente (aceptado, listo, en camino, rechazado). La app del negocio llama { estado: <pedido> }
+//    después de cambiarlo. Solo llega a clientes con la app de la tienda (push_native). Cada estado se avisa una vez (orders.push_estado).
+// La app web del negocio pide la clave pública con { key: true } para suscribirse.
+// 4) { recordar: true } cada minuto desde la base de datos (047-recordatorios.sql): recordatorios y aviso a la administración.
+// 5) { probar: true } aviso de prueba al negocio que llama.
+// 6) { agregar: <pedido> } el cliente quiere agregar algo (049); { agregado: <pedido> } el negocio respondió.
+// 7) { seguidores: "estado" | "oferta", texto } el negocio publicó un estado o una oferta (056-seguir.sql): aviso a quienes lo siguen.
+//    Máximo 1 al día por negocio, 3 al día por cliente, solo de 7 a. m. a 9 p. m. (hora de Colombia). Llega por app nativa y página instalada.
+// Se despliega con verify_jwt = false (el reloj no tiene token). Cada rama solo avisa una vez por pedido, así que llamarla de más no hace daño.
+// Claves VAPID: Supabase Vault «pyi_vapid» (se crean solas).
+// Firebase: JSON de la cuenta de servicio en el secreto FCM_SERVICE_ACCOUNT o en Vault «pyi_fcm». Sin eso, los avisos nativos se saltan.
+import webpush from "npm:web-push@3.6.7";
+import postgres from "npm:postgres@3.4.5";
+import { importPKCS8, SignJWT } from "npm:jose@5.9.6";
+
+const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 2 });
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const money = (n: number) => "$" + Math.round(n || 0).toLocaleString("es-CO");
+
+let keys: { publicKey: string; privateKey: string } | null = null;
+async function vapid() {
+  if (keys) return keys;
+  const rows = await sql`select decrypted_secret from vault.decrypted_secrets where name = 'pyi_vapid' limit 1`;
+  if (rows.length) keys = JSON.parse(rows[0].decrypted_secret);
+  else {
+    keys = webpush.generateVAPIDKeys();
+    await sql`select vault.create_secret(${JSON.stringify(keys)}, 'pyi_vapid', 'Claves VAPID de los avisos push de Pido y Ido')`;
+  }
+  webpush.setVapidDetails("mailto:ayuda@pidoyido.co", keys!.publicKey, keys!.privateKey);
+  return keys!;
+}
+
+// ---------- Firebase Cloud Messaging (HTTP v1) ----------
+type SA = { project_id: string; client_email: string; private_key: string };
+let sa: SA | null | undefined;
+let fcmTok: { t: string; exp: number } | null = null;
+async function fcmAccount(): Promise<SA | null> {
+  if (sa !== undefined) return sa;
+  let raw = Deno.env.get("FCM_SERVICE_ACCOUNT") || "";
+  if (!raw) {
+    const rows = await sql`select decrypted_secret from vault.decrypted_secrets where name = 'pyi_fcm' limit 1`;
+    raw = rows.length ? rows[0].decrypted_secret : "";
+  }
+  try { sa = raw ? JSON.parse(raw) : null; } catch { sa = null; }
+  return sa;
+}
+async function fcmAccess(a: SA) {
+  if (fcmTok && fcmTok.exp > Date.now() + 60_000) return fcmTok.t;
+  const key = await importPKCS8(a.private_key, "RS256");
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = await new SignJWT({ scope: "https://www.googleapis.com/auth/firebase.messaging" })
+    .setProtectedHeader({ alg: "RS256", typ: "JWT" }).setIssuer(a.client_email).setAudience("https://oauth2.googleapis.com/token")
+    .setIssuedAt(now).setExpirationTime(now + 3600).sign(key);
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: jwt }),
+  });
+  const d = await r.json();
+  if (!d.access_token) throw new Error("fcm_token " + JSON.stringify(d));
+  fcmTok = { t: d.access_token, exp: Date.now() + (d.expires_in || 3600) * 1000 };
+  return fcmTok.t;
+}
+async function fcmSend(tokens: string[], title: string, body: string, url: string, tag: string, suave = false) {
+  if (!tokens.length) return 0;
+  const a = await fcmAccount();
+  if (!a) return 0;
+  let at = "";
+  try { at = await fcmAccess(a); } catch (e) { console.error("fcm auth", String(e)); return 0; }
+  let sent = 0;
+  await Promise.all(tokens.map(async (token) => {
+    const r = await fetch(`https://fcm.googleapis.com/v1/projects/${a.project_id}/messages:send`, {
+      method: "POST", headers: { Authorization: "Bearer " + at, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: {
+        token, notification: { title, body }, data: { url, tag },
+        android: { priority: suave ? "NORMAL" : "HIGH", ttl: suave ? "43200s" : "900s", notification: { sound: "default", tag, channel_id: "pedidos" } },
+        apns: { headers: { "apns-priority": suave ? "5" : "10" }, payload: { aps: { sound: "default", "thread-id": tag } } },
+      } }),
+    });
+    if (r.ok) { sent++; return; }
+    const t = await r.text();
+    if (r.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(t)) await sql`delete from public.push_native where token = ${token}`;
+    else console.error("fcm", r.status, t);
+  }));
+  return sent;
+}
+
+// Web push + Firebase a todos los celulares de un negocio.
+async function alNegocio(restId: string, title: string, text: string, tag: string) {
+  let sent = 0;
+  const subs = await sql`select endpoint, p256dh, auth from public.push_subs where rest_id = ${restId}`;
+  if (subs.length) {
+    await vapid();
+    const payload = JSON.stringify({ title, body: text, tag, url: "/#/rest" });
+    await Promise.all(subs.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 900, urgency: "high" });
+        sent++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await sql`delete from public.push_subs where endpoint = ${s.endpoint}`;
+        else console.error("push", code, String(e));
+      }
+    }));
+  }
+  const nat = await sql`select token from public.push_native where rest_id = ${restId}`;
+  sent += await fcmSend(nat.map((t) => t.token), title, text, "/#/rest", tag);
+  return sent;
+}
+// A la administración de Pido y Ido (047): celulares que lo activaron en #/admin.
+async function alAdmin(title: string, text: string, tag: string) {
+  let sent = 0;
+  const subs = await sql`select endpoint, p256dh, auth, token from public.push_admin`;
+  const web = subs.filter((s) => s.endpoint);
+  if (web.length) {
+    await vapid();
+    const payload = JSON.stringify({ title, body: text, tag, url: "/#/admin" });
+    await Promise.all(web.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 900, urgency: "high" });
+        sent++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await sql`delete from public.push_admin where endpoint = ${s.endpoint}`;
+        else console.error("push admin", code, String(e));
+      }
+    }));
+  }
+  sent += await fcmSend(subs.filter((s) => s.token).map((s) => s.token), title, text, "/#/admin", tag);
+  return sent;
+}
+// A los seguidores de un negocio (056-seguir.sql). Lo pide el dueño o un empleado del negocio.
+async function aSeguidores(uid: string, tipo: string, texto: string) {
+  const rr = await sql`select id from public.restaurants where owner = ${uid}
+    union select rest_id from public.rest_staff where uid = ${uid} limit 1`;
+  if (!rr.length) return { error: "not_owner" };
+  const restId = rr[0].id;
+  const hora = Number((await sql`select extract(hour from now() at time zone 'America/Bogota')::int as h`)[0].h);
+  if (hora < 7 || hora >= 21) return { sent: 0, motivo: "noche" };
+  if (tipo === "estado") {
+    const e = await sql`select 1 from public.estados where rest_id = ${restId} and not oculto and created_at > now() - interval '15 minutes' limit 1`;
+    if (!e.length) return { sent: 0, motivo: "sin_estado" };
+  }
+  // 1 al día por negocio (día de Colombia). Se marca antes de mandar, así dos llamadas seguidas no avisan dos veces.
+  const r = await sql`update public.restaurants set seguir_aviso_at = now()
+    where id = ${restId} and aprobado is not false
+      and (seguir_aviso_at is null or (seguir_aviso_at at time zone 'America/Bogota')::date < (now() at time zone 'America/Bogota')::date)
+    returning coalesce(nullif(short, ''), name) as nombre`;
+  if (!r.length) return { sent: 0, motivo: "ya_hoy" };
+  // Seguidores con avisos, que hoy no hayan recibido ya 3 avisos de otros negocios.
+  const quienes = await sql`update public.seguidores s set aviso_at = now()
+    where s.rest_id = ${restId} and s.avisos
+      and (select count(*) from public.seguidores x where x.uid = s.uid and x.aviso_at > now() - interval '20 hours') < 3
+    returning s.uid`;
+  if (!quienes.length) return { sent: 0, seguidores: 0 };
+  const uids = quienes.map((q) => q.uid);
+  const nombre = String(r[0].nombre || "Un negocio que sigues");
+  const limpio = String(texto || "").replace(/\s+/g, " ").trim().slice(0, 110);
+  const title = tipo === "oferta" ? "🎁 " + nombre + " tiene una oferta" : nombre + " publicó algo nuevo";
+  const body = limpio || (tipo === "oferta" ? "Toca para verla antes de que se acabe." : "Mira su estado de hoy. Solo dura 24 horas.");
+  const url = "/#/r/" + restId, tag = "pyi-s" + restId;
+  let sent = 0;
+  const web = await sql`select endpoint, p256dh, auth from public.push_cli where uid = any(${uids}::uuid[])`;
+  if (web.length) {
+    await vapid();
+    const payload = JSON.stringify({ title, body, tag, url, suave: true });
+    await Promise.all(web.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 43200, urgency: "normal" });
+        sent++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await sql`delete from public.push_cli where endpoint = ${s.endpoint}`;
+        else console.error("push cli", code, String(e));
+      }
+    }));
+  }
+  const nat = await sql`select token from public.push_native where uid = any(${uids}::uuid[])`;
+  sent += await fcmSend(nat.map((t) => t.token), title, body, url, tag, true);
+  return { sent, seguidores: uids.length };
+}
+const num = (id: number) => "#" + String(id).padStart(4, "0");
+async function pedidoNuevo(id: number) {
+  const o = await sql`update public.orders set push_at = now()
+    where id = ${id} and push_at is null and status = 'recibido' and created_at > now() - interval '10 minutes'
+    returning id, rest_id, total, wish, scheduled_for, customer->>'name' as name`;
+  if (!o.length) return 0;
+  const ord = o[0];
+  const nombre = String(ord.name || "").trim().split(/\s+/)[0] || "un cliente";
+  const title = (ord.scheduled_for ? "Pedido programado " : "¡Pedido nuevo ") + num(ord.id) + (ord.scheduled_for ? "" : "!");
+  const text = "De " + nombre + (ord.wish ? " · lista por confirmar precio" : " · " + money(ord.total)) + ". Toca para aceptarlo.";
+  return await alNegocio(ord.rest_id, title, text, "pyi-" + ord.id);
+}
+// Pedidos que siguen en «recibido»: primer aviso si nunca salió, recordatorio a los 3 y a los 10 min, y la administración a los 5.
+async function recordar() {
+  const r = { primero: 0, min3: 0, min10: 0, admin: 0 };
+  const sin = await sql`select id from public.orders where status = 'recibido' and push_at is null
+    and created_at < now() - interval '25 seconds' and created_at > now() - interval '10 minutes' limit 20`;
+  for (const o of sin) r.primero += (await pedidoNuevo(o.id)) ? 1 : 0;
+  const a = await sql`update public.orders set push2_at = now()
+    where status = 'recibido' and scheduled_for is null and push2_at is null
+      and created_at < now() - interval '3 minutes' and created_at > now() - interval '15 minutes'
+    returning id, rest_id`;
+  for (const o of a) { await alNegocio(o.rest_id, "Pedido " + num(o.id) + " sigue esperando", "Lleva 3 minutos sin respuesta. Toca para aceptarlo o rechazarlo.", "pyi-" + o.id); r.min3++; }
+  const b = await sql`update public.orders set push3_at = now()
+    where status = 'recibido' and scheduled_for is null and push3_at is null
+      and created_at < now() - interval '10 minutes' and created_at > now() - interval '15 minutes'
+    returning id, rest_id`;
+  for (const o of b) { await alNegocio(o.rest_id, "Último aviso: pedido " + num(o.id), "Si no respondes en 5 minutos se cancela y el cliente lo ve.", "pyi-" + o.id); r.min10++; }
+  const c = await sql`update public.orders o set admin_at = now()
+    where o.status = 'recibido' and o.scheduled_for is null and o.admin_at is null
+      and o.created_at < now() - interval '5 minutes' and o.created_at > now() - interval '15 minutes'
+    returning o.id, (select coalesce(nullif(short, ''), name) from public.restaurants x where x.id = o.rest_id) as rest`;
+  for (const o of c) { await alAdmin(String(o.rest || "Un negocio") + " no responde", "El pedido " + num(o.id) + " lleva 5 minutos esperando. Se cancela a los 15.", "pyi-adm-" + o.id); r.admin++; }
+  return r;
+}
+// Quién llama: se le pregunta a Supabase Auth con el token que mandó la app (la puerta ya no revisa la firma, porque el reloj no tiene token).
+async function quien(req: Request): Promise<string> {
+  const auth = req.headers.get("authorization") || "";
+  if (!/^Bearer\s+\S+\.\S+\.\S+$/i.test(auth)) return "";
+  try {
+    const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/auth/v1/user", { headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "" } });
+    if (!r.ok) return "";
+    const u = await r.json();
+    return u && typeof u.id === "string" ? u.id : "";
+  } catch { return ""; }
+}
+
+const ESTADOS: Record<string, (r: string) => [string, string]> = {
+  preparando: (r) => ["¡" + r + " aceptó tu pedido!", "Ya lo están preparando. Toca para ver cuánto falta."],
+  listo: (r) => ["Tu pedido está listo", r + " ya lo tiene listo para recoger."],
+  en_camino: (r) => ["Tu pedido va en camino 🛵", "El domiciliario de " + r + " ya salió. Ten el dinero o el código a mano."],
+  rechazado: (r) => [r + " no pudo aceptar tu pedido", "Toca para ver el motivo y pedir en otro lugar."],
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const body = await req.json().catch(() => ({}));
+    if (body.key) { const k = await vapid(); return json({ publicKey: k.publicKey }); }
+
+    // El negocio vio el pedido (033-negocio.sql): aviso al cliente, una sola vez (solo app nativa).
+    const vis = Number(body.visto);
+    if (vis) {
+      const o = await sql`update public.orders o set push_estado = 'visto'
+        where o.id = ${vis} and o.customer_uid is not null and o.status = 'recibido' and o.visto_at is not null
+          and o.push_estado is null and o.created_at > now() - interval '1 day'
+        returning o.id, o.customer_uid, (select coalesce(nullif(short, ''), name) from public.restaurants r where r.id = o.rest_id) as rest`;
+      if (!o.length) return json({ sent: 0 });
+      const ord = o[0];
+      const toks = await sql`select token from public.push_native where uid = ${ord.customer_uid}`;
+      const sent = await fcmSend(toks.map((t) => t.token), String(ord.rest || "El restaurante") + " recibió tu pedido", "Ya lo está revisando. Te avisamos cuando lo acepte.", "/#/pedidos", "pyi-c" + ord.id);
+      return json({ sent });
+    }
+
+    // Cambio de estado: aviso al cliente (solo app nativa).
+    const est = Number(body.estado);
+    if (est) {
+      const o = await sql`update public.orders o set push_estado = o.status
+        where o.id = ${est} and o.customer_uid is not null and o.push_estado is distinct from o.status
+          and o.status in ('preparando', 'listo', 'en_camino', 'rechazado') and o.created_at > now() - interval '1 day'
+          and (o.status <> 'listo' or o.mode = 'rec')
+        returning o.id, o.status, o.customer_uid, (select coalesce(nullif(short, ''), name) from public.restaurants r where r.id = o.rest_id) as rest`;
+      if (!o.length) return json({ sent: 0 });
+      const ord = o[0];
+      const [title, text] = ESTADOS[ord.status](String(ord.rest || "El negocio"));
+      const toks = await sql`select token from public.push_native where uid = ${ord.customer_uid}`;
+      const sent = await fcmSend(toks.map((t) => t.token), title, text, "/#/pedidos", "pyi-c" + ord.id);
+      return json({ sent });
+    }
+
+    // 049-agregar.sql: el cliente quiere agregar algo (aviso al negocio) / el negocio respondió (aviso al cliente, app nativa).
+    const ag = Number(body.agregar);
+    if (ag) {
+      const o = await sql`update public.orders set agregar = agregar || '{"push":true}'::jsonb
+        where id = ${ag} and agregar is not null and not (agregar ? 'push') and status in ('preparando', 'listo')
+        returning id, rest_id, (agregar->>'sub')::int as sub, customer->>'name' as name`;
+      if (!o.length) return json({ sent: 0 });
+      const nombre = String(o[0].name || "").trim().split(/\s+/)[0] || "El cliente";
+      return json({ sent: await alNegocio(o[0].rest_id, "Pedido " + num(o[0].id) + ": quieren agregar algo", nombre + " quiere agregar " + money(o[0].sub) + ". Toca para aceptar o decir que no se puede.", "pyi-a" + o[0].id) });
+    }
+    const agd = Number(body.agregado);
+    if (agd) {
+      const o = await sql`select o.id, o.customer_uid, o.agregados->-1->>'estado' as estado, o.total,
+          (select coalesce(nullif(short, ''), name) from public.restaurants r where r.id = o.rest_id) as rest
+        from public.orders o where o.id = ${agd} and o.customer_uid is not null and o.agregar is null
+          and (o.agregados->-1->>'at')::timestamptz > now() - interval '2 minutes'`;
+      if (!o.length) return json({ sent: 0 });
+      const ok = o[0].estado === "ok", r = String(o[0].rest || "El negocio");
+      const toks = await sql`select token from public.push_native where uid = ${o[0].customer_uid}`;
+      return json({ sent: await fcmSend(toks.map((t) => t.token), ok ? r + " aceptó lo que agregaste" : r + " no pudo agregarlo", ok ? "Tu nuevo total es " + money(o[0].total) + "." : "Tu pedido sigue igual. Toca para ver.", "/#/pedidos", "pyi-c" + o[0].id) });
+    }
+
+    // Cada minuto (cron, 047-recordatorios.sql): pedidos que siguen esperando.
+    if (body.recordar) return json(await recordar());
+
+    // Aviso de prueba al propio negocio (botón «Enviar aviso de prueba»). Aquí sí hace falta saber quién llama.
+    if (body.probar) {
+      const uid = await quien(req);
+      if (!uid) return json({ error: "not_logged" }, 401);
+      const rr = await sql`select id from public.restaurants where owner = ${uid}
+        union select rest_id from public.rest_staff where uid = ${uid} limit 1`;
+      if (!rr.length) return json({ error: "not_owner" }, 403);
+      const sent = await alNegocio(rr[0].id, "Aviso de prueba ✅", "Así te suena un pedido nuevo en Pido y Ido.", "pyi-prueba");
+      return json({ sent });
+    }
+
+    // 056: el negocio publicó un estado o una oferta.
+    if (body.seguidores) {
+      const uid = await quien(req);
+      if (!uid) return json({ error: "not_logged" }, 401);
+      const tipo = body.seguidores === "oferta" ? "oferta" : "estado";
+      return json(await aSeguidores(uid, tipo, String(body.texto || "")));
+    }
+
+    // Pedido nuevo: aviso al negocio.
+    const id = Number(body.id);
+    if (!id) return json({ error: "id" }, 400);
+    return json({ sent: await pedidoNuevo(id) });
+  } catch (e) {
+    console.error(e);
+    return json({ error: String(e) }, 500);
+  }
+});
