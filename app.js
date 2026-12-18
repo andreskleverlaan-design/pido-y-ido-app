@@ -6562,7 +6562,9 @@
   }
   // Entregar con el código de 4 números del cliente. recien = justo después de «Lo llevo yo».
   function pinSheet(id, recien) {
+    var o = order(id), c = (o && o.customer) || {};
     return '<div class="t-h2">' + (recien ? 'Lo llevas tú · pedido #' + esc(id) : 'Entregar pedido #' + esc(id)) + '</div>' +
+      (c.name || c.address ? '<div class="note grey mt8" style="color:var(--text)"><b>' + esc(c.name || '') + '</b>' + (c.address ? '<div class="small mt4">' + esc(c.address) + '</div>' : '') + (o.items ? '<div class="xs muted mt4">' + esc(itemsTxt(o)) + ' · ' + fmt(o.total) + '</div>' : '') + '</div>' : '') +
       '<div class="muted mt8">' + (recien ? 'Cuando le entregues el pedido, pídele al cliente su código de 4 números y escríbelo aquí. Así queda entregado.' : 'Pídele al cliente su código de 4 números y escríbelo aquí.') + '</div>' +
       '<div class="xs muted mt4">El cliente lo ve en su app, en la pantalla de su pedido.</div>' +
       '<input class="input mt12 center num" id="pinIn" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="• • • •" style="font-size:28px;letter-spacing:12px">' +
