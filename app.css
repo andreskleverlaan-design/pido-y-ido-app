@@ -1536,3 +1536,6 @@ body.hv-open{overflow:hidden}
 .ej-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:360px;overflow:auto}
 .ej-grid button{background:none;border:0;padding:0;text-align:center;font:inherit;cursor:pointer}
 .ej-grid span{display:block;font-size:11px;font-weight:600;line-height:1.2;margin-top:4px;color:var(--text)}
+
+/* «Foto de ejemplo»: etiqueta clara, algo transparente (2026-12-18) */
+.ilus-mini.ej-lbl, .ilus-tag.ej-lbl { background: rgba(255,255,255,.75); color: #1F4D3A; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
