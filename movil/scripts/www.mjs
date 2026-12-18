@@ -14,5 +14,11 @@ for (const f of KEEP) if (existsSync(join(src, f))) cpSync(join(src, f), join(ou
 // Sin service worker dentro de la app (la app ya trae los archivos).
 let html = readFileSync(join(out, 'index.html'), 'utf8');
 html = html.replace(/<script>\s*if \('serviceWorker'[\s\S]*?<\/script>\s*/, '');
+// En la app: sin zoom (iOS hace zoom al tocar un campo de texto) y sin moverse de lado a lado.
+html = html.replace(/<meta name="viewport" content="[^"]*">/, '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">');
+html = html.replace('</head>', '<style>html,body{overflow-x:hidden;max-width:100%;overscroll-behavior:none;touch-action:pan-x pan-y}</style>\n</head>');
+// Ayuda propia de la app (reintentos del token de avisos): justo después de native.js.
+cpSync(resolve('scripts/app-extra.js'), join(out, 'app-extra.js'));
+html = html.replace(/(<script src="\.\/native\.js[^"]*"><\/script>)/, '$1\n<script src="./app-extra.js"></script>');
 writeFileSync(join(out, 'index.html'), html);
 console.log('www listo desde ' + src);
