@@ -23,9 +23,9 @@
 <div id="app"></div>
 <div id="sheet-root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="../qrcode.js"></script>
 <script>window.PYI_CONFIG = {}; /* demo: todo queda en este celular */</script>
 <script src="../app.js?v=20261218dto"></script>
+<script>window.addEventListener('load', function () { setTimeout(function () { if (window.PYI_needQr) window.PYI_needQr(); }, 1500); });</script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', function () { navigator.serviceWorker.register('../sw.js').catch(function () {}); });

@@ -34,11 +34,11 @@
 <div id="sheet-root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="./native.js?v=20261218dto"></script>
-<script src="./qrcode.js"></script>
 <script src="./config.js?v=20261218dto"></script>
 <script src="./vendor/supabase.js"></script>
 <script src="./cloud.js?v=20261218dto"></script>
 <script src="./app.js?v=20261218dto"></script>
+<script>window.addEventListener('load', function () { setTimeout(function () { if (window.PYI_needQr) window.PYI_needQr(); }, 1500); });</script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
