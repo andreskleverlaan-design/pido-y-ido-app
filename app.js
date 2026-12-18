@@ -2956,9 +2956,14 @@
     ['carne', 'Carne asada', 28292008, /carne asada|bistec|filete|lomo de res|punta de anca|sobrebarriga|carne/]
   ];
   function ejOn() { return !ONLINE || !!(window.PYI_CONFIG || {}).fotosEjemplo; }
-  function ejUrl(k) { var e = EJ.filter(function (x) { return x[0] === k; })[0]; return e ? PX(e[2], 900) : ''; }
+  // Fotos de ejemplo con el texto «Foto de ejemplo» dentro de la imagen (img/ejemplo/<clave>.jpg), así se ve también en apps viejas.
+  var EJ_BASE = 'https://pidoyido.co/img/ejemplo/';
+  function ejUrl(k) { return EJ.some(function (x) { return x[0] === k; }) ? EJ_BASE + k + '.jpg' : ''; }
+  function ejPx(k) { var e = EJ.filter(function (x) { return x[0] === k; })[0]; return e ? PX(e[2], 900) : ''; }
+  // Foto de ejemplo antigua (Pexels sin texto): la etiqueta se pone encima con HTML.
+  function ejLbl(d) { return !!(d && d.ej && d.img && d.img === ejPx(d.ej)); }
   function ejMatch(name) { var n = ' ' + normTxt(name).replace(/\s+/g, ' ') + ' '; if (n.trim().length < 3) return null; return EJ.filter(function (x) { return x[3].test(n); })[0] || null; }
-  function ejDe(d) { return !!(d && d.ej && d.img && d.img === ejUrl(d.ej)); }
+  function ejDe(d) { return !!(d && d.ej && d.img && (d.img === ejUrl(d.ej) || d.img === ejPx(d.ej))); }
   function ejSugInner(name) {
     var e = ejMatch(name), tile = 'padding:0;border-radius:14px;overflow:hidden;width:64px;height:64px;flex:none;';
     return e ? '<div class="ej-sug row" style="gap:12px"><span style="' + tile + '">' + photo(PX(e[2], 200), '', 'width:100%;height:100%', 200) + '</span><div class="grow"><div class="b small">¿No tienes foto? Usa la de ejemplo</div><div class="xs muted mt4">' + esc(e[1]) + '. Los clientes la ven con «Foto de ejemplo».</div><button type="button" class="btn btn-soft btn-sm mt8" data-a="ejUse" data-v="' + e[0] + '">Usar foto de ejemplo</button></div></div>'
@@ -2966,7 +2971,7 @@
   }
   function ejBlock() {
     if (!ejOn() || !ui.dish) return '';
-    if (ui.dish.img && ui.dish.ej && ui.dish.img === ejUrl(ui.dish.ej)) return '<div class="note amber mt8 small">Foto de ejemplo. Los clientes ven «Foto de ejemplo» encima. Cuando puedas, cámbiala por una foto tuya: vende más.</div>';
+    if (ejDe(ui.dish)) return '<div class="note amber mt8 small">Foto de ejemplo. Los clientes ven «Foto de ejemplo» en la foto. Cuando puedas, cámbiala por una foto tuya: vende más.</div>';
     if (ui.dish.img) return '';
     var nm = (document.getElementById('dn') || {}).value || ui.dish.name || '';
     return '<div class="card mt8" style="padding:12px"><div id="ejSug">' + ejSugInner(nm) + '</div>' +
@@ -3016,7 +3021,7 @@
   }
   function dishRow(r, d) {
     return '<div class="dish' + (algHit(d).length ? ' alg-hit' : '') + (agotado(d) ? ' dish-off' : '') + '" id="dish-' + esc(d.id) + '"><button class="grow dish-txt" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="b" style="font-size:15px">' + esc(d.name) + '</div><div class="small muted mt4">' + esc(d.desc || '') + '</div><div class="b mt8">' + priceDto(d, d.price) + (optsOf(d).length ? ' <span class="xs muted" style="font-weight:500">· eliges ' + esc(optsOf(d).map(function (g) { return g.t.toLowerCase(); }).join(' y ')) + '</span>' : '') + (agotado(d) ? ' <span class="badge grey">' + agTxt(d) + '</span>' : '') + '</div>' + dishAlgLine(d) + '</button>' +
-      '<div class="ph" style="width:96px;height:96px"><button class="imgwrap" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" aria-label="Ver foto de ' + esc(d.name) + '">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' :dishTile(d)) + (ejDe(d) ? '<span class="ilus-mini ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-mini">Ilustrativa</span>' : '') + dtoTag(d, 'on-ph') + '</button>' +
+      '<div class="ph" style="width:96px;height:96px"><button class="imgwrap" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" aria-label="Ver foto de ' + esc(d.name) + '">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' :dishTile(d)) + (ejLbl(d) ? '<span class="ilus-mini ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-mini">Ilustrativa</span>' : '') + dtoTag(d, 'on-ph') + '</button>' +
       qtyCtl(r, d) + '</div></div>';
   }
   // Hoja con la foto grande del plato.
@@ -3086,7 +3091,7 @@
     var q = dishQty(r, d);
     var fts = d.img ? [d.img].concat(Array.isArray(d.fotos) ? d.fotos : []).slice(0, 5) : [];
     return '<div class="dish-big">' + (fts.length > 1 ? '<div class="dish-gal" onscroll="var i=Math.round(this.scrollLeft/this.clientWidth),p=this.parentNode.querySelectorAll(\'.dg-dots i\');for(var k=0;k<p.length;k++)p[k].className=k===i?\'on\':\'\'">' + fts.map(function (u, i) { return '<img src="' + esc(imgSrc(u, 900)) + '" alt="' + esc(d.name) + ' ' + (i + 1) + '" decoding="async"' + (i ? ' loading="lazy"' : '') + ' onerror="this.classList.add(\'broken\')">'; }).join('') + '</div><div class="dg-dots">' + fts.map(function (u, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>'
-      : d.img ? '<img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" onerror="this.classList.add(\'broken\')">' : dishTile(d, true)) + (ejDe(d) ? '<span class="ilus-tag ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
+      : d.img ? '<img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" onerror="this.classList.add(\'broken\')">' : dishTile(d, true)) + (ejLbl(d) ? '<span class="ilus-tag ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
       '<div class="mt16">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="t-h2">' + esc(d.name) + '</div>' + (d.desc ? '<div class="muted mt4">' + esc(d.desc) + '</div>' : '') + '<div class="num mt8" style="font-size:20px">' + priceDto(d, d.price) + ' ' + dtoTag(d) + '</div>' + (dtoOf(d) && d.dto.hasta ? '<div class="xs orange b mt4">Descuento hasta el ' + dtoHastaTxt(d.dto.hasta) + '</div>' : '') + (isMd(d) ? '<div class="xs muted mt4">' + ic('clock', 12) + ' Almuerzo de hoy · se pide de ' + esc(mdHoras(d)) + '</div>' : '') + (gastosDishTxt(r, d) ? '<div class="xs muted mt4">' + gastosDishTxt(r, d) + '</div>' : '') + '</div>' + dishInfo(d) +
       (agotado(d) ? '<div class="note amber mt12">' + agNota(d) + '</div>' : '') +
       (q && !(ui.opt && ui.opt.edit && ui.opt.d === d.id) ? '<div class="note green mt12 row between"><span>Ya tienes <b>' + q + '</b> en tu carrito' + (cfgOn(r, d) && extrasOf(r, d).length ? '. Este va aparte, con lo que elijas aquí.' : '') + '</span>' + (cfgOn(r, d) ? '<a class="link b" href="#/confirmar">Ver carrito</a>' : '<button class="link b" data-a="dishSheetDec" data-r="' + r.id + '" data-d="' + d.id + '">Quitar 1</button>') + '</div>' : '') +
@@ -3283,7 +3288,7 @@
   function prodSheet(r, d) {
     var ch = prodChoices(d), s = pqOf(d), c = ch[s.c], pr = prodPrecio(d), inCart = dishQty(r, d), off = agotado(d), pv = pvOf(d) || {};
     var total = (c ? c.p : dpr(d, d.price)) * s.q;
-    return '<div class="dish-big">' + (d.img ? '<span class="pc-emo big">' + (PROD_EMO[d.sec] || '🛒') + '</span><img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" style="position:relative" onerror="this.classList.add(\'broken\')">' : '<span class="pc-emo big">' + (PROD_EMO[d.sec] || '🛒') + '</span>') + (ejDe(d) ? '<span class="ilus-tag ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
+    return '<div class="dish-big">' + (d.img ? '<span class="pc-emo big">' + (PROD_EMO[d.sec] || '🛒') + '</span><img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" style="position:relative" onerror="this.classList.add(\'broken\')">' : '<span class="pc-emo big">' + (PROD_EMO[d.sec] || '🛒') + '</span>') + (ejLbl(d) ? '<span class="ilus-tag ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
       '<div class="mt16"><div class="t-h2">' + esc(d.name) + '</div>' + (d.desc ? '<div class="muted mt4">' + esc(d.desc) + '</div>' : '') +
       '<div class="p-big mt8"><b' + (dtoOf(d) ? ' class="p-new"' : '') + '>' + fmt(pr.big[0]) + '</b>' + (pr.big[1] ? ' / ' + pr.big[1] : '') + (dtoOf(d) ? ' <s class="p-old">' + fmt(pr.big[2]) + '</s> ' + dtoTag(d) : '') + '</div>' + (dtoOf(d) && d.dto.hasta ? '<div class="xs orange b mt4">Descuento hasta el ' + dtoHastaTxt(d.dto.hasta) + '</div>' : '') + (pr.small ? '<div class="muted">' + pr.small + '</div>' : '') +
       (pv.und && pv.ul ? '<div class="xs muted mt4">1 unidad = ' + esc(pv.ul) + '</div>' : '') + '</div>' +
@@ -5142,7 +5147,7 @@
   var FOTOS_MAS = 4;
   function dishPick() {
     var f = ui.dish.fotos || [];
-    var ejSel = ui.dish.img && ui.dish.ej && ui.dish.img === ejUrl(ui.dish.ej);
+    var ejSel = ejDe(ui.dish);
     return photoPick(ui.dish.img, 'dishImg', 'dish', true) + ejBlock() + (ui.dish.img ? '<button class="btn btn-ghost btn-sm mt8" data-a="dishImg" data-v="">' + ic('x', 14) + 'Quitar foto</button>' +
       (ejSel ? '' : '<label class="row mt8 small" style="gap:8px"><input type="checkbox" id="dIlus"' + (ui.dish.ilus ? ' checked' : '') + ' style="width:18px;height:18px"><span>No es foto real de mi plato. Mostrar «Imagen ilustrativa».</span></label>') : '') +
       (ui.dish.img && !ejSel ? '<div class="label mt12" style="font-size:13px">Más fotos (opcional, hasta ' + FOTOS_MAS + ')</div><div class="pick-row mt4">' +
@@ -9088,7 +9093,7 @@
       var fts = ui.dish.img ? (ui.dish.fotos || []).filter(Boolean).slice(0, FOTOS_MAS) : [];
       if (fts.length) nd.fotos = fts; else delete nd.fotos;
       if (ui.dish.img && ui.dish.ilus) nd.ilus = true; else delete nd.ilus;
-      if (ui.dish.ej && ui.dish.img === ejUrl(ui.dish.ej)) { nd.ej = ui.dish.ej; delete nd.ilus; delete nd.fotos; } else delete nd.ej;
+      if (ejDe(ui.dish)) { nd.ej = ui.dish.ej; delete nd.ilus; delete nd.fotos; } else delete nd.ej;
       var dishes = old ? r.dishes.map(function (x) { return x.id === old.id ? nd : x; }) : r.dishes.concat([nd]);
       el.disabled = true;
       restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; ui.prod = null; sheet(null); render(); toast(n + (old ? ' guardado' : ' agregado')); sync(); },
@@ -9105,7 +9110,7 @@
       var fts = ui.dish.img ? (ui.dish.fotos || []).filter(Boolean).slice(0, FOTOS_MAS) : [];
       if (fts.length) nd.fotos = fts; else delete nd.fotos;
       if (ui.dish.img && ui.dish.ilus) nd.ilus = true; else delete nd.ilus;
-      if (ui.dish.ej && ui.dish.img === ejUrl(ui.dish.ej)) { nd.ej = ui.dish.ej; delete nd.ilus; delete nd.fotos; } else delete nd.ej;
+      if (ejDe(ui.dish)) { nd.ej = ui.dish.ej; delete nd.ilus; delete nd.fotos; } else delete nd.ej;
       // Opcional: ingredientes y alérgenos. Lo que se deja en blanco no se guarda.
       var ing = ((document.getElementById('di') || {}).value || '').trim().slice(0, 300);
       if (ing) nd.ing = ing; else delete nd.ing;
