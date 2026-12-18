@@ -143,6 +143,9 @@
     camplus: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><path d="M12 10v6M9 13h6"/>',
     utensils: '<path d="M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3zm0 0v7"/>',
     pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7z"/><path d="m8.5 8.5 7 7"/>',
+    tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    up: '<path d="m18 15-6-6-6 6"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
     cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
     basket: '<path d="m15 11-1 9M19 11l-4-7M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4M4.5 15.5h15M5 11l4-7M9 11l1 9"/>',
     wine: '<path d="M8 22h8M7 10h10M12 15v7"/><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5z"/>',
@@ -296,7 +299,7 @@
   // Secciones propias (2026-12-09): el negocio crea las que quiera (Hamburguesas, Perros…). Van después de Platos fuertes.
   function customSecs(dishes, extra) {
     var out = [];
-    (dishes || []).map(function (d) { return d && d.sec; }).concat(extra || []).forEach(function (x) { x = String(x || '').trim(); if (x && SECS.indexOf(x) < 0 && out.indexOf(x) < 0) out.push(x); });
+    (dishes || []).filter(function (d) { return !isMd(d); }).map(function (d) { return d && d.sec; }).concat(extra || []).forEach(function (x) { x = String(x || '').trim(); if (x && SECS.indexOf(x) < 0 && out.indexOf(x) < 0) out.push(x); });
     return out;
   }
   function allSecs(dishes, extra) { return SECS.slice(0, 2).concat(customSecs(dishes, extra), SECS.slice(2)); }
@@ -313,7 +316,7 @@
   function algKnown(d) { return Array.isArray(d.alg); }
   function algHit(d) { var av = S.avoid || []; return algKnown(d) ? d.alg.filter(function (k) { return av.indexOf(k) >= 0; }) : []; }
   function listTxt(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]; }
-  function menuSecs(dishes) { return allSecs(dishes).map(function (s) { return { t: secTxt(s), list: dishes.filter(function (d) { return secOf(d) === s; }) }; }).filter(function (x) { return x.list.length; }); }
+  function menuSecs(dishes) { dishes = sinMd(dishes); return allSecs(dishes).map(function (s) { return { t: secTxt(s), list: dishes.filter(function (d) { return secOf(d) === s; }) }; }).filter(function (x) { return x.list.length; }); }
   // Con menú (platos con precio): restaurante y pollería. Los demás reciben una lista escrita y ponen el precio.
   // Con platos o productos (no lista libre): comida (menú) y pollería / carnicería / fruver (productos por peso o unidad).
   var MENU_KINDS = KINDS.filter(function (k) { return k.food || k.cat; }).map(function (k) { return k.id; });
@@ -322,31 +325,43 @@
   var OLD_KIND = { polleria: 'restaurante', carniceria: 'otro', comida_rapida: 'restaurante', asadero: 'restaurante', pizzeria: 'restaurante', heladeria: 'restaurante', panaderia: 'restaurante', cafeteria: 'restaurante', pasteleria: 'restaurante', comida_tipica: 'restaurante', comida_otra: 'restaurante' };
   function abreDe(r) { return (r && r.abre) || (enTiendas(r) ? '08:00' : '11:00'); }
   function cierraDe(r) { return (r && r.cierra) || (enTiendas(r) ? '20:00' : '21:00'); }
-  // ---------- Horario por día (r.horario = 7 días desde el domingo; cada día ['11:00','21:00'] o null = cerrado) ----------
+  // ---------- Horario por día (r.horario = 7 días desde el domingo; cada día null = cerrado, o turnos seguidos de a dos:
+  // ['11:00','21:00'] = un turno; ['11:00','15:00','18:00','23:00'] = turno partido; ['16:00','02:00'] = cierra después de
+  // medianoche (si cierra a la misma hora o antes de abrir, termina al día siguiente y cuenta como turno del día en que empezó). ----------
   var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
   function dowCo(t) { return new Date(t - CO_OFF).getUTCDay(); }
   function minCo(t) { var d = new Date(t - CO_OFF); return d.getUTCHours() * 60 + d.getUTCMinutes(); }
   function diaHoras(r, dow) { return r && r.horario ? (r.horario[dow] || null) : [abreDe(r), cierraDe(r)]; }
-  function rangoTxt(d) { return d ? hmTxt(d[0]) + ' – ' + hmTxt(d[1]) : 'Cerrado'; }
+  function turnos(d) { var o = []; if (!d) return o; for (var i = 0; i + 1 < d.length; i += 2) o.push([d[i], d[i + 1]]); return o; }
+  function rangoTxt(d, sep) { var t = turnos(d); return t.length ? t.map(function (p) { return hmTxt(p[0]) + (sep || ' – ') + hmTxt(p[1]); }).join(' y ') : 'Cerrado'; }
+  function cerradoDia(r, day) { return !!r && (r.cerradoDias || []).indexOf(new Date(day * 86400000).toISOString().slice(0, 10)) >= 0; }
+  // Turnos que empiezan el día «day» (coDay), como [desde, hasta] en ms; un turno que pasa la medianoche termina al otro día.
+  function turnosAbs(r, day) {
+    if (cerradoDia(r, day)) return [];
+    var base = day * 86400000 + CO_OFF;
+    return turnos(diaHoras(r, new Date(day * 86400000).getUTCDay())).map(function (p) { var a = hm(p[0]), c = hm(p[1]); if (c <= a) c += 1440; return [base + a * 60000, base + c * 60000]; });
+  }
+  // El turno en el que cae «t» (también el de anoche que sigue abierto después de medianoche), o null.
+  function turnoEn(r, t) { var day = coDay(t), l = turnosAbs(r, day - 1).concat(turnosAbs(r, day)); for (var i = 0; i < l.length; i++) if (t >= l[i][0] && t < l[i][1]) return l[i]; return null; }
   function horarioTxt(r, dow) { var d = diaHoras(r, dow == null ? dowCo(now()) : dow); return d ? rangoTxt(d) : 'cerrado ese día'; }
   // Dentro del horario ahora (sin horario puesto: siempre, como antes, solo cuenta el botón Abierto/Cerrado).
-  function enHorario(r, t) { if (cerradoHoy(r, t)) return false; if (!r || !r.horario) return true; var d = diaHoras(r, dowCo(t)), m = minCo(t); return !!d && m >= hm(d[0]) && m < hm(d[1]); }
+  function enHorario(r, t) { if (!r || !r.horario) return !cerradoHoy(r, t); return !!turnoEn(r, t); }
   function abierto(r) { return !!r && !!S.open[r.id] && !enPausa(r) && enHorario(r, now()); }
   // Próxima vez que abre (hoy más tarde, mañana, o el día que toque), o null.
   function proxAbre(r) {
     if (!r || !r.horario) return null;
     for (var k = 0; k < 8; k++) {
-      var day = coDay(now()) + k, d = diaHoras(r, new Date(day * 86400000).getUTCDay());
-      if (d) { var t = day * 86400000 + CO_OFF + hm(d[0]) * 60000; if (t > now()) return t; }
+      var l = turnosAbs(r, coDay(now()) + k).map(function (iv) { return iv[0]; }).filter(function (t) { return t > now(); }).sort(function (a, b) { return a - b; });
+      if (l.length) return l[0];
     }
     return null;
   }
   // Lo que ve el cliente: "Abierto hasta las 9:00 p. m." / "Cerrado · abre mañana a las 11:00 a. m."
   function estadoTxt(r) {
     if (S.open[r.id] && enPausa(r)) return 'En pausa · vuelve a las ' + hora(r.pausaHasta);
-    if (S.open[r.id] && cerradoHoy(r, now())) return 'Cerrado hoy';
+    if (S.open[r.id] && cerradoHoy(r, now()) && !(r.horario && turnoEn(r, now()))) return 'Cerrado hoy';
     if (!r.horario) return abierto(r) ? 'Abierto' : 'Cerrado ahora';
-    if (abierto(r)) return 'Abierto hasta ' + (hm(diaHoras(r, dowCo(now()))[1]) >= 13 * 60 ? 'las ' : 'la ') + hmTxt(diaHoras(r, dowCo(now()))[1]);
+    if (abierto(r)) { var tu = turnoEn(r, now()); return 'Abierto hasta ' + aLasCo(tu[1]).replace(/^a /, ''); }
     var t = S.open[r.id] ? proxAbre(r) : null;
     return t ? 'Cerrado · abre ' + cuandoCo(t) : 'Cerrado ahora';
   }
@@ -366,9 +381,8 @@
   // Horas para programar: cada 30 min, desde 30 min después de abrir hasta la hora de cerrar de ese día, y al menos 1 hora desde ahora.
   function slotsDe(r, dayOff) {
     var day = coDay(now()) + dayOff, base = day * 86400000 + CO_OFF, out = [], min = now() + 60 * 60000;
-    var d = diaHoras(r, new Date(day * 86400000).getUTCDay());
-    if (!d) return out;
-    for (var m = Math.ceil((hm(d[0]) + 30) / 30) * 30; m <= hm(d[1]); m += 30) { var t = base + m * 60000; if (t >= min) out.push(t); }
+    var l = turnosAbs(r, day - 1).concat(turnosAbs(r, day));
+    for (var m = 0; m < 1440; m += 30) { var t = base + m * 60000; if (t >= min && l.some(function (iv) { return t >= iv[0] + 30 * 60000 && t <= iv[1]; })) out.push(t); }
     return out;
   }
   // Programar solo cuando la base de datos ya tiene el paso 009-programar.sql (si no, el pedido saldría como "lo antes posible").
@@ -392,6 +406,10 @@
   }
   // Demo: un producto por peso o unidad (ver prodBuild).
   function PD(id, sec, name, desc, pv, img) { if (pv.kg && pv.med.indexOf('5') < 0) pv.med = pv.med.concat(['5']); var b = prodBuild(pv), d = { id: id, sec: sec, name: name, desc: desc, pv: pv, price: b.price, img: P(img, 600) }; if (b.opts.length) d.opts = b.opts; return d; }
+  // Menú del día (2026-12-17): días (0 = domingo) y las partes del almuerzo [clave, nombre, ejemplo].
+  var MD_DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  var MD_PARTES = [['sopa', 'Sopa', 'Sopa de pasta'], ['principio', 'Principio', 'Frijoles'], ['prote', 'Proteína', 'Pollo sudado'], ['acomp', 'Acompañantes', 'Arroz, ensalada y maduro'], ['bebida', 'Bebida', 'Jugo de mora'], ['postre', 'Postre', 'Gelatina']];
+  var MD_PREG = { sopa: '¿Qué sopa?', principio: '¿Qué principio?', prote: '¿Qué proteína?', acomp: '¿Qué acompañante?', bebida: '¿Qué bebida?', postre: '¿Qué postre?' };
   var RESTAURANTS = [
     { id: 'llanero', kind: 'asadero', name: 'Asadero El Llanero', short: 'El Llanero', img: IMG.asado, rating: 4.7, count: 86, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 0,
       cats: ['Asados', 'Empanadas', 'Arepas', 'Jugos'], sub: 'Carne a la llanera · Pollo asado', address: 'Calle 10 # 8-24, El Centro', phone: '3100000001', nequi: '310 000 0001', davi: '311 000 0001', pagos: ['nequi', 'davi'], promo: { tipo: 'pct', valor: 10, min: 30000 },
@@ -413,8 +431,8 @@
       ] },
     { id: 'rosa', name: 'Piqueteadero Doña Rosa', short: 'Doña Rosa', img: IMG.pincho, rating: 4.8, count: 54, eta: '20–30 min', pickup: '10 min', min: 12000, fee: 0,
       cats: ['Asados', 'Empanadas', 'Arepas'], sub: 'Picadas · Chorizo · Pinchos', address: 'Calle 8 # 6-40, Barrio Libertadores', phone: '3100000003', nequi: '310 000 0003',
-      // Demo del horario por día: abre por la tarde; los lunes no abre.
-      horario: [['12:00', '22:00'], null, ['16:00', '23:00'], ['16:00', '23:00'], ['16:00', '23:00'], ['16:00', '23:30'], ['12:00', '23:30']],
+      // Demo del horario por día: abre por la tarde; los lunes no abre; viernes y sábado hasta las 2 a. m. (sábado en dos turnos).
+      horario: [['12:00', '22:00'], null, ['16:00', '23:00'], ['16:00', '23:00'], ['16:00', '23:00'], ['16:00', '02:00'], ['12:00', '15:00', '17:00', '02:00']],
       dishes: [
         { id: 'picada', name: 'Picada para dos', desc: 'Carne, chorizo, morcilla, papa criolla y arepa', price: 38000, img: IMG.pincho, top: true },
         { id: 'pincho', name: 'Pincho de res', desc: 'Con papa salada y ají', price: 9000, img: IMG.carne },
@@ -1157,7 +1175,7 @@
   PRONTO = PRONTO.concat(PRONTO2.map(function (x) { return { id: x[5], kind: x[1], name: x[2], sub: x[3] || kindOf({ kind: x[1] }).t, cats: x[4], town: TOWNS2[x[0]] }; }));
   // Businesses customers suggested (online: approved ones from Supabase; demo: the ones you suggested on this phone)
   var EXTRA = [], SK = 'pyi-sug';
-  function extraFrom(r) { return { id: r.slug, kind: r.kind, tipo: r.tipo || '', name: r.name, sub: kindOf(r).t, cats: [], town: r.town || 'Villanueva', extra: true }; }
+  function extraFrom(r) { return { id: r.slug, kind: r.kind, tipo: r.tipo || '', name: r.name, sub: kindOf(r).t, cats: [], town: normTown(r.town) || 'Villanueva', extra: true }; }
   if (!ONLINE) try { EXTRA = (JSON.parse(localStorage.getItem(SK) || '[]') || []).map(extraFrom); } catch (e) { EXTRA = []; }
   // Kind corrected by the admin («Cambiar» in Lo piden), stored per slug in Supabase (pronto_kinds, via pronto_meta).
   function fixKind(p) {
@@ -1169,7 +1187,15 @@
     return o;
   }
   function allPronto() { var have = {}; PRONTO.forEach(function (p) { have[p.id] = 1; }); return PRONTO.concat(EXTRA.filter(function (p) { return !have[p.id]; })).map(fixKind); }
-  function myTown() { if (ui.ptown == null) { try { ui.ptown = localStorage.getItem('pyi-town') || ''; } catch (e) { ui.ptown = ''; } } return ui.ptown || 'Villanueva'; }
+  // Un solo Villanueva (17 dic): 'Villanueva' es Villanueva, Casanare (así se guarda, también en la app del iPhone).
+  // Se muestra «Villanueva, Casanare». «Villanueva Casanare», «villanueva» … pasan a 'Villanueva' (igual que 059-villanueva-una.sql).
+  function normTown(t) {
+    t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+    var k = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, ' ').trim();
+    return /^villanueva( casanare)?( colombia)?$/.test(k) ? 'Villanueva' : t;
+  }
+  function townLabel(t) { return t === 'Villanueva' ? 'Villanueva, Casanare' : t; }
+  function myTown() { if (ui.ptown == null) { try { ui.ptown = normTown(localStorage.getItem('pyi-town') || ''); } catch (e) { ui.ptown = ''; } } return ui.ptown || 'Villanueva'; }
   function townsOf(list) { var t = []; list.forEach(function (p) { if (t.indexOf(p.town) < 0) t.push(p.town); }); return t; }
   function normName(s) {
     return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ')
@@ -1227,7 +1253,7 @@
   function sugLink(q) { return '<a class="pr-suggest mt16" href="#/sugerir?n=' + encodeURIComponent(String(q || '').trim()) + '">' + ic('plus', 18, { sw: 2.4 }) + '<span><b>¿No encuentras un negocio?</b> Sugiérelo y lo agregamos a “Pronto en Pido y Ido”.</span></a>'; }
   // Customer suggests a business that is not in the list yet. Online it appears after approval (or 3 different people).
   function scrSugerir(query) {
-    if (!ui.sug || (query && query.n && ui.sug.from !== query.n)) ui.sug = { name: (query && query.n) || '', kind: 'restaurante', town: myTown(), note: '', from: query && query.n };
+    if (!ui.sug || (query && query.n && ui.sug.from !== query.n)) ui.sug = { name: (query && query.n) || '', kind: 'restaurante', town: townLabel(myTown()), note: '', from: query && query.n };
     var f = ui.sug, err = ui.sugErr || '';
     if (ui.sugDone) return '<div class="screen">' + topbar('¡Gracias!', '/inicio') + '<div class="card center" style="padding:28px 18px"><div class="pr-owner-ic" style="margin:0 auto">' + ic('check', 26, { sw: 2.6 }) + '</div>' +
       '<div class="t-h2 mt12">Recibimos tu sugerencia</div><div class="muted mt8" style="line-height:1.45">Revisamos <b>' + esc(ui.sugDone) + '</b> y, si está bien, aparece en “Pronto en Pido y Ido” para que más vecinos lo pidan. Tu voto ya cuenta.</div>' +
@@ -1236,7 +1262,7 @@
     return '<div class="screen has-cta">' + topbar('Sugerir un negocio', '/inicio', 'Restaurante o tienda que te gustaría ver aquí') +
       '<div class="card"><div class="field"><label class="label" for="sg1">Nombre del negocio</label><input class="input' + (err === 'name' ? ' err' : '') + '" id="sg1" data-m="ui.sug.name" value="' + esc(f.name) + '" maxlength="80" placeholder="Ej.: Asadero Los Compadres" autocomplete="off"></div>' +
       '<div class="label mt12">¿Qué es?</div>' + kindGroups(f.kind, 'sugKind', { tipo: { path: 'ui.sug.tipo', val: f.tipo, err: err === 'tipo' } }) +
-      '<div class="field mt12"><label class="label" for="sg2">Municipio</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns">' + towns.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist></div>' +
+      '<div class="field mt12"><label class="label" for="sg2">Municipio</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns">' + towns.map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist></div>' +
       '<div class="field"><label class="label" for="sg3">Algo más (opcional)</label><textarea class="input" id="sg3" data-m="ui.sug.note" rows="2" maxlength="300" placeholder="Dónde queda, qué venden…">' + esc(f.note) + '</textarea></div></div>' +
       '<div class="small muted mt12">No pongas teléfonos ni datos personales. Revisamos cada sugerencia antes de mostrarla.</div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="sugSend"' + (ui.sugBusy ? ' disabled' : '') + '>' + (ui.sugBusy ? 'Enviando…' : 'Enviar sugerencia') + '</button></div></div>';
@@ -1616,14 +1642,14 @@
   // A town is "Activo" as soon as it has one business customers can order from (menu, or shop on the map);
   // until then it shows "Pronto" businesses only (invite + suggest). Businesses without a town are in Villanueva.
   var LIVE_TOWN = 'Villanueva';
-  function townOf(r) { return (r && r.town) || LIVE_TOWN; }
+  function townOf(r) { return (r && normTown(r.town)) || LIVE_TOWN; }
   function isLive(t) { return shown().some(function (r) { return townOf(r) === t; }); }
   function shownHere() { var t = myTown(); return shown().filter(function (r) { return townOf(r) === t; }); }
   var TOWN_GEO = { 'Villanueva': [4.6075, -72.9289], 'Acacías': [3.987, -73.758], 'Aguazul': [5.172, -72.547], 'Arauca': [7.084, -70.759], 'Chiquinquirá': [5.617, -73.818],
     'Granada': [3.546, -73.707], 'Paz de Ariporo': [5.88, -71.892], 'Puerto López': [4.084, -72.957], 'Saravena': [6.953, -71.873], 'Tame': [6.461, -71.73], 'Tauramena': [5.017, -72.748] };
   var TOWN_DEP = { 'Villanueva': 'Casanare', 'Acacías': 'Meta', 'Aguazul': 'Casanare', 'Arauca': 'Arauca', 'Chiquinquirá': 'Boyacá', 'Granada': 'Meta', 'Paz de Ariporo': 'Casanare', 'Puerto López': 'Meta', 'Saravena': 'Arauca', 'Tame': 'Arauca', 'Tauramena': 'Casanare' };
   function hasTown() { myTown(); return !!ui.ptown; }
-  function setTown(t) { ui.ptown = t; ui.prontoAll = false; ui.cat = null; ui.kind = null; saveFiltros(); try { localStorage.setItem('pyi-town', t); } catch (e) {} if (ONLINE) setTimeout(function () { sync(); }, 0); }
+  function setTown(t) { t = normTown(t); ui.ptown = t; ui.prontoAll = false; ui.cat = null; ui.kind = null; saveFiltros(); try { localStorage.setItem('pyi-town', t); } catch (e) {} if (ONLINE) setTimeout(function () { sync(); }, 0); }
   function allTowns() {
     var t = [];
     shown().forEach(function (r) { if (t.indexOf(townOf(r)) < 0) t.push(townOf(r)); });
@@ -1637,7 +1663,7 @@
     var rows = allTowns().map(function (t) {
       var live = isLive(t), n = townCount(t);
       return '<button class="town-row' + (t === cur ? ' on' : '') + '" data-a="pickTown" data-v="' + esc(t) + '"><span class="town-ic' + (live ? ' live' : '') + '">' + ic('pin', 20, { sw: 2.2 }) + '</span>' +
-        '<span class="grow"><span class="b" style="display:block">' + esc(t) + '</span><span class="small muted">' + esc(TOWN_DEP[t] || '') + ' · ' + (live ? 'Ya puedes pedir a domicilio' : n + ' negocios por invitar') + '</span></span>' +
+        '<span class="grow"><span class="b" style="display:block">' + esc(townLabel(t)) + '</span><span class="small muted">' + (townLabel(t) !== t || !TOWN_DEP[t] ? '' : esc(TOWN_DEP[t]) + ' · ') + (live ? 'Ya puedes pedir a domicilio' : n + ' negocios por invitar') + '</span></span>' +
         (live ? '<span class="town-live">Activo</span>' : '<span class="town-soon">Pronto</span>') + '</button>';
     }).join('');
     return '<div class="screen">' + (first ? '<div class="row" style="gap:10px">' + logo(40, 'mark') + '<span class="b" style="font-size:17px">Pido y Ido</span></div>' : topbar('Elige tu municipio', '/inicio')) +
@@ -1649,7 +1675,7 @@
   // Home for a town where Pido y Ido does not take orders yet
   function scrInicioPronto() {
     var t = myTown(), pr = prontoHere(), prShops = pr.filter(enTiendas), tiendas = prShops.length && ui.home === 'tiendas';
-    var h = '<div class="screen has-tabs"><div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="goPueblo"><div class="xs muted">Tu municipio</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + esc(t) + '</span><span class="town-soon sm">Pronto</span>' + ic('down', 16) + '</div></button></div>' +
+    var h = '<div class="screen has-tabs"><div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="goPueblo"><div class="xs muted">Tu municipio</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + esc(townLabel(t)) + '</span><span class="town-soon sm">Pronto</span>' + ic('down', 16) + '</div></button></div>' +
       '<div class="card mt16 town-soon-card"><div class="t-h2">Pido y Ido llega pronto a ' + esc(t) + '</div><div class="muted mt8" style="line-height:1.45">Todavía no puedes pedir aquí. Mira qué negocios de ' + esc(t) + ' queremos sumar, y pídeles que se unan: entre más vecinos lo pidan, más rápido llegamos.</div>' +
       '<a class="btn btn-outline btn-block mt12" href="#/rest/registro">¿Tienes un negocio en ' + esc(t) + '? Inscríbete gratis</a></div>' + retoCard(t) +
       (prShops.length && prShops.length < pr.length ? '<div class="seg home-seg mt16"><button class="' + (tiendas ? '' : 'on') + '" data-a="homeTab" data-v="comida">' + ic('utensils', 17) + 'Comida</button><button class="' + (tiendas ? 'on' : '') + '" data-a="homeTab" data-v="tiendas">' + ic('basket', 17) + 'Tiendas</button></div>' : '');
@@ -1684,9 +1710,9 @@
       riders: {
         jairo: { id: 'jairo', name: 'Don Jairo', phone: '3120000000', vehicle: 'Moto', barrio: 'El Centro', color: 'moto roja' },
         yesid: { id: 'yesid', name: 'Yesid Rojas', phone: '3130000000', vehicle: 'Moto', barrio: 'Los Libertadores' },
-        andrea: { id: 'andrea', name: 'Andrea Martínez', phone: '3140000000', vehicle: 'Moto', barrio: 'El Centro', hours: ['Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true, modalidad: 'horas', horario: { vi: ['noche'], sa: ['tarde', 'noche'], 'do': ['tarde', 'noche'] } },
+        andrea: { id: 'andrea', name: 'Andrea Martínez', phone: '3140000000', vehicle: 'Moto', barrio: 'El Centro', hours: ['Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true, modalidad: 'horas', horario: { vi: ['18:00-22:30'], sa: ['14:00-22:30'], 'do': ['14:00-21:00'] } },
         camilo: { id: 'camilo', name: 'Camilo Pérez', phone: '3150000000', vehicle: 'Bicicleta', barrio: 'San Agustín', hours: ['Mediodía', 'Noche'], docs: [], board: true },
-        wilmer: { id: 'wilmer', name: 'Wilmer Rincón', phone: '3160000000', vehicle: 'Moto', barrio: 'La Esperanza', hours: ['Mañana', 'Mediodía', 'Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true, modalidad: 'completo', horario: { lu: ['manana', 'mediodia', 'tarde'], ma: ['manana', 'mediodia', 'tarde'], mi: ['manana', 'mediodia', 'tarde'], ju: ['manana', 'mediodia', 'tarde'], vi: ['manana', 'mediodia', 'tarde'], sa: ['manana', 'mediodia'] } },
+        wilmer: { id: 'wilmer', name: 'Wilmer Rincón', phone: '3160000000', vehicle: 'Moto', barrio: 'La Esperanza', hours: ['Mañana', 'Mediodía', 'Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true, modalidad: 'completo', horario: { lu: ['07:00-11:30', '14:00-18:00'], ma: ['07:00-11:30', '14:00-18:00'], mi: ['07:00-11:30', '14:00-18:00'], ju: ['07:00-11:30', '14:00-18:00'], vi: ['07:00-11:30', '14:00-18:00'], sa: ['07:00-13:00'] } },
         yurani: { id: 'yurani', name: 'Yurani Castro', phone: '3170000000', vehicle: 'Moto', barrio: 'Villa del Prado', hours: ['Noche', 'Fines de semana'], docs: ['Licencia', 'SOAT'], board: true }
       },
       myRiders: { llanero: ['jairo', 'yesid', 'andrea'], plaza: ['yesid', 'wilmer'], rosa: [] },
@@ -1735,6 +1761,26 @@
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   S = load();
+  // Demo: menú del día de la semana (2026-12-17) en Doña Inés (todos los días menos domingo) y El Llanero (lunes a viernes).
+  if (!ONLINE) (function () {
+    var si = R('sazon'), ll = R('llanero');
+    if (si && si.id) si.dishes = si.dishes.filter(function (d) { return d.id !== 'corriente'; }).concat(MDS(15000, '11:30', '15:00', P(37039789), {
+      1: { sopa: 'Sopa de pasta', principio: 'Frijoles', prote: 'Pollo sudado|Carne en bistec|Cerdo frito', acomp: 'Arroz, ensalada y maduro', bebida: 'Jugo de mora' },
+      2: { sopa: 'Sopa de verduras', principio: 'Lentejas', prote: 'Pollo asado|Carne molida|Mojarra frita+4000', acomp: 'Arroz, papa salada y ensalada', bebida: 'Limonada' },
+      3: { sopa: 'Crema de ahuyama', principio: 'Garbanzos', prote: 'Pechuga a la plancha|Carne asada|Chuleta de cerdo', acomp: 'Arroz, aguacate y patacón', bebida: 'Jugo de guayaba' },
+      4: { sopa: 'Sopa de arroz|Consomé de pollo', principio: 'Frijoles', prote: 'Pollo guisado|Sobrebarriga+3000|Hígado encebollado', acomp: 'Arroz, yuca y ensalada', bebida: 'Jugo de maracuyá', postre: 'Gelatina' },
+      5: { sopa: 'Sopa de pescado', principio: 'Arveja', prote: 'Mojarra frita+4000|Pollo apanado|Carne asada', acomp: 'Arroz de coco, patacón y ensalada', bebida: 'Limonada de panela' },
+      6: { sopa: 'Mute', principio: 'Frijoles', prote: 'Carne a la llanera|Pollo asado', acomp: 'Arroz, yuca y ensalada', bebida: 'Jugo de mango' },
+      0: { off: true }
+    }));
+    if (ll && ll.id) ll.dishes = ll.dishes.concat(MDS(16000, '12:00', '14:30', IMG.asado, {
+      1: { sopa: 'Sopa de costilla', prote: 'Pollo asado|Carne a la llanera+3000', acomp: 'Arroz, yuca y ensalada', bebida: 'Jugo natural' },
+      2: { sopa: 'Sopa de verduras', prote: 'Pollo asado|Carne a la llanera+3000', acomp: 'Arroz, papa y ensalada', bebida: 'Jugo natural' },
+      3: { sopa: 'Mute', prote: 'Pollo asado|Carne a la llanera+3000', acomp: 'Arroz, yuca y ensalada', bebida: 'Jugo natural' },
+      4: { sopa: 'Sopa de arroz', prote: 'Pollo asado|Chuleta de cerdo|Carne a la llanera+3000', acomp: 'Arroz, maduro y ensalada', bebida: 'Jugo natural' },
+      5: { sopa: 'Sancocho', prote: 'Pollo asado|Carne a la llanera+3000', acomp: 'Arroz, yuca y ensalada', bebida: 'Jugo natural' }
+    }));
+  })();
   // Demo: negocios nuevos en el código salen abiertos también en celulares que ya tenían la demo guardada.
   if (!ONLINE && S.demoNew) S.demoNew.forEach(function (r) { if (!RESTAURANTS.some(function (x) { return x.id === r.id; })) RESTAURANTS.unshift(r); });
   if (!ONLINE && S.open) RESTAURANTS.forEach(function (r) { if (S.open[r.id] === undefined) S.open[r.id] = true; });
@@ -1904,6 +1950,7 @@
       cliente: [['inicio', 'home', 'Inicio', '/inicio'], ['buscar', 'search', 'Buscar', '/buscar'], ['pedidos', 'receipt', 'Pedidos', '/pedidos'], ['perfil', 'user', 'Perfil', '/perfil']],
       rest: esStaff() ? [['pedidos', 'receipt', 'Pedidos', '/rest'], ['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['cifras', 'chart', 'Cifras', '/rest/cifras']] : [['pedidos', 'receipt', 'Pedidos', '/rest']].concat(!madeRest(R(S.restId)) ? [['menu', 'store', isShop(R(S.restId)) ? 'Mi tienda' : isCatalog(R(S.restId)) ? 'Productos' : 'Menú', '/rest/menu']] : isShop(R(S.restId)) ? [['negocio', 'store', 'Mi tienda', '/rest/negocio']] : [['menu', isCatalog(R(S.restId)) ? 'basket' : 'utensils', isCatalog(R(S.restId)) ? 'Productos' : 'Menú', '/rest/menu'], ['negocio', 'store', isCatalog(R(S.restId)) ? 'Mi tienda' : 'Mi negocio', '/rest/negocio']], [['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['fact', 'wallet', 'Facturación', '/rest/facturacion']]),
       dom: [['msgs', 'msg', 'Mensajes', '/dom'], ['perfil', 'user', 'Mi perfil', '/dom/perfil'], ['salir', 'swap', 'Cambiar rol', '/']],
+      vend: [['estado', 'users', 'Mis referidos', '/embajadores'], ['buscar', 'search', '¿Ya está?', '/embajadores/buscar'], ['ranking', 'star', 'Ranking', '/embajadores/ranking'], ['reglas', 'list', 'Reglas', '/embajadores/reglas']],
       promo: [['enlace', 'qr', 'Mi enlace', '/promo'], ['ganancias', 'chart', 'Ganancias', '/promo/ganancias'], ['salir', 'swap', 'Cambiar rol', '/']]
     }[kind];
     var dot = '';
@@ -1982,7 +2029,7 @@
     if (o.wish) return { ok: [], gone: [], sub: 0, total: 0, changed: false };
     o.items.forEach(function (i) {
       var l = lineOf(r, lineKey(i.id, i.o, (i.x || []).map(function (x) { return x.id; }), i.n));
-      if (l && !agotado(l.d)) { ok.push({ id: l.key, qty: i.qty, name: l.name, img: l.d.img }); sub += l.price * i.qty; } else gone.push(i.name + (l ? ' (agotado hoy)' : ''));
+      if (l && !agotado(l.d) && !l.off) { ok.push({ id: l.key, qty: i.qty, name: l.name, img: l.d.img }); sub += l.price * i.qty; } else gone.push(i.name + (l ? ' (agotado hoy)' : ''));
     });
     var fee = o.mode === 'dom' ? r.fee || 0 : 0, old = o.items.reduce(function (a, i) { return a + i.price * i.qty; }, 0);
     return { ok: ok, gone: gone, sub: sub, total: sub + fee + itemsEmp(r, ok), changed: !gone.length && sub !== old };
@@ -2092,22 +2139,39 @@
   var ST_ICO = {
     cliente: '<svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><path d="M16 17v-3a8 8 0 0 1 16 0v3" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/><path d="M9 17h30l-1.8 21.3A4 4 0 0 1 33.2 42H14.8a4 4 0 0 1-4-3.7z" fill="#fff"/><path d="M18 25a6 6 0 0 0 12 0" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg>',
     rest: '<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 9h32l3 9a5 5 0 0 1-9.5 2 5 5 0 0 1-9.5 0 5 5 0 0 1-9.5 0A5 5 0 0 1 5 18z" fill="#fff"/><path d="M17 9l-2 11M31 9l2 11M24 9v11" stroke="currentColor" stroke-width="2.4"/><path d="M9 24v14a2 2 0 0 0 2 2h26a2 2 0 0 0 2-2V24" fill="none" stroke="#fff" stroke-width="3.6" stroke-linejoin="round"/><rect x="19" y="29" width="10" height="11" rx="1.5" fill="#fff"/></svg>',
-    rider: '<svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><circle cx="12" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><circle cx="36" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M17.5 33H29l3-10h-6l-3 5h-9a4 4 0 0 0-4 4" fill="#fff"/><path d="M29 14h4l3.5 13" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 22h10" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>'
+    rider: '<svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><circle cx="12" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><circle cx="36" cy="33" r="5.5" fill="none" stroke="#fff" stroke-width="3.4"/><path d="M17.5 33H29l3-10h-6l-3 5h-9a4 4 0 0 0-4 4" fill="#fff"/><path d="M29 14h4l3.5 13" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 22h10" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>',
+    emb: '<svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="18" r="8" fill="#fff"/><path d="M10 41c1.5-8 7-12 14-12s12.5 4 14 12z" fill="#fff"/><path d="M36 6l1.6 3.4 3.7.5-2.7 2.6.7 3.7-3.3-1.8-3.3 1.8.7-3.7-2.7-2.6 3.7-.5z" fill="#fff"/></svg>'
   };
+  // «Iniciar sesión como» (arriba a la derecha de la portada, 2026-12-17): un menú con los cuatro roles.
+  var ST_LOGIN = [
+    { id: 'rest', t: 'Negocio', s: 'Tu panel de pedidos y tu menú' },
+    { id: 'cliente', t: 'Cliente', s: 'Tus pedidos, favoritos y sellos' },
+    { id: 'rider', t: 'Domiciliario', s: 'Tus mensajes y tu perfil' },
+    { id: 'emb', t: 'Embajador', s: 'Tus referidos y lo que ganas' }
+  ];
+  function stLoginMenu() {
+    return '<div class="st-menu-bg" data-a="stMenu"></div><div class="st-menu" role="menu"><div class="st-menu-h">Iniciar sesión como</div>' +
+      ST_LOGIN.map(function (o) {
+        return '<button class="st-mi sc-' + o.id + '" role="menuitem" data-a="stLogin" data-v="' + o.id + '"><span class="ic">' + ST_ICO[o.id].replace(/width="\d+" height="\d+"/, 'width="24" height="24"') + '</span><span class="grow"><span class="b">' + o.t + '</span><span class="xs muted">' + o.s + '</span></span>' + ic('right', 18) + '</button>';
+      }).join('') +
+      '<div class="st-menu-f">¿Primera vez? Elige abajo qué quieres hacer.</div></div>';
+  }
   function scrStart() {
-    // Portada: logo, titular con Pido e Ido sobre una foto de comida, buscador y las tres opciones (un toque y entras).
+    // Portada: logo, titular con Pido e Ido sobre una foto de comida, buscador y las cuatro opciones (un toque y entras).
     var cta = ONLINE ? '<a class="st-login" href="#/rest/login">¿Tienes negocio? <b>Iniciar sesión</b></a>' +
       '<div class="xs muted center"><a class="link" href="#/legal/terminos">Términos</a> · <a class="link" href="#/legal/privacidad">Privacidad</a></div>'
       : '<button class="st-login" data-a="login">¿Ya tienes cuenta? <b>Iniciar sesión</b></button>' +
       '<div class="xs muted center">Prototipo de demostración: los datos quedan solo en este celular.</div>';
     return '<div class="start">' +
       '<div class="st-top"><span class="st-brand">' + logo(40) + '<span>Pido <i>y</i> Ido</span></span>' +
-      (ONLINE ? '<a class="st-round" href="#/rest/login" aria-label="Iniciar sesión">' + ic('user', 22) + '</a>' : '<button class="st-round" data-a="login" aria-label="Iniciar sesión">' + ic('user', 22) + '</button>') + '</div>' +
+      '<button class="st-signin' + (ui.stMenu ? ' on' : '') + '" data-a="stMenu" aria-haspopup="true" aria-expanded="' + !!ui.stMenu + '">' + ic('user', 18, { sw: 2.4 }) + '<span>Iniciar sesión</span>' + ic('down', 16, { sw: 2.6 }) + '</button></div>' +
+      (ui.stMenu ? stLoginMenu() : '') +
       '<div class="st-hero"><img class="st-art" src="' + BASE + 'img/portada.jpg?v=1" alt="" aria-hidden="true">' +
       '<h1>Tu comunidad,<br>más cerca<br>que nunca</h1><p>Pide, vende y recibe lo que necesitas en tu municipio.</p></div>' +
       '<div class="st-roles">' + ROLES.map(function (r) {
         return '<button class="st-card sc-' + r.id + '" data-a="startGo" data-v="' + r.id + '"><span class="ic">' + ST_ICO[r.id] + '</span><span class="st-tx"><span class="st-t">' + r.title + '</span><span class="st-s">' + ROLE_SUB[r.id] + '</span></span><span class="go">' + ic('arrow', 24, { sw: 2.4 }) + '</span></button>';
-      }).join('') + '</div>' +
+      }).join('') +
+        '<a class="st-card sc-emb" href="#/embajadores"><span class="ic">' + ST_ICO.emb + '</span><span class="st-tx"><span class="st-t">Soy embajador</span><span class="st-s">Ayuda a tu municipio a crecer y gana dinero extra.</span></span><span class="go">' + ic('arrow', 24, { sw: 2.4 }) + '</span></a>' + '</div>' +
       '<div class="st-foot">' + cta + '</div>' +
       '</div>';
   }
@@ -2140,14 +2204,58 @@
     return '<div class="field"><label class="label" for="' + id + '">' + label + '</label><div class="input-ic">' + ic(icon, 18) + (prefix ? '<span class="pre">' + prefix + '</span>' : '') + input + '</div>' + (hint ? '<div class="xs muted mt4">' + hint + '</div>' : '') + '</div>';
   }
   var SETUP_STEPS = ['Cuenta', 'Menú', 'Ubicación', 'Abrir'], SHOP_STEPS = ['Cuenta', 'Tu tienda', 'Ubicación', 'Abrir'];
+  // ---------- Clave temporal (058-clave-temporal.sql) ----------
+  // Registro asistido: alguien de Pido y Ido o un embajador registra el negocio con el WhatsApp del dueño y una clave temporal.
+  function genClave() {
+    var L = 'ABCDEFGHJKMNPQRSTUVWXYZ', b = new Uint8Array(8), out = '';
+    try { crypto.getRandomValues(b); } catch (e) { for (var j = 0; j < 8; j++) b[j] = Math.floor(Math.random() * 256); }
+    for (var i = 0; i < 4; i++) out += L.charAt(b[i] % L.length);
+    return out + '-' + String(((b[4] << 16) | (b[5] << 8) | b[6]) % 10000).padStart(4, '0');
+  }
+  // Solo se ve si en este celular hay una sesión de embajador APROBADO (058 lo vuelve a revisar en la base).
+  function ayudaRegBox(f) {
+    if (ui.vemb === undefined) { ui.vemb = null; CLOUD.vendAprobado().then(function (v) { ui.vemb = v || false; if (v) safeRender(); }, function () { ui.vemb = false; }); }
+    if (!ui.vemb) { if (f.ayuda) { f.ayuda = false; f.pass = ''; } return ''; }
+    return '<div class="card flat mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('users', 18) + '</span><div class="grow"><div class="b">¿Estás registrando el negocio de otra persona?</div>' +
+      '<div class="xs muted mt4">Como embajador <b>' + esc(ui.vemb.nombre) + '</b>: creas la cuenta con el WhatsApp del dueño y una clave temporal, llenas el menú y se la entregas. Queda anotado que lo ayudaste tú.</div>' +
+      '<button class="btn btn-sm mt8 ' + (f.ayuda ? 'btn-green' : 'btn-outline') + '" data-a="ayudaReg">' + (f.ayuda ? ic('check', 14) + ' Sí, estoy ayudando' : 'Sí, estoy ayudando a un negocio') + '</button>' +
+      (f.ayuda ? ' <button class="link xs" data-a="ayudaReg">Es mi propio negocio</button>' : '') + '</div></div>';
+  }
+  function ayudaMio() { var a = S.ayudante || {}; return S.restId && a[S.restId] ? a[S.restId] : null; }
+  function claveFecha(t) { try { return new Date(t).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return ''; } }
+  function claveTxt(name, phone, clave, expira) {
+    return 'Hola, ya registramos tu negocio ' + name + ' en Pido y Ido.\n\nPara entrar a tu panel: abre https://pidoyido.co y toca «¿Tienes negocio? Iniciar sesión».\n' +
+      'WhatsApp: ' + phoneFmt(phone) + '\nClave temporal: ' + clave + '\n\nAl entrar, la app te pide crear tu propia clave (solo tú la sabrás). La clave temporal vence el ' + claveFecha(expira) + '.';
+  }
+  function ayudaCard(r) {
+    var a = ayudaMio();
+    if (!ONLINE || !a || !r) return '';
+    return '<div class="card mt12" style="border:2px solid var(--green)"><div class="row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('users', 18) + '</span><div class="grow"><div class="b">Estás ayudando a ' + esc(r.name) + '</div>' +
+      (a.clave ? '<div class="xs muted mt4">Clave temporal <b class="num">' + esc(a.clave) + '</b>' + (a.expira ? ' · vence el ' + esc(claveFecha(a.expira)) : '') + '</div>' : '') +
+      '<div class="xs muted mt4">Llena el menú, el horario y la ubicación con el dueño. Cuando terminen, entrégale la cuenta.</div>' +
+      '<button class="btn btn-green btn-sm mt8" data-a="ayudaEntregar">' + ic('msg', 15) + ' Entregar al dueño</button></div></div></div>';
+  }
+  // El dueño entró con una clave temporal: crea la suya antes de seguir.
+  function scrClavePropia() {
+    var f = ui.cprop || (ui.cprop = { p1: '', p2: '' }), ct = S.claveTemp || {};
+    return '<div class="screen flush has-cta auth">' + authHero('Bienvenido a Pido y Ido', 'Crea tu propia clave', '', 'Negocios') +
+      '<div class="auth-body"><div class="card"><div class="small" style="margin-bottom:12px">Entraste con una clave temporal que te dio ' + (ct.origen === 'admin' ? 'Pido y Ido' : ct.ayudante ? esc(ct.ayudante) + ', embajador de Pido y Ido,' : 'tu embajador de Pido y Ido') + '. Crea ahora tu propia clave: solo tú la vas a saber y la temporal deja de funcionar.</div>' +
+      fieldIc('cp1', 'Tu clave nueva' + REQ, 'lock', '<input class="input" id="cp1" data-m="ui.cprop.p1" type="password" autocomplete="new-password" value="' + esc(f.p1) + '" placeholder="Mínimo 6 letras o números">') +
+      fieldIc('cp2', 'Escríbela otra vez' + REQ, 'lock', '<input class="input" id="cp2" data-m="ui.cprop.p2" type="password" autocomplete="new-password" data-enter="clavePropiaDo" value="' + esc(f.p2) + '" placeholder="La misma clave">') +
+      (ui.cpropMsg ? '<div class="err-msg">' + esc(ui.cpropMsg) + '</div>' : '') + '</div>' +
+      '<div class="xs muted center mt16"><button class="link xs" data-a="soyAyudante">No soy el dueño: estoy ayudando a este negocio</button></div>' +
+      '<div class="xs muted center mt8"><button class="link xs" data-a="restLogout">Cerrar sesión</button></div></div></div>' +
+      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="clavePropiaDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Guardando…' : 'Guardar mi clave') + '</button></div>';
+  }
   function scrRestRegistroLive() {
     var f = ui.reg || (ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: '' });
     if (!ONLINE && !f.demoFill) demoFill(f);
-    var logged = ONLINE && !!CLOUD.restUid(), err = ui.regErr || {}, k = kindOf(f), shop = isShop(f), noCats = shop || isCatalog(f);
+    var logged = ONLINE && !!CLOUD.restUid() && !CLOUD.myRest(), err = ui.regErr || {}, k = kindOf(f), shop = isShop(f), noCats = shop || isCatalog(f);
     var perks = [['gift', '<span><b>0% de comisión</b> los primeros 3 meses. Sin mensualidad ni contrato</span>'], ['bell', 'Cada pedido nuevo te llega como notificación al celular'], ['bike', 'Despachas con tus propios domiciliarios'], shop ? ['list', 'Sin menú: el cliente escribe su lista y tú pones el precio'] : isCatalog(f) ? ['basket', 'Subes tus productos con precio por kilo, libra o unidad'] : ['clock', 'Listo en 10 minutos, sin papeleo']];
     return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('', logged ? 'Completa tu negocio' : 'Vende a domicilio en ' + (String(f.town || '').trim().length >= 3 ? esc(f.town.trim()) : 'tu municipio'), '/', 'Negocios', IMG.fresh) +
       '<div class="auth-body">' + steps(shop ? SHOP_STEPS : SETUP_STEPS, 0) +
       '<div class="reg-hint mt12">' + ic('down', 14) + 'Paso 1 de 4: tu cuenta. Responde estas ' + (noCats ? '2' : '3') + ' preguntas y desliza hacia abajo.</div>' +
+      (logged || !ONLINE ? '' : ayudaRegBox(f)) +
       '<div class="label mt16">1. ¿Qué tipo de negocio tienes?' + REQ + '</div>' + kindGroups(k.id, 'regKind', { tipo: { path: 'ui.reg.tipo', val: f.tipo, err: err.tipo } }) +
       // Restaurantes y pollerías: qué tipo de comida (los clientes filtran por esto).
       (noCats ? '' : '<div id="rgCats" class="mt16' + (err.cats ? ' cats-err' : '') + '"><div class="label">2. ¿Tu cocina es de algún estilo? <span class="muted" style="font-weight:500">(opcional)</span></div><div class="xs muted mt4">Empanadas, pizza, pollo, jugos y lo demás salen solos de los platos de tu menú.</div><div class="chips mt8">' +
@@ -2157,16 +2265,17 @@
       (logged ? '' : '<div class="perks mt16">' + perks.map(function (p) { return '<div class="perk"><span class="pi">' + ic(p[0], 18) + '</span>' + p[1] + '</div>'; }).join('') + '</div>') +
       '<div class="label mt16">' + (noCats ? '2' : '3') + '. Tus datos</div><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
       fieldIc('rg1', 'Nombre del negocio' + REQ, k.icon, '<input class="input' + (err.name ? ' err' : '') + '" id="rg1" enterkeyhint="next" data-m="ui.reg.name" value="' + esc(f.name) + '" placeholder="' + esc(k.ex) + '" autocomplete="organization">') +
-      (logged ? '' : fieldIc('rg2', 'WhatsApp del negocio' + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="rg2" enterkeyhint="next" data-m="ui.reg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', 'Con este número entras a tu panel.', '+57')) +
-      fieldIc('rgT', 'Municipio' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>') +
+      (logged ? '' : fieldIc('rg2', (f.ayuda ? 'WhatsApp del dueño del negocio' : 'WhatsApp del negocio') + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="rg2" enterkeyhint="next" data-m="ui.reg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', f.ayuda ? 'Con este número entra el dueño a su panel. Revísalo bien con él.' : 'Con este número entras a tu panel.', '+57')) +
+      fieldIc('rgT', 'Municipio' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist>') +
       fieldIc('rg3', 'Dirección' + REQ, 'pin', '<input class="input' + (err.addr ? ' err' : '') + '" id="rg3" enterkeyhint="next" data-m="ui.reg.addr" value="' + esc(f.addr) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">') +
-      (logged ? '' : fieldIc('rg4', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="rg4" data-m="ui.reg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
+      (logged ? '' : f.ayuda ? '<div class="field"><div class="label">Clave temporal</div><div class="row" style="gap:8px;align-items:center"><div class="num grow center" style="font-size:22px;letter-spacing:3px;padding:10px;border-radius:12px;background:var(--soft)">' + esc(f.pass) + '</div><button class="btn btn-ghost btn-sm" data-a="ayudaOtra">Otra</button></div><div class="xs muted mt4">Vale 7 días. El dueño entra con su WhatsApp y esta clave, y la app le pide crear la suya.</div></div>' : fieldIc('rg4', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="rg4" data-m="ui.reg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.regMsg ? '<div class="err-msg">' + esc(ui.regMsg) + '</div>' : '') +
       (ui.regExists ? '<div class="row mt8" style="gap:8px;flex-wrap:wrap"><a class="btn btn-green btn-sm" href="#/rest/login">Iniciar sesión</a><a class="btn btn-outline btn-sm" href="#/rest/clave">Recuperar mi clave</a></div>' : '') + '</div>' +
+      (logged ? '' : vdRegBox(f)) +
       '<div id="rgLegal">' + legalCheck(!!f.legal, 'regLegal', 'Acepto los <a class="link" href="#/legal/negocios">términos para negocios</a> y la <a class="link" href="#/legal/privacidad">política de datos</a>.', err.legal) + '</div>' +
       (logged ? '' : ONLINE ? '<div class="small muted center mt16">¿Ya tienes cuenta? <a class="link" href="#/rest/login">Inicia sesión</a></div>' :
         '<div class="demo-bar mt16"><b>Modo demo</b>Tu negocio queda solo en este celular. Después de registrarte armas tu menú, Pido y Ido lo aprueba (en la demo lo apruebas tú) y puedes pedirle como cliente.<button class="btn btn-ghost btn-sm mt8" data-a="demoEjemplo">O mira un negocio de ejemplo</button></div>') + '</div></div>' +
-      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="regDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : logged ? 'Crear mi negocio' : 'Crear mi cuenta') + (ui.busy ? '' : ic('right', 20)) + '</button></div>';
+      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="regDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : logged ? 'Crear mi negocio' : f.ayuda ? 'Crear la cuenta del negocio' : 'Crear mi cuenta') + (ui.busy ? '' : ic('right', 20)) + '</button></div>';
   }
   function scrRestLogin() {
     // Recordar usuario: el WhatsApp del último inicio de sesión queda escrito (feedback 12-12).
@@ -2178,7 +2287,8 @@
       (ui.loginMsg ? '<div class="err-msg">' + esc(ui.loginMsg) + '</div>' : '') + '</div>' +
       '<div class="card flat mt16 row"><span class="pi">' + ic('store', 18) + '</span><div class="grow small">¿Aún no estás en Pido y Ido?<br><a class="link" href="#/rest/registro">Registra tu negocio gratis</a></div></div>' +
       '<div class="card flat mt8 row"><span class="pi">' + ic('users', 18) + '</span><div class="grow small">¿Trabajas en un negocio de Pido y Ido?<br><a class="link" href="#/empleado">Soy empleado: entrar con el código del dueño</a></div></div>' +
-      '<div class="small center mt16"><a class="link" href="#/rest/clave">¿Olvidaste tu clave?</a></div></div></div>' +
+      '<div class="small center mt16"><a class="link" href="#/rest/clave">¿Olvidaste tu clave?</a></div>' +
+      '<div class="xs muted center mt8">¿Te dieron una clave temporal y ya no funciona? Vence a los 7 días: pide una nueva a Pido y Ido.</div></div></div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="restLoginDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Entrando…' : 'Entrar') + '</button></div>';
   }
   // ---------- #/admin, pestaña «En vivo»: la operación real (038-operacion.sql) ----------
@@ -2230,7 +2340,7 @@
       '<button class="link xs" style="white-space:nowrap" data-a="admVivoAct">' + (A2.opLoading ? 'Actualizando…' : horaCo(A2.opAt || t)) + ' ↻</button></div>';
     h += avisoAdm;
     // Versión grande para el computador (beheer/): misma clave, más detalle (13-12).
-    h += '<a class="btn btn-outline btn-sm btn-block mt12" target="_blank" rel="noopener" href="' + (location.pathname.indexOf('/live/') >= 0 ? '../' : '') + 'beheer/#k=' + encodeURIComponent(A2.key || '') + '">' + ic('right', 15) + ' Abrir en el computador (versión completa)</a>';
+    h += '<a class="btn btn-outline btn-sm btn-block mt12" target="_blank" rel="noopener" href="' + (location.pathname.indexOf('/live/') >= 0 ? '../' : '') + 'beheer/' + (A2.key ? '#k=' + encodeURIComponent(A2.key) : '') + '">' + ic('right', 15) + ' Abrir en el computador (versión completa)</a>';
     // Números grandes
     h += '<div class="adm-stats mt12">' + [
       [act.length, 'en curso ahora'], [ps.length, 'pedidos'], [ent.length + (ps.length ? ' <small>(' + Math.round(ent.length * 100 / ps.length) + '%)</small>' : ''), 'entregados'],
@@ -2312,24 +2422,46 @@
       (o.rating ? '<div class="small mt8" style="color:var(--orange)">' + '★★★★★'.slice(0, o.rating) + '</div>' : '') +
       '<button class="btn btn-ghost btn-block mt16" data-a="closeSheet">Cerrar</button>');
   }
-  // Página de Pido y Ido (#/admin/<clave>): ver todos los negocios y ocultar uno falso. 018-sin-revision.sql.
-  function scrAdmin(key) {
-    var A2 = ui.admin && ui.admin.key === key ? ui.admin : (ui.admin = { key: key, list: null, q: '', err: '' });
+  // Entrar a la administración: correo de la lista → código de 6 dígitos al correo → adentro (037-admin-correo.sql).
+  function admLogin(A2) {
+    var paso2 = !!A2.enviado;
+    return '<div class="screen has-cta">' + topbar('Administración', '/', 'Pido y Ido · solo para ti') +
+      '<div class="card mt12">' + (paso2
+        ? '<div class="b">Revisa tu correo</div><div class="small muted mt4">Te mandamos un código a <b>' + esc(A2.em) + '</b>. Si no llega en un minuto, mira en Spam o Promociones.</div>' +
+          '<label class="label mt12" for="adCod">Código</label><input class="input" id="adCod" data-m="ui.admin.cod" data-enter="admConCodigo" inputmode="numeric" autocomplete="one-time-code" maxlength="10" value="' + esc(A2.cod || '') + '" placeholder="123456">' +
+          '<div class="small mt12"><button class="link small b" data-a="admCodigo">Mandar otro código</button> · <button class="link small b" data-a="admOtro">Usar otro correo</button></div>'
+        : '<div class="b">Entra con tu correo</div><div class="small muted mt4">Te mandamos un código de un solo uso. Solo los correos de Pido y Ido tienen acceso.</div>' +
+          '<label class="label mt12" for="adEm">Correo</label><input class="input" id="adEm" data-m="ui.admin.em" data-enter="admCodigo" type="email" inputmode="email" autocomplete="email" value="' + esc(A2.em || '') + '" placeholder="tucorreo@gmail.com">') +
+      (A2.msg ? '<div class="err-msg">' + esc(A2.msg) + '</div>' : '') + '</div></div>' +
+      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="' + (paso2 ? 'admConCodigo' : 'admCodigo') + '"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : paso2 ? 'Entrar' : 'Mandar código') + '</button></div>';
+  }
+  // Página de Pido y Ido (#/admin): ver todos los negocios y ocultar uno falso. 018-sin-revision.sql.
+  // Se entra con correo + código (solo 2 correos, 037). La clave vieja (#/admin/<clave>) sirve solo hasta 037b y no se guarda.
+  function scrAdmin(urlKey) {
+    if (urlKey) { ui.admin = { key: urlKey, list: null, q: '', err: '', ses: 'clave' }; try { history.replaceState(null, '', '#/admin'); } catch (e) {} }
+    var A2 = ui.admin || (ui.admin = { key: '', list: null, q: '', err: '' }), key = A2.key;
+    if (A2.ses == null) {
+      if (!A2.sesLoading) { A2.sesLoading = true; CLOUD.adminSesion().then(function (em) { A2.sesLoading = false; A2.ses = em || ''; render(); }, function () { A2.sesLoading = false; A2.ses = ''; render(); }); }
+      return '<div class="screen">' + topbar('Administración', '/') + '<div class="empty">Cargando…</div></div>';
+    }
+    if (!A2.ses) return admLogin(A2);
     if (!A2.list && !A2.loading && !A2.err) {
       A2.loading = true;
       CLOUD.adminSettings(key).then(function (st) { st = st || {}; A2.auto = !!st.auto_visible; if ('need_phone' in st) { A2.need = !!st.need_phone; A2.wa = !!st.whatsapp_listo; A2.cods = st.codigos_30d; A2.codsBad = st.codigos_fallidos_30d; } render(); }, function () {});
       CLOUD.adminList(key).then(function (l) { A2.loading = false; A2.list = l || []; render(); },
-        function (e) { A2.loading = false; A2.err = /not_admin/.test(String(e && e.message)) ? 'Este enlace no es válido.' : errTxt(e); render(); });
+        function (e) { A2.loading = false; A2.err = /not_admin/.test(String(e && e.message)) ? (A2.ses === 'clave' ? 'Este enlace ya no sirve. Entra con tu correo.' : 'El correo ' + A2.ses + ' no tiene acceso a esta página.') : errTxt(e); render(); });
     }
     var tab = A2.tab || 'vivo';
-    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : tab === 'dom' ? 'Domiciliarios' : 'Negocios', '/', 'Pido y Ido · solo para ti');
-    if (A2.err) return h + '<div class="empty">' + esc(A2.err) + '</div></div>';
-    h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button><button class="chip' + (tab === 'est' ? ' on' : '') + '" data-a="adminTab" data-v="est">Estados</button><button class="chip' + (tab === 'dom' ? ' on' : '') + '" data-a="adminTab" data-v="dom">Domiciliarios</button></div>';
+    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : tab === 'dom' ? 'Domiciliarios' : tab === 'ven' ? 'Embajadores' : 'Negocios', '/', 'Pido y Ido · solo para ti');
+    if (A2.err) return h + '<div class="empty">' + esc(A2.err) + '</div><div class="center mt16"><button class="btn btn-outline btn-sm" data-a="admSalir">' + (A2.ses === 'clave' ? 'Entrar con mi correo' : 'Salir y entrar con otro correo') + '</button></div></div>';
+    h += '<div class="xs muted mt4">' + (A2.ses === 'clave' ? 'Entraste con el enlace viejo · <button class="link xs b" data-a="admSalir">Entrar con mi correo</button>' : 'Entraste como <b>' + esc(A2.ses) + '</b> · <button class="link xs b" data-a="admSalir">Salir</button>') + '</div>';
+    h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button><button class="chip' + (tab === 'est' ? ' on' : '') + '" data-a="adminTab" data-v="est">Estados</button><button class="chip' + (tab === 'dom' ? ' on' : '') + '" data-a="adminTab" data-v="dom">Domiciliarios</button><button class="chip' + (tab === 'ven' ? ' on' : '') + '" data-a="adminTab" data-v="ven">Embajadores</button></div>';
     if (tab === 'vivo') return h + admVivo(A2) + '</div>';
     if (tab === 'men') return h + admMenus(A2) + '</div>';
     if (tab === 'pid') return h + admPiden(A2) + '</div>';
     if (tab === 'est') return h + admEstados(A2) + '</div>';
     if (tab === 'dom') return h + admDomis(A2) + '</div>';
+    if (tab === 'ven') { if (!A2.list && !A2.loading) CLOUD.adminList(key).then(function (l) { A2.list = l || []; }, function () {}); return h + admVend(A2) + '</div>'; }
     if (tab === 'pag') {
       if (!A2.pagos && !A2.pagLoading) { A2.pagLoading = true; CLOUD.adminFacturas(key).then(function (l) { A2.pagLoading = false; A2.pagos = l || []; render(); }, function (e) { A2.pagLoading = false; A2.pagos = []; A2.pagErr = errTxt(e); render(); }); }
       if (!A2.pagos) return h + '<div class="empty">Cargando…</div></div>';
@@ -2370,6 +2502,7 @@
         '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Aprobar') + '</button></div>' +
         (r.visible ? '' : '<div class="xs amber-t b mt4">En revisión: los clientes no lo ven.</div>') +
         (r.phone ? '<a class="link small mt8" style="display:inline-block" target="_blank" rel="noopener" href="' + waLink(r.phone) + '">' + ic('msg', 14) + ' ' + phoneFmt(r.phone) + '</a>' : '') +
+        '<button class="btn btn-outline btn-sm btn-block mt8" data-a="adminEntrar" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('store', 15) + ' Entrar como este negocio</button>' +
         (r.phone && r.visible && A2.recien && A2.recien[r.id] ? '<a class="btn btn-green btn-sm btn-block mt8" target="_blank" rel="noopener" href="' + waLink(r.phone, activoTxt(r)) + '">' + ic('msg', 15) + ' Avisarle por WhatsApp que ya está activo</a>' : '') +
         (r.visible ? '<a class="link xs mt8" style="display:inline-block;margin-left:12px" href="#/kit/' + esc(r.id) + '">' + ic('megaphone', 13) + ' Kit para redes</a>' : '') + '</div>';
     }).join('');
@@ -2546,7 +2679,7 @@
         cierre + vigente('12 de diciembre de 2026');
     } else if (which === 'negocios') {
       h += sec('Qué es Pido y Ido para tu negocio', 'Pido y Ido es una herramienta tecnológica para que los clientes de tu municipio te hagan pedidos. ' + quien + ' opera la app. Tu negocio es el vendedor: tú pones los productos y los precios, preparas, entregas y cobras. Al registrarte aceptas estos términos.') +
-        sec('Tu cuenta', 'Registrarse es gratis. Usa datos reales: nombre, WhatsApp, dirección y tipo de negocio. Cuida tu clave y tu código de recuperación; respondes por lo que se haga con tu cuenta, también por tu personal. Pido y Ido puede revisar los negocios nuevos antes de mostrarlos.') +
+        sec('Tu cuenta', 'Registrarse es gratis. Usa datos reales: nombre, WhatsApp, dirección y tipo de negocio. Cuida tu clave y tu código de recuperación; respondes por lo que se haga con tu cuenta, también por tu personal. Pido y Ido puede revisar los negocios nuevos antes de mostrarlos. Para ayudarte, el equipo de soporte de Pido y Ido puede entrar a tu panel sin conocer ni cambiar tu clave; cada entrada queda registrada.') +
         sec('Menú, precios y fotos', 'Mantén al día tu menú, precios, horario y lo que tienes disponible. Si pones ingredientes o alérgenos, deben ser correctos. Usa fotos tuyas o que tengas permiso de usar; nos das permiso para mostrarlas en la app y en la publicidad de Pido y Ido mientras estés en la app. Licor y cigarrillos solo se venden a mayores de 18 años: pide la cédula si hay duda.') +
         sec('Pedidos y clientes', 'Acepta o rechaza cada pedido lo antes posible. Si algo se acabó o un precio cambió, avísale al cliente antes de preparar. Cobra solo el total que el cliente vio. Tú respondes ante el cliente por tus productos, la garantía, la factura cuando aplique, la entrega y los reclamos, según la Ley 1480 de 2011. Si hay que devolverle dinero a un cliente, devuélvelo por el mismo medio en máximo 15 días calendario. Contesta los reclamos de «¿Algo salió mal?» por WhatsApp.') +
         sec('Tus domiciliarios', '<b>Tú eliges, contratas y le pagas a tus propios domiciliarios, y respondes por ellos.</b> Pido y Ido no los asigna, no les paga, no los califica y no fija sus tarifas, horarios ni zonas. La bolsa de domiciliarios es solo un tablero de anuncios para que los encuentres; lo que acuerdes con cada uno (pago, horario, seguridad social) es entre ustedes y debe cumplir la ley.') +
@@ -2587,7 +2720,7 @@
       '</div><div style="padding:12px 14px"><div class="row between"><div class="t-h3 ellipsis">' + r.name + '</div><div class="small b" style="flex:none"><span style="color:var(--orange)">★</span> ' + ratingTxt(r) + '</div></div>' +
       '<div class="small muted mt4">' + (enTiendas(r) ? '' : '<span class="kp">' + esc(kindOf(r).t) + '</span>') + esc(r.sub || kindOf(r).t) + (r.min && !enTiendas(r) ? ' · Mín. ' + fmt(r.min) : '') + (r.fee ? ' · Domicilio ' + fmt(r.fee) : '') + '</div>' +
       (open && etaDe(r) ? '<div class="xs mt4 row eta-line" style="gap:5px">' + ic('bike', 13) + 'Llega en ' + esc(String(etaDe(r)).replace(/\s*min$/, ' minutos')) + '</div>' : '') +  /* tiempo de entrega, aparte de «Abierto» (persona 15-12) */
-      (r.horario && open ? '<div class="xs mt4 row open-line" style="gap:5px">' + ic('clock', 12) + estadoTxt(r) + '</div>' : '') + '</div></a>';
+      (r.horario && open ? '<div class="xs mt4 row open-line" style="gap:5px">' + ic('clock', 12) + estadoTxt(r) + '</div>' : '') + (enTiendas(r) ? '' : mdLinea(r)) + '</div></a>';
   }
   function cartBar(above) {
     var n = cartCount(); if (!n) return '';
@@ -2629,7 +2762,7 @@
       h += '<a class="card mt16 row" href="#/pedido/' + active.id + '" style="border:2px solid var(--green)"><span class="pulse"></span><div class="grow"><div class="b">Pedido #' + active.id + ' · ' + R(active.restId).short + '</div><div class="small muted">' + statusLine(active) + '</div></div>' + ic('right', 20) + '</a>';    } else if (acts.length > 1) {
       h += '<div class="card mt16 act-card"><div class="row between act-top"><div class="b row" style="gap:8px"><span class="pulse"></span>' + acts.length + ' pedidos en curso</div><a class="small muted" href="#/pedidos">Ver todos</a></div>' + acts.map(actRow).join('') + '</div>';
     }
-    if (!ui.cat && !tiendas && !fk) h += stampCard('mt16');
+    if (!ui.cat && !tiendas && !fk) h += stampCard('mt16') + mdRow(base);
     if (fkinds.length) {
       var nOf = function (id) { return base.filter(function (r) { return (r.kind || 'restaurante') === id; }).length; };
       if (fk) h += '<div class="fk-bar"><div class="row between" style="align-items:baseline"><div class="t-h2" style="font-size:20px">' + esc(fk.pl || fk.t) + '</div><div class="small muted">' + nOf(fk.id) + (nOf(fk.id) === 1 ? ' lugar' : ' lugares') + ' · ' + openN + ' abiertos</div></div>' +
@@ -2674,7 +2807,7 @@
     var out = [];
     shownHere().forEach(function (r) {
       if (r.name.toLowerCase().indexOf(q) >= 0 || r.sub.toLowerCase().indexOf(q) >= 0 || (enTiendas(r) && kindOf(r).t.toLowerCase().indexOf(q) >= 0)) out.push('<a class="list-row" href="#/r/' + r.id + '">' + cover(r, 'thumb') + '<div class="grow"><div class="b">' + r.name + '</div><div class="small muted">' + kindOf(r).t + ' · ' + r.eta + '</div>' + estadoLinea(r) + '</div>' + ic('right', 18) + '</a>');
-      r.dishes.forEach(function (d) {
+      r.dishes.filter(function (d) { return !isMd(d) || d === mdDe(r); }).forEach(function (d) {
         if ((d.name + ' ' + d.desc + ' ' + (d.ing || '')).toLowerCase().indexOf(q) >= 0) out.push('<a class="list-row" href="#/r/' + r.id + '">' + photo(d.img, 'thumb') + '<div class="grow"><div class="b">' + d.name + '</div><div class="small muted">' + r.short + ' · ' + priceTxt(dpr(d, d.price)) + (dtoOf(d) ? ' ' + dtoTag(d) : '') + '</div>' + estadoLinea(r) + '</div>' + ic('right', 18) + '</a>');
       });
     });
@@ -2724,14 +2857,25 @@
     return algKnown(d) ? '<div class="alg-ok mt8">' + ic('check', 13, { sw: 2.6 }) + ' Sin tus alérgenos</div>' : '<div class="xs muted mt8">Sin información de alérgenos</div>';
   }
   function dishRow(r, d) {
-    return '<div class="dish' + (algHit(d).length ? ' alg-hit' : '') + (agotado(d) ? ' dish-off' : '') + '" id="dish-' + esc(d.id) + '"><button class="grow dish-txt" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="b" style="font-size:15px">' + esc(d.name) + '</div><div class="small muted mt4">' + esc(d.desc || '') + '</div><div class="b mt8">' + priceDto(d, d.price) + (optsOf(d).length ? ' <span class="xs muted" style="font-weight:500">· eliges ' + esc(optsOf(d).map(function (g) { return g.t.toLowerCase(); }).join(' y ')) + '</span>' : '') + (agotado(d) ? ' <span class="badge grey">Agotado hoy</span>' : '') + '</div>' + dishAlgLine(d) + '</button>' +
+    return '<div class="dish' + (algHit(d).length ? ' alg-hit' : '') + (agotado(d) ? ' dish-off' : '') + '" id="dish-' + esc(d.id) + '"><button class="grow dish-txt" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="b" style="font-size:15px">' + esc(d.name) + '</div><div class="small muted mt4">' + esc(d.desc || '') + '</div><div class="b mt8">' + priceDto(d, d.price) + (optsOf(d).length ? ' <span class="xs muted" style="font-weight:500">· eliges ' + esc(optsOf(d).map(function (g) { return g.t.toLowerCase(); }).join(' y ')) + '</span>' : '') + (agotado(d) ? ' <span class="badge grey">' + agTxt(d) + '</span>' : '') + '</div>' + dishAlgLine(d) + '</button>' +
       '<div class="ph" style="width:96px;height:96px"><button class="imgwrap" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" aria-label="Ver foto de ' + esc(d.name) + '">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' : '') + (d.img && d.ilus ? '<span class="ilus-mini">Ilustrativa</span>' : '') + dtoTag(d, 'on-ph') + '</button>' +
       qtyCtl(r, d) + '</div></div>';
   }
   // Hoja con la foto grande del plato.
   // «¿Le agregas algo?»: los Adicionales del restaurante (queso extra, salsas…) salen al abrir cada plato.
   // Desde 2026-12-15 van DENTRO del plato que estás armando: 3 perros = 3 líneas, cada una con sus adicionales y su nota.
-  function extrasOf(r, d) { if (!d || secOf(d) === 'Adicionales') return []; return r.dishes.filter(function (x) { return secOf(x) === 'Adicionales' && !optsOf(x).length; }); }
+  function extrasOf(r, d) { if (!d || isMd(d) || secOf(d) === 'Adicionales') return []; var sd = secOf(d); return r.dishes.filter(function (x) { return secOf(x) === 'Adicionales' && !optsOf(x).length && paraOk(x, sd); }); }
+  // Adicional solo en ciertas secciones (2026-12-17): x.para = ['Pizzas', …]; sin campo o vacío = sale en todos los platos.
+  function paraOf(x) { return Array.isArray(x && x.para) ? x.para.filter(function (s) { return s && s !== 'Adicionales'; }) : []; }
+  function paraOk(x, sec) { var p = paraOf(x); return !p.length || p.indexOf(sec) >= 0; }
+  function paraTxt(x) { var p = paraOf(x); return p.length ? 'Solo en ' + p.map(secTxt).join(', ') : 'En todos los platos'; }
+  function paraChips() {
+    var r = R(S.restId), p = ui.dish.para || [], secs = allSecs(r && r.dishes).filter(function (sx) { return sx !== 'Adicionales' && (r.dishes || []).some(function (d) { return !isMd(d) && secOf(d) === sx; }); });
+    return '<div class="label mt12">¿En qué platos sale?</div><div class="chips">' +
+      '<button class="chip sm' + (p.length ? '' : ' on') + '" data-a="dishPara" data-v="">Todos</button>' +
+      secs.map(function (sx) { return '<button class="chip sm' + (p.indexOf(sx) >= 0 ? ' on' : '') + '" data-a="dishPara" data-v="' + esc(sx) + '">' + esc(secTxt(sx)) + '</button>'; }).join('') + '</div>' +
+      '<div class="xs muted mt4">' + (p.length ? 'El cliente lo ve solo al abrir un plato de ' + esc(p.map(secTxt).join(' o ')) + '.' : 'El cliente lo ve al abrir cualquier plato. Ej.: «Extra queso» solo en Pizzas: toca Pizzas.') + '</div>';
+  }
   function cfgOn(r, d) { return !!d && secOf(d) !== 'Adicionales'; }
   // Lo que estás armando en la hoja: cuántos (qty) y, por cada uno, sus adicionales (x), nota (n) o «Sin adicionales» (none).
   function cfgOf(d) {
@@ -2759,7 +2903,7 @@
           var on = u.x.indexOf(x.id) >= 0, off = agotado(x);
           return '<button class="extra-row xpick' + (on ? ' on' : '') + '" data-a="xTog" data-r="' + r.id + '" data-d="' + x.id + '" data-p="' + d.id + '" data-i="0"' + (off ? ' disabled' : '') + '>' +
             (x.img ? '<img class="extra-ph" src="' + esc(imgSrc(x.img, 120)) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : '') +
-            '<span class="grow"><span class="b" style="display:block">' + esc(x.name) + '</span><span class="xs muted">' + (off ? 'Agotado hoy' : x.price ? '+ ' + fmt(dpr(x, x.price)) + (dtoOf(x) ? ' <s>' + fmt(x.price) + '</s>' : '') : 'Gratis') + '</span></span>' +
+            '<span class="grow"><span class="b" style="display:block">' + esc(x.name) + '</span><span class="xs muted">' + (off ? agTxt(x) : x.price ? '+ ' + fmt(dpr(x, x.price)) + (dtoOf(x) ? ' <s>' + fmt(x.price) + '</s>' : '') : 'Gratis') + '</span></span>' +
             '<span class="xchk">' + (on ? ic('check', 15, { sw: 3 }) : '') + '</span></button>';
         }).join('') + '</div>';
       }
@@ -2785,11 +2929,11 @@
     var fts = d.img ? [d.img].concat(Array.isArray(d.fotos) ? d.fotos : []).slice(0, 5) : [];
     return '<div class="dish-big">' + (fts.length > 1 ? '<div class="dish-gal" onscroll="var i=Math.round(this.scrollLeft/this.clientWidth),p=this.parentNode.querySelectorAll(\'.dg-dots i\');for(var k=0;k<p.length;k++)p[k].className=k===i?\'on\':\'\'">' + fts.map(function (u, i) { return '<img src="' + esc(imgSrc(u, 900)) + '" alt="' + esc(d.name) + ' ' + (i + 1) + '" decoding="async"' + (i ? ' loading="lazy"' : '') + ' onerror="this.classList.add(\'broken\')">'; }).join('') + '</div><div class="dg-dots">' + fts.map(function (u, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>'
       : d.img ? '<img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" onerror="this.classList.add(\'broken\')">' : '') + (d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
-      '<div class="mt16">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="t-h2">' + esc(d.name) + '</div>' + (d.desc ? '<div class="muted mt4">' + esc(d.desc) + '</div>' : '') + '<div class="num mt8" style="font-size:20px">' + priceDto(d, d.price) + ' ' + dtoTag(d) + '</div>' + (dtoOf(d) && d.dto.hasta ? '<div class="xs orange b mt4">Descuento hasta el ' + dtoHastaTxt(d.dto.hasta) + '</div>' : '') + (gastosDishTxt(r, d) ? '<div class="xs muted mt4">' + gastosDishTxt(r, d) + '</div>' : '') + '</div>' + dishInfo(d) +
-      (agotado(d) ? '<div class="note amber mt12">Se acabó por hoy. Mañana vuelve a estar.</div>' : '') +
+      '<div class="mt16">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="t-h2">' + esc(d.name) + '</div>' + (d.desc ? '<div class="muted mt4">' + esc(d.desc) + '</div>' : '') + '<div class="num mt8" style="font-size:20px">' + priceDto(d, d.price) + ' ' + dtoTag(d) + '</div>' + (dtoOf(d) && d.dto.hasta ? '<div class="xs orange b mt4">Descuento hasta el ' + dtoHastaTxt(d.dto.hasta) + '</div>' : '') + (isMd(d) ? '<div class="xs muted mt4">' + ic('clock', 12) + ' Almuerzo de hoy · se pide de ' + esc(mdHoras(d)) + '</div>' : '') + (gastosDishTxt(r, d) ? '<div class="xs muted mt4">' + gastosDishTxt(r, d) + '</div>' : '') + '</div>' + dishInfo(d) +
+      (agotado(d) ? '<div class="note amber mt12">' + agNota(d) + '</div>' : '') +
       (q && !(ui.opt && ui.opt.edit && ui.opt.d === d.id) ? '<div class="note green mt12 row between"><span>Ya tienes <b>' + q + '</b> en tu carrito' + (cfgOn(r, d) && extrasOf(r, d).length ? '. Este va aparte, con lo que elijas aquí.' : '') + '</span>' + (cfgOn(r, d) ? '<a class="link b" href="#/confirmar">Ver carrito</a>' : '<button class="link b" data-a="dishSheetDec" data-r="' + r.id + '" data-d="' + d.id + '">Quitar 1</button>') + '</div>' : '') +
       (cfgOn(r, d) ? optSheet(r, d) :
-      '<button class="btn btn-primary btn-block btn-xl mt16" data-a="dishSheetAdd" data-r="' + r.id + '" data-d="' + d.id + '"' + (agotado(d) ? ' disabled' : '') + '>' + ic('plus', 18) + (agotado(d) ? ' Agotado hoy' : (q ? ' Agregar otro · ' : ' Agregar · ') + priceTxt(dpr(d, d.price))) + '</button>');
+      '<button class="btn btn-primary btn-block btn-xl mt16" data-a="dishSheetAdd" data-r="' + r.id + '" data-d="' + d.id + '"' + (agotado(d) ? ' disabled' : '') + '>' + ic('plus', 18) + (agotado(d) ? ' ' + agTxt(d) : (q ? ' Agregar otro · ' : ' Agregar · ') + priceTxt(dpr(d, d.price))) + '</button>');
   }
   function scrMenu(id, query) {
     var r = R(id);
@@ -2812,6 +2956,7 @@
       (open ? '' : '<div class="note amber mt12"><b>' + punto(estadoTxt(r)) + '</b> ' + (progOn() ? 'Puedes pedir y programarlo para más tarde.' : 'Puedes mirar el menú, pero no recibe pedidos.') + '</div>') +
       (S.ref && S.ref.restId === r.id ? '<div class="note green mt12">Llegaste con el enlace de un vecino que recomienda este restaurante.</div>' : '') +
       '</div>';
+    var mdHoy = mdDe(r); if (mdHoy) h += '<div class="pad">' + mdCard(r, mdHoy) + '</div>';
     var secs = menuSecs(r.dishes), av = S.avoid || [];
     if (av.length || r.dishes.some(algKnown)) h += '<div class="pad"><button class="alg-btn mt12' + (av.length ? ' on' : '') + '" data-a="avoidForm">' + ic('alert', 16) + '<span class="grow">' + (av.length ? 'Tus alergias: <b>' + esc(listTxt(av.map(algName)).toLowerCase()) + '</b>' : '¿Tienes alguna alergia? Márcala y te avisamos') + '</span>' + ic('right', 16) + '</button></div>';
     // Bebidas siempre a la vista (2026-12-12): botón fijo a la izquierda, aunque la sección quede al final de la fila.
@@ -2924,7 +3069,7 @@
     var q = dishQty(r, d), pr = prodPrecio(d), off = agotado(d);
     return '<div class="pcard' + (off ? ' off' : '') + '" data-n="' + esc(normTxt(d.name + ' ' + (d.desc || ''))) + '"><button class="pc-img" data-a="dishView" data-r="' + r.id + '" data-d="' + esc(d.id) + '" aria-label="Ver ' + esc(d.name) + '">' +
       (d.img ? '<img src="' + esc(imgSrc(d.img, 360)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')"><span class="pc-emo pc-fb">' + (PROD_EMO[d.sec] || '🛒') + '</span>' : '<span class="pc-emo">' + (PROD_EMO[d.sec] || '🛒') + '</span>') +
-      (q ? '<span class="pc-n">' + q + '</span>' : '') + (off ? '<span class="pc-off">Agotado hoy</span>' : dtoTag(d, 'on-ph')) + '</button>' +
+      (q ? '<span class="pc-n">' + q + '</span>' : '') + (off ? '<span class="pc-off">' + agTxt(d) + '</span>' : dtoTag(d, 'on-ph')) + '</button>' +
       '<button class="pc-txt" data-a="dishView" data-r="' + r.id + '" data-d="' + esc(d.id) + '"><span class="pc-name">' + esc(d.name) + '</span>' + (d.desc ? '<span class="pc-desc">' + esc(d.desc) + '</span>' : '') +
       '<span class="pc-price"><b' + (dtoOf(d) ? ' class="p-new"' : '') + '>' + fmt(pr.big[0]) + '</b>' + (pr.big[1] ? ' / ' + pr.big[1] : '') + (dtoOf(d) ? ' <s class="p-old">' + fmt(pr.big[2]) + '</s>' : '') + '</span>' + (pr.small ? '<span class="pc-sub">' + pr.small + '</span>' : '') + '</button>' +
       '<button class="pc-add" data-a="dishView" data-r="' + r.id + '" data-d="' + esc(d.id) + '" aria-label="Agregar ' + esc(d.name) + '"' + (off ? ' disabled' : '') + '>' + ic('cart', 18, { sw: 2.2 }) + '</button></div>';
@@ -2984,7 +3129,7 @@
       '<div class="mt16"><div class="t-h2">' + esc(d.name) + '</div>' + (d.desc ? '<div class="muted mt4">' + esc(d.desc) + '</div>' : '') +
       '<div class="p-big mt8"><b' + (dtoOf(d) ? ' class="p-new"' : '') + '>' + fmt(pr.big[0]) + '</b>' + (pr.big[1] ? ' / ' + pr.big[1] : '') + (dtoOf(d) ? ' <s class="p-old">' + fmt(pr.big[2]) + '</s> ' + dtoTag(d) : '') + '</div>' + (dtoOf(d) && d.dto.hasta ? '<div class="xs orange b mt4">Descuento hasta el ' + dtoHastaTxt(d.dto.hasta) + '</div>' : '') + (pr.small ? '<div class="muted">' + pr.small + '</div>' : '') +
       (pv.und && pv.ul ? '<div class="xs muted mt4">1 unidad = ' + esc(pv.ul) + '</div>' : '') + '</div>' +
-      (off ? '<div class="note amber mt12">Se acabó por hoy. Mañana vuelve a estar.</div>' :
+      (off ? '<div class="note amber mt12">' + agNota(d) + '</div>' :
       (ch.length > 1 ? '<div class="t-h3 mt16">Selecciona la cantidad</div><div class="cant-chips mt8">' + ch.map(function (x, i) {
         return '<button class="' + (i === s.c ? 'on' : '') + '" data-a="pqPick" data-r="' + r.id + '" data-d="' + esc(d.id) + '" data-v="' + i + '">' + (x.k === 'lb' ? 'Libra<small>500 g</small>' : x.k === 'und' ? 'Unidad' : x.k === 'kg' ? 'Kg' : x.k === '5' ? 'Gramos<small>tú eliges</small>' : '250 g') + '</button>';
       }).join('') + '</div>' : '') +
@@ -3005,11 +3150,12 @@
     return '<div class="row between mt24" id="rmMenu"><h2 class="t-h2">Tus productos</h2><span class="small muted">' + n + (n === 1 ? ' producto' : ' productos') + '</span></div>' +
       (n < MIN_DISHES ? '<div class="note amber mt8 small">Agrega mínimo ' + MIN_DISHES + ' productos para salir en la app.</div>' : '') +
       '<div class="xs muted mt4">Pones el precio por kilo y la app calcula la libra y los 250 g. También puedes vender por unidad (un pollo entero, una cubeta de huevos).</div>' +
+      bpBtn(r) +
       (n ? secs.map(function (x) {
         return '<div class="menu-sec-h">' + x.e + ' ' + esc(x.t) + ' <span class="muted">' + x.list.length + '</span></div><div class="card" style="padding:4px 14px">' + x.list.map(function (d) {
           var pr = prodPrecio(d);
           return '<div class="list-row">' + photo(d.img, 'thumb') + '<div class="grow"><div class="b ellipsis">' + esc(d.name) + '</div><div class="small ellipsis"><b' + (dtoOf(d) ? ' class="p-new"' : '') + '>' + fmt(pr.big[0]) + '</b>' + (dtoOf(d) ? ' <s class="p-old">' + fmt(pr.big[2]) + '</s>' : '') + (pr.big[1] ? ' / ' + pr.big[1] : '') + (pr.small ? ' <span class="muted">· ' + pr.small + '</span>' : '') + '</div>' +
-            '<div class="row mt4" style="gap:8px"><button class="sec-pill' + (agotado(d) ? ' off' : '') + '" data-a="agotadoSet" data-v="' + esc(d.id) + '">' + (agotado(d) ? 'Agotado hoy' : 'Hay hoy') + '</button>' + dtoBtn(d) + '</div></div>' +
+            '<div class="row mt4" style="gap:8px"><button class="sec-pill' + (agRaw(d) ? ' off' : '') + '" data-a="agotadoSet" data-v="' + esc(d.id) + '">' + agPill(d) + '</button>' + dtoBtn(d) + '</div></div>' +
             '<button class="icon-btn" style="width:40px;height:40px;box-shadow:none;background:var(--track);margin-right:6px" data-a="dishForm" data-v="' + esc(d.id) + '" aria-label="Editar ' + esc(d.name) + '">' + ic('edit', 17) + '</button>' +
             '<button class="icon-btn" style="width:40px;height:40px;box-shadow:none;background:var(--track)" data-a="dishDel" data-v="' + esc(d.id) + '" aria-label="Quitar">' + ic('x', 18) + '</button></div>';
         }).join('') + '</div>';
@@ -3049,6 +3195,146 @@
       '<div class="label mt12">4. ¿Cómo lo vendes?' + REQ + '</div><div id="pHow">' + prodHow() + '</div>' +
       '<div class="label mt12">5. Foto del producto</div><div id="dishPh">' + dishPick() + '</div><div class="xs muted mt4">Una foto propia, de cerca y con buena luz, vende más.</div>' +
       '<div id="dErr" class="err-msg"></div><button class="btn btn-primary btn-block mt16" data-a="prodSave">' + (p.id ? 'Guardar cambios' : 'Agregar producto') + '</button>';
+  }
+  // ---------- Actualizar precios de muchos productos a la vez (2026-12-15) ----------
+  // Tres formas: «Por producto» (todos los precios en una lista, un solo Guardar), «Por %» (subir o bajar
+  // varios con un porcentaje) y «Pegar lista» (nombre + precio por línea, también copiado de Excel).
+  // Solo cambia el precio base: d.pv.kg / d.pv.und en productos (la libra, 250 g y gramos se recalculan
+  // con prodBuild) o d.price en platos. Lo demás del plato (fotos, descuento, opciones) queda igual.
+  function bpFields(d) {
+    var pv = pvOf(d);
+    if (!pv) return [{ f: 'price', t: '', v: +d.price || 0 }];
+    var out = [];
+    if (+pv.kg) out.push({ f: 'kg', t: 'kg', v: +pv.kg });
+    if (+pv.und) out.push({ f: 'und', t: 'unidad', v: +pv.und });
+    return out;
+  }
+  function bpMin(f, old) { return f === 'kg' ? 500 : f === 'und' ? 100 : old ? 100 : 0; }
+  function bpNum(v) { return +String(v == null ? '' : v).replace(/\D/g, ''); }
+  function bpSecs(r) {
+    if (isCatalog(r)) return prodSecs(r).map(function (x) { return { t: x.t, e: x.e, list: x.list }; });
+    return allSecs(r.dishes).map(function (s) { return { t: secTxt(s), e: '', list: r.dishes.filter(function (d) { return secOf(d) === s; }) }; }).filter(function (x) { return x.list.length; });
+  }
+  // Cambios pendientes de la pestaña abierta: [{d, f, old, nu}]
+  function bpPend(r) {
+    var b = ui.bp, out = [];
+    if (b.tab === 'prod') r.dishes.forEach(function (d) { bpFields(d).forEach(function (x) { var k = d.id + '|' + x.f; if (b.v[k] != null && b.v[k] !== '' && bpNum(b.v[k]) !== x.v) out.push({ d: d, f: x.f, old: x.v, nu: bpNum(b.v[k]) }); }); });
+    else if (b.tab === 'pct') {
+      var p = Math.min(90, bpNum(b.pct)) * (b.dir === '-' ? -1 : 1); if (!p) return out;
+      bpSecs(r).forEach(function (s) {
+        if (b.secs.length && b.secs.indexOf(s.t) < 0) return;
+        s.list.forEach(function (d) { if (b.no[d.id]) return; bpFields(d).forEach(function (x) { if (!x.v) return; var nu = red50(x.v * (100 + p) / 100); if (nu !== x.v) out.push({ d: d, f: x.f, old: x.v, nu: nu }); }); });
+      });
+    } else (b.lst ? b.lst.ok : []).forEach(function (m) { out.push(m); });
+    return out;
+  }
+  function bpBad(list) { return list.filter(function (m) { return m.nu < bpMin(m.f, m.old); }); }
+  function bpUnit(f) { return f === 'kg' ? ' / kg' : f === 'und' ? ' / unidad' : ''; }
+  function bpFoot(r) {
+    var n = bpPend(r), bad = bpBad(n), ids = {};
+    n.forEach(function (m) { ids[m.d.id] = 1; });
+    var k = Object.keys(ids).length;
+    var big = n.filter(function (m) { return m.nu > m.old * 1.5 || m.nu < m.old * 0.5; })[0];
+    return (big || bad.length ? '' : '<div class="note soft row small" style="gap:8px">' + ic('zap', 16) + '<span>Los cambios se ven de inmediato en tu ' + (isCatalog(r) ? 'tienda' : 'menú') + ' y para tus clientes.</span></div>') +
+      (bad.length ? '<div class="err-msg">Revisa ' + esc(bad[0].d.name) + ': el precio es muy bajo.</div>' : '') +
+      (!bad.length && big ? '<div class="note amber mt8 small">¿Seguro? <b>' + esc(big.d.name) + '</b> pasa de ' + fmt(big.old) + ' a ' + fmt(big.nu) + bpUnit(big.f) + '.</div>' : '') +
+      '<button class="btn btn-primary btn-block btn-xl mt8" data-a="bpSave"' + (k && !bad.length ? '' : ' disabled') + '>' + ic('check', 18) + (k ? ' Guardar ' + k + (k === 1 ? ' precio' : ' precios') : ' Actualizar precios') + '</button>';
+  }
+  function bpHtml() {
+    var r = R(S.restId), b = ui.bp, cat = isCatalog(r), secs = bpSecs(r), h;
+    h = '<div class="row" style="gap:10px"><span class="bp-ic">' + ic('tag', 20) + '</span><div class="grow"><div class="t-h2">Actualizar precios</div><div class="small muted">Cambia muchos precios en una sola vez.</div></div></div>' +
+      '<div class="seg mt12 bp-tabs">' + [['prod', 'Por producto'], ['pct', 'Por %'], ['lista', 'Pegar lista']].map(function (x) { return '<button class="' + (b.tab === x[0] ? 'on' : '') + '" data-a="bpTab" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (b.tab === 'prod') {
+      h += '<div class="xs muted mt8">Escribe el precio nuevo donde cambió y toca Guardar al final.' + (cat ? ' Por peso pones el precio del kilo: la libra, los 250 g y los gramos se calculan solos.' : '') + '</div>' +
+        secs.map(function (s) {
+          return '<div class="menu-sec-h">' + (s.e ? s.e + ' ' : '') + esc(s.t) + '</div><div class="card" style="padding:2px 12px">' + s.list.map(function (d) {
+            return bpFields(d).map(function (x, i) {
+              var k = d.id + '|' + x.f, cur = b.v[k] != null ? b.v[k] : String(x.v), ch = bpNum(cur) !== x.v;
+              return '<div class="list-row bp-row' + (ch ? ' ch' : '') + '" id="bpr-' + esc(k.replace('|', '-')) + '">' + (i ? '<span class="thumb bp-blank"></span>' : photo(d.img, 'thumb')) + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + (i ? '<span class="muted">' + esc(d.name) + '</span>' : esc(d.name)) + '</div><div class="xs muted">' + (x.t ? 'por ' + x.t : 'precio') + (ch ? ' · antes ' + fmt(x.v) : '') + '</div></div>' +
+                '<label class="bp-in"><span>$</span><input inputmode="numeric" value="' + esc(fmtN(cur)) + '" aria-label="Precio de ' + esc(d.name) + (x.t ? ' por ' + x.t : '') + '" data-nofocus="1" oninput="PYI_bp(\'' + esc(k) + '\',this)"></label></div>';
+            }).join('');
+          }).join('') + '</div>';
+        }).join('');
+    } else if (b.tab === 'pct') {
+      var pend = bpPend(r), byId = {};
+      pend.forEach(function (m) { (byId[m.d.id] = byId[m.d.id] || []).push(m); });
+      h += '<div class="seg mt16"><button class="' + (b.dir !== '-' ? 'on' : '') + '" data-a="bpDir" data-v="+">' + ic('up', 15) + ' Subir</button><button class="' + (b.dir === '-' ? 'on' : '') + '" data-a="bpDir" data-v="-">' + ic('down', 15) + ' Bajar</button></div>' +
+        '<div class="row mt12" style="gap:10px;align-items:center"><label class="bp-in big"><input inputmode="numeric" id="bpPct" value="' + esc(b.pct) + '" placeholder="0" aria-label="Porcentaje" data-nofocus="1" onchange="PYI_bpPct(this.value)"><span>%</span></label>' +
+        '<div class="chips grow">' + [5, 10, 15, 20].map(function (p) { return '<button class="chip sm' + (bpNum(b.pct) === p ? ' on' : '') + '" data-a="bpPctSet" data-v="' + p + '">' + p + '%</button>'; }).join('') + '</div></div>' +
+        '<div class="label mt16">¿A cuáles?</div><div class="chips"><button class="chip sm' + (b.secs.length ? '' : ' on') + '" data-a="bpSec" data-v="">Todos</button>' + secs.map(function (s) { var on = b.secs.indexOf(s.t) >= 0; return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="bpSec" data-v="' + esc(s.t) + '">' + (s.e ? s.e + ' ' : '') + esc(s.t) + '</button>'; }).join('') + '</div>' +
+        '<div class="xs muted mt8">Los precios se redondean a $50. Quita la marca de los que no quieres cambiar.</div>' +
+        '<div class="card mt12" style="padding:2px 12px">' + secs.filter(function (s) { return !b.secs.length || b.secs.indexOf(s.t) >= 0; }).map(function (s) {
+          return s.list.map(function (d) {
+            var on = !b.no[d.id], ms = byId[d.id] || [];
+            return '<button class="list-row bp-row' + (on ? '' : ' no') + '" data-a="bpNo" data-v="' + esc(d.id) + '"><span class="bp-ck' + (on ? ' on' : '') + '">' + (on ? ic('check', 13, { sw: 3 }) : '') + '</span><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(d.name) + '</div>' +
+              '<div class="xs">' + (ms.length ? ms.map(function (m) { return '<span class="muted"><s>' + fmt(m.old) + '</s></span> <b class="orange">' + fmt(m.nu) + '</b>' + bpUnit(m.f); }).join(' · ') : bpFields(d).map(function (x) { return '<span class="muted">' + priceTxt(x.v) + bpUnit(x.f) + '</span>'; }).join(' · ')) + '</div></div></button>';
+          }).join('');
+        }).join('') + '</div>';
+    } else {
+      var L = b.lst;
+      h += '<div class="small mt12">Un producto por línea: <b>nombre y precio</b>.' + (cat ? ' Por peso, el precio del <b>kilo</b>; si escribes «libra», lo pasamos a kilo. Para la unidad escribe «unidad».' : '') + '</div>' +
+        '<div class="xs muted mt4">Desde Excel: selecciona las columnas de nombre y precio, copia y pega aquí. También sirve un archivo .csv o .txt.</div>' +
+        '<textarea class="input mt8 bp-txt" id="bpTxt" rows="7" data-nofocus="1" placeholder="' + (cat ? 'Carne de res 20000\nPechuga de pollo 17.000\nChorizo libra 7000\nHuevos unidad 600' : 'Hamburguesa sencilla 15000\nPerro caliente 9.000') + '">' + esc(b.txt || '') + '</textarea>' +
+        '<div class="row mt8" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-a="bpLeer">' + ic('check', 15) + ' Revisar lista</button><label class="btn btn-ghost btn-sm">' + ic('upload', 15) + ' Subir archivo<input type="file" accept=".csv,.txt,text/csv,text/plain" hidden onchange="PYI_bpFile(this)"></label><button class="btn btn-ghost btn-sm" data-a="bpCopiar">' + ic('copy', 15) + ' Copiar mi lista</button></div>';
+      if (L) {
+        h += '<div class="card mt12" style="padding:2px 12px">' + (L.ok.length ? L.ok.map(function (m) {
+          return '<div class="list-row bp-row ch">' + photo(m.d.img, 'thumb') + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(m.d.name) + '</div><div class="xs"><span class="muted"><s>' + fmt(m.old) + '</s></span> <b class="orange">' + fmt(m.nu) + '</b>' + bpUnit(m.f) + (m.nu > m.old * 1.5 || m.nu < m.old * 0.5 ? ' <span style="color:#A1291B;font-weight:700">¿seguro?</span>' : '') + '</div></div></div>';
+        }).join('') : '<div class="empty small" style="padding:14px 4px">No hay precios para cambiar.</div>') + '</div>' +
+          (L.same ? '<div class="xs muted mt8">' + L.same + (L.same === 1 ? ' producto ya tenía' : ' productos ya tenían') + ' ese precio.</div>' : '') +
+          (L.miss.length ? '<div class="note amber mt8 small"><b>No encontramos:</b> ' + L.miss.map(esc).join(', ') + '. Revisa que el nombre sea igual al de tu ' + (cat ? 'tienda' : 'menú') + '.</div>' : '');
+      }
+    }
+    return h + '<div id="bpFoot" class="bp-foot">' + bpFoot(r) + '</div>';
+  }
+  function fmtN(v) { var n = bpNum(v); return n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; }
+  window.PYI_bp = function (k, el) {
+    var b = ui.bp, r = R(S.restId); if (!b || !r) return;
+    b.v[k] = el.value;
+    var p = k.split('|'), d = dishById(r, p[0]), x = d && bpFields(d).filter(function (y) { return y.f === p[1]; })[0];
+    var row = document.getElementById('bpr-' + p[0] + '-' + p[1]); if (row && x) { var ch = bpNum(el.value) !== x.v; row.classList.toggle('ch', ch); var t = row.querySelector('.xs'); if (t) t.textContent = (x.t ? 'por ' + x.t : 'precio') + (ch ? ' · antes ' + fmt(x.v) : ''); }
+    var f = document.getElementById('bpFoot'); if (f) f.innerHTML = bpFoot(r);
+  };
+  window.PYI_bpPct = function (v) { if (!ui.bp) return; ui.bp.pct = String(bpNum(v) || ''); sheetKeep(bpHtml()); };
+  window.PYI_bpFile = function (inp) {
+    var f = inp.files && inp.files[0]; if (!f) return;
+    if (/\.xlsx?$/i.test(f.name)) { toast('Abre el Excel, copia las columnas y pégalas aquí.'); return; }
+    var fr = new FileReader();
+    fr.onload = function () { ui.bp.txt = String(fr.result || '').slice(0, 20000); bpLeer(); sheetKeep(bpHtml()); };
+    fr.readAsText(f);
+  };
+  // «Chorizo libra 7.000» -> {name:'chorizo', p:7000, u:'lb'}
+  function bpLinea(t) {
+    t = String(t || '').replace(/["']/g, ' ').trim(); if (!t) return null;
+    var m = t.match(/^(.*?)[\s;,\t:=$-]*\$?\s*(\d{1,3}(?:[.,\s]\d{3})+|\d+)(?:[.,]\d{1,2})?\s*(?:pesos|cop)?\s*([a-zA-Z/ .]*)$/i);
+    if (!m || !m[1].trim()) return null;
+    var name = m[1] + ' ' + (m[3] || ''), p = +m[2].replace(/\D/g, ''), n = normTxt(name);
+    var u = /\b(libras?|lbs?)\b/.test(n) ? 'lb' : /\b(unidad(es)?|und|un|c\/u|cu)\b/.test(n) ? 'und' : /\b(kilos?|kgs?)\b/.test(n) ? 'kg' : '';
+    n = n.replace(/\((.*?)\)/g, ' $1 ').replace(/\b(por|el|la|x|precio|libras?|lbs?|unidad(es)?|und|un|c\/u|kilos?|kgs?|al)\b/g, ' ').replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim();
+    return n ? { raw: m[1].trim(), n: n, p: p, u: u } : null;
+  }
+  function bpLeer() {
+    var r = R(S.restId), b = ui.bp, ok = [], miss = [], same = 0, seen = {};
+    var names = r.dishes.map(function (d) { return { d: d, n: normTxt(d.name).replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim() }; });
+    String(b.txt || '').split(/\r?\n/).forEach(function (line) {
+      var l = bpLinea(line); if (!l) return;
+      var hit = names.filter(function (x) { return x.n === l.n; });
+      if (!hit.length) hit = names.filter(function (x) { return x.n.indexOf(l.n) >= 0 || l.n.indexOf(x.n) >= 0; });
+      if (hit.length !== 1) { if (/[a-z]/i.test(l.raw)) miss.push(l.raw.slice(0, 40)); return; }
+      var d = hit[0].d, fs = bpFields(d), want = l.u === 'und' ? 'und' : l.u ? 'kg' : '', x = fs.filter(function (y) { return y.f === want; })[0] || (want === 'und' ? null : fs.filter(function (y) { return y.f !== 'und'; })[0]) || (!want ? fs[0] : null);
+      if (!x) { miss.push(l.raw.slice(0, 40)); return; }
+      var nu = x.f === 'kg' && l.u === 'lb' ? l.p * 2 : l.p, k = d.id + '|' + x.f;
+      if (seen[k]) return; seen[k] = 1;
+      if (nu === x.v) { same++; return; }
+      ok.push({ d: d, f: x.f, old: x.v, nu: nu });
+    });
+    b.lst = { ok: ok, miss: miss.slice(0, 12), same: same };
+  }
+  function bpOpen() {
+    ui.bp = { tab: 'prod', v: {}, dir: '+', pct: '', secs: [], no: {}, txt: '', lst: null };
+    sheet(bpHtml());
+  }
+  function bpBtn(r) {
+    return r.dishes.length >= 2 ? '<button class="bp-open mt12" data-a="bpOpen">' + ic('tag', 18) + '<span class="grow"><b>Actualizar precios</b><span class="xs muted" style="display:block">Cambia 5, 10 o 20 precios en una sola vez</span></span>' + ic('right', 16) + '</button>' : '';
   }
   // Línea del carrito de un producto: «Pechuga de pollo · 3 libras (1,5 kg)», «$9.000 c/libra».
   function prodLine(r, l) {
@@ -3266,7 +3552,7 @@
       if (l.unit) return '<div class="sum-line"><div class="grow"><div class="b" style="font-size:14px">' + unitPill(nums[k]) + esc(l.b || l.name) + dtoPill(l.dto) + '</div>' + lineXtra(l) +
         ((l.x || []).length || l.n ? '' : '<div class="xs muted mt4">Sin adicionales</div>') +
         '<button class="link small b mt4" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap" data-a="cfgEdit" data-d="' + esc(l.id) + '">' + ic('edit', 13) + ((l.x || []).length || l.n ? ' Cambiar adicionales' : ' Elegir adicionales') + '</button>' +
-        (l.off ? '<div class="xs red-txt b">Agotado hoy · quítalo</div>' : '') + '</div>' +
+        (l.off ? '<div class="xs red-txt b">Agotado · quítalo</div>' : '') + '</div>' +
         '<div class="mini-qty"><button data-a="coDec" data-d="' + esc(l.id) + '" aria-label="Quitar este">' + ic('x', 15) + '</button><span>1</span><button data-a="dishView" data-r="' + r.id + '" data-d="' + esc(l.dishId) + '" aria-label="Agregar otro">' + ic('plus', 15) + '</button></div>' +
         '<div class="b" style="min-width:74px;text-align:right;font-size:14px">' + fmt(l.price) + '</div></div>';
       var pl = prodLine(r, l);
@@ -3610,6 +3896,12 @@
   }
 
   // ---------- Restaurant ----------
+  // Municipio del negocio, bien visible arriba del panel (pedido de la socia, 17 dic). El dueño lo cambia aquí.
+  function townDep(t) { return t !== 'Villanueva' && TOWN_DEP[t] && t.indexOf(',') < 0 ? t + ', ' + TOWN_DEP[t] : townLabel(t); }
+  function townBar(r) {
+    var t = townDep(townOf(r)), staff = esStaff();
+    return '<' + (staff ? 'div' : 'button data-a="restTown"') + ' class="card town-bar mt12"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Tu municipio</span><span class="b">' + esc(t) + '</span></span>' + (staff ? '' : '<span class="link b">Cambiar</span>') + '</' + (staff ? 'div' : 'button') + '>';
+  }
   function restHeader(r) {
     var open = S.open[r.id];
     return '<div class="row">' + cover(r, 'thumb s44') + '<button class="grow" style="text-align:left" data-a="pickRest"><div class="xs muted">' + (enTiendas(r) ? 'Panel de tu ' + kindOf(r).t.toLowerCase() : 'Panel del restaurante') + '</div><div class="b row" style="gap:4px"><span class="clamp2">' + esc(r.name) + '</span>' + ic('down', 16) + '</div></button>' +
@@ -3661,7 +3953,7 @@
         : '<button class="btn btn-ghost btn-sm mt8" data-a="reviewInfo">' + ic('msg', 15) + ' Escribirnos</button>') + '</div>';
   }
   function recoveryCard() {
-    if (!ONLINE || S.hasRecovery !== false) return '';
+    if (!ONLINE || S.hasRecovery !== false || ayudaMio() || S.soporte) return '';
     return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('lock', 18) + '</span><div class="grow"><div class="b">Guarda tu código para recuperar la clave</div>' +
       '<div class="xs muted mt4">Si un día olvidas tu clave, con este código creas una nueva tú mismo.</div>' +
       '<button class="btn btn-green btn-sm mt8" data-a="recoveryNew">Ver mi código</button></div></div>';
@@ -3681,7 +3973,7 @@
   }
   function notifCard() {
     if (pruebaCard()) return pruebaCard();
-    if (pushOk() && Notification.permission === 'granted' && S.pushOn !== S.restId) return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos con la app cerrada</div><div class="xs muted mt4">Te suena el celular con cada pedido nuevo, aunque Pido y Ido esté cerrado.' + (/iPhone|iPad/.test(navigator.userAgent) && !NATIVE ? ' En iPhone funciona si agregaste Pido y Ido a tu pantalla de inicio.' : '') + '</div><button class="btn btn-green btn-sm mt8" data-a="pushOn">Activar</button></div></div>';
+    if (!S.soporte && pushOk() && Notification.permission === 'granted' && S.pushOn !== S.restId) return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos con la app cerrada</div><div class="xs muted mt4">Te suena el celular con cada pedido nuevo, aunque Pido y Ido esté cerrado.' + (/iPhone|iPad/.test(navigator.userAgent) && !NATIVE ? ' En iPhone funciona si agregaste Pido y Ido a tu pantalla de inicio.' : '') + '</div><button class="btn btn-green btn-sm mt8" data-a="pushOn">Activar</button></div></div>';
     if (ONLINE && !NATIVE && /iPhone|iPad/.test(navigator.userAgent) && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone) && S.notifIosOk !== 1)
       return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos de pedidos en iPhone</div><div class="xs muted mt4">En iPhone los avisos solo funcionan si agregas Pido y Ido a tu pantalla de inicio (o con la app de la App Store).</div><div class="row mt8" style="gap:8px"><button class="btn btn-green btn-sm" data-a="pushHow">Ver cómo</button><button class="btn btn-ghost btn-sm" data-a="notifIosOk">Ahora no</button></div></div></div>';
     if (!ONLINE || !('Notification' in window) || Notification.permission !== 'default') return '';
@@ -3718,12 +4010,12 @@
     var base = ONLINE ? [0, 0] : { llanero: [14, 412000], plaza: [9, 318000], rosa: [11, 276000] }[r.id] || [0, 0];
     var doneT = today.filter(function (o) { return o.deliveredAt && o.createdAt; });
     var avgMin = ONLINE ? (doneT.length ? Math.round(doneT.reduce(function (a, o) { return a + (o.deliveredAt - o.createdAt); }, 0) / doneT.length / 60000) : '—') : 24;
-    var h = '<div class="screen has-tabs">' + restHeader(r) +
+    var h = '<div class="screen has-tabs">' + restHeader(r) + townBar(r) + vdRestCard() +
       '<div class="stats mt16"><div class="stat"><div class="xs muted">Hoy</div><div class="v">' + (base[0] + today.length) + '</div><div class="xs muted">pedidos</div></div>' +
       '<div class="stat"><div class="xs muted">Ventas</div><div class="v">$' + Math.round((base[1] + today.reduce(function (a, o) { return a + o.total; }, 0)) / 1000) + 'k</div><div class="xs muted">COP</div></div>' +
       '<div class="stat"><div class="xs muted">Promedio</div><div class="v">' + avgMin + '</div><div class="xs muted">min</div></div></div>' +
       '<div class="chips scroll mt12 rest-links"><a class="chip sm" href="#/rest/resenas">' + ic('star', 14) + ' Reseñas' + (restRating(r).count ? ' · ' + ratingTxt(r).split(' ')[0] : '') + '</a><a class="chip sm" href="#/rest/cifras">' + ic('chart', 14) + ' Tus cifras</a>' + (esStaff() ? '' : '<a class="chip sm" href="#/rest/equipo">' + ic('users', 14) + ' Tu equipo</a>') + '</div>' +
-      hiddenCard(r) + (real(r) && !esStaff() ? setupCard(r) : '') + (esStaff() ? '' : recoveryCard()) + pausaAutoCard(r) + notifCard() + (S.open[r.id] ? hoyCard(r) : '') +
+      (esStaff() ? '' : ayudaCard(r)) + hiddenCard(r) + (real(r) && !esStaff() ? setupCard(r) : '') + (esStaff() ? '' : recoveryCard()) + pausaAutoCard(r) + notifCard() + (S.open[r.id] ? hoyCard(r) : '') +
       (S.open[r.id] && r.horario && !enHorario(r, now()) ? '<div class="note grey mt12"><b style="color:var(--text)">Fuera de tu horario.</b> Los clientes ven: «' + estadoTxt(r) + '». Pueden programar pedidos para cuando abras. <a href="#/rest/menu" class="b orange">Cambiar horario</a></div>' : '') +
       (S.open[r.id] || (ONLINE && !setupDone(r)) ? '' : '<div class="note amber mt12"><b>Estás cerrado.</b> ' + (ONLINE ? 'Cuando quieras recibir pedidos, toca <b>Abierto</b> arriba.' : 'Los clientes ven tu menú, pero no pueden pedir.') + '</div>') +
       '<div class="chips scroll mt16">' + [['nuevos', 'Nuevos'], ['preparando', 'Preparando'], ['camino', 'En camino'], ['hechos', 'Terminados']].map(function (t) {
@@ -3940,6 +4232,59 @@
     return 'Durante tus 3 meses sin comisión no tienes nada que pagar. Desde el ' + fechaLarga(d1) + ' empieza la comisión; esa primera factura se emite el 1 de ' + ymTxt(m1) + ' de ' + m1.slice(0, 4) + ' y vence el ' + FACT_VENCE + ' de ' + ymTxt(m1) + '.';
   }
   function planTxt(pct) { return pct === 0 ? 'Sin comisión' : pctTxt(pct) + ' por pedido entregado'; }
+  // Facturación (y «Tu mes») solo para el dueño, con una clave de facturación APARTE de la clave para entrar (062-clave-facturacion.sql).
+  // Abierta FACT_MIN minutos, solo en memoria: si se cierra la app, la vuelve a pedir. Modo soporte (admin) entra sin clave.
+  // Demo: la clave se guarda en este celular (S.factClaveDemo).
+  var FACT_MIN = 10, factHasta = 0;
+  function factLibre() { return !!S.soporte || Date.now() < factHasta; }
+  function factPwd(id, label, model, ph, enter, auto) {
+    return fieldIc(id, label, 'lock', '<input class="input" id="' + id + '" data-m="ui.fclave.' + model + '" type="password" autocomplete="' + (auto || 'off') + '"' + (enter ? ' data-enter="' + enter + '"' : '') + ' value="' + esc((ui.fclave || {})[model] || '') + '" placeholder="' + ph + '">');
+  }
+  function scrFactClave() {
+    var r = R(S.restId) || {}, f = ui.fclave || (ui.fclave = {}), bloq = (f.bloqHasta || 0) > Date.now();
+    if (ONLINE && f.tiene == null && !f.cargando) {
+      f.cargando = true;
+      CLOUD.factClaveEstado().then(function (t) { f.cargando = false; f.tiene = !!t; render(); }, function (e) { f.cargando = false; f.tiene = true; ui.fclaveMsg = errTxt(e); render(); });
+    }
+    if (!ONLINE) f.tiene = !!S.factClaveDemo;
+    var head = '<div class="screen has-tabs">' + topbar('Facturación', null, esc(r.name || '')), foot = '</div>' + tabs('rest', 'fact');
+    var msg = ui.fclaveMsg ? '<div class="err-msg">' + esc(ui.fclaveMsg) + '</div>' : '';
+    var btn = function (a, t, tb) { return '<button class="btn btn-primary btn-block mt12" data-a="' + a + '"' + (ui.busy || bloq ? ' disabled' : '') + '>' + (ui.busy ? (tb || 'Revisando…') : t) + '</button>'; };
+    var intro = function (t, x) { return '<div class="card mt16 center"><span class="pi" style="margin:0 auto">' + ic('lock', 22) + '</span><div class="t-h2 mt12">' + t + '</div><div class="small muted mt8">' + x + '</div></div>'; };
+    if (f.tiene == null) return head + '<div class="empty">' + ic('lock', 26) + '<div class="mt8">Un momento…</div></div>' + foot;
+    // Olvidó la clave de facturación: código de recuperación del negocio, o Pido y Ido.
+    if (f.modo === 'olvido') {
+      var sup = supportWa();
+      return head + intro('Olvidé mi clave de facturación', 'Escribe tu <b>código de recuperación</b>: el código de 8 letras que te dimos para recuperar la clave del negocio. Después creas una clave de facturación nueva.') +
+        '<div class="card mt12">' + fieldIc('fc4', 'Código de recuperación', 'lock', '<input class="input" id="fc4" data-m="ui.fclave.codigo" autocapitalize="characters" autocomplete="off" data-enter="factClaveOlvido" value="' + esc(f.codigo || '') + '" placeholder="ABCD2345">') + msg +
+        btn('factClaveOlvido', 'Seguir') + '</div>' +
+        '<div class="xs muted center mt16">¿No tienes el código? ' + (sup ? '<a class="link" target="_blank" rel="noopener" href="' + waLink(sup, 'Hola Pido y Ido, olvidé la clave de facturación de mi negocio ' + (r.name || '') + '.') + '">Escríbele a Pido y Ido</a> y te ayudamos.' : 'Escríbele a Pido y Ido y te ayudamos.') + '</div>' +
+        '<div class="small center mt12"><button class="link" data-a="factClaveModo" data-v="">Volver</button></div>' + foot;
+    }
+    // Primera vez: crear la clave de facturación (pide la clave de entrar; la nueva debe ser distinta).
+    if (!f.tiene) return head + intro('Crea tu clave de facturación', 'Facturación es solo para el dueño. Crea una clave aparte, <b>distinta</b> de la clave con la que entras, y no se la des a tus empleados. Así nadie que use el celular del negocio puede ver tus facturas ni tus cifras.') +
+      '<div class="card mt12">' + factPwd('fc1', 'Tu clave para entrar a Pido y Ido', 'entrar', 'La clave de siempre', '', 'current-password') +
+      factPwd('fc2', 'Nueva clave de facturación', 'nueva', 'Mínimo 4 letras o números', '', 'new-password') +
+      factPwd('fc3', 'Escríbela otra vez', 'nueva2', 'La misma clave', 'factClaveCrear', 'new-password') + msg +
+      (ONLINE ? '' : '<div class="xs muted mt4">En la demo la clave queda solo en este celular.</div>') +
+      btn('factClaveCrear', 'Crear y abrir Facturación', 'Guardando…') + '</div>' + foot;
+    // Cambiar la clave de facturación (desde Facturación abierta).
+    if (f.modo === 'cambiar') return head + intro('Cambiar clave de facturación', 'Escribe tu clave de facturación actual y la nueva. La nueva también debe ser distinta de la clave para entrar.') +
+      '<div class="card mt12">' + factPwd('fc1', 'Clave de facturación actual', 'actual', 'Tu clave de facturación', '', 'current-password') +
+      factPwd('fc2', 'Nueva clave de facturación', 'nueva', 'Mínimo 4 letras o números', '', 'new-password') +
+      factPwd('fc3', 'Escríbela otra vez', 'nueva2', 'La misma clave', 'factClaveCambiar', 'new-password') + msg + btn('factClaveCambiar', 'Guardar', 'Guardando…') + '</div>' +
+      '<div class="small center mt12"><button class="link" data-a="factClaveModo" data-v="">Cancelar</button></div>' + foot;
+    return head + intro('Solo para el dueño', 'Escribe tu <b>clave de facturación</b> para ver tus facturas y tus cifras del mes. Es distinta de la clave con la que entras.') +
+      '<div class="card mt12">' + factPwd('fc1', 'Clave de facturación', 'pass', 'Tu clave de facturación', 'factClaveDo', 'current-password') +
+      (bloq ? '<div class="err-msg">Demasiados intentos. Espera 5 minutos y vuelve a intentar.</div>' : msg) +
+      btn('factClaveDo', 'Abrir Facturación') + '<div class="xs muted center mt12">Queda abierta ' + FACT_MIN + ' minutos.</div></div>' +
+      '<div class="small center mt16"><button class="link" data-a="factClaveModo" data-v="olvido">¿Olvidaste tu clave de facturación?</button></div>' + foot;
+  }
+  // Abajo en Facturación (ya abierta): cambiar la clave; en modo soporte, Pido y Ido puede quitarla.
+  function factClaveFoot() {
+    if (S.soporte) return ONLINE && ui.admin && ui.admin.ses ? '<div class="card flat mt24 row" style="gap:12px"><span class="pi">' + ic('lock', 18) + '</span><div class="grow small">¿El dueño olvidó su clave de facturación?<br><button class="link" data-a="factClaveQuitar">Quitar la clave de facturación</button></div></div>' : '';
+    return '<div class="small center mt24"><button class="link" data-a="factClaveModo" data-v="cambiar">' + ic('lock', 14) + ' Cambiar clave de facturación</button></div>';
+  }
   function scrRestFact() {
     var r = R(S.restId), cur = ymOf(now()), pagos = factPagos();
     var since = r.createdAt ? ymOf(r.createdAt) : ymShift(cur, -3), months = [];
@@ -3978,6 +4323,7 @@
     // Cómo pagar
     if (pctNow || sum) h += '<h2 class="t-h2 mt24">Cómo pagar</h2><div class="card mt12">' + payMethodsHtml() + '<div class="xs muted mt8">Después de pagar toca la factura y <b>Ya pagué</b>. Nosotros lo revisamos y queda como pagada.</div></div>';
     if (ONLINE && ui.fact && ui.fact.off) h += '<div class="xs muted mt12 center">El aviso «Ya pagué» se activa muy pronto.</div>';
+    h += factClaveFoot();
     return h + '</div>' + tabs('rest', 'fact');
   }
   function due(o) { return o.scheduledFor || (o.acceptedAt || o.createdAt || 0) + (o.etaMin || 30) * 60000; }
@@ -4083,12 +4429,13 @@
       return '<div class="order-card"><div class="ob">' + head + riderLine(o) + (o.mode === 'dom' && riderOf(o)
         ? '<div class="row mt12" style="gap:8px">' + (ONLINE ? '<a class="btn btn-outline btn-sm" style="flex:1" target="_blank" rel="noopener" href="' + waLink(riderOf(o).phone, riderMsg(o)) + '">Reenviar</a>' : '') + '<button class="btn btn-primary btn-sm" style="flex:1" data-a="goneOut" data-id="' + o.id + '">' + ic('bike', 16) + ' Ya salió</button></div>'
         : o.mode === 'dom' ? '<a class="btn btn-primary btn-sm btn-block mt12" href="#/rest/enviar/' + o.id + '">' + ic('bike', 18) + ' Elegir domiciliario</a>'
-        : '<button class="btn btn-green btn-sm btn-block mt12" data-a="pinAsk" data-id="' + o.id + '">Entregar (pedir código)</button>') + closeBits(o) + '</div></div>';
+        : '<button class="btn btn-green btn-block mt12" data-a="pinAsk" data-id="' + o.id + '">' + ic('check', 18) + ' Entregar · código del cliente</button>') + closeBits(o) + '</div></div>';
     }
     if (o.status === 'en_camino') {
       var rd = riderOf(o);
       return '<div class="order-card"><div class="ob">' + head + '<div class="small mt8">' + ic('bike', 14) + ' ' + (rd ? esc(rd.name) + (o.pickedAt ? ' · lo recogió a las ' + hora(o.pickedAt) : riderAns(o) === 'si' ? riderAnsTxt(o) + ', aún no marca recogido' : riderAns(o) === 'no' ? riderAnsTxt(o) : ' · enviado ' + ago(o.sentAt) + (ONLINE ? ', aún no responde' : ', aún no marca recogido')) : 'Lo lleva alguien del restaurante') + '</div>' + (rd ? riderOtro(o) : '') + cust +
-        '<div class="row mt12" style="gap:8px">' + (rd ? (ONLINE ? '<a class="btn btn-outline btn-sm" style="flex:1" target="_blank" rel="noopener" href="' + waLink(rd.phone, riderMsg(o)) + '">Reenviar</a>' : '<a class="btn btn-outline btn-sm" style="flex:1" href="#/wa/' + o.id + '">Ver chat</a>') : '') + '<button class="btn btn-green btn-sm" style="flex:1" data-a="pinAsk" data-id="' + o.id + '">Confirmar entrega</button></div>' + closeBits(o) + '</div></div>';
+        (rd ? '<div class="row mt12" style="gap:8px">' + (ONLINE ? '<a class="btn btn-outline btn-sm" style="flex:1" target="_blank" rel="noopener" href="' + waLink(rd.phone, riderMsg(o)) + '">Reenviar</a>' : '<a class="btn btn-outline btn-sm" style="flex:1" href="#/wa/' + o.id + '">Ver chat</a>') + '<button class="btn btn-green btn-sm" style="flex:1" data-a="pinAsk" data-id="' + o.id + '">Entregar · código</button></div>' : '') +
+        (rd ? '' : '<div class="next-step mt12">' + ic('store', 18) + '<span><b>Lo llevas tú.</b> Al entregar, pídele al cliente su código de 4 números.</span></div><button class="btn btn-green btn-block mt8" data-a="pinAsk" data-id="' + o.id + '">' + ic('check', 18) + ' Entregar · código del cliente</button>') + closeBits(o) + '</div></div>';
     }
     return '<div class="order-card" style="opacity:' + (o.status === 'entregado' ? 1 : .6) + '"><div class="ob">' + head + (o.status === 'entregado' && o.deliveredAt ? '<div class="xs muted mt4">' + ic('check', 12, { sw: 3 }) + ' Entregado a las ' + hora(o.deliveredAt) + (porTxt(o) ? ' · ' + porTxt(o) : '') + '</div>' : '') + ((o.status === 'no_entregado' || o.status === 'sin_respuesta') && o.rejectReason ? '<div class="xs muted mt4">' + esc(o.rejectReason) + '</div>' : '') + restIssue(o) + (o.rating ? '<div class="small mt4"><span style="color:var(--orange)">' + '★★★★★'.slice(0, o.rating) + '</span> ' + esc((o.tags || []).join(', ')) + '</div>' : '') + '</div></div>';
   }
@@ -4220,6 +4567,7 @@
         var rd = S.riders[rid], c = avColor(rid), m = rmeta(rid), on = hoyTrabaja(rid), k = riderCuentas(rid);
         var sinReg = !rd.board && (!ONLINE ? !rd.modalidad : rd.owner === CLOUD.restUid());
         return '<div class="card mt12 rider-card' + (on ? ' on' : '') + '"><div class="row" style="gap:10px">' + riderAv(rd, 40, riderNm(rd)) + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(riderNm(rd)) + '</div><div class="small muted ellipsis">' + esc(rd.vehicle || 'Moto') + ' · ' + phoneFmt(rd.phone) + (MODAL[rd.modalidad] ? ' · ' + MODAL[rd.modalidad] : '') + '</div></div>' + riderStatus(rid, true) + '</div>' +
+          (horarioN(rd.horario) ? '<details class="hor-line mt8"><summary class="xs row" style="gap:5px">' + ic('clock', 13) + '<span class="muted">' + (riderHoyTxt(rd) ? 'Hoy: ' + esc(riderHoyTxt(rd)) : 'Hoy no trabaja') + '</span>' + (riderAhora(rd) ? '<span class="badge green">En su horario</span>' : '') + ic('down', 13) + '</summary><div class="hor-week">' + riderSemana(rd.horario).map(function (g) { return '<div class="row between" style="gap:10px"><b>' + esc(g.dias) + '</b><span>' + esc(g.txt) + '</span></div>'; }).join('') + '</div></details>' : '') +
           (m.verificado ? '<div class="verif mt8">' + ic('check', 13, { sw: 3 }) + ' Verificado por ti' + (riderVerif(rid).length > 1 ? ' y ' + (riderVerif(rid).length - 1) + ' negocio' + (riderVerif(rid).length > 2 ? 's' : '') + ' más' : '') + '</div>' : verifLine(rid, 'mt8')) +
           (sinReg ? '<div class="row between mt8 small" style="gap:8px"><span class="muted">Aún no completa su registro</span><button class="link small" data-a="riderLink" data-v="' + rid + '">Reenviar enlace</button></div>' : '') +
           (m.nota ? '<div class="rider-nota mt8">' + ic('edit', 13) + ' ' + esc(m.nota) + '</div>' : '') +
@@ -4277,27 +4625,79 @@
   // Moto: licencia + SOAT. Bici o a pie: cédula.
   function docReq(veh) { return veh === 'Moto' ? ['lic', 'soat'] : ['cedula']; }
   function horarioN(h) { var n = 0; Object.keys(h || {}).forEach(function (d) { n += (h[d] || []).length; }); return n; }
-  // «Lun a Vie: mañana, mediodía · Sáb y Dom: noche»
-  function riderHorarioTxt(h) {
+  // Horario del domiciliario (16 dic): por día una lista de turnos exactos «14:00-18:00».
+  // Los perfiles viejos tienen franjas («manana», «tarde»…); se siguen mostrando y al editar se pasan a horas.
+  var DOWK = ['do', 'lu', 'ma', 'mi', 'ju', 'vi', 'sa'];
+  var FR_RANGO = { manana: ['06:00', '11:00'], mediodia: ['11:00', '14:00'], tarde: ['14:00', '18:00'], noche: ['18:00', '22:00'] };
+  function esTurno(x) { return /^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/.test(String(x)); }
+  function turnosDia(l) { return (l || []).filter(esTurno).map(function (x) { return x.split('-'); }).sort(function (a, b) { return hm(a[0]) - hm(b[0]); }); }
+  // Para editar: turnos exactos, o las franjas viejas convertidas (seguidas se juntan).
+  function bloquesDia(l) {
+    var t = turnosDia(l); if (t.length) return t;
+    var out = [];
+    FRANJAS.forEach(function (x) {
+      if ((l || []).indexOf(x[0]) < 0) return;
+      var r = FR_RANGO[x[0]], last = out[out.length - 1];
+      if (last && last[1] === r[0]) last[1] = r[1]; else out.push(r.slice());
+    });
+    return out;
+  }
+  function horaCorta(s) { return hmTxt(s).replace(':00 ', ' '); }
+  // «2 – 6 p. m.» o «10 a. m. – 2 p. m.»
+  function turnoTxt(b) {
+    var a = horaCorta(b[0]), c = horaCorta(b[1]), pa = a.slice(-5), pc = c.slice(-5);
+    return (pa === pc && hm(b[1]) > hm(b[0]) ? a.slice(0, -6) : a) + ' – ' + c;
+  }
+  function diaTxt(l) {
+    var t = turnosDia(l);
+    if (t.length) return t.map(turnoTxt).join(' y ');
+    return FRANJAS.filter(function (x) { return (l || []).indexOf(x[0]) >= 0; }).map(function (x) { return x[1].toLowerCase(); }).join(', ');
+  }
+  // [{dias: 'Lun a Vie', txt: '7 – 11 a. m. y 2 – 6 p. m.'}, …]: días seguidos con el mismo horario van juntos.
+  function riderSemana(h) {
     h = h || {};
     var grupos = [];
     DIAS_DOM.forEach(function (d, i) {
-      var f = FRANJAS.filter(function (x) { return (h[d[0]] || []).indexOf(x[0]) >= 0; }).map(function (x) { return x[1].toLowerCase(); }).join(', ');
+      var f = diaTxt(h[d[0]]);
       if (!f) return;
       var g = grupos[grupos.length - 1];
       if (g && g.f === f && g.to === i - 1) g.to = i; else grupos.push({ from: i, to: i, f: f });
     });
     return grupos.map(function (g) {
-      var dd = g.from === g.to ? DIAS_DOM[g.from][1] : g.to === g.from + 1 ? DIAS_DOM[g.from][1] + ' y ' + DIAS_DOM[g.to][1] : DIAS_DOM[g.from][1] + ' a ' + DIAS_DOM[g.to][1];
-      return dd + ': ' + g.f;
-    }).join(' · ');
+      return { dias: g.from === g.to ? DIAS_DOM[g.from][1] : g.to === g.from + 1 ? DIAS_DOM[g.from][1] + ' y ' + DIAS_DOM[g.to][1] : DIAS_DOM[g.from][1] + ' a ' + DIAS_DOM[g.to][1], txt: g.f };
+    });
+  }
+  function riderHorarioTxt(h) { return riderSemana(h).map(function (g) { return g.dias + ': ' + g.txt; }).join(' · '); }
+  function tieneTurnos(h) { return DIAS_DOM.some(function (d) { return turnosDia((h || {})[d[0]]).length; }); }
+  // ¿Está en su turno ahora? Un turno que pasa la medianoche (20:00-02:00) cuenta también al día siguiente.
+  function riderAhora(rd, t) {
+    var h = rd && rd.horario; if (!tieneTurnos(h)) return false;
+    t = t || now();
+    var dw = dowCo(t), m = minCo(t);
+    var hoy = turnosDia(h[DOWK[dw]]), ayer = turnosDia(h[DOWK[(dw + 6) % 7]]);
+    return hoy.some(function (b) { var a = hm(b[0]), c = hm(b[1]); return c > a ? m >= a && m < c : m >= a; }) ||
+      ayer.some(function (b) { var a = hm(b[0]), c = hm(b[1]); return c <= a && m < c; });
+  }
+  // Turnos de hoy en texto («Hoy 2 – 6 p. m.»), o '' si hoy no trabaja / no puso horas exactas.
+  function riderHoyTxt(rd) {
+    var h = rd && rd.horario; if (!h) return '';
+    var l = h[DOWK[dowCo(now())]];
+    return (l || []).length ? diaTxt(l) : '';
   }
   // Horas «viejas» (filtros de la bolsa) sacadas del horario nuevo.
+  var FR_MIN = [['Mañana', 300, 660], ['Mediodía', 660, 840], ['Tarde', 840, 1080], ['Noche', 1080, 1740]];
   function riderHours(rd) {
     var h = rd && rd.horario; if (!horarioN(h)) return (rd && rd.hours) || [];
-    var any = function (fr) { return DIAS_DOM.some(function (d) { return (h[d[0]] || []).indexOf(fr) >= 0; }); };
-    return [].concat(any('manana') ? ['Mañana'] : [], any('mediodia') ? ['Mediodía'] : [], any('tarde') ? ['Tarde'] : [], any('noche') ? ['Noche'] : [],
-      (h.sa || []).length || (h['do'] || []).length ? ['Fines de semana'] : []);
+    var fr = {};
+    DIAS_DOM.forEach(function (d) {
+      var l = h[d[0]] || [];
+      FRANJAS.forEach(function (x, i) { if (l.indexOf(x[0]) >= 0) fr[FR_MIN[i][0]] = 1; });
+      turnosDia(l).forEach(function (b) {
+        var a = hm(b[0]), c = hm(b[1]); if (c <= a) c += 1440;
+        FR_MIN.forEach(function (w) { if (a < w[2] && c > w[1]) fr[w[0]] = 1; });
+      });
+    });
+    return FR_MIN.map(function (w) { return w[0]; }).filter(function (k) { return fr[k]; }).concat((h.sa || []).length || (h['do'] || []).length ? ['Fines de semana'] : []);
   }
   function riderFoto(rd) { return rd ? (rd.fotoUrl || rd.fotoData || '') : ''; }
   function riderAv(rd, px, nm) {
@@ -4321,8 +4721,10 @@
     return (rd.docs || []).map(function (d) { return '<span class="badge green">' + ic('check', 12, { sw: 3 }) + ' ' + esc(d) + '</span>'; }).join('');
   }
   function riderDatos(rd) {
-    var ht = riderHorarioTxt(rd.horario), m = MODAL[rd.modalidad];
-    return (m || ht ? '<div class="small mt8" style="line-height:1.45">' + (m ? '<b>' + m + '</b>' : '') + (m && ht ? ' · ' : '') + (ht ? '<span class="muted">' + esc(ht) + '</span>' : '') + '</div>' : '');
+    var sem = riderSemana(rd.horario), m = MODAL[rd.modalidad], ya = riderAhora(rd);
+    if (!m && !sem.length) return '';
+    return '<div class="small mt8 row" style="gap:6px;flex-wrap:wrap">' + (m ? '<b>' + m + '</b>' : '') + (ya ? '<span class="badge green">Disponible ahora</span>' : '') + '</div>' +
+      (sem.length ? '<div class="dom-sem mt4">' + sem.map(function (g) { return '<div class="dom-sem-r"><span class="dom-sem-d">' + esc(g.dias) + '</span><span>' + esc(g.txt) + '</span></div>'; }).join('') + '</div>' : '');
   }
   // Negocios que buscan domiciliarios (tablero: el negocio decide y escribe; la app no asigna).
   var DEMO_BUSCAS = [
@@ -4475,6 +4877,30 @@
       '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" data-a="waGo" href="' + waLink(rd.phone, txt) + '">' + ic('msg', 18) + ' Avisarle por WhatsApp</a>' +
       '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Ahora no</button>');
   }
+  // Editor de horas exactas: por día interruptor + uno o más turnos (de … a …).
+  function domHoraSel(path, cur) {
+    var h = '<select class="input" data-m="' + path + '">';
+    for (var m = 0; m < 1440; m += 30) { var v = (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 ? '30' : '00'); h += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + hmTxt(v) + '</option>'; }
+    return h + '</select>';
+  }
+  function domHorEditor(f, err) {
+    var rows = DIAS_DOM.map(function (d) {
+      var bl = f.hor[d[0]] || [], on = bl.length > 0;
+      return '<div class="hor-row dom-row' + (on ? '' : ' off') + '"><button class="hor-day" data-a="domDia" data-v="' + d[0] + '" aria-pressed="' + on + '"><span class="tr-mini"></span>' + d[1] + '</button>' +
+        (on ? '<div class="dom-turnos">' + bl.map(function (b, i) {
+          var noche = hm(b[1]) <= hm(b[0]);
+          return '<div class="hor-sel">' + domHoraSel('ui.signup.hor.' + d[0] + '.' + i + '.0', b[0]) + '<span class="muted">a</span>' + domHoraSel('ui.signup.hor.' + d[0] + '.' + i + '.1', b[1]) +
+'</div>' +
+            (noche && b[0] !== b[1] ? '<div class="xs muted">Termina al día siguiente</div>' : '');
+        }).join('') + '<div class="row" style="gap:14px">' + (bl.length < 3 ? '<button class="link xs b" data-a="domMas" data-v="' + d[0] + '">+ Otro turno</button>' : '') +
+          (bl.length > 1 ? '<button class="link xs muted" data-a="domMenos" data-v="' + d[0] + '|' + (bl.length - 1) + '">Quitar el último</button>' : '') + '</div></div>'
+          : '<div class="hor-closed muted">No trabajo</div>') + '</div>';
+    }).join('');
+    return '<div class="label mt16">¿Qué días y a qué horas puedes trabajar?</div><div class="small muted" style="margin-top:-4px">Prende los días que trabajas y pon la hora exacta. ¿Trabajas en dos turnos? Toca «Otro turno».</div>' +
+      (f.viejo ? '<div class="note amber mt8">Ahora puedes poner tus horas exactas. Revisa cada día y guarda tu perfil.</div>' : '') +
+      '<div class="card mt8 hor-card' + (err.horario ? ' err-card' : '') + '">' + rows +
+      '<button class="chip sm mt12" data-a="domCopiar">' + ic('refresh', 14) + 'Copiar el primer día a los demás días prendidos</button></div>';
+  }
   function scrDomPerfil() {
     var prof = S.myProfile && S.riders[S.myProfile];
     if (prof && !ui.editProfile) {
@@ -4493,9 +4919,9 @@
     if (!ui.signup) {
       var dp = (prof && prof.docPaths) || {}, dd = (prof && prof.docData) || {}, docs = {};
       Object.keys(DOCN).forEach(function (k) { if (dp[k] || dd[k]) docs[k] = { path: dp[k] || '', url: dd[k] || '' }; });
-      var hor = {}; if (prof && prof.horario) Object.keys(prof.horario).forEach(function (d) { hor[d] = (prof.horario[d] || []).slice(); });
-      ui.signup = prof ? { name: prof.name, phone: prof.phone, barrio: prof.barrio || '', vehicle: prof.vehicle === 'Bicicleta' || prof.vehicle === 'A pie' ? 'Bicicleta' : 'Moto', modalidad: prof.modalidad || '', horario: hor, foto: riderFoto(prof) ? { path: prof.foto || '', url: riderFoto(prof) } : null, docs: docs, board: prof.board || !(riderRestsList() || []).length }
-        : { name: '', phone: '', barrio: '', vehicle: 'Moto', modalidad: '', horario: {}, foto: null, docs: {}, board: true };
+      var hor = {}; if (prof && prof.horario) DIAS_DOM.forEach(function (d) { var b = bloquesDia(prof.horario[d[0]]); if (b.length) hor[d[0]] = b; });
+      ui.signup = prof ? { name: prof.name, phone: prof.phone, barrio: prof.barrio || '', vehicle: prof.vehicle === 'Bicicleta' || prof.vehicle === 'A pie' ? 'Bicicleta' : 'Moto', modalidad: prof.modalidad || '', hor: hor, viejo: horarioN(prof.horario) > 0 && !tieneTurnos(prof.horario), foto: riderFoto(prof) ? { path: prof.foto || '', url: riderFoto(prof) } : null, docs: docs, board: prof.board || !(riderRestsList() || []).length }
+        : { name: '', phone: '', barrio: '', vehicle: 'Moto', modalidad: '', hor: {}, foto: null, docs: {}, board: true };
     }
     var f = ui.signup, err = ui.signupErr || {}, req = docReq(f.vehicle), linked = prof && (riderRestsList() || []).length;
     var upTile = function (k, label) {
@@ -4512,9 +4938,7 @@
       '<div class="label mt16">Vehículo</div><div class="row" style="gap:10px">' + ['Moto', 'Bicicleta'].map(function (v) { var on = f.vehicle === v; return '<button class="btn grow" data-a="veh" data-v="' + v + '" style="border:' + (on ? '2px solid var(--green)' : '1.5px solid var(--border)') + ';background:' + (on ? 'var(--gsoft)' : '#fff') + ';color:' + (on ? 'var(--green)' : 'var(--text)') + ';font-size:15px;font-weight:600">' + v + '</button>'; }).join('') + '</div>' +
       '<div class="label mt16">¿Cómo quieres trabajar?</div><div class="row" style="gap:10px">' + [['completo', 'Tiempo completo'], ['horas', 'Por horas']].map(function (v) { var on = f.modalidad === v[0]; return '<button class="btn grow" data-a="modal" data-v="' + v[0] + '" style="border:' + (on ? '2px solid var(--green)' : err.modalidad ? '1.5px solid #C0392B' : '1.5px solid var(--border)') + ';background:' + (on ? 'var(--gsoft)' : '#fff') + ';color:' + (on ? 'var(--green)' : 'var(--text)') + ';font-size:15px;font-weight:600">' + v[1] + '</button>'; }).join('') + '</div>' +
       (err.modalidad ? '<div class="err-msg">' + err.modalidad + '</div>' : '') +
-      '<div class="label mt16">¿Qué días y a qué horas puedes trabajar?</div><div class="small muted" style="margin-top:-4px">Toca las casillas. Toca el día para marcar el día entero.</div>' +
-      '<div class="hor-grid mt8' + (err.horario ? ' err' : '') + '"><span></span>' + FRANJAS.map(function (x) { return '<span class="hor-h">' + x[1] + '</span>'; }).join('') +
-      DIAS_DOM.map(function (d) { return '<button class="hor-d" data-a="horDia" data-v="' + d[0] + '">' + d[1] + '</button>' + FRANJAS.map(function (x) { var on = (f.horario[d[0]] || []).indexOf(x[0]) >= 0; return '<button class="hor-c' + (on ? ' on' : '') + '" data-a="hor" data-v="' + d[0] + '|' + x[0] + '" aria-label="' + d[1] + ' ' + x[1] + '">' + (on ? ic('check', 14, { sw: 3 }) : '') + '</button>'; }).join(''); }).join('') + '</div>' +
+      domHorEditor(f, err) +
       (err.horario ? '<div class="err-msg">' + err.horario + '</div>' : '') +
       '<div class="label mt16">Documentos (opcional)</div><div class="small muted" style="margin-top:-4px">' + (f.vehicle === 'Moto' ? 'Si quieres, sube la foto de tu licencia de conducción y del SOAT de la moto.' : 'Si quieres, sube la foto de tu cédula.') + ' Solo los negocios los pueden ver. Pido y Ido no los pide ni los revisa: cada negocio los mira contigo en persona.</div>' +
       '<div class="row mt8" style="gap:10px">' + req.map(function (k) { return upTile(k, DOCN[k]); }).join('') + '</div>' +
@@ -4577,15 +5001,30 @@
       }).join('')) + '</div>';
   }
   // Shrink + crop a phone photo before upload (cover 3:2, dish square), JPEG.
+  // 17 dic: si el navegador no abre la foto con <img> (p. ej. HEIC), se prueba createImageBitmap; y el JPG queda por debajo
+  // del límite del almacenamiento (1 MB), bajando calidad/tamaño si hace falta.
+  var FOTO_MAX = 950 * 1024;
+  function underMax(canvas, q, ok, bad) {
+    canvas.toBlob(function (b) {
+      if (!b) { bad(new Error('img')); return; }
+      if (b.size <= FOTO_MAX) { ok({ blob: b, dataUrl: canvas.toDataURL('image/jpeg', Math.min(q, 0.72)) }); return; }
+      if (q > 0.5) { underMax(canvas, q - 0.12, ok, bad); return; }
+      var c2 = document.createElement('canvas'); c2.width = Math.round(canvas.width * 0.75); c2.height = Math.round(canvas.height * 0.75);
+      if (c2.width < 300) { bad(new Error('foto_pesada')); return; }
+      c2.getContext('2d').drawImage(canvas, 0, 0, c2.width, c2.height); underMax(c2, 0.72, ok, bad);
+    }, 'image/jpeg', q);
+  }
   function shrinkPhoto(file, kind) {
-    return new Promise(function (ok, bad) {
+    return new Promise(function (ok0, bad) {
+      if (!file) { bad(new Error('img')); return; }
       var url = URL.createObjectURL(file), im = new Image();
-      im.onload = function () {
+      var ok = function (x) { ok0(x); };
+      var draw = function (im) {
         if (kind === 'list') {
           var m = Math.min(1, 1400 / Math.max(im.width, im.height)), c0 = document.createElement('canvas');
           c0.width = Math.round(im.width * m); c0.height = Math.round(im.height * m);
           c0.getContext('2d').drawImage(im, 0, 0, c0.width, c0.height); URL.revokeObjectURL(url);
-          return c0.toBlob(function (b) { b ? ok({ blob: b, dataUrl: c0.toDataURL('image/jpeg', 0.7) }) : bad(new Error('img')); }, 'image/jpeg', 0.8);
+          return underMax(c0, 0.8, ok, bad);
         }
         var W = kind === 'dish' ? 640 : kind === 'logo' ? 400 : 1200, H = kind === 'dish' ? 640 : kind === 'logo' ? 400 : 800;
         var sc = Math.max(W / im.width, H / im.height), sw = W / sc, sh = H / sc;
@@ -4593,11 +5032,42 @@
         var c = document.createElement('canvas'); c.width = W; c.height = H;
         c.getContext('2d').drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, 0, 0, W, H);
         URL.revokeObjectURL(url);
-        c.toBlob(function (b) { b ? ok({ blob: b, dataUrl: c.toDataURL('image/jpeg', 0.72) }) : bad(new Error('img')); }, 'image/jpeg', 0.78);
+        underMax(c, 0.78, ok, bad);
       };
-      im.onerror = function () { URL.revokeObjectURL(url); bad(new Error('img')); };
+      im.onload = function () { try { draw(im); } catch (e) { bad(new Error('img')); } };
+      im.onerror = function () {
+        URL.revokeObjectURL(url);
+        if (!window.createImageBitmap) { bad(new Error('img')); return; }
+        createImageBitmap(file).then(function (bm) { try { draw(bm); } catch (e) { bad(new Error('img')); } }, function () { bad(new Error('img')); });
+      };
       im.src = url;
     });
+  }
+  // Subida con límite de tiempo: si la red se queda colgada, la app no se queda «Subiendo…» para siempre
+  // (antes eso bloqueaba en silencio todas las fotos siguientes, también al inscribir el próximo negocio).
+  function conTiempo(p, ms) {
+    return new Promise(function (ok, bad) {
+      var t = setTimeout(function () { bad(new Error('tiempo')); }, ms || 45000);
+      p.then(function (v) { clearTimeout(t); ok(v); }, function (e) { clearTimeout(t); bad(e); });
+    });
+  }
+  function subirFoto(blob) { if (!CLOUD.uploadPhoto) return Promise.reject(new Error('no_upload')); return conTiempo(CLOUD.uploadPhoto(blob)); }
+  // ¿Hay otra subida en curso? Si lleva más de 90 s, se da por perdida y se puede subir otra vez.
+  function upOcupado() {
+    if (ui.upBusy && ui.upAt && now() - ui.upAt > 90000) ui.upBusy = null;
+    if (ui.upBusy) { toast('Espera un momento: todavía se está subiendo la otra foto.'); return true; }
+    ui.upAt = now(); return false;
+  }
+  function fotoErr(e) {
+    var m = String((e && (e.message || e.error)) || e || '');
+    if (m === 'img') return 'No pudimos abrir esa foto. Prueba con otra (JPG o PNG), o tómale una captura de pantalla y sube la captura.';
+    if (m === 'foto_pesada') return 'Esa foto es muy pesada. Prueba con otra foto o con una captura de pantalla.';
+    if (m === 'tiempo') return 'La foto tardó mucho en subir. Revisa tu internet e inténtalo otra vez.';
+    if (/not_logged|no_login|JWT|jwt|session/i.test(m)) return 'Tu sesión se cerró. Entra otra vez a tu negocio y vuelve a subir la foto.';
+    if (/size|too large|413|exceeded/i.test(m)) return 'Esa foto es muy pesada. Prueba con otra foto o con una captura de pantalla.';
+    if (/mime|type/i.test(m)) return 'Ese tipo de archivo no sirve. Sube una foto JPG o PNG.';
+    if (/fetch|network|Failed|Load failed/i.test(m)) return 'Sin conexión. Revisa tu internet e inténtalo otra vez.';
+    return 'No se pudo subir la foto (' + m.slice(0, 60) + '). Inténtalo otra vez.';
   }
   // Foto de perfil o documento del domiciliario (carpeta privada). En la demo se queda en este celular.
   function uploadDomiFile(file, kind) {
@@ -4617,31 +5087,38 @@
     });
   }
   function uploadOwnPhoto(file, kind) {
-    if (ui.upBusy) return;
+    if (upOcupado()) return;
+    var rid = S.restId;
     ui.upBusy = true; refreshPick(kind);
     shrinkPhoto(file, kind).then(function (x) {
       if (!ONLINE) return x.dataUrl; // demo: stays on this phone
-      if (!CLOUD.uploadPhoto) throw new Error('no_upload');
-      return CLOUD.uploadPhoto(x.blob);
+      return subirFoto(x.blob);
     }).then(function (src) {
       ui.upBusy = false;
-      if (kind === 'dish') { ui.dish.img = src; } else if (kind === 'logo' && ui.rm) { ui.rm.logo = src; } else if (ui.rm) { ui.rm.img = src; }
-      refreshPick(kind); toast(kind === 'dish' ? 'Foto lista' : kind === 'logo' ? 'Logo listo. Se guarda solo.' : 'Foto lista. Se guarda sola.');
-    }, function (e) {
+      if (kind === 'dish') { if (ui.dish) ui.dish.img = src; refreshPick(kind); toast('Foto lista'); return; }
+      // Logo y foto del negocio se guardan enseguida, aparte del resto del formulario: así no se pierden
+      // si otro dato (por ejemplo el horario) todavía no se puede guardar.
+      var col = kind === 'logo' ? 'logo' : 'img', r = R(rid);
+      if (ui.rm && ui.rm.id === rid) ui.rm[col] = src;
+      var listo = function () { if (r) r[col] = src; refreshPick(kind); toast(kind === 'logo' ? 'Logo guardado' : 'Foto guardada'); };
+      if (!ONLINE || !r || rid !== S.restId) { if (!ONLINE && r) restUpdate(kind === 'logo' ? { logo: src } : { img: src }); listo(); return; }
+      var f = {}; f[col] = src;
+      return CLOUD.updateRest(f).then(function () { listo(); sync(); }, function (e) { refreshPick(kind); toast(errTxt(e)); });
+    }).catch(function (e) {
       ui.upBusy = false; refreshPick(kind);
-      toast(/bucket|not found|no_upload|row-level|policy/i.test(String(e && e.message)) ? 'Subir tus propias fotos se activa muy pronto. Por ahora elige una de la lista.' : 'No se pudo subir la foto. Revisa tu internet.');
+      toast(/bucket|not found|no_upload|row-level|policy/i.test(String(e && e.message)) ? 'Subir tus propias fotos se activa muy pronto. Por ahora elige una de la lista.' : fotoErr(e));
     });
   }
   function uploadDishMas(files) {
-    if (ui.upBusy || !ui.dish) return;
+    if (!ui.dish || upOcupado()) return;
     files = files.slice(0, FOTOS_MAS - (ui.dish.fotos || []).length); if (!files.length) return;
     ui.upBusy = 'mas'; refreshPick('dish');
     var next = function () {
       var file = files.shift();
       if (!file) { ui.upBusy = false; refreshPick('dish'); toast('Fotos listas'); return; }
-      shrinkPhoto(file, 'dish').then(function (x) { return ONLINE ? CLOUD.uploadPhoto(x.blob) : x.dataUrl; }).then(function (src) {
+      shrinkPhoto(file, 'dish').then(function (x) { return ONLINE ? subirFoto(x.blob) : x.dataUrl; }).then(function (src) {
         if (ui.dish) { ui.dish.fotos = (ui.dish.fotos || []).concat([src]).slice(0, FOTOS_MAS); refreshPick('dish'); } next();
-      }, function () { ui.upBusy = false; refreshPick('dish'); toast('No se pudo subir la foto. Revisa tu internet.'); });
+      }, function (e) { ui.upBusy = false; refreshPick('dish'); toast(fotoErr(e)); });
     };
     next();
   }
@@ -4672,8 +5149,8 @@
     var fields = { name: f.name.trim(), short: shortName(f.name), sub: String(f.sub || '').trim(), address: String(f.address || '').trim(),
       phone: String(f.phone || '').replace(/\D/g, ''), nequi: String(f.nequi || '').trim(), fee: fee, min: min, eta: ea + '–' + eb + ' min', pickup: (pa === pb ? pa : pa + '–' + pb) + ' min', img: f.img, cats: f.cats.slice(), radius_km: rad };
     if (horOn()) {
-      var bad = [1, 2, 3, 4, 5, 6, 0].filter(function (i) { return f.hor[i] && hm(f.hor[i][1]) < hm(f.hor[i][0]) + 60; })[0];
-      if (bad != null) { fail(capi(DIAS[bad]) + ': la hora de cerrar debe ser al menos 1 hora después de abrir'); return; }
+      var hErr = horCheck(f.hor);
+      if (hErr) { fail(hErr); return; }
       if (!f.hor.some(function (d) { return d; })) { fail('Deja al menos un día abierto'); return; }
       if (!R(S.restId).horario || JSON.stringify(f.hor) !== JSON.stringify(R(S.restId).horario)) fields.horario = f.hor;
     } else {
@@ -4722,22 +5199,43 @@
     }, AUTO_MS);
   }
   function rmDirty(r, f) { return RM_KEYS.some(function (k) { return rmVal(f, k) !== rmVal(r, k); }); }
+  // Revisa el horario del editor (y deja los turnos de cada día en orden). Devuelve el error o ''.
+  function horCheck(h) {
+    for (var x = 0; x < 7; x++) {
+      var i = [1, 2, 3, 4, 5, 6, 0][x], tl = turnos(h[i]), dia = capi(DIAS[i]);
+      if (!h[i]) continue;
+      var iv = tl.map(function (p) { var a = hm(p[0]), c = hm(p[1]); return [a, c <= a ? c + 1440 : c, p]; }).sort(function (a, b) { return a[0] - b[0]; });
+      for (var k = 0; k < iv.length; k++) {
+        if (iv[k][1] - iv[k][0] < 60) return dia + ': la hora de cerrar debe ser al menos 1 hora después de abrir';
+        if (iv[k][1] > 1440 && iv[k][1] - iv[k][0] < 1440 && iv[k][1] - 1440 > 8 * 60) return dia + ': si cierras después de medianoche, cierra a más tardar a las 8:00 a. m.';
+        if (k && iv[k][0] < iv[k - 1][1]) return dia + ': los turnos se cruzan. El segundo turno debe empezar después de cerrar el primero.';
+      }
+      h[i] = [].concat.apply([], iv.map(function (v) { return v[2]; }));
+    }
+    return '';
+  }
   function hourSelect(id, path, cur, from, to) {
     var h = '<select class="input" id="' + id + '" data-m="' + path + '" data-dirty="1">';
     for (var m = from; m <= to; m += 30) { var v = (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 ? '30' : '00'); h += '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + hmTxt(v) + '</option>'; }
     return h + '</select>';
   }
-  // Editor del horario: una fila por día, empezando el lunes. Cada día abierto (abre / cierra) o cerrado.
+  // Editor del horario: una fila por día, empezando el lunes. Cada día cerrado, o uno a tres turnos (abre / cierra).
+  // Cerrar a la misma hora o antes de abrir = cierra después de medianoche (p. ej. 4:00 p. m. a 2:00 a. m.).
   function horEditor(f) {
     var rows = [1, 2, 3, 4, 5, 6, 0].map(function (i) {
-      var d = f.hor[i];
-      return '<div class="hor-row' + (d ? '' : ' off') + '"><button class="hor-day" data-a="horDay" data-v="' + i + '" aria-pressed="' + !!d + '"><span class="tr-mini"></span>' + capi(DIAS[i]).slice(0, 3) + '</button>' +
-        (d ? '<div class="hor-sel">' + hourSelect('rmH' + i + 'a', 'ui.rm.hor.' + i + '.0', d[0], 5 * 60, 20 * 60) + '<span class="muted">a</span>' + hourSelect('rmH' + i + 'c', 'ui.rm.hor.' + i + '.1', d[1], 8 * 60, 23 * 60 + 30) + '</div>'
+      var d = f.hor[i], tl = turnos(d);
+      return '<div class="hor-row dom-row' + (d ? '' : ' off') + '"><button class="hor-day" data-a="horDay" data-v="' + i + '" aria-pressed="' + !!d + '"><span class="tr-mini"></span>' + capi(DIAS[i]).slice(0, 3) + '</button>' +
+        (d ? '<div class="dom-turnos">' + tl.map(function (p, k) {
+          return '<div class="hor-sel">' + hourSelect('rmH' + i + 'a' + k, 'ui.rm.hor.' + i + '.' + (2 * k), p[0], 0, 23 * 60 + 30) + '<span class="muted">a</span>' + hourSelect('rmH' + i + 'c' + k, 'ui.rm.hor.' + i + '.' + (2 * k + 1), p[1], 0, 23 * 60 + 30) + '</div>' +
+            (hm(p[1]) <= hm(p[0]) ? '<div class="xs muted">' + (p[0] === p[1] ? 'Abierto 24 horas' : 'Cierra el ' + DIAS[(i + 1) % 7] + ' en la madrugada') + '</div>' : '');
+        }).join('') + '<div class="row" style="gap:14px">' + (tl.length < 3 ? '<button class="link xs b" data-a="horMas" data-v="' + i + '">+ Otro turno</button>' : '') +
+          (tl.length > 1 ? '<button class="link xs muted" data-a="horMenos" data-v="' + i + '">Quitar el último</button>' : '') + '</div></div>'
           : '<div class="hor-closed muted">Cerrado todo el día</div>') + '</div>';
     }).join('');
     return '<h2 class="t-h2 mt24" id="rmHor">Horarios</h2><div class="card mt12 hor-card">' + rows +
       '<button class="chip sm mt12" data-a="horCopy">' + ic('refresh', 14) + 'Copiar el lunes a los demás días</button>' +
-      '<div class="xs muted mt12">Los clientes ven <b>«Abierto hasta …»</b> o <b>«Cerrado · abre …»</b>. Fuera de este horario no te llegan pedidos para ya, solo <b>pedidos programados</b> para cuando abras. ¿Un día no abres o estás muy ocupado? Toca <b>Abierto</b> arriba para pausar.</div></div>';
+      '<div class="xs muted mt12">¿Cierras después de medianoche? Pon la hora de cerrar, por ejemplo <b>4:00 p. m. a 2:00 a. m.</b> ¿Cierras al mediodía y vuelves a abrir? Toca <b>+ Otro turno</b>.</div>' +
+      '<div class="xs muted mt8">Los clientes ven <b>«Abierto hasta …»</b> o <b>«Cerrado · abre …»</b>. Fuera de este horario no te llegan pedidos para ya, solo <b>pedidos programados</b> para cuando abras. ¿Un día no abres o estás muy ocupado? Toca <b>Abierto</b> arriba para pausar.</div></div>';
   }
 
   // ---------- Menú: barrios, promoción, días cerrados (se guardan al tocar, sin el botón verde) ----------
@@ -4809,7 +5307,7 @@
   }
   // Contador grande: un restaurante sale en la app desde MIN_DISHES platos.
   function dishMeter(r) {
-    var n = r.dishes.length, ok = n >= MIN_DISHES;
+    var n = sinMd(r.dishes).length + (r.dishes.some(mdVivo) ? 1 : 0), ok = n >= MIN_DISHES;
     if (ok && madeRest(r)) return '';
     return '<div class="dish-meter mt12' + (ok ? ' ok' : '') + '"><div class="row between"><span class="b">' + (ok ? ic('check', 16, { sw: 3 }) + ' ¡Listo! Ya tienes ' + n + ' platos' : 'Platos: ' + n + ' de ' + MIN_DISHES) + '</span>' +
       '<span class="dm-n">' + Math.min(n, MIN_DISHES) + '/' + MIN_DISHES + '</span></div><div class="dm-bar">' + [0, 1, 2].map(function (i) { return '<i class="' + (i < n ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
@@ -4843,7 +5341,7 @@
     };
     var own = r.img && !PHOTOS.some(function (p) { return p[1] === r.img; });
     var hoy = r.horario ? r.horario[new Date(Date.now() - CO_OFF).getUTCDay()] : [abreDe(r), cierraDe(r)];
-    return '<div class="screen has-tabs">' + restHeader(r) +
+    return '<div class="screen has-tabs">' + restHeader(r) + townBar(r) +
       '<a class="neg-hero mt16" href="#/r/' + esc(r.id) + '">' + cover(r, '', 'position:absolute;inset:0;width:100%;height:100%', 900) + '<div class="cover-fade"></div>' +
         '<div class="cover-txt"><div class="xs" style="opacity:.85">Así te ven los clientes · toca para ver</div><div class="t-h2" style="color:#fff">' + esc(r.name) + '</div><div class="xs" style="opacity:.9">' + esc(r.sub || '') + '</div></div></a>' +
       '<div class="neg-h">Tu ' + (shop ? 'tienda' : 'restaurante') + '</div><div class="card neg-list">' +
@@ -4852,7 +5350,7 @@
         row('/rest/negocio/fotos', 'camera', 'Fotos y logo', own ? 'Foto de portada' + (r.logo ? ' y logo' : ' · falta el logo') : 'Usas una foto de ejemplo: sube una tuya', !own) +
         row('/rest/negocio/datos', 'store', 'Datos ' + (shop ? 'de la tienda' : 'del restaurante'), esc([r.address, r.phone ? 'WhatsApp ' + phoneFmt(r.phone) : ''].filter(Boolean).join(' · ') || 'Nombre, dirección, WhatsApp, Nequi')) +
         row('/rest/negocio/domicilios', 'bike', 'Domicilios y tiempos', 'Hasta ' + String(r.radius || 3).replace('.', ',') + ' km · ' + (r.fee ? fmt(r.fee) : 'domicilio gratis') + (shop || !r.min ? '' : ' · mínimo ' + fmt(r.min)) + ' · ' + esc(r.eta || '') + ' · recoger ' + esc(r.pickup || '15 min') + (z ? ' · ' + z + (z === 1 ? ' barrio' : ' barrios') + ' con otro precio' : ''), !hasLoc(r)) +
-        row('/rest/negocio/horario', 'clock', 'Horarios y días cerrados', (hoy ? 'Hoy ' + hmTxt(hoy[0]) + ' a ' + hmTxt(hoy[1]) : 'Hoy no abres') + (cd ? ' · ' + cd + (cd === 1 ? ' día cerrado' : ' días cerrados') : '')) +
+        row('/rest/negocio/horario', 'clock', 'Horarios y días cerrados', (hoy ? 'Hoy ' + rangoTxt(hoy, ' a ') : 'Hoy no abres') + (cd ? ' · ' + cd + (cd === 1 ? ' día cerrado' : ' días cerrados') : '')) +
         (shop ? '' : row('/rest/negocio/costos', 'bag', 'Costos adicionales <span class="badge-new">Nuevo</span>', (function () { var g = gastosOf(r); return g.length ? esc(g.map(function (x) { return x.n + ' ' + fmt(x.p); }).join(' · ')) : 'Icopor, bolsa, vaso… se suman solos a cada pedido'; })())) +
         (shop || !(r.gemOk || !ONLINE) ? '' : row('/rest/negocio/promocion', 'gift', 'Promoción', promoOn(r) ? '<b style="color:var(--green)">Activa:</b> ' + esc(promoTxt(r)) : 'Ninguna. Atrae clientes nuevos con un descuento')) +
       '</div>' +
@@ -4901,11 +5399,11 @@
         (ownCats(f).length < 3 ? '<div class="row mt8" style="gap:8px"><input class="input grow" id="rmCatNew" data-m="ui.rm.catNew" data-enter="rmCatAdd" maxlength="20" value="' + esc(f.catNew || '') + '" placeholder="Otra, ej.: Mariscos"><button class="btn btn-ghost btn-sm" data-a="rmCatAdd">Agregar</button></div>' : '')) +
       '</div>' + '';
     var cComo = (shop ? '<h2 class="t-h2 mt24">Cómo te piden</h2><div class="card mt12"><div class="row top" style="gap:12px"><span class="pi">' + ic('list', 18) + '</span><div class="grow small">Tus clientes <b>escriben su lista</b> o te mandan <b>una foto</b>' + (k.id === 'drogueria' ? ' (por ejemplo de la fórmula)' : '') + '. Tú pones el precio al aceptar y el cliente lo ve en su app. No necesitas subir productos.</div></div></div>' : '') + '';
-    var cMenu = (shop ? '' : cat ? prodAdmin(r) : '<div class="row between mt24" id="rmMenu"><h2 class="t-h2">Tu menú</h2><span class="small muted">' + r.dishes.length + ' platos</span></div>' + dishMeter(r) + (made && r.dishes.length >= 8 ? '' : menuFotoCard(r)) +
-      (r.dishes.length ? allSecs(r.dishes).map(function (sx) {
-        var list = r.dishes.filter(function (d) { return secOf(d) === sx; }); if (!list.length) return '';
+    var cMenu = (shop ? '' : cat ? prodAdmin(r) : '<div class="row between mt24" id="rmMenu"><h2 class="t-h2">Tu menú</h2><span class="small muted">' + sinMd(r.dishes).length + ' platos</span></div>' + dishMeter(r) + mdAdminCard(r) + bpBtn(r) + (made && sinMd(r.dishes).length >= 8 ? '' : menuFotoCard(r)) +
+      (sinMd(r.dishes).length ? allSecs(r.dishes).map(function (sx) {
+        var list = sinMd(r.dishes).filter(function (d) { return secOf(d) === sx; }); if (!list.length) return '';
         return '<div class="menu-sec-h">' + esc(secTxt(sx)) + ' <span class="muted">' + list.length + '</span></div><div class="card" style="padding:4px 14px">' + list.map(function (d) {
-          return '<div class="list-row">' + photo(d.img, 'thumb') + '<div class="grow"><div class="b ellipsis">' + esc(d.name) + '</div><div class="small muted ellipsis">' + (d.desc ? esc(d.desc) : 'Sin descripción') + '</div><div class="row mt4" style="gap:8px"><span class="b" style="font-size:14px">' + priceDto(d, d.price) + '</span><button class="sec-pill" data-a="dishSec" data-v="' + esc(d.id) + '">' + esc(secTxt(secOf(d))) + ' ' + ic('down', 12) + '</button><button class="sec-pill' + (agotado(d) ? ' off' : '') + '" data-a="agotadoSet" data-v="' + esc(d.id) + '">' + (agotado(d) ? 'Agotado hoy' : 'Hay hoy') + '</button>' + dtoBtn(d) + '</div>' + (d.ing || algKnown(d) ? '<div class="xs mt4" style="color:var(--green);white-space:nowrap">' + ic('check', 12, { sw: 2.6 }) + ' Alérgenos</div>' : '') + '</div>' +
+          return '<div class="list-row">' + photo(d.img, 'thumb') + '<div class="grow"><div class="b ellipsis">' + esc(d.name) + '</div><div class="small muted ellipsis">' + (d.desc ? esc(d.desc) : 'Sin descripción') + '</div><div class="row mt4" style="gap:8px"><span class="b" style="font-size:14px">' + priceDto(d, d.price) + '</span><button class="sec-pill" data-a="dishSec" data-v="' + esc(d.id) + '">' + esc(secTxt(secOf(d))) + ' ' + ic('down', 12) + '</button><button class="sec-pill' + (agRaw(d) ? ' off' : '') + '" data-a="agotadoSet" data-v="' + esc(d.id) + '">' + agPill(d) + '</button>' + (chOffN(d) ? '<button class="sec-pill off" data-a="agotadoSheet">' + chOffN(d) + (chOffN(d) > 1 ? ' opciones agotadas' : ' opción agotada') + '</button>' : '') + (optsOf(d).length ? '<button class="sec-pill" data-a="cpOpen" data-v="' + esc(d.id) + '" title="Copiar opciones a otros platos">' + esc(optsOf(d)[0].t) + (optsOf(d).length > 1 ? ' +' + (optsOf(d).length - 1) : '') + ' · ' + ic('copy', 12) + ' Copiar</button>' : '') + '</div>' + (secOf(d) === 'Adicionales' ? '<div class="xs mt4" style="color:var(--green)">' + esc(paraTxt(d)) + '</div>' : '') + (d.ing || algKnown(d) ? '<div class="xs mt4" style="color:var(--green);white-space:nowrap">' + ic('check', 12, { sw: 2.6 }) + ' Alérgenos</div>' : '') + '</div>' +
             '<button class="icon-btn" style="width:40px;height:40px;box-shadow:none;background:var(--track);margin-right:6px" data-a="dishForm" data-v="' + esc(d.id) + '" aria-label="Editar ' + esc(d.name) + '">' + ic('edit', 17) + '</button>' +
             '<button class="icon-btn" style="width:40px;height:40px;box-shadow:none;background:var(--track)" data-a="dishDel" data-v="' + esc(d.id) + '" aria-label="Quitar">' + ic('x', 18) + '</button></div>';
         }).join('') + '</div>';
@@ -5103,15 +5601,18 @@
       case 'calificar': return scrCalificar(p[1]);
       case 'entrega': return scrEntrega(p[1]);
       case 'rest':
-        if (p[1] === 'registro') { if (rt.query.n && !(ui.reg && ui.reg.pslug === rt.query.n)) { var pq = prontoById(rt.query.n); ui.reg = pq ? { kind: pq.kind, name: pq.name, phone: '', addr: '', pass: '', town: pq.town, pslug: pq.id } : Object.assign(ui.reg || { name: '', phone: '', addr: '', pass: '' }, { pslug: rt.query.n }); } return scrRestRegistro(); }
+        if (p[1] === 'registro') { if (rt.query.v) vdRefSet(rt.query.v); if (rt.query.n && !(ui.reg && ui.reg.pslug === rt.query.n)) { var pq = prontoById(rt.query.n); ui.reg = pq ? { kind: pq.kind, name: pq.name, phone: '', addr: '', pass: '', town: pq.town, pslug: pq.id } : Object.assign(ui.reg || { name: '', phone: '', addr: '', pass: '' }, { pslug: rt.query.n }); } return scrRestRegistro(); }
         if (ONLINE && p[1] === 'clave') return scrRestClave();
         if (ONLINE && p[1] === 'login') return CLOUD.restUid() ? (setTimeout(function () { go('/rest'); }, 0), scrLoading()) : scrRestLogin();
         if (p[1] === 'bolsa' && !S.restId) return scrBolsa(false);
         if (ONLINE && !ui.synced && !S.restId) return scrLoading('Panel del restaurante');
         if (ONLINE && !CLOUD.restUid() && ui.synced) return scrRestLogin();
         if (ONLINE && !S.restId) return scrRestRegistro();
+        if (ONLINE && S.claveTemp && !S.soporte && !ayudaMio() && !esStaff()) return scrClavePropia();
         if (esStaff() && ['menu', 'negocio', 'facturacion', 'mes', 'equipo', 'qr'].indexOf(p[1]) >= 0) return scrRest(rt.query);
+        if ((p[1] === 'facturacion' || p[1] === 'mes') && (!factLibre() || (ui.fclave && ui.fclave.modo === 'cambiar'))) return scrFactClave();
         if (p[1] === 'negocio' && p[2] === 'estado') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } return scrHistRest(); }
+        if (p[1] === 'menu' && p[2] === 'dia') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } return scrMenuDia(); }
         if (p[1] === 'menu' || p[1] === 'negocio') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } if (p[1] === 'menu' && isShop(R(S.restId)) && madeRest(R(S.restId))) { try { history.replaceState(null, '', '#/rest/negocio'); } catch (e) {} return scrRestMenu('negocio'); } return scrRestMenu(p[1], p[2]); }
         if (p[1] === 'resenas') return scrRestResenas();
         if (p[1] === 'cifras') return scrRestCifras(rt.query);
@@ -5130,6 +5631,7 @@
       case 'empleado': return scrEmpleado(rt.query);
       case 'cuenta': return loginOn() ? scrCuenta(rt.query) : scrPerfil();
       case 'promo': return p[1] === 'ganancias' ? scrGanancias() : scrPromo();
+      case 'vendedor': case 'embajadores': return scrVend(p[1]);
       default: return scrStart();
     }
   }
@@ -5213,6 +5715,8 @@
     if (rt.parts[0] === 'rest' && S.restId && S.role !== 'cliente' && html.indexOf('class="tabbar') < 0 && ['registro', 'login', 'clave'].indexOf(rt.parts[1]) < 0) {
       try { var tb = tabs('rest', { mes: 'fact', qr: 'negocio', bolsa: 'riders' }[rt.parts[1]] || 'pedidos'); html += tb.slice(tb.indexOf('<nav')).replace('class="tabbar ', 'class="tabbar tb-desk '); } catch (e) {}
     }
+    // Modo soporte (060): Pido y Ido está dentro del panel de un negocio. Barra fija arriba con «Salir».
+    if (ONLINE && S.soporte && rt.parts[0] === 'rest') html = '<div class="soporte-bar" style="position:sticky;top:0;z-index:60;background:#FF6B2C;color:#fff;padding:calc(8px + var(--safe-t, 0px)) 14px 8px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600">' + ic('users', 16) + '<span style="flex:1;min-width:0">Modo soporte: estás viendo <b>' + esc(S.soporte.name || '') + '</b></span><button class="btn btn-sm" style="background:#fff;color:#1F4D3A" data-a="soporteSalir">Salir</button></div>' + html;
     document.getElementById('app').innerHTML = html;
     document.getElementById('app').classList.toggle('alert-on', !!document.getElementById('newAlert'));
     var nav = document.querySelector('#app .tabbar'), nk = nav ? (nav.className.match(/tb-(?!desk)(\w+)/) || [])[1] || 'x' : '';
@@ -5657,8 +6161,15 @@
   // ================= Gemakken (026-gemakken.sql) =================
   // Fecha de hoy en Colombia, 'AAAA-MM-DD'.
   function hoyCo(t) { return new Date((t || now()) - CO_OFF).toISOString().slice(0, 10); }
-  // Plato agotado hoy (el negocio lo apagó; mañana vuelve solo).
-  function agotado(d) { return !!d && d.agotado === hoyCo(); }
+  // Plato agotado (el negocio lo apagó). agotado = fecha de hoy: «solo hoy», mañana vuelve solo;
+  // agotado = 'x': «hasta que lo active». Una opción dentro del plato (ej. Proteína: Res) lleva lo mismo en c.ag.
+  function agOff(v) { return v === 'x' || (!!v && v === hoyCo()); }
+  function agRaw(d) { return !!d && agOff(d.agotado); }
+  function chOff(c) { return !!c && agOff(c.ag); }
+  // Para el cliente: el plato también se acaba si en una pregunta obligatoria no queda ninguna opción.
+  function agotado(d) { return agRaw(d) || optsOf(d).some(function (g) { return g.ch.every(chOff); }); }
+  function agTxt(d) { return d && (d.agotado === 'x' || (!agRaw(d) && optsOf(d).some(function (g) { return g.ch.every(function (c) { return c.ag === 'x'; }); }))) ? 'Agotado' : 'Agotado hoy'; }
+  function agNota(d) { return agTxt(d) === 'Agotado' ? 'Se acabó. El negocio lo activa cuando vuelva a tenerlo.' : 'Se acabó por hoy. Mañana vuelve a estar.'; }
   // «Hora pico» (antes «Estoy lleno»): pausa (sin pedidos un rato) o minutos de más en el tiempo de entrega.
   function enPausa(r) { return !!r && !!r.pausaHasta && r.pausaHasta > now(); }
   function extraMin(r) { return r && r.extraMin && r.extraHasta && r.extraHasta > now() ? r.extraMin : 0; }
@@ -5764,8 +6275,8 @@
     if (!d) return null;
     var g = optsOf(d), sel = k[1] ? k[1].split('.').map(Number) : [];
     if (g.length !== sel.length) return null;
-    var price = +d.price, names = [], xs = [], n = '';
-    for (var i = 0; i < g.length; i++) { var c = g[i].ch[sel[i]]; if (!c) return null; price += +c.p || 0; names.push(c.n); }
+    var price = +d.price, names = [], xs = [], n = '', chO = false;
+    for (var i = 0; i < g.length; i++) { var c = g[i].ch[sel[i]]; if (!c) return null; price += +c.p || 0; names.push(c.n); if (chOff(c)) chO = true; }
     var pl = price; price = dpr(d, price);
     var ids = k[2] ? k[2].split('.') : [];
     for (var j = 0; j < ids.length; j++) {
@@ -5775,25 +6286,26 @@
     }
     try { n = k[3] ? decodeURIComponent(k[3]) : ''; } catch (er) { n = ''; }
     var b = d.name + (names.length ? ' (' + names.join(', ') + ')' : '');
-    return { key: key, id: d.id, d: d, dto: dtoOf(d), pl: pl, sel: sel, b: b, x: xs, n: n, name: b + xs.map(function (x) { return ' + ' + x.n; }).join('') + (n ? ' · ' + n : ''), price: price, off: xs.some(function (x) { return x.off; }) };
+    return { key: key, id: d.id, d: d, dto: dtoOf(d), pl: pl, sel: sel, b: b, x: xs, n: n, name: b + xs.map(function (x) { return ' + ' + x.n; }).join('') + (n ? ' · ' + n : ''), price: price, off: chO || xs.some(function (x) { return x.off; }) };
   }
   function optSheet(r, d) {
     var g = optsOf(d), c = cfgOf(d), sel = c.sel;
     var xp = function (id) { var e = r.dishes.filter(function (x) { return x.id === id; })[0]; return e ? dpr(e, e.price) : 0; };
     var one = dpr(d, +d.price + g.reduce(function (a, x, i) { return a + (sel[i] >= 0 ? +x.ch[sel[i]].p || 0 : 0); }, 0));
     var price = one * c.qty + c.u.reduce(function (a, u) { return a + u.x.reduce(function (b, id) { return b + xp(id); }, 0); }, 0);
+    sel.forEach(function (v, i) { if (v >= 0 && g[i] && chOff(g[i].ch[v])) sel[i] = -1; });
     var ready = sel.every(function (v) { return v >= 0; });
     var units = []; for (var i = 0; i < c.qty; i++) units.push(unitBlock(r, d, i));
     return g.map(function (x, i) {
       return '<div class="t-h3 mt16">' + esc(x.t) + '</div><div class="xs ' + (sel[i] >= 0 ? 'muted' : ui.optTry === d.id ? 'req-miss b' : 'orange b') + '">' + (sel[i] >= 0 ? ic('check', 12) + ' Listo' : 'Obligatorio · elige 1') + '</div><div class="extras mt8">' + x.ch.map(function (ch, j) {
-        var on = sel[i] === j;
-        return '<button class="radio-row' + (on ? ' on' : '') + '" style="margin:0 0 6px" data-a="optPick" data-r="' + r.id + '" data-d="' + d.id + '" data-g="' + i + '" data-v="' + j + '"><span class="ring"></span><span class="grow b">' + esc(ch.n) + '</span><span class="small muted">' + (+ch.p ? '+ ' + fmt(ch.p) : '') + '</span></button>';
+        var on = sel[i] === j, off = chOff(ch);
+        return '<button class="radio-row' + (on ? ' on' : '') + (off ? ' ch-off' : '') + '" style="margin:0 0 6px" data-a="optPick" data-r="' + r.id + '" data-d="' + d.id + '" data-g="' + i + '" data-v="' + j + '"' + (off ? ' disabled' : '') + '><span class="ring"></span><span class="grow b">' + esc(ch.n) + '</span><span class="small ' + (off ? 'red-txt b' : 'muted') + '">' + (off ? (ch.ag === 'x' ? 'Agotado' : 'Agotado hoy') : +ch.p ? '+ ' + fmt(ch.p) : '') + '</span></button>';
       }).join('') + '</div>';
     }).join('') +
       (c.edit ? '' : '<div class="row between mt16"><span class="t-h3">¿Cuántos?</span><div class="mini-qty"><button data-a="cfgQty" data-r="' + r.id + '" data-d="' + d.id + '" data-v="-1" aria-label="Uno menos"' + (c.qty < 2 ? ' disabled' : '') + '>' + ic('minus', 15) + '</button><span>' + c.qty + '</span><button data-a="cfgQty" data-r="' + r.id + '" data-d="' + d.id + '" data-v="1" aria-label="Uno más">' + ic('plus', 15) + '</button></div></div>' +
         (c.qty > 1 && extrasOf(r, d).length ? '<div class="xs muted mt4">Elige los adicionales de cada uno.</div>' : '')) +
       units.join('') +
-      '<button class="btn btn-primary btn-block btn-xl mt16" data-a="optAdd" data-r="' + r.id + '" data-d="' + d.id + '"' + (ready || agotado(d) ? '' : ' data-need="1"') + (agotado(d) ? ' disabled' : '') + '>' + ic('plus', 18) + (agotado(d) ? ' Agotado hoy' : (c.edit ? ' Guardar · ' : c.qty > 1 ? ' Agregar ' + c.qty + ' · ' : dishQty(r, d) ? ' Agregar otro · ' : ' Agregar · ') + fmt(price)) + '</button>';
+      '<button class="btn btn-primary btn-block btn-xl mt16" data-a="optAdd" data-r="' + r.id + '" data-d="' + d.id + '"' + (ready || mdOff(r, d) ? '' : ' data-need="1"') + (mdOff(r, d) ? ' disabled' : '') + '>' + ic('plus', 18) + (mdOff(r, d) ? (isMd(d) && !agotado(d) ? ' Desde las ' + horaCorta(d.md.desde) : ' ' + agTxt(d)) : (c.edit ? ' Guardar · ' : c.qty > 1 ? ' Agregar ' + c.qty + ' · ' : dishQty(r, d) ? ' Agregar otro · ' : ' Agregar · ') + fmt(price)) + '</button>';
   }
   // Editor de opciones en «Agregar un plato»: un texto por grupo, «Bebida: Limonada, Coca-Cola +1500».
   function optsTxt(d) { return optsOf(d).map(function (g) { return g.t + ': ' + g.ch.map(function (c) { return c.n + (+c.p ? ' +' + c.p : ''); }).join(', '); }).join('\n'); }
@@ -5824,7 +6336,7 @@
     optsSync();
     var out = [], bad = '';
     ((ui.dish && ui.dish.opts) || []).forEach(function (g) {
-      var t = String(g.t || '').trim().slice(0, 30), ch = g.ch.map(function (c) { return { n: String(c.n || '').trim().slice(0, 40), p: +String(c.p || '').replace(/\D/g, '') || 0 }; }).filter(function (c) { return c.n; });
+      var t = String(g.t || '').trim().slice(0, 30), ch = g.ch.map(function (c) { var o = { n: String(c.n || '').trim().slice(0, 40), p: +String(c.p || '').replace(/\D/g, '') || 0 }; if (agOff(c.ag)) o.ag = c.ag; return o; }).filter(function (c) { return c.n; });
       if (!t && !ch.length) return;
       if (!t) { bad = bad || 'Escribe la pregunta (ej.: ¿Qué bebida?).'; return; }
       if (ch.length < 2) { bad = bad || 'La pregunta «' + t + '» necesita mínimo 2 opciones.'; return; }
@@ -5847,13 +6359,219 @@
     return { opts: out.slice(0, 4), bad: bad };
   }
 
+  // ================= Menú del día / casero (2026-12-17) =================
+  // Un plato por día de la semana dentro de r.dishes: id 'md0'..'md6' (0 = domingo), sec 'Menú del día',
+  // d.md = {dia, desde, hasta, p: {sopa: [{n, p}], principio, prote, acomp, bebida, postre}, off (ese día no hay), apagado (todo apagado)}.
+  // Una parte con 2 o más opciones sale como pregunta (d.opts): el cliente elige 1, igual que en los demás platos (place_order no cambia).
+  // «Solo hoy»: plato aparte 'mdh' con md.fecha = hoy; desde mañana vuelve el menú de siempre de ese día.
+  function isMd(d) { return !!d && !!d.md; }
+  function sinMd(list) { return (list || []).filter(function (d) { return !isMd(d); }); }
+  function mdPartes(d) {
+    var p = (d && d.md && d.md.p) || {};
+    return MD_PARTES.map(function (k) { var ch = (p[k[0]] || []).filter(function (c) { return c && String(c.n || '').trim(); }); return ch.length ? { k: k[0], t: k[1], ch: ch } : null; }).filter(Boolean);
+  }
+  function mdVivo(d) { return isMd(d) && !d.md.off && !d.md.apagado && mdPartes(d).length > 0; }
+  // El menú del día que vale hoy (o el día de t): primero el «solo hoy», si no el de ese día de la semana.
+  function mdDe(r, t) {
+    t = t || now(); var f = hoyCo(t), w = dowCo(t), l = (r && r.dishes) || [];
+    return l.filter(function (d) { return mdVivo(d) && d.md.fecha === f; })[0] || l.filter(function (d) { return mdVivo(d) && !d.md.fecha && d.md.dia === w; })[0] || null;
+  }
+  function mdEstado(r, d) {
+    if (!d) return '';
+    if (agotado(d)) return 'agotado';
+    var m = minCo(now());
+    if (m >= hm(d.md.hasta)) return 'despues';
+    if (!abierto(r)) return 'cerrado';
+    if (m < hm(d.md.desde)) return 'antes';
+    return 'ok';
+  }
+  function mdOff(r, d) { return agotado(d) || (isMd(d) && mdEstado(r, d) !== 'ok'); }
+  function mdHoras(d) { return horaCorta(d.md.desde) + ' a ' + horaCorta(d.md.hasta); }
+  function mdOpc(c) { return c.n + (+c.p ? ' (+' + fmt(c.p) + ')' : ''); }
+  function mdChTxt(ch, conPrecio) { var a = ch.map(function (c, i) { var t = conPrecio ? mdOpc(c) : c.n; return i ? t.charAt(0).toLowerCase() + t.slice(1) : t; }); return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' o ' + a[a.length - 1]; }
+  // Arma el plato del día a partir del editor: cfg = {on, price, desde, hasta, img}, dd = {off, p}.
+  function mdDish(dia, cfg, dd, fecha) {
+    var p = {};
+    MD_PARTES.forEach(function (k) {
+      p[k[0]] = ((dd.p && dd.p[k[0]]) || []).map(function (c) { return { n: String((c && c.n) || '').replace(/\s+/g, ' ').trim().slice(0, 40), p: k[0] === 'prote' ? (+String((c && c.p) || '').replace(/\D/g, '') || 0) : 0 }; }).filter(function (c) { return c.n; }).slice(0, 6);
+    });
+    var d = { id: fecha ? 'mdh' : 'md' + dia, sec: 'Menú del día', name: 'Menú del día', price: +String(cfg.price || '').replace(/\D/g, '') || 0, md: { dia: dia, desde: cfg.desde, hasta: cfg.hasta, p: p } };
+    if (fecha) d.md.fecha = fecha;
+    if (dd.off) d.md.off = true;
+    if (!cfg.on) d.md.apagado = true;
+    if (cfg.img) d.img = cfg.img;
+    d.desc = MD_PARTES.filter(function (k) { return p[k[0]].length; }).map(function (k) { return mdChTxt(p[k[0]]); }).join(' · ');
+    var opts = MD_PARTES.filter(function (k) { return p[k[0]].length > 1; }).map(function (k) { return { t: MD_PREG[k[0]], ch: p[k[0]].map(function (c) { return { n: c.n, p: c.p }; }) }; });
+    if (opts.length) d.opts = opts;
+    return d;
+  }
+  // Demo: menú de la semana en una línea por día, opciones con «|» y precio extra con «+3000».
+  function MDS(price, desde, hasta, img, dias) {
+    return Object.keys(dias).map(function (k) {
+      var x = dias[k], p = {};
+      MD_PARTES.forEach(function (q) { p[q[0]] = String(x[q[0]] || '').split('|').filter(Boolean).map(function (s) { var m = s.match(/^(.*?)\+(\d+)$/); return m ? { n: m[1].trim(), p: +m[2] } : { n: s.trim(), p: 0 }; }); });
+      return mdDish(+k, { on: true, price: price, desde: desde, hasta: hasta, img: img }, { p: p, off: !!x.off });
+    });
+  }
+
+  // ----- Cliente: tarjeta arriba en la página del restaurante -----
+  function mdCard(r, d, prev) {
+    var st = prev ? 'ok' : mdEstado(r, d), ps = mdPartes(d);
+    if (st === 'despues') return '<div class="md-card md-past mt12">' + ic('utensils', 16) + '<span class="grow small"><b>Menú del día</b> · hoy fue hasta las ' + esc(horaCorta(d.md.hasta)) + '. Mañana vuelve.</span></div>';
+    var foot = st === 'ok' ? '<button class="btn btn-primary md-btn" data-a="dishView" data-r="' + r.id + '" data-d="' + esc(d.id) + '">' + ic('plus', 17) + 'Pedir almuerzo</button>'
+      : '<button class="btn md-btn" disabled>' + (st === 'agotado' ? 'Se acabó por hoy' : st === 'antes' ? 'Desde las ' + esc(horaCorta(d.md.desde)) : 'Cerrado ahora') + '</button>';
+    return '<div class="md-card mt12' + (st === 'ok' ? '' : ' md-wait') + '" id="mdCard">' +
+      '<div class="md-top"><span class="md-kick">' + ic('utensils', 14, { sw: 2.4 }) + 'Menú del día</span><span class="md-hr">' + ic('clock', 12) + esc(mdHoras(d)) + '</span></div>' +
+      '<div class="row mt12" style="gap:12px">' + (d.img ? '<div class="md-ph">' + photo(d.img, '', 'width:100%;height:100%', 300) + '</div>' : '') + '<div class="grow" style="min-width:0"><div class="md-title">' + (prev ? 'Almuerzo del ' + MD_DIAS[d.md.dia] : 'Almuerzo de hoy') + '</div>' +
+      '<div class="small muted mt4">' + (prev ? 'Así sale arriba en tu página' : capi(MD_DIAS[dowCo(now())]) + ' · sopa, seco y bebida') + '</div></div></div>' +
+      '<div class="md-list">' + ps.map(function (p) { return '<div class="md-li"><span class="md-lt">' + esc(p.t) + (p.ch.length > 1 ? '<span class="md-elige">eliges 1</span>' : '') + '</span><span class="md-lv">' + esc(mdChTxt(p.ch, true)) + '</span></div>'; }).join('') + '</div>' +
+      '<div class="md-foot"><div><div class="md-price">' + fmt(d.price) + '</div><div class="xs muted mt4">precio fijo</div></div>' + foot + '</div></div>';
+  }
+  // Inicio: fila «Almuerzo de hoy» con los restaurantes que tienen menú del día.
+  function mdRow(list) {
+    var xs = list.map(function (r) { return { r: r, d: mdDe(r) }; }).filter(function (x) { return x.d && ['despues', 'agotado'].indexOf(mdEstado(x.r, x.d)) < 0; });
+    if (!xs.length) return '';
+    return '<div class="row between mt20" style="align-items:baseline"><div class="t-h2">Almuerzo de hoy</div><div class="small muted">Menú del día</div></div><div class="md-row mt12">' + xs.map(function (x) {
+      var st = mdEstado(x.r, x.d), pr = mdPartes(x.d).filter(function (p) { return p.k === 'prote'; })[0];
+      return '<a class="md-mini" href="#/r/' + x.r.id + '">' + photo(x.d.img || x.r.img, 'md-mini-ph', '', 400) + '<div class="md-mini-b"><div class="b ellipsis">' + esc(x.r.short || x.r.name) + '</div><div class="xs muted md-2l">' + esc(pr ? mdChTxt(pr.ch) : x.d.desc) + '</div>' +
+        '<div class="row between mt8"><b>' + fmt(x.d.price) + '</b><span class="xs ' + (st === 'ok' ? 'md-ok' : 'muted') + '">' + (st === 'ok' ? 'Hasta ' + esc(horaCorta(x.d.md.hasta)) : st === 'antes' ? 'Desde ' + esc(horaCorta(x.d.md.desde)) : 'Cerrado') + '</span></div></div></a>';
+    }).join('') + '</div>';
+  }
+  function mdLinea(r) { var d = mdDe(r), st = d && mdEstado(r, d); return d && st !== 'despues' && st !== 'agotado' ? '<div class="xs mt4 row md-line" style="gap:5px">' + ic('utensils', 12) + 'Menú del día ' + fmt(d.price) + ' · ' + (st === 'antes' ? 'desde ' + esc(horaCorta(d.md.desde)) : 'hasta ' + esc(horaCorta(d.md.hasta))) + '</div>' : ''; }
+
+  // ----- Negocio: tarjeta en «Menú», editor de la semana y cambio rápido de hoy -----
+  function mdLleno(x) { return !!x && MD_PARTES.some(function (k) { return (x.p[k[0]] || []).some(function (c) { return String(c.n || '').trim(); }); }); }
+  function mdCfg(r) {
+    if (ui.md && ui.md.rid === r.id) return ui.md;
+    var l = (r.dishes || []).filter(function (d) { return isMd(d) && !d.md.fecha; }), any = l[0];
+    var c = { rid: r.id, on: any ? !any.md.apagado : true, price: any ? String(any.price) : '', desde: any ? any.md.desde : '11:30', hasta: any ? any.md.hasta : '14:30', img: any ? any.img || '' : '', dia: dowCo(now()), d: {}, nuevo: !any };
+    for (var i = 0; i < 7; i++) {
+      var x = l.filter(function (d) { return d.md.dia === i; })[0];
+      c.d[i] = { off: x ? !!x.md.off : i === 0, p: {} };
+      MD_PARTES.forEach(function (k) { var ch = (x && x.md.p && x.md.p[k[0]]) || []; c.d[i].p[k[0]] = ch.length ? ch.map(function (o) { return { n: o.n, p: o.p ? String(o.p) : '' }; }) : [{ n: '', p: '' }]; });
+    }
+    return (ui.md = c);
+  }
+  function mdParteEd(base, p, k) {
+    var ch = p[k[0]], pr = k[0] === 'prote';
+    return '<div class="md-parte"><div class="row between"><div class="label" style="margin:0">' + k[1] + (k[0] === 'postre' ? ' <span style="font-weight:500">(opcional)</span>' : '') + '</div>' + (ch.length > 1 ? '<span class="md-elige">El cliente elige 1</span>' : '') + '</div>' +
+      ch.map(function (o, j) {
+        return '<div class="row mt8" style="gap:6px"><input class="input grow" maxlength="40" data-md="1" data-m="' + base + '.' + k[0] + '.' + j + '.n" value="' + esc(o.n) + '" placeholder="' + (j ? 'Otra opción' : 'Ej.: ' + k[2]) + '">' +
+          (pr ? '<div class="input-ic num-in" style="width:118px;flex:none"><span class="pre money">+$</span><input class="input" inputmode="numeric" data-md="1" data-m="' + base + '.prote.' + j + '.p" value="' + esc(o.p) + '" placeholder="0"></div>' : '') +
+          (ch.length > 1 ? '<button class="icon-btn sm" data-a="mdChDel" data-b="' + base + '" data-k="' + k[0] + '" data-v="' + j + '" aria-label="Quitar opción">' + ic('x', 15) + '</button>' : '') + '</div>';
+      }).join('') +
+      (ch.length < 6 ? '<button class="link small b md-add" data-a="mdChAdd" data-b="' + base + '" data-k="' + k[0] + '">' + ic('plus', 14) + (ch.length > 1 ? 'Otra opción' : 'Otra opción para elegir') + '</button>' : '') + '</div>';
+  }
+  function mdAdminCard(r) {
+    var l = r.dishes.filter(function (d) { return isMd(d) && !d.md.fecha; });
+    if (!l.length) return '<a class="md-promo mt16" href="#/rest/menu/dia"><span class="md-promo-ic">' + ic('utensils', 22) + '</span><span class="grow"><span class="b" style="display:block">¿Das almuerzo? Agrega tu menú del día</span><span class="xs muted">Sopa, principio, proteína y jugo a un precio fijo. Uno por cada día de la semana.</span></span>' + ic('right', 16) + '</a>';
+    var on = !l[0].md.apagado, hoy = mdDe(r), pr = hoy && mdPartes(hoy).filter(function (p) { return p.k === 'prote'; })[0];
+    return '<a class="md-adm mt16' + (on ? '' : ' off') + '" href="#/rest/menu/dia"><div class="row between"><span class="md-kick">' + ic('utensils', 14, { sw: 2.4 }) + 'Menú del día</span><span class="badge ' + (on ? 'green' : 'grey') + '">' + (on ? 'Activo' : 'Apagado') + '</span></div>' +
+      '<div class="b mt8">' + (hoy ? 'Hoy: ' + esc(pr ? mdChTxt(pr.ch) : hoy.desc) : 'Hoy no hay menú del día') + '</div>' +
+      '<div class="small muted mt4">' + fmt(l[0].price) + ' · ' + esc(mdHoras(l[0])) + '</div>' +
+      '<div class="md-wk mt8">' + [1, 2, 3, 4, 5, 6, 0].map(function (i) { var x = l.filter(function (d) { return d.md.dia === i; })[0]; return '<span class="wd' + (x && mdVivo(Object.assign({}, x, { md: Object.assign({}, x.md, { apagado: false }) })) ? ' on' : '') + (i === dowCo(now()) ? ' hoy' : '') + '">' + capi(MD_DIAS[i]).slice(0, 1) + '</span>'; }).join('') + '<span class="grow"></span><span class="link b small" style="padding:0">Editar ' + ic('right', 14) + '</span></div></a>';
+  }
+  function scrMenuDia() {
+    var r = R(S.restId); if (!r || isShop(r) || isCatalog(r)) return scrRestMenu('menu');
+    var c = mdCfg(r), i = c.dia, dd = c.d[i];
+    var fotos = []; sinMd(r.dishes).forEach(function (d) { if (d.img && fotos.indexOf(d.img) < 0) fotos.push(d.img); });
+    var h = '<div class="screen has-tabs has-cta">' + topbar('Menú del día', '/rest/menu', esc(r.name)) +
+      (c.nuevo ? '<div class="note green mt12 row" style="gap:10px;align-items:flex-start">' + ic('utensils', 18) + '<span>El almuerzo de cada día, a un precio fijo. Tus clientes ven <b>solo el de hoy</b>, arriba en tu página. Llénalo una vez: se repite cada semana y solo cambias lo que quieras.</span></div>' : '') +
+      '<div class="card mt12"><div class="row between"><div><div class="b">Ofrecer menú del día</div><div class="xs muted">' + (c.on ? 'Tus clientes lo ven en los días que tienen menú' : 'Apagado: nadie lo ve') + '</div></div>' +
+      '<button class="toggle" data-a="mdOn" style="background:' + (c.on ? 'var(--gtint)' : 'var(--track)') + ';color:' + (c.on ? 'var(--green)' : 'var(--muted)') + '">' + (c.on ? 'Sí' : 'No') + '<span class="tr" style="background:' + (c.on ? 'var(--green)' : '#C9C1B7') + ';--k:' + (c.on ? '19px' : '3px') + '"></span></button></div>' +
+      '<div class="field mt16"><label class="label" for="mdPr">Precio del almuerzo</label><div class="input-ic num-in"><span class="pre money">$</span><input class="input" id="mdPr" inputmode="numeric" data-md="1" data-m="ui.md.price" value="' + esc(c.price) + '" placeholder="14.000"></div>' +
+      '<div class="chips mt8">' + [12000, 14000, 15000, 18000].map(function (v) { return '<button class="chip sm' + (+c.price === v ? ' on' : '') + '" data-a="mdPrecio" data-v="' + v + '">' + fmt(v) + '</button>'; }).join('') + '</div><div class="xs muted mt4">El mismo precio todos los días. Si una proteína cuesta más, le pones +$ abajo.</div></div>' +
+      '<div class="field" style="margin-bottom:0"><div class="label">Se puede pedir</div><div class="row" style="gap:8px;align-items:center"><div class="grow">' + hourSelect('mdDe', 'ui.md.desde', c.desde, 9 * 60, 15 * 60) + '</div><span class="muted">a</span><div class="grow">' + hourSelect('mdHa', 'ui.md.hasta', c.hasta, 11 * 60, 17 * 60) + '</div></div>' +
+      '<div class="chips mt8">' + [['11:30', '14:30'], ['12:00', '15:00'], ['11:00', '14:00']].map(function (v) { return '<button class="chip sm' + (c.desde === v[0] && c.hasta === v[1] ? ' on' : '') + '" data-a="mdHoras" data-v="' + v[0] + '-' + v[1] + '">' + horaCorta(v[0]) + ' a ' + horaCorta(v[1]) + '</button>'; }).join('') + '</div><div class="xs muted mt4">Fuera de esta hora el cliente ve tu menú del día, pero no lo puede pedir.</div></div>' +
+      (fotos.length ? '<div class="label mt16">Foto (opcional)</div><div class="md-fotos">' + '<button class="md-foto none' + (c.img ? '' : ' on') + '" data-a="mdImg" data-v="">Sin foto</button>' + fotos.slice(0, 8).map(function (u) { return '<button class="md-foto' + (c.img === u ? ' on' : '') + '" data-a="mdImg" data-v="' + esc(u) + '">' + photo(u, '', 'width:100%;height:100%', 160) + '</button>'; }).join('') + '</div>' : '') + '</div>' +
+      '<h2 class="t-h2 mt24">Tu semana</h2><div class="xs muted mt4">Toca un día para llenarlo. Verde = listo.</div>' +
+      '<div class="md-days mt12">' + [1, 2, 3, 4, 5, 6, 0].map(function (k) { var x = c.d[k]; return '<button class="md-day' + (k === i ? ' on' : '') + (x.off ? ' off' : '') + '" data-a="mdDia" data-v="' + k + '"><span>' + capi(MD_DIAS[k]).slice(0, 3) + '</span><i class="' + (x.off ? 'no' : mdLleno(x) ? 'ok' : 'falta') + '"></i></button>'; }).join('') + '</div>' +
+      '<div class="card mt12"><div class="row between"><div class="t-h3">' + capi(MD_DIAS[i]) + (i === dowCo(now()) ? ' <span class="badge orange" style="vertical-align:2px">Hoy</span>' : '') + '</div>' +
+      '<button class="toggle sm" data-a="mdOffDia" style="background:' + (dd.off ? 'var(--track)' : 'var(--gtint)') + ';color:' + (dd.off ? 'var(--muted)' : 'var(--green)') + '">' + (dd.off ? 'No hay menú' : 'Hay menú') + '<span class="tr" style="background:' + (dd.off ? '#C9C1B7' : 'var(--green)') + ';--k:' + (dd.off ? '3px' : '19px') + '"></span></button></div>' +
+      (dd.off ? '<div class="empty" style="padding:18px 8px">Los ' + MD_DIAS[i] + (i === 6 || i === 0 ? 's' : '') + ' no das menú del día. Tu menú normal sigue igual.</div>'
+        : MD_PARTES.map(function (k) { return mdParteEd('ui.md.d.' + i + '.p', dd.p, k); }).join('') +
+          '<button class="btn btn-ghost btn-sm mt16" data-a="mdCopiar">' + ic('copy', 15) + 'Copiar el ' + MD_DIAS[i] + ' a otros días</button>') + '</div>' +
+      (dd.off || !mdLleno(dd) ? '' : '<div class="label mt24">Así lo ve el cliente el ' + MD_DIAS[i] + '</div><div id="mdPrev">' + mdCard(r, mdDish(i, c, dd), true) + '</div>') +
+      '<div style="height:16px"></div></div>' +
+      '<div class="cta-wrap above-tabs save-bar show"><button class="btn btn-green btn-block" data-a="mdSave"' + (ui.busy ? ' disabled' : '') + '>' + ic('check', 18) + 'Guardar menú del día</button></div>' + tabs('rest', 'menu');
+    return h;
+  }
+  function mdPrevRefresh() {
+    var el = document.getElementById('mdPrev'), r = R(S.restId), c = ui.md; if (!el || !r || !c) return;
+    el.innerHTML = mdCard(r, mdDish(c.dia, c, c.d[c.dia]), true);
+  }
+  function mdCopiarSheet() {
+    var c = ui.md, i = c.dia; ui.mdCp = ui.mdCp || [];
+    return '<div class="t-h2">Copiar el ' + MD_DIAS[i] + '</div><div class="muted small mt4">Pasa la sopa, el principio, la proteína y todo lo demás a estos días. Después cambias lo que sea distinto.</div>' +
+      '<div class="chips mt16" style="flex-wrap:wrap">' + [1, 2, 3, 4, 5, 6, 0].filter(function (k) { return k !== i; }).map(function (k) { var on = ui.mdCp.indexOf(k) >= 0; return '<button class="chip' + (on ? ' on' : '') + '" data-a="mdCpTog" data-v="' + k + '">' + (on ? ic('check', 14, { sw: 3 }) : '') + capi(MD_DIAS[k]) + '</button>'; }).join('') + '</div>' +
+      '<button class="btn btn-primary btn-block btn-xl mt16" data-a="mdCpGo"' + (ui.mdCp.length ? '' : ' disabled') + '>' + (ui.mdCp.length ? 'Copiar a ' + ui.mdCp.length + (ui.mdCp.length > 1 ? ' días' : ' día') : 'Elige los días') + '</button>';
+  }
+  // Pedidos > «Menú de hoy»: cambiar rápido lo de hoy (solo hoy o para siempre ese día) y «Se acabó».
+  function mdHoySheet() {
+    var r = R(S.restId), d = mdDe(r); if (!d) return '<div class="empty">Hoy no tienes menú del día.</div>';
+    var w = dowCo(now());
+    if (!ui.mdh || ui.mdh.id !== d.id) { ui.mdh = { id: d.id, p: {} }; MD_PARTES.forEach(function (k) { var ch = d.md.p[k[0]] || []; ui.mdh.p[k[0]] = ch.length ? ch.map(function (o) { return { n: o.n, p: o.p ? String(o.p) : '' }; }) : [{ n: '', p: '' }]; }); }
+    var off = agotado(d);
+    return '<div class="t-h2">Menú de hoy</div><div class="muted small mt4">' + capi(MD_DIAS[w]) + ' · ' + fmt(d.price) + ' · ' + esc(mdHoras(d)) + (d.md.fecha ? ' · <b>cambiado solo para hoy</b>' : '') + '</div>' +
+      '<button class="hoy-btn mt12' + (off ? ' on' : '') + '" data-a="mdAgotado">' + ic('utensils', 18) + '<span class="grow"><span class="b" style="display:block">' + (off ? 'Se acabó por hoy' : 'Todavía hay almuerzo') + '</span><span class="xs muted">' + (off ? 'Toca si vuelves a tener' : 'Toca cuando se acabe: nadie más lo puede pedir hoy') + '</span></span>' +
+      '<span class="toggle sm" style="background:' + (off ? 'var(--track)' : 'var(--gtint)') + ';color:' + (off ? 'var(--muted)' : 'var(--green)') + '">' + (off ? 'No hay' : 'Hay') + '<span class="tr" style="background:' + (off ? '#C9C1B7' : 'var(--green)') + ';--k:' + (off ? '3px' : '19px') + '"></span></span></button>' +
+      '<div class="label mt16">¿Cambió algo hoy?</div>' + MD_PARTES.filter(function (k) { return k[0] === 'prote' || k[0] === 'sopa' || k[0] === 'principio' || (ui.mdh.p[k[0]] || []).some(function (c) { return String(c.n || '').trim(); }); }).map(function (k) { return mdParteEd('ui.mdh.p', ui.mdh.p, k); }).join('') +
+      '<button class="btn btn-primary btn-block btn-xl mt16" data-a="mdHoySave" data-v="hoy">' + ic('check', 18) + 'Guardar solo para hoy</button>' +
+      '<button class="btn btn-ghost btn-block mt8" data-a="mdHoySave" data-v="siempre">Guardar para todos los ' + MD_DIAS[w] + (w === 6 || w === 0 ? 's' : '') + '</button>';
+  }
+
+  // ---------- Copiar opciones a otros platos (2026-12-17): ej. pizzería, «Tamaño» Personal/Mediana/Familiar en todas las pizzas ----------
+  // ui.cp = { from: idPlato, opts: [...], sel: {id: true}, mode: 'rep' | 'add' }
+  function cpTxt(opts) { return opts.map(function (g) { return '<b>' + esc(g.t) + ':</b> ' + g.ch.map(function (c) { return esc(c.n) + (+c.p ? ' <span class="muted">+' + fmt(c.p) + '</span>' : ''); }).join(', '); }).join('<br>'); }
+  function cpDishes(r) { return r.dishes.filter(function (d) { return d.id !== ui.cp.from && secOf(d) !== 'Adicionales' && !pvOf(d); }); }
+  function cpMerge(d, opts, mode) {
+    if (mode !== 'add') return opts.map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { return { n: c.n, p: c.p }; }) }; });
+    var key = function (t) { return String(t || '').toLowerCase().replace(/[¿?:\s]+/g, ''); };
+    var out = optsOf(d).filter(function (g) { return !opts.some(function (x) { return key(x.t) === key(g.t); }); });
+    return out.concat(opts.map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { return { n: c.n, p: c.p }; }) }; })).slice(0, 4);
+  }
+  function cpHtml() {
+    var r = R(S.restId), c = ui.cp, src = dishById(r, c.from), list = cpDishes(r);
+    var secs = allSecs(list).map(function (sx) { return { t: sx, list: list.filter(function (d) { return secOf(d) === sx; }) }; }).filter(function (x) { return x.list.length; });
+    var n = list.filter(function (d) { return c.sel[d.id]; }).length, conOpts = list.filter(function (d) { return c.sel[d.id] && optsOf(d).length; }).length;
+    return '<div class="row" style="gap:10px"><span class="bp-ic">' + ic('copy', 20) + '</span><div class="grow"><div class="t-h2">Copiar opciones a otros platos</div><div class="small muted">Las mismas preguntas en varios platos, en una sola vez.</div></div></div>' +
+      '<div class="card mt12 cp-src"><div class="xs muted">De ' + esc(src ? src.name : 'este plato') + ':</div><div class="small mt4">' + cpTxt(c.opts) + '</div></div>' +
+      '<div class="label mt16">¿A qué platos?</div>' +
+      (secs.length ? secs.map(function (s) {
+        var all = s.list.every(function (d) { return c.sel[d.id]; });
+        return '<div class="row between menu-sec-h"><span>' + esc(secTxt(s.t)) + ' <span class="muted">' + s.list.length + '</span></span><button class="link small b" data-a="cpSec" data-v="' + esc(s.t) + '">' + (all ? 'Quitar todos' : 'Elegir todos') + '</button></div>' +
+          '<div class="card" style="padding:2px 12px">' + s.list.map(function (d) {
+            var on = !!c.sel[d.id], o = optsOf(d);
+            return '<button class="list-row bp-row' + (on ? '' : ' no') + '" data-a="cpPick" data-v="' + esc(d.id) + '"><span class="bp-ck' + (on ? ' on' : '') + '">' + (on ? ic('check', 13, { sw: 3 }) : '') + '</span>' + photo(d.img, 'thumb') + '<div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(d.name) + '</div><div class="xs muted ellipsis">' + priceTxt(d.price) + (o.length ? ' · ya tiene: ' + esc(o.map(function (g) { return g.t; }).join(', ')) : '') + '</div></div></button>';
+          }).join('') + '</div>';
+      }).join('') : '<div class="card"><div class="empty small" style="padding:14px 4px">No hay otros platos todavía. Agrega primero los demás platos.</div></div>') +
+      (conOpts ? '<div class="label mt16">' + conOpts + (conOpts === 1 ? ' plato ya tiene opciones' : ' platos ya tienen opciones') + '. ¿Qué hacemos?</div>' +
+        '<button class="radio-row' + (c.mode !== 'add' ? ' on' : '') + '" style="margin:0 0 6px" data-a="cpMode" data-v="rep"><span class="ring"></span><span class="grow"><b>Cambiar por estas</b><span class="xs muted" style="display:block">Sus opciones de antes se quitan.</span></span></button>' +
+        '<button class="radio-row' + (c.mode === 'add' ? ' on' : '') + '" style="margin:0 0 6px" data-a="cpMode" data-v="add"><span class="ring"></span><span class="grow"><b>Agregar a las que ya tienen</b><span class="xs muted" style="display:block">Una pregunta con el mismo nombre se cambia por la nueva.</span></span></button>' : '') +
+      '<div class="xs muted mt12">' + ic('info', 12) + ' Los precios extra (+$) se suman al precio de cada plato. El cliente debe elegir 1 opción de cada pregunta.</div>' +
+      '<button class="btn btn-primary btn-block btn-xl mt12" data-a="cpSave"' + (n ? '' : ' disabled') + '>' + ic('copy', 18) + (n ? ' Copiar a ' + n + (n === 1 ? ' plato' : ' platos') : ' Elige los platos') + '</button>';
+  }
+  function cpOpen(id) {
+    var r = R(S.restId), d = dishById(r, id), o = optsOf(d);
+    if (!o.length) { toast('Ese plato no tiene opciones'); return; }
+    ui.cp = { from: id, opts: o, sel: {}, mode: 'rep' };
+    sheet(cpHtml());
+  }
+
   // ---------- Cambios rápidos del día: abierto, pausa, minutos de más, agotado (dueño o empleado) ----------
   function restEstado(p) {
     var r = R(S.restId); if (!r) return Promise.resolve();
     if ('open' in p) { S.open[r.id] = r.open = !!p.open; r.pausaHasta = null; }
     if ('pausa_min' in p) r.pausaHasta = p.pausa_min ? now() + p.pausa_min * 60000 : null;
     if ('extra_min' in p) { r.extraMin = p.extra_min; r.extraHasta = p.extra_min ? now() + 3 * 3600000 : null; }
-    if ('agotado' in p) r.dishes = r.dishes.map(function (d) { if (d.id !== p.agotado) return d; var x = Object.assign({}, d); if (p.on) x.agotado = hoyCo(); else delete x.agotado; return x; });
+    if ('agotado' in p) r.dishes = r.dishes.map(function (d) {
+      if (d.id !== p.agotado) return d;
+      var x = Object.assign({}, d), v = p.siempre ? 'x' : hoyCo();
+      if ('g' in p) {
+        x.opts = (d.opts || []).map(function (g, gi) { return gi !== p.g ? g : Object.assign({}, g, { ch: g.ch.map(function (c, ci) { if (ci !== p.c) return c; var y = Object.assign({}, c); if (p.on) y.ag = v; else delete y.ag; return y; }) }); });
+      } else if (p.on) x.agotado = v; else delete x.agotado;
+      return x;
+    });
     save(); render();
     if (ONLINE) return CLOUD.restEstado(p);
     var fl = {};
@@ -5863,13 +6581,15 @@
     if ('agotado' in p) fl.dishes = r.dishes;
     return restUpdate(fl);
   }
+  function agEnCadena(list) { list.forEach(function (q) { push(restEstado(q)); }); }
   function esStaff() { return ONLINE && S.restRole === 'staff'; }
   function hoyCard(r) {
     if (isShop(r)) return '';
-    var off = r.dishes.filter(agotado), x = extraMin(r), pz = enPausa(r);
+    var off = r.dishes.filter(agRaw).map(function (d) { return d.name; }).concat(chOffList(r)), x = extraMin(r), pz = enPausa(r), md = mdDe(r), mdp = md && mdPartes(md).filter(function (p) { return p.k === 'prote'; })[0];
     return '<div class="hoy-card mt12">' +
+      (md ? '<button class="hoy-btn' + (agotado(md) ? ' on' : '') + '" data-a="mdHoySheet">' + ic('utensils', 18) + '<span class="grow"><span class="b" style="display:block">Menú de hoy' + (agotado(md) ? ' · se acabó' : '') + '</span><span class="xs muted">' + esc(mdp ? mdChTxt(mdp.ch) : md.desc) + '</span></span>' + ic('right', 16) + '</button>' : '') +
       '<button class="hoy-btn' + (pz || x ? ' on' : '') + '" data-a="llenoSheet">' + ic('clock', 18) + '<span class="grow"><span class="b" style="display:block">' + (pz ? 'En pausa hasta las ' + hora(r.pausaHasta) : x ? '+' + x + ' min en tus tiempos' : 'Hora pico') + '</span><span class="xs muted">' + (pz || x ? 'Toca para cambiar' : 'Más tiempo o una pausa') + '</span></span>' + ic('right', 16) + '</button>' +
-      '<button class="hoy-btn' + (off.length ? ' on' : '') + '" data-a="agotadoSheet">' + ic('utensils', 18) + '<span class="grow"><span class="b" style="display:block">' + (off.length ? off.length + (off.length > 1 ? ' agotados hoy' : ' agotado hoy') : 'Agotado hoy') + '</span><span class="xs muted">' + (off.length ? esc(off.map(function (d) { return d.name; }).join(', ')) : 'Apaga un plato por hoy') + '</span></span>' + ic('right', 16) + '</button></div>';
+      '<button class="hoy-btn' + (off.length ? ' on' : '') + '" data-a="agotadoSheet">' + ic('utensils', 18) + '<span class="grow"><span class="b" style="display:block">' + (off.length ? off.length + (off.length > 1 ? ' agotados' : ' agotado') : 'Disponible / Agotado') + '</span><span class="xs muted">' + (off.length ? esc(off.join(', ')) : 'Apaga un plato o una opción (ej. una proteína)') + '</span></span>' + ic('right', 16) + '</button></div>';
   }
   function llenoSheet() {
     var r = R(S.restId), x = extraMin(r), pz = enPausa(r);
@@ -5883,14 +6603,63 @@
       b('llenoSet', 'p60', 'Pausa de 1 hora', 'Vuelves solo a las ' + hora(now() + 60 * 60000), false) +
       (pz ? b('llenoSet', 'p0', 'Quitar la pausa', 'Ahora en pausa hasta las ' + hora(r.pausaHasta), true) : '') + '</div>';
   }
+  // Entregar con el código de 4 números del cliente. recien = justo después de «Lo llevo yo».
+  function pinSheet(id, recien) {
+    var o = order(id), c = (o && o.customer) || {};
+    return '<div class="t-h2">' + (recien ? 'Lo llevas tú · pedido #' + esc(id) : 'Entregar pedido #' + esc(id)) + '</div>' +
+      (c.name || c.address ? '<div class="note grey mt8" style="color:var(--text)"><b>' + esc(c.name || '') + '</b>' + (c.address ? '<div class="small mt4">' + esc(c.address) + '</div>' : '') + (o.items ? '<div class="xs muted mt4">' + esc(itemsTxt(o)) + ' · ' + fmt(o.total) + '</div>' : '') + '</div>' : '') +
+      '<div class="muted mt8">' + (recien ? 'Cuando le entregues el pedido, pídele al cliente su código de 4 números y escríbelo aquí. Así queda entregado.' : 'Pídele al cliente su código de 4 números y escríbelo aquí.') + '</div>' +
+      '<div class="xs muted mt4">El cliente lo ve en su app, en la pantalla de su pedido.</div>' +
+      '<input class="input mt12 center num" id="pinIn" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="• • • •" style="font-size:28px;letter-spacing:12px">' +
+      '<div id="pinErr" class="err-msg center"></div><button class="btn btn-green btn-block btn-xl mt12" data-a="pinCheck" data-id="' + esc(id) + '">' + ic('check', 18) + ' Confirmar entrega</button>' +
+      (recien ? '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Lo escribo al entregar</button><div class="xs muted center mt4">Lo encuentras en «En camino» → «Entregar · código del cliente».</div>' : '');
+  }
+  // Disponible / Agotado: platos y, dentro de cada plato, sus opciones (ej. Proteína: Pollo / Res / Cerdo).
+  function agPill(d) { return d.agotado === 'x' ? 'Agotado' : agRaw(d) ? 'Agotado hoy' : 'Hay'; }
+  function agEstTxt(v) { return v === 'x' ? 'Agotado hasta que lo actives' : agOff(v) ? 'Agotado hoy · mañana vuelve solo' : 'Disponible'; }
+  function agChOk(d) { return !d.pv && optsOf(d).length; }
+  function chOffN(d) { return agChOk(d) ? optsOf(d).reduce(function (a, g) { return a + g.ch.filter(chOff).length; }, 0) : 0; }
+  function chOffList(r) { var out = []; r.dishes.forEach(function (d) { if (agChOk(d) && !agRaw(d)) optsOf(d).forEach(function (g) { g.ch.forEach(function (c) { if (chOff(c)) out.push(c.n + ' (' + d.name + ')'); }); }); }); return out; }
+  function agToggle(off, a) { return '<button class="toggle sm" ' + a + ' style="background:' + (off ? 'var(--track)' : 'var(--gtint)') + ';color:' + (off ? 'var(--muted)' : 'var(--green)') + '">' + (off ? 'No hay' : 'Hay') + '<span class="tr" style="background:' + (off ? '#C9C1B7' : 'var(--green)') + ';--k:' + (off ? '3px' : '19px') + '"></span></button>'; }
   function agotadoSheet() {
-    var r = R(S.restId);
-    return '<div class="t-h2">Agotado hoy</div><div class="muted mt4 small">Apaga lo que se acabó. Los clientes lo ven como «Agotado hoy» y mañana vuelve solo.</div><div class="card flat mt12" style="padding:4px 12px">' +
+    var r = R(S.restId), md = mdDe(r); r = Object.assign({}, r, { dishes: sinMd(r.dishes).concat(md ? [md] : []) });
+    return '<div class="t-h2">Disponible / Agotado</div><div class="muted mt4 small">Apaga lo que se acabó, un plato entero o una sola opción (ej. la res). Los clientes lo ven como «Agotado» y no lo pueden pedir. Tú eliges si vuelve solo mañana o cuando lo actives.</div><div class="card flat mt12" style="padding:4px 12px">' +
       (r.dishes.length ? r.dishes.map(function (d) {
-        var off = agotado(d);
-        return '<div class="list-row">' + photo(d.img, 'thumb') + '<div class="grow"><div class="b ellipsis' + (off ? ' muted' : '') + '">' + esc(d.name) + '</div><div class="xs ' + (off ? 'red-txt b' : 'muted') + '">' + (off ? 'Agotado hoy' : 'Disponible hoy') + '</div></div>' +
-          '<button class="toggle sm" data-a="agotadoSet" data-v="' + esc(d.id) + '" style="background:' + (off ? 'var(--track)' : 'var(--gtint)') + ';color:' + (off ? 'var(--muted)' : 'var(--green)') + '">' + (off ? 'No hay' : 'Hay') + '<span class="tr" style="background:' + (off ? '#C9C1B7' : 'var(--green)') + ';--k:' + (off ? '3px' : '19px') + '"></span></button></div>';
+        var off = agRaw(d);
+        var chs = agChOk(d) && !off ? optsOf(d).map(function (g, gi) {
+          return '<div class="xs b muted mt8" style="padding-left:58px">' + esc(g.t) + '</div>' + g.ch.map(function (c, ci) {
+            var co = chOff(c);
+            return '<div class="row" style="gap:8px;padding:6px 0 6px 58px"><div class="grow"><div class="small b' + (co ? ' muted' : '') + '">' + esc(c.n) + '</div><div class="xs ' + (co ? 'red-txt b' : 'muted') + '">' + agEstTxt(c.ag) + '</div></div>' +
+              agToggle(co, 'data-a="agotadoSet" data-v="' + esc(d.id) + '" data-g="' + gi + '" data-c="' + ci + '" data-back="1"') + '</div>';
+          }).join('');
+        }).join('') : '';
+        return '<div class="list-row">' + photo(d.img, 'thumb') + '<div class="grow"><div class="b ellipsis' + (off ? ' muted' : '') + '">' + esc(d.name) + '</div><div class="xs ' + (off ? 'red-txt b' : 'muted') + '">' + agEstTxt(d.agotado) + '</div></div>' +
+          agToggle(off, 'data-a="agotadoSet" data-v="' + esc(d.id) + '" data-back="1"') + '</div>' + chs;
       }).join('') : '<div class="empty">Todavía no tienes platos.</div>') + '</div>';
+  }
+  // La misma opción (mismo nombre, ej. «Papa salada») en otros platos. off: true = las que están agotadas, false = las que hay.
+  function agNorm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function agIguales(d, c, off) {
+    var k = agNorm(c.n), out = [];
+    R(S.restId).dishes.forEach(function (x) {
+      if (x.id === d.id || !agChOk(x) || agRaw(x)) return;
+      optsOf(x).forEach(function (g, gi) { g.ch.forEach(function (y, ci) { if (agNorm(y.n) === k && chOff(y) === off) out.push({ d: x, g: gi, c: ci }); }); });
+    });
+    return out;
+  }
+  function agVarios(l) { return l.map(function (x) { return x.d.name; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).length > 1; }
+  function agNombres(l) { var n = l.map(function (x) { return x.d.name; }).filter(function (v, i, a) { return a.indexOf(v) === i; }); return n.length > 3 ? n.slice(0, 3).join(', ') + ' y ' + (n.length - 3) + ' más' : n.join(', '); }
+  // Al apagar algo: ¿solo hoy o hasta que lo actives? Si la opción está en otros platos, también se apaga allá (se puede quitar).
+  function agCuandoSheet(d, gi, ci, back) {
+    var c = gi >= 0 ? optsOf(d)[gi].ch[ci] : null, nm = c ? c.n + ' (' + d.name + ')' : d.name, otros = c ? agIguales(d, c, false) : [];
+    if (ui.agTodos == null || ui.agTodosK !== d.id + gi + ci) { ui.agTodos = true; ui.agTodosK = d.id + gi + ci; }
+    var a = 'data-a="agotadoDo" data-v="' + esc(d.id) + '"' + (c ? ' data-g="' + gi + '" data-c="' + ci + '"' : '') + (back ? ' data-back="1"' : '');
+    return '<div class="t-h2">' + esc(nm) + ': agotado</div>' +
+      (otros.length ? '<button class="radio-row mt12' + (ui.agTodos ? ' on' : '') + '" data-a="agTodosTog" data-v="' + esc(d.id) + '" data-g="' + gi + '" data-c="' + ci + '"' + (back ? ' data-back="1"' : '') + '><span class="ring"></span><span class="grow"><span class="b" style="display:block">' + (ui.agTodos ? 'También en los otros platos' : 'Solo en este plato') + ' (' + (ui.agTodos ? otros.length + 1 : 1) + ')</span><span class="small muted">' + esc(agNombres(otros)) + (agVarios(otros) ? ' también tienen «' : ' también tiene «') + esc(c.n) + '». Toca para cambiar.</span></span></button>' : '') +
+      '<div class="muted mt12 small">¿Hasta cuándo?</div><div class="mt8">' +
+      '<button class="radio-row" ' + a + ' data-s="0"><span class="ring"></span><span class="grow"><span class="b" style="display:block">Solo hoy</span><span class="small muted">Mañana vuelve a estar disponible solo</span></span></button>' +
+      '<button class="radio-row" ' + a + ' data-s="1"><span class="ring"></span><span class="grow"><span class="b" style="display:block">Hasta que yo lo active</span><span class="small muted">Sigue agotado hasta que toques «Hay»</span></span></button></div>' +
+      '<button class="btn btn-ghost btn-block mt8" ' + (back ? 'data-a="agotadoSheet"' : 'data-a="closeSheet"') + '>Cancelar</button>';
   }
 
   // ---------- Recibo / comanda para imprimir ----------
@@ -6088,12 +6857,16 @@
   }
   function subirFotosCarta(files) {
     var list = Array.prototype.slice.call(files, 0, 6);
-    return Promise.all(list.map(function (f) { return shrinkPhoto(f, 'list').then(function (x) { return CLOUD.uploadPhoto(x.blob); }); }));
+    if (!list.length) return Promise.reject(new Error('sin_fotos'));
+    // Una por una (en celulares con poca señal, varias a la vez se cuelgan).
+    var urls = [];
+    return list.reduce(function (p, f) { return p.then(function () { return shrinkPhoto(f, 'list').then(function (x) { return subirFoto(x.blob); }).then(function (u) { urls.push(u); }); }); }, Promise.resolve()).then(function () { return urls; });
   }
   function uploadMenuFotos(files) {
     var r = R(S.restId); if (!r) return;
     sheet(null);
     if (!ONLINE) { r.menuFotos = (r.menuFotos || []).concat(['demo']); restUpdate({ menuFotos: r.menuFotos }); render(); toast('Demo: en la app real nos llega tu foto'); return; }
+    if (upOcupado()) return;
     ui.upBusy = 'menu'; render();
     subirFotosCarta(files)
       .then(function (urls) {
@@ -6101,9 +6874,12 @@
         return CLOUD.updateRest({ menu_fotos: all, menu_fotos_at: new Date().toISOString() }).then(function () { r.menuFotos = all; });
       })
       .then(function () { ui.upBusy = null; render(); toast('¡Listo! Armamos tu menú y te avisamos'); sync(); },
-        function (e) { ui.upBusy = null; render(); toast(errTxt(e)); });
+        function (e) { ui.upBusy = null; render(); toast(fotoErr(e)); });
   }
   var IA_ERR = {
+    img: 'No pudimos abrir esa foto. Prueba con otra (JPG o PNG), o tómale una captura de pantalla y sube la captura.',
+    foto_pesada: 'Esa foto es muy pesada. Prueba con otra foto o con una captura de pantalla.',
+    tiempo: 'La subida tardó mucho. Revisa tu internet e inténtalo otra vez.',
     ia_limite: 'Ya usaste la lectura con IA 10 veces hoy. Inténtalo mañana, o mándanos la foto y lo hace nuestro equipo.',
     ia_no: 'La IA no encontró platos con precio en la foto. Prueba con una foto más cerca, derecha y con buena luz.',
     sin_fotos: 'No llegó la foto. Inténtalo otra vez.',
@@ -6115,14 +6891,14 @@
     not_logged: 'Entra otra vez a tu panel y vuelve a intentarlo.'
   };
   function cartaIA(files) {
-    var r = R(S.restId); if (!r || ui.upBusy) return;
+    var r = R(S.restId); if (!r) { toast('Entra otra vez a tu negocio y vuelve a intentarlo.'); return; } if (upOcupado()) return;
     ui.upBusy = 'ia'; render();
-    iaJob(ONLINE ? subirFotosCarta(files).then(function (urls) { return CLOUD.leerCarta(urls); }) : demoCarta());
+    iaJob(ONLINE ? subirFotosCarta(files).then(function (urls) { return conTiempo(CLOUD.leerCarta(urls), 120000); }) : demoCarta());
   }
   // Carta en PDF o Excel/CSV: el PDF va entero a la IA; el Excel se lee en el celular y van las filas como texto.
   var DOC_ACCEPT = 'application/pdf,.pdf,.xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel';
   function cartaDoc(file) {
-    var r = R(S.restId); if (!r || ui.upBusy || !file) return;
+    var r = R(S.restId); if (!file) return; if (!r) { toast('Entra otra vez a tu negocio y vuelve a intentarlo.'); return; } if (upOcupado()) return;
     var name = String(file.name || '').toLowerCase(), type = String(file.type || '');
     var kind = /\.pdf$/.test(name) || type === 'application/pdf' ? 'pdf' : /\.xlsx$/.test(name) || /spreadsheetml/.test(type) ? 'xlsx' : /\.csv$/.test(name) || /csv/.test(type) ? 'csv' : /\.xls$/.test(name) || type === 'application/vnd.ms-excel' ? 'xls' : '';
     if (!kind) { sheet(iaFallo('doc_tipo')); return; }
@@ -6133,7 +6909,7 @@
       : (kind === 'xlsx' ? xlsxRows(file) : file.text().then(csvRows)).then(function (rows) {
         var t = rowsTxt(rows); if (!t) throw new Error('doc_vacio'); return { texto: t };
       });
-    iaJob(body.then(function (b) { return ONLINE ? CLOUD.leerCarta(b) : demoCarta(); }));
+    iaJob(body.then(function (b) { return ONLINE ? conTiempo(CLOUD.leerCarta(b), 120000) : demoCarta(); }));
   }
   function fileB64(file) {
     return new Promise(function (ok, bad) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result).split(',')[1] || ''); }; fr.onerror = function () { bad(new Error('doc_vacio')); }; fr.readAsDataURL(file); });
@@ -6314,7 +7090,7 @@
       (supportWa() ? '<a class="btn btn-ghost btn-block mt8" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola, no me dejan activar los avisos de Pido y Ido (' + (NATIVE ? 'app ' + NATIVE.platform : ios ? 'iPhone navegador' : 'navegador') + ', ' + m.slice(0, 60) + ').') + '">' + ic('msg', 16) + ' Escribirnos</a>' : ''));
   }
   function pushSubscribe(quiet) {
-    if (!pushOk() || Notification.permission !== 'granted' || !CLOUD.restUid()) return Promise.resolve(false);
+    if (S.soporte || !pushOk() || Notification.permission !== 'granted' || !CLOUD.restUid()) return Promise.resolve(false);
     if (NATIVE) return NATIVE.getToken().then(function (t) { if (!t) throw new Error('no_token'); return CLOUD.pushNative(t, NATIVE.platform, true); }).then(function () { S.pushOn = S.restId; save(); if (!quiet) toast('Listo: te avisamos aunque la app esté cerrada'); return true; },
       function (e) { console.warn('push', e); if (!quiet) pushFail(e); return false; });
     return (vapidKey() ? Promise.resolve(vapidKey()) : CLOUD.pushKey().then(function (k) { if (!k) throw new Error('no_key'); S.vapid = k; save(); return k; })).then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
@@ -6328,7 +7104,7 @@
   function addrSheet() {
     var l = addrList(), cur = (S.user.address || '').trim();
     return '<div class="t-h2">¿Dónde te lo llevamos?</div>' +
-      '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(myTown()) + '</span></span><span class="link b">Cambiar</span></button>' +
+      '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(townLabel(myTown())) + '</span></span><span class="link b">Cambiar</span></button>' +
       (l.length ? '<div class="label mt8">Tus direcciones</div>' + l.map(function (a, i) {
         var on = a.address === cur;
         return '<div class="addr-row' + (on ? ' on' : '') + '"><button class="grow row" style="gap:10px;text-align:left" data-a="addrPick" data-v="' + i + '"><span class="pi">' + ic(a.label === 'Casa' ? 'home' : a.label === 'Trabajo' ? 'store' : 'pin', 16) + '</span><span class="grow" style="min-width:0"><span class="b" style="display:block">' + esc(a.label || 'Dirección') + '</span><span class="xs muted ellipsis" style="display:block">' + esc(a.address) + '</span></span>' + (on ? ic('check', 16, { sw: 3 }) : '') + '</button>' +
@@ -6417,7 +7193,7 @@
   var A = {
     closeSheet: function () { if (ui.opt && ui.opt.edit) ui.opt = null; sheet(null); },
     // ---------- 026 gemakken ----------
-    optPick: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0]; if (!d) return; cfgOf(d).sel[+el.dataset.g] = +el.dataset.v; sheetKeep(dishSheet(r, d)); },
+    optPick: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0]; if (!d) return; var g = optsOf(d)[+el.dataset.g]; if (!g || chOff(g.ch[+el.dataset.v])) return; cfgOf(d).sel[+el.dataset.g] = +el.dataset.v; sheetKeep(dishSheet(r, d)); },
     // Marca o quita un adicional del plato que estás armando (no va al carrito hasta «Agregar»).
     xTog: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.p; })[0]; if (!d) return; var u = cfgOf(d).u[+el.dataset.i || 0]; if (!u) return; var k = u.x.indexOf(el.dataset.d); if (k >= 0) u.x.splice(k, 1); else { u.x.push(el.dataset.d); u.none = false; } sheetKeep(dishSheet(r, d)); },
     xNone: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.p; })[0]; if (!d) return; var u = cfgOf(d).u[+el.dataset.i || 0]; if (!u) return; u.none = !u.none; if (u.none) u.x = []; sheetKeep(dishSheet(r, d)); },
@@ -6476,6 +7252,74 @@
       sheet(null); push(restEstado(p));
       toast(v === 'x0' ? 'Listo: tus tiempos de siempre' : v[0] === 'x' ? 'Los clientes ven +' + n + ' min' : n ? 'Pausa hasta las ' + hora(now() + n * 60000) : 'Pausa quitada: ya recibes pedidos');
     },
+    // ----- Menú del día (2026-12-17) -----
+    mdOn: function () { ui.md.on = !ui.md.on; render(); },
+    mdPrecio: function (el) { ui.md.price = el.dataset.v; render(); },
+    mdHoras: function (el) { var v = el.dataset.v.split('-'); ui.md.desde = v[0]; ui.md.hasta = v[1]; render(); },
+    mdImg: function (el) { ui.md.img = el.dataset.v; render(); },
+    mdDia: function (el) { ui.md.dia = +el.dataset.v; render(); },
+    mdOffDia: function () { var x = ui.md.d[ui.md.dia]; x.off = !x.off; render(); },
+    mdChAdd: function (el) {
+      var inSheet = !!el.closest('.sheet'), b = el.dataset.b, k = el.dataset.k, obj = b.indexOf('ui.mdh') === 0 ? ui.mdh.p : ui.md.d[ui.md.dia].p;
+      obj[k].push({ n: '', p: '' });
+      if (inSheet) sheetKeep(mdHoySheet()); else render();
+      setTimeout(function () { var ins = document.querySelectorAll('[data-m^="' + b + '.' + k + '."][data-m$=".n"]'); if (ins.length) ins[ins.length - 1].focus(); }, 30);
+    },
+    mdChDel: function (el) {
+      var inSheet = !!el.closest('.sheet'), b = el.dataset.b, obj = b.indexOf('ui.mdh') === 0 ? ui.mdh.p : ui.md.d[ui.md.dia].p;
+      obj[el.dataset.k].splice(+el.dataset.v, 1);
+      if (inSheet) sheetKeep(mdHoySheet()); else render();
+    },
+    mdCopiar: function () { ui.mdCp = []; sheet(mdCopiarSheet()); },
+    mdCpTog: function (el) { var k = +el.dataset.v, i = ui.mdCp.indexOf(k); if (i >= 0) ui.mdCp.splice(i, 1); else ui.mdCp.push(k); sheetKeep(mdCopiarSheet()); },
+    mdCpGo: function () {
+      var c = ui.md, src = c.d[c.dia];
+      ui.mdCp.forEach(function (k) { c.d[k] = { off: false, p: JSON.parse(JSON.stringify(src.p)) }; });
+      var n = ui.mdCp.length; ui.mdCp = []; sheet(null); render(); toast('Copiado a ' + n + (n > 1 ? ' días' : ' día'));
+    },
+    mdSave: function () {
+      var r = R(S.restId), c = ui.md; if (!r || !c) return;
+      var price = +String(c.price || '').replace(/\D/g, '');
+      var dias = [0, 1, 2, 3, 4, 5, 6].filter(function (i) { return !c.d[i].off && mdLleno(c.d[i]); });
+      if (c.on && price < 1000) { toast('Escribe el precio del almuerzo'); var p = document.getElementById('mdPr'); if (p) p.focus(); return; }
+      if (hm(c.hasta) <= hm(c.desde)) { toast('La hora de «hasta» va después de «desde»'); return; }
+      if (c.on && !dias.length) { toast('Llena por lo menos un día'); return; }
+      var old = r.dishes.filter(isMd), hoy = hoyCo();
+      var nuevos = [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+        var d = mdDish(i, c, c.d[i]), o = old.filter(function (x) { return x.id === d.id; })[0];
+        if (o && o.agotado) d.agotado = o.agotado;
+        return d;
+      }).filter(function (d) { return mdLleno({ p: d.md.p }) || d.md.off; });
+      // El «solo hoy» se queda si es de hoy (con el precio y la hora nuevos).
+      var h = old.filter(function (x) { return x.md.fecha === hoy; })[0];
+      if (h) { h = mdDish(h.md.dia, c, { p: h.md.p }, hoy); var oh = old.filter(function (x) { return x.md.fecha === hoy; })[0]; if (oh.agotado) h.agotado = oh.agotado; nuevos.push(h); }
+      var dishes = sinMd(r.dishes).concat(nuevos);
+      r.dishes = dishes; ui.md = null; push(restUpdate({ dishes: dishes }));
+      toast(c.on ? 'Menú del día guardado' : 'Menú del día apagado'); go('/rest/menu');
+    },
+    mdHoySheet: function () { ui.mdh = null; sheet(mdHoySheet()); },
+    mdAgotado: function () {
+      var r = R(S.restId), d = mdDe(r); if (!d) return;
+      var on = !agotado(d); push(restEstado({ agotado: d.id, on: on }));
+      sheetKeep(mdHoySheet()); toast(on ? 'Menú del día: se acabó por hoy' : 'Menú del día: otra vez disponible');
+    },
+    mdHoySave: function (el) {
+      var r = R(S.restId), d = mdDe(r); if (!r || !d || !ui.mdh) return;
+      var w = d.md.dia, cfg = { on: true, price: d.price, desde: d.md.desde, hasta: d.md.hasta, img: d.img || '' }, hoy = hoyCo();
+      if (!mdLleno({ p: ui.mdh.p })) { toast('Escribe por lo menos la proteína'); return; }
+      var dishes;
+      if (el.dataset.v === 'hoy') {
+        var nd = mdDish(w, cfg, { p: ui.mdh.p }, hoy); if (agotado(d)) nd.agotado = d.agotado;
+        dishes = r.dishes.filter(function (x) { return x.id !== 'mdh'; }).concat([nd]);
+      } else {
+        var base = r.dishes.filter(function (x) { return x.id === 'md' + w; })[0];
+        var nb = mdDish(w, cfg, { p: ui.mdh.p, off: false }); if (agotado(d)) nb.agotado = d.agotado;
+        dishes = r.dishes.filter(function (x) { return x.id !== 'mdh' && x.id !== 'md' + w; }).concat([nb]);
+        if (!base) dishes = dishes;
+      }
+      r.dishes = dishes; ui.mdh = null; ui.md = null; sheet(null); render(); push(restUpdate({ dishes: dishes }));
+      toast(el.dataset.v === 'hoy' ? 'Listo: cambiado solo para hoy' : 'Listo: cambiado para todos los ' + MD_DIAS[w] + (w === 6 || w === 0 ? 's' : ''));
+    },
     agotadoSheet: function () { sheet(agotadoSheet()); },
     dtoForm: function (el) {
       var r = R(S.restId), d = dishById(r, el.dataset.v); if (!d) return;
@@ -6487,10 +7331,37 @@
     dtoDel: function (el) { dtoPut(el.dataset.v, null); },
     agotadoSet: function (el) {
       var r = R(S.restId), d = r.dishes.filter(function (x) { return x.id === el.dataset.v; })[0]; if (!d) return;
-      var on = !agotado(d), inSheet = !!el.closest('.sheet');
-      push(restEstado({ agotado: d.id, on: on }));
-      if (inSheet) sheet(agotadoSheet());
-      toast(on ? d.name + ': agotado hoy' : d.name + ': otra vez disponible');
+      var gi = el.dataset.g != null ? +el.dataset.g : -1, ci = +el.dataset.c, c = gi >= 0 ? (optsOf(d)[gi] || { ch: [] }).ch[ci] : null;
+      if (gi >= 0 && !c) return;
+      var back = !!el.dataset.back || !!el.closest('.sheet');
+      if (!(c ? chOff(c) : agRaw(d))) { ui.agTodos = null; sheet(agCuandoSheet(d, gi, ci, back)); return; }
+      var otros = c ? agIguales(d, c, true) : [];
+      if (otros.length && !el.dataset.solo && !el.dataset.todos) {
+        var a = 'data-a="agotadoSet" data-v="' + esc(d.id) + '" data-g="' + gi + '" data-c="' + ci + '"' + (back ? ' data-back="1"' : '');
+        sheet('<div class="t-h2">Hay ' + esc(c.n) + ' otra vez</div><div class="muted mt4 small">' + esc(agNombres(otros)) + (agVarios(otros) ? ' también lo tienen agotado.' : ' también lo tiene agotado.') + '</div><div class="mt12">' +
+          '<button class="radio-row" ' + a + ' data-todos="1"><span class="ring"></span><span class="grow"><span class="b" style="display:block">En todos los platos (' + (otros.length + 1) + ')</span><span class="small muted">Vuelve a estar en todo el menú</span></span></button>' +
+          '<button class="radio-row" ' + a + ' data-solo="1"><span class="ring"></span><span class="grow"><span class="b" style="display:block">Solo en ' + esc(d.name) + '</span><span class="small muted">En los otros platos sigue agotado</span></span></button></div>' +
+          '<button class="btn btn-ghost btn-block mt8" ' + (back ? 'data-a="agotadoSheet"' : 'data-a="closeSheet"') + '>Cancelar</button>');
+        return;
+      }
+      if (el.dataset.todos) { agEnCadena(otros.map(function (x) { return { agotado: x.d.id, g: x.g, c: x.c, on: false }; })); }
+      push(restEstado(c ? { agotado: d.id, g: gi, c: ci, on: false } : { agotado: d.id, on: false }));
+      if (back) sheet(agotadoSheet());
+      toast((c ? c.n : d.name) + ': otra vez disponible' + (el.dataset.todos ? ' (' + (otros.length + 1) + ' platos)' : ''));
+    },
+    agotadoDo: function (el) {
+      var r = R(S.restId), d = r.dishes.filter(function (x) { return x.id === el.dataset.v; })[0]; if (!d) return;
+      var gi = el.dataset.g != null ? +el.dataset.g : -1, ci = +el.dataset.c, c = gi >= 0 ? (optsOf(d)[gi] || { ch: [] }).ch[ci] : null, siempre = el.dataset.s === '1';
+      var p = { agotado: d.id, on: true }; if (siempre) p.siempre = true; if (c) { p.g = gi; p.c = ci; }
+      var otros = c && ui.agTodos ? agIguales(d, c, false) : [];
+      push(restEstado(p));
+      if (otros.length) agEnCadena(otros.map(function (x) { var q = { agotado: x.d.id, g: x.g, c: x.c, on: true }; if (siempre) q.siempre = true; return q; }));
+      sheet(el.dataset.back ? agotadoSheet() : null);
+      toast((c ? c.n : d.name) + (siempre ? ': agotado hasta que lo actives' : ': agotado por hoy') + (otros.length ? ' (' + (otros.length + 1) + ' platos)' : ''));
+    },
+    agTodosTog: function (el) {
+      var d = R(S.restId).dishes.filter(function (x) { return x.id === el.dataset.v; })[0]; if (!d) return;
+      ui.agTodos = !ui.agTodos; sheet(agCuandoSheet(d, +el.dataset.g, +el.dataset.c, !!el.dataset.back));
     },
     zonaAdd: function () {
       var r = R(S.restId), n = String((ui.zn && ui.zn.n) || '').replace(/\s+/g, ' ').trim().slice(0, 40), fee = +String((ui.zn && ui.zn.fee) || '').replace(/\D/g, '');
@@ -6711,14 +7582,114 @@
     notifOn: function () {
       try { Notification.requestPermission().then(function (p) { render(); if (p === 'granted' && pushOk()) { pushSubscribe(false); return; } if (p === 'granted') toast('Listo: te avisamos cada pedido nuevo'); else pushFail(new Error('denied')); }); } catch (e) {}
     },
-    probarSonido: function () { beep('nuevo'); toast('Así suena un pedido nuevo. Sube el volumen del celular.'); },
+    probarSonido: function () { desbloquear(); beep('nuevo'); toast(/iPhone|iPad/.test(navigator.userAgent) ? 'Así suena un pedido nuevo. Sube el volumen. Si no oyes nada, revisa el botón de silencio al lado del iPhone.' : 'Así suena un pedido nuevo. Sube el volumen del celular.'); },
     setupHide: function (el) { (S.setupHide = S.setupHide || {})[el.dataset.v] = 1; save(); render(); },
     aprobOk: function (el) { if (S.aprobNuevo) delete S.aprobNuevo[el.dataset.v]; save(); render(); },
+    // ---------- Municipio del negocio ----------
+    restTown: function () {
+      var r = R(S.restId); if (!r || esStaff()) return;
+      var cur = townOf(r);
+      sheet('<div class="t-h3">¿En qué municipio está tu negocio?</div><div class="small muted mt4">Los clientes de ese municipio ven tu negocio en la app.</div><div class="mt8">' +
+        allTowns().map(function (t) { return '<button class="town-row' + (t === cur ? ' on' : '') + '" data-a="restTownSet" data-v="' + esc(t) + '"><span class="town-ic' + (t === cur ? ' live' : '') + '">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow b">' + esc(townDep(t)) + '</span>' + (t === cur ? ic('check', 18, { sw: 3 }) : '') + '</button>'; }).join('') +
+        '</div><div class="small b mt16">¿No está en la lista? Escríbelo</div><div class="row mt8" style="gap:8px"><input class="input grow" id="rtOtro" data-nofocus placeholder="Ej.: Aguazul, Casanare" autocomplete="off"><button class="btn btn-green" data-a="restTownSet">Guardar</button></div>' +
+        '<button class="btn btn-ghost btn-block mt12" data-a="closeSheet">Cancelar</button>');
+    },
+    restTownSet: function (el) {
+      var r = R(S.restId); if (!r || esStaff()) return;
+      var v = el && el.getAttribute('data-v');
+      if (!v) { var inp = document.getElementById('rtOtro'); v = inp ? inp.value : ''; }
+      var tw = normTown(String(v || '').replace(/\s+/g, ' ').trim());
+      if (tw.length < 3) { toast('Escribe el nombre del municipio'); return; }
+      var base = tw.split(',')[0].trim().toLowerCase(), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase() || t.toLowerCase() === base; })[0];
+      tw = known || tw.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
+      if (tw === townOf(r)) { sheet(null); return; }
+      var old = r.town;
+      r.town = tw; sheet(null); render();
+      restUpdate({ town: tw }).then(function () { toast('Listo: tu negocio está en ' + townDep(tw)); if (ONLINE) sync(); }, function (e) { r.town = old; render(); toast(errTxt(e)); });
+    },
     reviewInfo: function () {
       var sup = supportWa();
       sheet('<div class="t-h3">Los clientes todavía no ven tu negocio</div><div class="small muted mt8">Pido y Ido revisa los negocios nuevos, o ocultó el tuyo por quejas o datos que no coinciden. Escríbenos y lo vemos contigo. Mientras tanto puedes seguir con tu menú, fotos y mapa.</div>' +
         (sup ? '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" href="' + waLink(sup, 'Hola, mi negocio ' + (R(S.restId) || {}).name + ' todavía no aparece en Pido y Ido.') + '">' + ic('msg', 18) + ' Escribirle a Pido y Ido</a>' : '') +
         '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Entendido</button>');
+    },
+    // ---------- Clave temporal (058-clave-temporal.sql) ----------
+    ayudaReg: function () {
+      var f = ui.reg || (ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: '' });
+      f.ayuda = !f.ayuda; f.pass = f.ayuda ? genClave() : ''; render();
+    },
+    ayudaOtra: function () { if (ui.reg && ui.reg.ayuda) { ui.reg.pass = genClave(); render(); } },
+    ayudaEntregar: function () {
+      var a = ayudaMio(), r = R(S.restId);
+      if (!a || !r) return;
+      var phone = a.phone || String(r.phone || '').replace(/\D/g, '').slice(-10);
+      sheet('<div class="t-h3">Entregar la cuenta a ' + esc(r.name) + '</div>' +
+        '<div class="small muted mt8">Mándale al dueño su WhatsApp y la clave temporal. Cuando entre, la app le pide crear su propia clave y tu sesión se cierra sola.</div>' +
+        (a.clave ? '<div class="card flat mt12"><div class="xs muted">WhatsApp</div><div class="b">' + esc(phoneFmt(phone)) + '</div><div class="xs muted mt8">Clave temporal</div><div class="num" style="font-size:24px;letter-spacing:3px">' + esc(a.clave) + '</div>' + (a.expira ? '<div class="xs muted mt4">Vence el ' + esc(claveFecha(a.expira)) + '</div>' : '') + '</div>' +
+          '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" href="' + waLink(phone, claveTxt(r.name, phone, a.clave, a.expira)) + '">' + ic('msg', 18) + ' Enviarle los datos por WhatsApp</a>' : '<div class="small mt12">Este celular ya no tiene la clave temporal. Pide una nueva desde la página de administración de Pido y Ido.</div>') +
+        '<button class="btn btn-outline btn-block mt8" data-a="ayudaSalir">Ya se la entregué: cerrar sesión y registrar otro negocio</button>' +
+        '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Seguir llenando</button>');
+    },
+    ayudaSalir: function () {
+      var id = S.restId; if (S.ayudante && id) { delete S.ayudante[id]; save(); }
+      CLOUD.restLogout().then(function () {
+        S.restId = null; S.role = null; S.myRiders = {}; S.claveTemp = null; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.fact = null; ui.mes = null;
+        ui.reg = { kind: 'restaurante', name: '', phone: '', addr: '', pass: genClave(), ayuda: true };
+        save(); sheet(null); go('/rest/registro'); toast('Listo. Ahora puedes registrar el siguiente negocio.'); sync(true);
+      });
+    },
+    soyAyudante: function () {
+      if (!S.restId) return;
+      S.ayudante = S.ayudante || {}; S.ayudante[S.restId] = { clave: '', phone: '', expira: (S.claveTemp || {}).expira || null, name: (R(S.restId) || {}).name || '' };
+      save(); go('/rest'); render();
+    },
+    clavePropiaDo: function () {
+      var f = ui.cprop || {}, p1 = String(f.p1 || ''), p2 = String(f.p2 || '');
+      if (p1.length < 6) { ui.cpropMsg = 'La clave debe tener mínimo 6 letras o números.'; render(); return; }
+      if (p1 !== p2) { ui.cpropMsg = 'Las dos claves no son iguales.'; render(); return; }
+      if (ui.busy) return;
+      ui.busy = true; ui.cpropMsg = ''; render();
+      CLOUD.clavePropia(p1).then(function (r) {
+        ui.busy = false;
+        if (r !== 'ok') { ui.cpropMsg = r === 'clave_corta' ? 'La clave debe tener mínimo 6 letras o números.' : 'No se pudo guardar. Intenta otra vez.'; render(); return; }
+        ui.cprop = null; S.claveTemp = null; S.hasRecovery = false; save(); go('/rest'); toast('¡Listo! Desde ahora entras con tu propia clave.');
+        setTimeout(function () { A.recoveryNew(); }, 700);
+        sync(true);
+      }, function (e) { ui.busy = false; ui.cpropMsg = errTxt(e); render(); });
+    },
+    adminEntrar: function (el) {
+      var A2 = ui.admin, id = el.dataset.v, n = el.dataset.n || '';
+      if (!A2 || ui.busy) return;
+      ui.busy = true; toast('Entrando a ' + n + '…');
+      CLOUD.adminEntrar(A2.key, id).then(function () {
+        ui.busy = false; S.soporte = { restId: id, name: n, back: location.hash, at: Date.now() }; S.role = 'rest'; S.claveTemp = null; S.restId = null; ui.rm = null; ui.fact = null; ui.mes = null; save();
+        return sync(true).then(function () { go('/rest'); toast('Estás en el panel de ' + n + '. La clave del dueño no cambió.'); });
+      }, function (e) { ui.busy = false; var m = String(e && e.message); toast(m === 'not_admin' ? 'Solo para la administración de Pido y Ido.' : /Failed to send|not found|404/i.test(m) ? 'Falta la función admin-entrar en Supabase.' : 'No se pudo entrar (' + m + ').'); });
+    },
+    soporteSalir: function () {
+      factHasta = 0; ui.fclave = null;
+      var back = (S.soporte && S.soporte.back) || '#/admin';
+      CLOUD.soporteSalir().then(function () {
+        S.soporte = null; S.restId = null; S.role = null; S.claveTemp = null; S.myRiders = {}; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.fact = null; ui.mes = null; ui.pushTried = false; save();
+        location.hash = back; return sync(true);
+      }).then(function () { toast('Saliste del modo soporte.'); render(); });
+    },
+    adminClaveTemp: function (el) {
+      var id = el.dataset.v, n = el.dataset.n || '';
+      sheet('<div class="t-h3">Clave temporal para ' + esc(n) + '</div><div class="small muted mt8">Creamos una clave nueva que vale 7 días. La clave que tiene ahora deja de funcionar y se cierra su sesión en todos los celulares. Al entrar, el dueño crea su propia clave.</div>' +
+        '<button class="btn btn-primary btn-block mt16" data-a="adminClaveTempGo" data-v="' + esc(id) + '" data-n="' + esc(n) + '">Crear clave temporal</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>');
+    },
+    adminClaveTempGo: function (el) {
+      var id = el.dataset.v, n = el.dataset.n || '';
+      if (ui.busy) return; ui.busy = true;
+      CLOUD.adminClaveTemporal(A2.key, id).then(function (d) {
+        ui.busy = false; d = d || {};
+        sheet('<div class="t-h3">Clave temporal de ' + esc(n) + '</div>' +
+          '<div class="card flat mt12">' + (d.phone ? '<div class="xs muted">WhatsApp</div><div class="b">' + esc(phoneFmt(d.phone)) + '</div>' : '') + '<div class="xs muted mt8">Clave temporal</div><div class="num" style="font-size:26px;letter-spacing:3px">' + esc(d.clave || '') + '</div><div class="xs muted mt4">Vence el ' + esc(claveFecha(d.expira)) + '</div></div>' +
+          '<div class="xs muted mt8">Solo la ves ahora. Si la pierdes, crea otra.</div>' +
+          (d.phone ? '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" href="' + waLink(d.phone, claveTxt(n, d.phone, d.clave, d.expira)) + '">' + ic('msg', 18) + ' Enviársela por WhatsApp</a>' : '') +
+          '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cerrar</button>');
+      }, function (e) { ui.busy = false; toast(/function|schema cache/i.test(String(e && e.message)) ? 'Falta el paso 058-clave-temporal.sql en la base de datos.' : errTxt(e)); });
     },
     recoveryNew: function () {
       if (!ONLINE || ui.busy) return;
@@ -6732,6 +7703,25 @@
       }, function (e) { toast(/not_allowed/.test(String(e && e.message)) ? 'Inicia sesión con tu negocio.' : errTxt(e)); });
     },
     adminFind: function () { render(); },
+    admCodigo: function () {
+      var A2 = ui.admin; if (!A2 || ui.busy) return;
+      var em = String(A2.em || '').trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { A2.msg = 'Escribe tu correo completo.'; render(); return; }
+      ui.busy = true; A2.msg = ''; render();
+      CLOUD.adminCodigo(em).then(function () { ui.busy = false; A2.em = em; A2.enviado = true; A2.cod = ''; render(); toast('Código enviado a ' + em); },
+        function (e) { ui.busy = false; var m = String(e && e.message);
+          A2.msg = /admin_no/.test(m) ? 'Este correo no tiene acceso.' : /rate|seconds|security purposes/i.test(m) ? 'Espera un minuto antes de pedir otro código.' : /not authorized|smtp|sending|confirmation/i.test(m) ? 'No pudimos mandar el correo. Revisa la configuración de correo en Supabase.' : errTxt(e); render(); });
+    },
+    admConCodigo: function () {
+      var A2 = ui.admin; if (!A2 || ui.busy) return;
+      var c = String(A2.cod || '').replace(/\D/g, '');
+      if (c.length < 6) { A2.msg = 'Escribe el código que te llegó al correo.'; render(); return; }
+      ui.busy = true; A2.msg = ''; render();
+      CLOUD.adminConCodigo(A2.em, c).then(function (em) { ui.busy = false; ui.admin = { key: '', list: null, q: '', err: '', ses: em || A2.em }; render(); },
+        function (e) { ui.busy = false; A2.msg = /expired|invalid|token/i.test(String(e && e.message)) ? 'Ese código no sirve o ya venció. Pide otro.' : errTxt(e); render(); });
+    },
+    admOtro: function () { if (ui.admin) { ui.admin.enviado = false; ui.admin.cod = ''; ui.admin.msg = ''; } render(); },
+    admSalir: function () { CLOUD.adminSalir().then(function () { ui.admin = { key: '', list: null, q: '', err: '', ses: '' }; render(); }); },
     admVivoPer: function (el) { if (ui.admin) ui.admin.opPer = el.dataset.v; render(); },
     admVivoAct: function () { if (ui.admin) ui.admin.opAt = 0; render(); },
     admVivoTip: function (el) { toast(el.dataset.v); },
@@ -6755,7 +7745,7 @@
       }, function (e) { ui.busy = false; sheet(''); toast(/not_admin/.test(String(e && e.message)) ? 'Solo la administración puede eliminar.' : 'No se pudo eliminar: ' + errTxt(e)); });
     },
     admDomF: function (el) { if (ui.admin) ui.admin.domF = el.dataset.v; render(); },
-    adminTab: function (el) { if (ui.admin) { ui.admin.tab = el.dataset.v; ui.admin.cli = null; if (el.dataset.v === 'dom') ui.admin.domis = null; if (el.dataset.v === 'pag') ui.admin.pagOp = null; } render(); },
+    adminTab: function (el) { if (ui.admin) { ui.admin.tab = el.dataset.v; ui.admin.cli = null; if (el.dataset.v === 'dom') ui.admin.domis = null; if (el.dataset.v === 'ven') ui.admin.vend = null; if (el.dataset.v === 'pag') ui.admin.pagOp = null; } render(); },
     adminCli: function (el) { if (ui.admin) { ui.admin.cli = el.dataset.v; ui.admin.det = null; } render(); window.scrollTo(0, 0); },
     adminCliBack: function () { if (ui.admin) { ui.admin.cli = null; ui.admin.det = null; ui.admin.cl = null; } render(); },
     adminNeed: function () {
@@ -6949,7 +7939,7 @@
       if (!phone) { toast((S.user.cc || '57') === '57' ? 'Escribe tu celular (10 números)' : 'Revisa tu número de celular'); var pe = document.getElementById('ph'); if (pe) { pe.classList.add('err'); pe.focus(); } return; }
       if (needLogin() && phone.length !== 10) { toast('Por ahora confirmamos solo celulares de Colombia'); return; }
       if (needLogin()) { ui.cuenta = { phone: phone.slice(-10), code: '', step: 1, msg: '' }; save(); go('/cuenta?next=/confirmar'); toast('Confirma tu número una vez y listo'); return; }
-      if (lines.some(function (l) { return l.off; })) { toast('Quita lo que está agotado hoy'); return; }
+      if (lines.some(function (l) { return l.off; })) { toast('Quita lo que está agotado'); return; }
       var sub = cartSubtotal(), fee = cartFee(), emp = cartEmp(), disc = cartDiscount(), prm = cartPromo(), total = Math.max(sub + fee + emp - disc - prm, 0);
       var bills = S.co.pay === 'ef' && S.co.cash === 'bills' ? billsSum() : 0;
       if (bills && !shop && bills < total) { toast('Con esos billetes te faltan ' + fmt(total - bills)); return; }
@@ -6993,7 +7983,7 @@
     placeAdd: function () {
       var o = addTarget(), r = R(S.cart.restId); if (!o || !addOk(o)) { render(); return; }
       var lines = cartLines(); if (!lines.length || ui.busy) return;
-      if (lines.some(function (l) { return l.off; })) { toast('Quita lo que está agotado hoy'); return; }
+      if (lines.some(function (l) { return l.off; })) { toast('Quita lo que está agotado'); return; }
       var sub = cartSubtotal(), tot = addTotal(o, sub), n = (o.agregados || []).length + 1;
       var bills = o.pay === 'ef' && S.co.cash === 'bills' ? billsSum() : 0;
       if (bills && bills < tot) { toast('Con esos billetes te faltan ' + fmt(tot - bills)); return; }
@@ -7067,7 +8057,7 @@
     },
     editAddressOld: function () {
       sheet('<div class="t-h2">¿Dónde te lo llevamos?</div>' +
-        '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(myTown()) + '</span></span><span class="link b">Cambiar</span></button>' +
+        '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(townLabel(myTown())) + '</span></span><span class="link b">Cambiar</span></button>' +
         '<label class="label mt8" for="addrS">Dirección en ' + esc(myTown()) + '</label><textarea class="input" id="addrS" rows="3" placeholder="Calle, número y barrio">' + esc(S.user.address) + '</textarea><button class="btn btn-primary btn-block mt12" data-a="saveAddrSheet">Guardar dirección</button>');
     },
     editAddress: function () { ui.addrLbl = addrList().some(function (a) { return a.label === 'Casa'; }) ? 'Otra' : 'Casa'; sheet(addrSheet()); },
@@ -7107,7 +8097,7 @@
     // Portada: un toque en la opción entra directo (antes: marcar y luego el botón).
     startGo: function (el) {
       var r = roleById(el.dataset.v), firstTime = !(S.seen || {})[r.id];
-      S.role = r.id; S.seen = S.seen || {}; S.seen[r.id] = true; ui.rolePick = null; save();
+      S.role = r.id; S.seen = S.seen || {}; S.seen[r.id] = true; ui.rolePick = null; ui.stMenu = false; save();
       // Demo: «Tengo un negocio» empieza con el registro, hasta que registras uno propio (después vas a su panel).
       if (!ONLINE && r.id === 'rest' && !el.dataset.to) { var mio = (S.demoNew || [])[(S.demoNew || []).length - 1]; if (mio) { S.restId = mio.id; save(); go('/rest'); } else go('/rest/registro'); return; }
       go(el.dataset.to || (firstTime && r.first && !(r.id === 'rider' && S.myProfile) ? r.first : r.home));
@@ -7119,6 +8109,14 @@
       go(firstTime && r.first && !(r.id === 'rider' && S.myProfile) ? r.first : r.home);
     },
     login: function () { toast('En la demo no necesitas cuenta. Elige cómo quieres usar la app.'); },
+    stMenu: function () { ui.stMenu = !ui.stMenu; render(); },
+    stLogin: function (el) {
+      var v = el.dataset.v; ui.stMenu = false;
+      if (v === 'emb') { go(ONLINE ? '/embajadores/entrar' : '/embajadores'); return; }
+      var to = v === 'rest' && ONLINE ? '/rest/login' : v === 'cliente' ? (ONLINE && loginOn() && !S.custPhone ? '/cuenta?next=/inicio' : '/inicio') : '';
+      if (to) el.dataset.to = to;
+      A.startGo(el);
+    },
     regDo: function () { return regLive(); },
     install: function () {
       var e = ui.installEvt; if (!e) return render();
@@ -7252,7 +8250,7 @@
       if (o.mode === 'dom' && o.riderId === 'yo') {
         o.status = 'en_camino'; o.sentAt = now(); save();
         if (ONLINE) push(CLOUD.updateOrder(o.dbId, { status: 'en_camino', sent_at: new Date().toISOString() }));
-        ui.rtab = 'camino'; render(); toast('En camino. Al entregar, pide el código al cliente.'); return;
+        ui.rtab = 'camino'; render(); sheet(pinSheet(o.id, true)); return;
       }
       o.status = 'listo'; save();
       if (ONLINE) push(CLOUD.updateOrder(o.dbId, { status: 'listo' }));
@@ -7330,7 +8328,7 @@
       } else {
         o.status = 'en_camino'; o.sentAt = now();
         if (ONLINE) push(CLOUD.updateOrder(o.dbId, { status: 'en_camino', rider_id: sel, rider: riderRow, sent_at: new Date().toISOString() }));
-        if (sel === 'yo') { save(); ui.rtab = 'camino'; go('/rest'); toast('En camino. Al entregar, pide el código al cliente.'); return; }
+        if (sel === 'yo') { save(); ui.rtab = 'camino'; go('/rest'); var oid = o.id; setTimeout(function () { sheet(pinSheet(oid, true)); }, 120); return; }
       }
       var rd = S.riders[sel];
       S.chats[o.id] = S.chats[o.id] || [];
@@ -7343,14 +8341,11 @@
         '<a class="btn btn-ghost btn-block mt8" href="#/rest">Volver al panel</a>' +
         '<div class="xs muted center mt8">' + (ONLINE ? 'Se abre tu WhatsApp con el mensaje listo; solo toca enviar.' : 'Cuando la app esté en marcha, este mensaje se envía solo desde el número de Pido y Ido.') + '</div>');
     },
-    pinAsk: function (el) {
-      var id = el.dataset.id;
-      sheet('<div class="t-h2">Confirmar entrega</div><div class="muted mt8">Pídele al cliente el código de 4 números.</div><input class="input mt12 center num" id="pinIn" inputmode="numeric" maxlength="4" placeholder="• • • •" style="font-size:28px;letter-spacing:12px">' +
-        '<div id="pinErr" class="err-msg center"></div><button class="btn btn-primary btn-block mt12" data-a="pinCheck" data-id="' + id + '">Confirmar</button>');
-    },
+    pinAsk: function (el) { sheet(pinSheet(el.dataset.id)); },
     pinCheck: function (el) {
-      var o = order(el.dataset.id), v = (document.getElementById('pinIn').value || '').trim();
+      var o = order(el.dataset.id), v = (document.getElementById('pinIn').value || '').replace(/\D/g, '');
       if (!o) return;
+      if (v.length !== 4) { document.getElementById('pinErr').textContent = 'Escribe los 4 números del cliente.'; return; }
       if (ONLINE) {
         el.disabled = true;
         CLOUD.deliver(o.dbId, v, true).then(function (res) {
@@ -7466,15 +8461,23 @@
     veh: function (el) { ui.signup.vehicle = el.dataset.v; render(); },
     hrs: function (el) { var h = ui.signup.hours, i = h.indexOf(el.dataset.v); if (i >= 0) h.splice(i, 1); else h.push(el.dataset.v); render(); },
     modal: function (el) { ui.signup.modalidad = el.dataset.v; if (ui.signupErr) delete ui.signupErr.modalidad; render(); },
-    hor: function (el) {
-      var p = el.dataset.v.split('|'), h = ui.signup.horario, l = h[p[0]] = h[p[0]] || [], i = l.indexOf(p[1]);
-      if (i >= 0) l.splice(i, 1); else l.push(p[1]);
+    domDia: function (el) {
+      var h = ui.signup.hor, d = el.dataset.v;
+      if ((h[d] || []).length) delete h[d];
+      else { var prev = DIAS_DOM.map(function (x) { return h[x[0]]; }).filter(function (b) { return b && b.length; })[0]; h[d] = prev ? prev.map(function (b) { return b.slice(); }) : [['08:00', '17:00']]; }
       if (ui.signupErr) delete ui.signupErr.horario; render();
     },
-    horDia: function (el) {
-      var h = ui.signup.horario, d = el.dataset.v, all = FRANJAS.every(function (x) { return (h[d] || []).indexOf(x[0]) >= 0; });
-      h[d] = all ? [] : FRANJAS.map(function (x) { return x[0]; });
-      if (ui.signupErr) delete ui.signupErr.horario; render();
+    domMas: function (el) {
+      var l = ui.signup.hor[el.dataset.v] || [], last = l[l.length - 1], a = last ? (hm(last[1]) + 60) % 1440 : 18 * 60, c = (a + 240) % 1440;
+      var t = function (m) { return (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 ? '30' : '00'); };
+      l.push([t(a), t(c)]); ui.signup.hor[el.dataset.v] = l; render();
+    },
+    domMenos: function (el) { var p = el.dataset.v.split('|'); (ui.signup.hor[p[0]] || []).splice(+p[1], 1); render(); },
+    domCopiar: function () {
+      var h = ui.signup.hor, first = DIAS_DOM.map(function (x) { return h[x[0]]; }).filter(function (b) { return b && b.length; })[0];
+      if (!first) { toast('Prende primero un día'); return; }
+      DIAS_DOM.forEach(function (x) { if ((h[x[0]] || []).length) h[x[0]] = first.map(function (b) { return b.slice(); }); });
+      render(); toast('Mismas horas todos los días prendidos');
     },
     boardTog: function () { ui.signup.board = !ui.signup.board; render(); },
     publish: function () {
@@ -7486,10 +8489,16 @@
       if (ph.length !== 10) err.phone = err.phone || 'El WhatsApp debe tener 10 números.';
       if (!f.barrio.trim()) err.barrio = 'Escribe tu barrio.';
       if (!f.modalidad) err.modalidad = 'Elige tiempo completo o por horas.';
-      if (!horarioN(f.horario)) err.horario = 'Marca al menos un día y una hora.';
+      var hor = {};
+      DIAS_DOM.forEach(function (d) {
+        var l = (f.hor[d[0]] || []).filter(function (b) { return b[0] !== b[1]; }).sort(function (a, b) { return hm(a[0]) - hm(b[0]); }).map(function (b) { return b[0] + '-' + b[1]; });
+        l = l.filter(function (x, i) { return l.indexOf(x) === i; });
+        if (l.length) hor[d[0]] = l;
+      });
+      if (DIAS_DOM.some(function (d) { return (f.hor[d[0]] || []).some(function (b) { return b[0] === b[1]; }); })) err.horario = 'Un turno empieza y termina a la misma hora. Cambia la hora final.';
+      else if (!horarioN(hor)) err.horario = 'Prende al menos un día y pon tus horas.';
       ui.signupErr = err;
       if (Object.keys(err).length) { render(); toast('Revisa los datos marcados'); return; }
-      var hor = {}; DIAS_DOM.forEach(function (d) { var l = FRANJAS.map(function (x) { return x[0]; }).filter(function (x) { return (f.horario[d[0]] || []).indexOf(x) >= 0; }); if (l.length) hor[d[0]] = l; });
       var prev = S.myProfile && S.riders[S.myProfile];
       var docPaths = {}; req.forEach(function (k) { docPaths[k] = f.docs[k].path; });
       var prof = { name: f.name.trim(), phone: ph, barrio: f.barrio.trim(), vehicle: f.vehicle, modalidad: f.modalidad, horario: hor, hours: riderHours({ horario: hor }),
@@ -7616,6 +8625,73 @@
         onPick: function (g, addr) { f.lat = g.lat; f.lng = g.lng; if (addr) f.address = addr; render(); toast('Ubicación confirmada.'); if (typeof autoSave === 'function') autoSave(); } });
     },
     // online: restaurant account, menu, rider delivery link
+    factClaveModo: function (el) { var f = ui.fclave || (ui.fclave = {}); f.modo = el.dataset.v || ''; f.actual = f.nueva = f.nueva2 = f.codigo = f.pass = ''; ui.fclaveMsg = ''; render(); },
+    factClaveDo: function () {
+      var f = ui.fclave || {}, pass = String(f.pass || '');
+      if ((f.bloqHasta || 0) > Date.now() || ui.busy) return;
+      if (!pass) { ui.fclaveMsg = 'Escribe tu clave de facturación.'; render(); return; }
+      if (!ONLINE) { if (pass === S.factClaveDemo) A.factAbrir(); else { f.pass = ''; ui.fclaveMsg = 'Esa no es tu clave de facturación.'; render(); } return; }
+      ui.busy = true; ui.fclaveMsg = ''; render();
+      CLOUD.factClaveOk(pass).then(function (r) {
+        ui.busy = false; r = r || {};
+        if (r.ok) { A.factAbrir(); return; }
+        if (r.sin_clave) { f.tiene = false; ui.fclaveMsg = ''; render(); return; }
+        f.pass = ''; if (r.bloq_hasta) f.bloqHasta = new Date(r.bloq_hasta).getTime();
+        ui.fclaveMsg = 'Esa no es tu clave de facturación.'; render();
+      }, function (e) { ui.busy = false; ui.fclaveMsg = errTxt(e); render(); });
+    },
+    factAbrir: function () { ui.busy = false; ui.fclave = null; ui.fclaveMsg = ''; factHasta = Date.now() + FACT_MIN * 60000; render(); },
+    factClaveCrear: function () {
+      var f = ui.fclave || {}, n = String(f.nueva || '');
+      if (ui.busy) return;
+      if (!f.entrar) { ui.fclaveMsg = 'Escribe tu clave para entrar a Pido y Ido.'; render(); return; }
+      if (n.length < 4) { ui.fclaveMsg = 'La clave de facturación debe tener mínimo 4 letras o números.'; render(); return; }
+      if (n !== f.nueva2) { ui.fclaveMsg = 'Las dos claves nuevas no son iguales.'; render(); return; }
+      if (n === f.entrar) { ui.fclaveMsg = 'Usa una clave distinta de la clave para entrar.'; render(); return; }
+      if (!ONLINE) { S.factClaveDemo = n; save(); A.factAbrir(); toast('Listo: tu clave de facturación quedó creada'); return; }
+      ui.busy = true; ui.fclaveMsg = ''; render();
+      CLOUD.factClaveCrear(f.entrar, n).then(function (ok) { if (ok) { A.factAbrir(); toast('Listo: tu clave de facturación quedó creada'); return; } ui.busy = false; f.entrar = ''; ui.fclaveMsg = 'La clave para entrar no es correcta.'; render(); }, function (e) {
+        ui.busy = false; var m = String(e && e.message);
+        ui.fclaveMsg = /clave_entrar_mal/.test(m) ? 'La clave para entrar no es correcta.' : /igual_a_entrar/.test(m) ? 'Usa una clave distinta de la clave para entrar.' : /ya_existe/.test(m) ? 'Este negocio ya tiene clave de facturación.' : /muy_corta/.test(m) ? 'Mínimo 4 letras o números.' : /demasiados/.test(m) ? 'Demasiados intentos. Espera 5 minutos y vuelve a intentar.' : errTxt(e);
+        if (/ya_existe/.test(m)) { f.tiene = true; f.modo = ''; }
+        render();
+      });
+    },
+    factClaveCambiar: function () {
+      var f = ui.fclave || {}, n = String(f.nueva || '');
+      if (ui.busy) return;
+      if (!f.actual) { ui.fclaveMsg = 'Escribe tu clave de facturación actual.'; render(); return; }
+      if (n.length < 4) { ui.fclaveMsg = 'La clave nueva debe tener mínimo 4 letras o números.'; render(); return; }
+      if (n !== f.nueva2) { ui.fclaveMsg = 'Las dos claves nuevas no son iguales.'; render(); return; }
+      var listo = function () { ui.busy = false; ui.fclave = null; ui.fclaveMsg = ''; render(); toast('Listo: cambiaste tu clave de facturación'); };
+      if (!ONLINE) { if (f.actual !== S.factClaveDemo) { ui.fclaveMsg = 'La clave actual no es correcta.'; render(); return; } S.factClaveDemo = n; save(); listo(); return; }
+      ui.busy = true; ui.fclaveMsg = ''; render();
+      CLOUD.factClaveCambiar(f.actual, n).then(function (ok) { if (ok) { listo(); return; } ui.busy = false; f.actual = ''; ui.fclaveMsg = 'La clave actual no es correcta (o hubo muchos intentos: espera 5 minutos).'; render(); }, function (e) {
+        ui.busy = false; ui.fclaveMsg = /igual_a_entrar/.test(String(e && e.message)) ? 'Usa una clave distinta de la clave para entrar.' : errTxt(e); render();
+      });
+    },
+    factClaveOlvido: function () {
+      var f = ui.fclave || {}, c = String(f.codigo || '').replace(/\s+/g, '').toUpperCase();
+      if (ui.busy) return;
+      if (c.length < 6) { ui.fclaveMsg = 'Escribe tu código de recuperación.'; render(); return; }
+      if (!ONLINE) { S.factClaveDemo = null; save(); f.tiene = false; f.modo = ''; ui.fclaveMsg = ''; render(); return; }
+      ui.busy = true; ui.fclaveMsg = ''; render();
+      CLOUD.factClaveOlvido(c).then(function (ok) {
+        ui.busy = false;
+        if (ok) { ui.fclave = { tiene: false }; ui.fclaveMsg = ''; render(); toast('Código correcto: crea tu clave de facturación nueva'); return; }
+        f.codigo = ''; ui.fclaveMsg = 'Ese código no es correcto.'; render();
+      }, function (e) { ui.busy = false; var m = String(e && e.message); ui.fclaveMsg = /sin_codigo/.test(m) ? 'Este negocio no tiene código de recuperación. Escríbele a Pido y Ido.' : /demasiados/.test(m) ? 'Demasiados intentos con el código. Escríbele a Pido y Ido.' : errTxt(e); render(); });
+    },
+    factClaveQuitar: function () {
+      if (!S.soporte || !ui.admin || !ui.admin.ses || ui.busy) return;
+      sheet('<div class="t-h3">¿Quitar la clave de facturación?</div><div class="small muted mt8">' + esc(S.soporte.name || 'El negocio') + ' crea una clave nueva la próxima vez que el dueño abra Facturación (le pedimos su clave para entrar).</div>' +
+        '<button class="btn btn-primary btn-block mt16" data-a="factClaveQuitarSi">Sí, quitarla</button><button class="btn btn-block mt8" data-a="closeSheet">Cancelar</button>');
+    },
+    factClaveQuitarSi: function () {
+      if (!S.soporte || !ui.admin || !ui.admin.ses || ui.busy) return;
+      sheet(null); ui.busy = true; render();
+      CLOUD.adminFactClaveBorrar(ui.admin.key, S.restId).then(function () { ui.busy = false; ui.fclave = null; render(); toast('Listo: el dueño crea una clave nueva al abrir Facturación'); }, function (e) { ui.busy = false; render(); toast(errTxt(e)); });
+    },
     restLoginDo: function () {
       var f = ui.login || {}, ph = String(f.phone || '').replace(/\D/g, '');
       if (ph.length !== 10) { ui.loginMsg = 'Escribe el WhatsApp del negocio (10 números).'; render(); return; }
@@ -7623,13 +8699,15 @@
       if (ui.busy) return;
       ui.busy = true; ui.loginMsg = ''; render();
       CLOUD.restLogin(ph, f.pass).then(function () { return sync(true); }).then(function () {
-        ui.busy = false; ui.login = null; S.role = 'rest'; S.lastRestPhone = ph; S.seen = S.seen || {}; S.seen.rest = true; save(); go('/rest');
+        ui.busy = false; ui.login = null; ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; S.role = 'rest'; S.lastRestPhone = ph; S.seen = S.seen || {}; S.seen.rest = true; save(); go('/rest');
       }, function (e) { ui.busy = false; ui.loginMsg = /invalid/i.test(e.message) ? 'Número o clave incorrectos.' : errTxt(e); render(); });
     },
     restLogout: function () {
+      factHasta = 0; ui.fclave = null;
+      if (S.soporte) { A.soporteSalir(); return; }
       // Al cerrar sesión vuelve al inicio (elegir qué hacer), sin nada marcado. Desde ahí: «¿Tienes negocio? Iniciar sesión».
       var rp = R(S.restId); if (rp && rp.phone) S.lastRestPhone = String(rp.phone).replace(/\D/g, '').slice(-10);
-      CLOUD.restLogout().then(function () { S.restId = null; S.role = null; S.myRiders = {}; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.rolePick = null; ui.fact = null; ui.mes = null; save(); sheet(null); go('/'); toast('Cerraste sesión. ¡Hasta pronto!'); sync(true); });
+      CLOUD.restLogout().then(function () { S.restId = null; S.role = null; S.myRiders = {}; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; ui.rolePick = null; ui.fact = null; ui.mes = null; save(); sheet(null); go('/'); toast('Cerraste sesión. ¡Hasta pronto!'); sync(true); });
     },
     rmSet: function (el) { var k = el.dataset.k; ui.rm[k] = (k === 'fee' || k === 'min' || k === 'radius') ? +el.dataset.v : el.dataset.v; render(); },
     rmCatAdd: function () {
@@ -7661,6 +8739,12 @@
       else { var prev = [1, 2, 3, 4, 5, 6, 0].map(function (j) { return h[j]; }).filter(function (d) { return d; })[0]; h[i] = prev ? prev.slice() : [abreDe(ui.rm), cierraDe(ui.rm)]; }
       render();
     },
+    horMas: function (el) {
+      var d = ui.rm.hor[+el.dataset.v], last = hm(d[d.length - 1]), a = (last + 60) % 1440, c = (a + 180) % 1440;
+      var t = function (m) { return (m < 600 ? '0' : '') + Math.floor(m / 60) + ':' + (m % 60 ? '30' : '00'); };
+      d.push(t(a), t(c)); render();
+    },
+    horMenos: function (el) { var d = ui.rm.hor[+el.dataset.v]; if (d.length > 2) d.splice(d.length - 2, 2); render(); },
     horCopy: function () { var h = ui.rm.hor, mon = h[1] || [abreDe(ui.rm), cierraDe(ui.rm)]; for (var i = 0; i < 7; i++) if (h[i]) h[i] = mon.slice(); render(); toast('Mismo horario todos los días abiertos'); },
     rmPk: function (el) { var v = el.dataset.v.split('-'); ui.rm.pkA = +v[0]; ui.rm.pkB = +v[1]; render(); },
     rmEta: function (el) { var v = el.dataset.v.split('-'); ui.rm.etaA = +v[0]; ui.rm.etaB = +v[1]; render(); },
@@ -7687,9 +8771,10 @@
       d = d || {};
       if (isCatalog(r)) { prodForm(d); return; }
       var sec = d.id ? secOf(d) : 'Platos', more = !!(d.ing || algKnown(d));
-      ui.dish = { id: d.id || '', img: d.img || '', fotos: Array.isArray(d.fotos) ? d.fotos.slice(0, FOTOS_MAS) : [], ilus: !!d.ilus, sec: sec, alg: algKnown(d) ? d.alg.slice() : [], algNone: algKnown(d) && !d.alg.length, opts: optsOf(d).map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { return { n: c.n, p: +c.p ? String(c.p) : '' }; }) }; }) };
+      ui.dish = { id: d.id || '', img: d.img || '', fotos: Array.isArray(d.fotos) ? d.fotos.slice(0, FOTOS_MAS) : [], ilus: !!d.ilus, sec: sec, alg: algKnown(d) ? d.alg.slice() : [], algNone: algKnown(d) && !d.alg.length, para: paraOf(d).slice(), opts: optsOf(d).map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { var o = { n: c.n, p: +c.p ? String(c.p) : '' }; if (c.ag) o.ag = c.ag; return o; }) }; }) };
       sheet('<div class="t-h2">' + (d.id ? 'Editar plato' : 'Agregar un plato') + '</div>' +
         '<div class="label mt12">1. Categoría' + REQ + '</div><div class="chips" id="dSec">' + secChips(sec, 'dishSecPick') + '</div><div class="xs muted mt4" id="dSecHint">' + (SEC_HINT[sec] || '') + '</div>' +
+        '<div id="dPara">' + (sec === 'Adicionales' ? paraChips() : '') + '</div>' +
         '<label class="label mt12" for="dn">2. Nombre' + REQ + '</label><input class="input" id="dn" placeholder="Carne a la llanera" autocomplete="off" value="' + esc(d.name || '') + '">' +
         '<label class="label mt12" for="dd">3. Descripción (opcional)</label><input class="input" id="dd" placeholder="300 g, yuca, papa y ají" autocomplete="off" value="' + esc(d.desc || '') + '">' +
         '<label class="label mt12" for="dp">4. Precio' + REQ + '</label><input class="input" id="dp" inputmode="numeric" placeholder="25000" value="' + (d.id ? esc(d.price) : '') + '">' +
@@ -7705,10 +8790,13 @@
             '<li>Si una opción cuesta más, escribe cuánto de más en +$.</li>' +
             '<li>El cliente debe elegir 1 opción de cada pregunta para agregar el plato.</li></ol>' +
           '<div id="dOpts">' + optsEd() + '</div>' +
+          '<button class="btn btn-soft btn-block mt12" data-a="dishCopyOpts">' + ic('copy', 16) + ' Copiar estas opciones a otros platos</button>' +
+          '<div class="xs muted mt4">Ej.: pizzería. Pon el «Tamaño» en una pizza y cópialo a todas las demás.</div>' +
           '</details>' +
 
         '<div id="dErr" class="err-msg"></div><button class="btn btn-primary btn-block mt16" data-a="dishAdd">' + (d.id ? 'Guardar cambios' : 'Agregar al menú') + '</button>');
     },
+    dishPara: function (el) { var p = ui.dish.para || (ui.dish.para = []), v = el.dataset.v; if (!v) p.length = 0; else { var k = p.indexOf(v); if (k >= 0) p.splice(k, 1); else p.push(v); } document.getElementById('dPara').innerHTML = paraChips(); },
     optGrAdd: function () { optsSync(); ui.dish.opts.push({ t: '', ch: [{ n: '', p: '' }, { n: '', p: '' }] }); optsRedraw('.oq[data-g="' + (ui.dish.opts.length - 1) + '"]'); },
     optGrDel: function (el) { optsSync(); ui.dish.opts.splice(+el.dataset.g, 1); optsRedraw(); },
     optChAdd: function (el) { optsSync(); var g = ui.dish.opts[+el.dataset.g]; g.ch.push({ n: '', p: '' }); optsRedraw('.ocn[data-g="' + el.dataset.g + '"][data-c="' + (g.ch.length - 1) + '"]'); },
@@ -7739,7 +8827,7 @@
       if (b.dataset.act === 'dishSecSet') { A.dishSecSet({ dataset: { d: b.dataset.d, v: t } }); return; }
       A.dishSecPick({ dataset: { v: t } });
     },
-    dishSecPick: function (el) { ui.dish.sec = el.dataset.v; document.getElementById('dSec').innerHTML = secChips(ui.dish.sec, 'dishSecPick'); var hn = document.getElementById('dSecHint'); if (hn) hn.textContent = SEC_HINT[ui.dish.sec] || ''; },
+    dishSecPick: function (el) { ui.dish.sec = el.dataset.v; var dpa = document.getElementById('dPara'); if (dpa) dpa.innerHTML = ui.dish.sec === 'Adicionales' ? paraChips() : ''; document.getElementById('dSec').innerHTML = secChips(ui.dish.sec, 'dishSecPick'); var hn = document.getElementById('dSecHint'); if (hn) hn.textContent = SEC_HINT[ui.dish.sec] || ''; },
     dishSec: function (el) {
       var r = R(S.restId), d = r.dishes.filter(function (x) { return x.id === el.dataset.v; })[0]; if (!d) return;
       sheet('<div class="t-h2">¿En qué sección va?</div><div class="muted mt4">' + esc(d.name) + '</div><div class="chips mt16">' + secChips(secOf(d), 'dishSecSet', d.id) + '</div><div class="xs muted mt12">Tus clientes ven el menú separado por secciones y pueden saltar directo a Bebidas, Adicionales, etc.</div>');
@@ -7764,6 +8852,45 @@
     prodSecOk: function () { var i = document.getElementById('pSecIn'), v = i ? i.value.trim().slice(0, 24) : ''; if (!v) return; prodSync(); ui.prod.sec = v.charAt(0).toUpperCase() + v.slice(1); document.getElementById('pSec').innerHTML = prodSecChips(); },
     prodHowSet: function (el) { prodSync(); ui.prod.how = el.dataset.v; document.getElementById('pHow').innerHTML = prodHow(); },
     prodMed: function (el) { prodSync(); var m = ui.prod.med, i = m.indexOf(el.dataset.v); if (i >= 0) { if (m.length > 1) m.splice(i, 1); } else m.push(el.dataset.v); ui.prod.med = MED.map(function (x) { return x[0]; }).filter(function (k) { return m.indexOf(k) >= 0; }); document.getElementById('pHow').innerHTML = prodHow(); },
+    bpOpen: function () { bpOpen(); },
+    bpTab: function (el) {
+      var b = ui.bp; if (!b) return;
+      var t = document.getElementById('bpTxt'); if (t) b.txt = t.value;
+      var pc = document.getElementById('bpPct'); if (pc) b.pct = String(bpNum(pc.value) || '');
+      b.tab = el.dataset.v; sheet(bpHtml());
+    },
+    bpDir: function (el) { var pc = document.getElementById('bpPct'); if (pc) ui.bp.pct = String(bpNum(pc.value) || ''); ui.bp.dir = el.dataset.v; sheetKeep(bpHtml()); },
+    bpPctSet: function (el) { ui.bp.pct = el.dataset.v; sheetKeep(bpHtml()); },
+    bpSec: function (el) {
+      var b = ui.bp, pc = document.getElementById('bpPct'), v = el.dataset.v; if (pc) b.pct = String(bpNum(pc.value) || '');
+      if (!v) b.secs = []; else { var i = b.secs.indexOf(v); if (i >= 0) b.secs.splice(i, 1); else b.secs.push(v); }
+      sheetKeep(bpHtml());
+    },
+    bpNo: function (el) { var b = ui.bp, pc = document.getElementById('bpPct'); if (pc) b.pct = String(bpNum(pc.value) || ''); b.no[el.dataset.v] = !b.no[el.dataset.v]; sheetKeep(bpHtml()); },
+    bpLeer: function () { var t = document.getElementById('bpTxt'); if (t) ui.bp.txt = t.value; bpLeer(); sheetKeep(bpHtml()); },
+    bpCopiar: function () {
+      var r = R(S.restId);
+      copyTxt(r.dishes.map(function (d) { return bpFields(d).map(function (x) { return d.name + (x.f === 'und' && bpFields(d).length > 1 ? ' unidad' : '') + '\t' + x.v; }).join('\n'); }).join('\n'), 'Lista copiada. Cambia los precios y pégala aquí.');
+    },
+    bpSave: function (el) {
+      var r = R(S.restId), b = ui.bp; if (!b) return;
+      if (b.tab === 'pct') { var pc = document.getElementById('bpPct'); if (pc) b.pct = String(bpNum(pc.value) || ''); }
+      var pend = bpPend(r); if (!pend.length || bpBad(pend).length) return;
+      var by = {}; pend.forEach(function (m) { (by[m.d.id] = by[m.d.id] || {})[m.f] = m.nu; });
+      var dishes = r.dishes.map(function (d) {
+        var c = by[d.id]; if (!c) return d;
+        var pv = pvOf(d);
+        if (!pv) return Object.assign({}, d, { price: c.price });
+        var npv = Object.assign({}, pv); if (c.kg) npv.kg = c.kg; if (c.und) npv.und = c.und;
+        var bb = prodBuild(npv), nd = Object.assign({}, d, { pv: npv, price: bb.price });
+        if (bb.opts.length) nd.opts = bb.opts; else delete nd.opts;
+        return nd;
+      });
+      var n = Object.keys(by).length;
+      el.disabled = true;
+      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; ui.bp = null; sheet(null); render(); toast(n + (n === 1 ? ' precio actualizado' : ' precios actualizados')); sync(); },
+        function (e) { el.disabled = false; toast(errTxt(e)); });
+    },
     prodSave: function (el) {
       prodSync();
       var p = ui.prod, err = document.getElementById('dErr'), num = function (v) { return +String(v || '').replace(/\D/g, ''); };
@@ -7799,13 +8926,40 @@
       var ing = ((document.getElementById('di') || {}).value || '').trim().slice(0, 300);
       if (ing) nd.ing = ing; else delete nd.ing;
       if (ui.dish.alg.length) nd.alg = ALG.map(function (x) { return x[0]; }).filter(function (k) { return ui.dish.alg.indexOf(k) >= 0; }); else if (ui.dish.algNone) nd.alg = []; else delete nd.alg;
+      if (nd.sec === 'Adicionales' && (ui.dish.para || []).length) nd.para = ui.dish.para.slice(0, 20); else delete nd.para;
       var op = optsFrom();
       if (op.bad) { document.getElementById('dErr').textContent = op.bad; return; }
       if (op.opts.length) nd.opts = op.opts; else delete nd.opts;
       var dishes = old ? r.dishes.map(function (x) { return x.id === old.id ? nd : x; }) : r.dishes.concat([nd]);
       el.disabled = true;
-      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; sheet(null); render(); toast(n + (old ? ' guardado' : ' agregado')); sync(); },
+      var then = ui.dishThen; ui.dishThen = null;
+      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; sheet(null); render(); if (then) then(nd); else toast(n + (old ? ' guardado' : ' agregado')); sync(); },
         function (e) { el.disabled = false; document.getElementById('dErr').textContent = errTxt(e); });
+    },
+    // Guarda el plato y abre «Copiar opciones a otros platos».
+    dishCopyOpts: function (el) {
+      var op = optsFrom(), er = document.getElementById('dErr');
+      if (op.bad) { er.textContent = op.bad; return; }
+      if (!op.opts.length) { er.textContent = 'Primero agrega una pregunta con sus opciones (ej.: Tamaño: Personal, Mediana +8000, Familiar +16000).'; return; }
+      ui.dishThen = function (nd) { cpOpen(nd.id); };
+      A.dishAdd(el);
+      if (ui.dishThen && er.textContent) ui.dishThen = null;
+    },
+    cpOpen: function (el) { cpOpen(el.dataset.v); },
+    cpPick: function (el) { var c = ui.cp; if (!c) return; c.sel[el.dataset.v] = !c.sel[el.dataset.v]; sheetKeep(cpHtml()); },
+    cpSec: function (el) {
+      var c = ui.cp, r = R(S.restId); if (!c) return;
+      var l = cpDishes(r).filter(function (d) { return secOf(d) === el.dataset.v; }), all = l.every(function (d) { return c.sel[d.id]; });
+      l.forEach(function (d) { c.sel[d.id] = !all; }); sheetKeep(cpHtml());
+    },
+    cpMode: function (el) { if (ui.cp) { ui.cp.mode = el.dataset.v; sheetKeep(cpHtml()); } },
+    cpSave: function (el) {
+      var c = ui.cp, r = R(S.restId); if (!c || !r) return;
+      var ids = cpDishes(r).filter(function (d) { return c.sel[d.id]; }).map(function (d) { return d.id; }); if (!ids.length) return;
+      var dishes = r.dishes.map(function (d) { return ids.indexOf(d.id) < 0 ? d : Object.assign({}, d, { opts: cpMerge(d, c.opts, c.mode) }); });
+      el.disabled = true;
+      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; ui.cp = null; sheet(null); render(); toast('Listo: opciones copiadas a ' + ids.length + (ids.length === 1 ? ' plato' : ' platos')); sync(); },
+        function (e) { el.disabled = false; toast(errTxt(e)); });
     },
     dishDel: function (el) {
       var r = R(S.restId), dishes = r.dishes.filter(function (d) { return d.id !== el.dataset.v; });
@@ -7893,7 +9047,7 @@
     sugAgain: function () { ui.sug = null; ui.sugDone = null; render(); },
     sugSend: function () {
       var f = ui.sug; if (!f || ui.sugBusy) return;
-      var name = String(f.name || '').replace(/\s+/g, ' ').trim(), town = String(f.town || '').replace(/\s+/g, ' ').trim();
+      var name = String(f.name || '').replace(/\s+/g, ' ').trim(), town = normTown(f.town);
       if (name.length < 3 || /\d{6,}|https?:|www\./i.test(name)) { ui.sugErr = 'name'; render(); toast('Escribe el nombre del negocio, sin teléfonos ni enlaces.'); return; }
       if (town.length < 3) { ui.sugErr = 'town'; render(); toast('¿En qué municipio queda?'); return; }
       var tipo = needsTipo(f.kind) ? String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
@@ -7969,7 +9123,7 @@
     },
     claim: function (el) {
       var p = prontoById(el.dataset.v); if (!p) return;
-      ui.reg = { kind: p.kind, name: p.name, phone: '', addr: '', pass: '', town: p.town, pslug: p.id };
+      ui.reg = { kind: p.kind, name: p.name, phone: '', addr: '', pass: '', town: townLabel(p.town), pslug: p.id };
       go('/rest/registro');
     },
     homeTab: function (el) { ui.home = el.dataset.v; ui.kind = null; ui.cat = null; ui.fk = null; saveFiltros(); render(); },
@@ -8030,7 +9184,7 @@
     if (/ya_pendiente/.test(m)) return 'Ya le preguntaste por algo que agregaste. Espera su respuesta.';
     if (/max_agregar/.test(m)) return 'Ya agregaste 3 veces a este pedido. Haz un pedido nuevo.';
     if (/paused/.test(m)) return 'El restaurante tiene mucho trabajo y pausó los pedidos un rato. Intenta en unos minutos.';
-    if (/dish_off/.test(m)) return 'Algo de tu carrito se agotó hoy. Revisa tu carrito.';
+    if (/dish_off/.test(m)) return 'Algo de tu carrito se agotó. Revisa tu carrito.';
     if (/\bopts\b/.test(m)) return 'Falta elegir una opción de un plato. Revisa tu carrito.';
     if (/\bzona\b/.test(m)) return 'Ese barrio ya no está en la lista del restaurante. Elige otro.';
     if (/staff_codigo/.test(m)) return 'Ese código no sirve o ya venció. Pídele uno nuevo al dueño del negocio.';
@@ -8074,7 +9228,7 @@
     if (!f.name || f.name === f.demoFill) f.name = ej;
     f.demoFill = ej;
     if (!f.phone) f.phone = '3101234567';
-    if (!f.town) f.town = 'Villanueva';
+    if (!f.town) f.town = 'Villanueva, Casanare';
     if (!f.addr) f.addr = 'Calle 10 # 8-24, El Centro';
     if (!f.pass) f.pass = 'demo123';
     if (needsTipo(f.kind) && !f.tipo) f.tipo = f.kind === 'otro' ? 'Papelería' : 'Comida china';
@@ -8105,7 +9259,7 @@
     return Promise.resolve({});
   }
   function regLive() {
-    var f = ui.reg || {}, logged = ONLINE && !!CLOUD.restUid(), err = {}, ph = String(f.phone || '').replace(/\D/g, '');
+    var f = ui.reg || {}, logged = ONLINE && !!CLOUD.restUid() && !CLOUD.myRest(), err = {}, ph = String(f.phone || '').replace(/\D/g, '');
     if (!String(f.name || '').trim()) err.name = 1;
     if (needsTipo(f.kind) && String(f.tipo || '').trim().length < 3) err.tipo = 1;
     if (!logged && ph.length !== 10) err.phone = 1;
@@ -8127,12 +9281,13 @@
     var slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) + '-' + Math.random().toString(36).slice(2, 6);
     var shop = isShop(f);
     var data = { id: slug, name: name, short: shortName(name), sub: '', img: '', cats: shop ? [] : (f.cats || []).slice(), address: f.addr.trim(), phone: ph, nequi: ph ? phoneFmt(ph) : '', dishes: [], open: false };
-    var tw = String(f.town || '').replace(/\s+/g, ' ').trim(), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase(); })[0];
+    var tw = normTown(f.town), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase(); })[0];
     data.town = known || tw.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
     if ((f.kind || 'restaurante') !== 'restaurante') data.kind = f.kind;
     if (needsTipo(f.kind)) data.tipo = String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     // Sin el paso 021 la base no conoce «polleria» / «carniceria»: se guarda con el tipo de antes.
-    var create = function (d) { return !ONLINE ? demoCrear(d) : CLOUD.restUid() ? CLOUD.createRest(d) : CLOUD.restSignup(ph, f.pass, d); };
+    // Ya con sesión de otro negocio en este celular: el nuevo negocio es otra cuenta (su WhatsApp y su clave), no se mezcla con el anterior.
+    var create = function (d) { return !ONLINE ? demoCrear(d) : logged ? CLOUD.createRest(d) : CLOUD.restSignup(ph, f.pass, d); };
     var withOld = function (e) {
       if (!/kind/.test(String(e && e.message)) || !OLD_KIND[data.kind]) throw e;
       var d = Object.assign({}, data, { kind: OLD_KIND[data.kind] }); if (d.kind === 'restaurante') delete d.kind;
@@ -8141,13 +9296,18 @@
     };
     ui.busy = true; render();
     var res;
-    var pslug = f.pslug;
-    create(data).catch(withOld).then(function (r) { res = r; if (ONLINE && pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); return sync(true); }).then(function () {
-      ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; S.role = 'rest'; if (String(f.phone || '').replace(/\D/g, '').length >= 10) S.lastRestPhone = String(f.phone).replace(/\D/g, '').slice(-10); S.seen = S.seen || {}; S.seen.rest = true; save();
+    var pslug = f.pslug, vcode = String(f.vend || '').trim(), ayuda = !!f.ayuda && ONLINE && !logged;
+    create(data).catch(withOld).then(function (r) {
+      // Registro asistido: la clave queda marcada como temporal (7 días) y este celular recuerda que solo está ayudando.
+      if (!ayuda || (r && r.existing)) return r;
+      var guarda = function (e) { S.ayudante = S.ayudante || {}; S.ayudante[r] = { clave: f.pass, phone: ph, expira: e || null, name: name }; save(); return r; };
+      return CLOUD.vendAyudaMarcar(r).then(guarda, function () { guarda(null); toast('Ojo: la clave no quedó como temporal. Pídele a Pido y Ido una clave temporal para este negocio.'); return r; });
+    }).then(function (r) { res = r; if (ONLINE && pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); if (vcode && !(r && r.existing)) return CLOUD.vendAsignar(vcode).then(function () { try { localStorage.removeItem('pyi-vref'); } catch (e) {} }, function () {}).then(function () { return sync(true); }); return sync(true); }).then(function () {
+      ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; S.role = 'rest'; if (String(f.phone || '').replace(/\D/g, '').length >= 10) S.lastRestPhone = String(f.phone).replace(/\D/g, '').slice(-10); S.seen = S.seen || {}; S.seen.rest = true; save();
       // Ya tenía cuenta y negocio con ese número: entra directo a su panel.
       if (res && res.existing) { go('/rest'); toast('Ya tenías cuenta con este número. Entraste a tu negocio.'); return; }
-      go('/rest/menu'); toast(!ONLINE ? '¡Listo! Llenamos un ejemplo. Baja y toca «Crear mi negocio».' : shop ? '¡Bienvenido! Ahora marca tu tienda en el mapa.' : '¡Bienvenido! Ahora agrega tus primeros ' + MIN_DISHES + ' platos.');
-      if (!logged && ONLINE) setTimeout(function () { A.recoveryNew(); }, 600);
+      go('/rest/menu'); toast(!ONLINE ? '¡Listo! Llenamos un ejemplo. Baja y toca «Crear mi negocio».' : ayuda ? 'Cuenta creada con clave temporal. Llena el negocio con el dueño y luego entrégasela.' : shop ? '¡Bienvenido! Ahora marca tu tienda en el mapa.' : '¡Bienvenido! Ahora agrega tus primeros ' + MIN_DISHES + ' platos.');
+      if (!logged && ONLINE && !ayuda) setTimeout(function () { A.recoveryNew(); }, 600);
     }, function (e) { ui.busy = false; ui.regExists = /exists_wrong_pass/.test(String(e && e.message)); ui.regMsg = /kind/.test(String(e && e.message)) ? 'Las tiendas se activan muy pronto. Escríbele a Pido y Ido.' : errTxt(e); render(); });
   }
   var syncing = null, lastSig = '', seenNew = null;
@@ -8218,11 +9378,22 @@
     try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
     var A2 = window.AudioContext || window.webkitAudioContext; if (!A2) return null;
     var c = beep.c || (beep.c = new A2());
-    if (c.state === 'suspended' && c.resume) c.resume().catch(function () {});
+    // iPhone pone el audio en «interrupted» al volver de otra app o de una llamada: hay que reanudarlo.
+    if (c.state !== 'running' && c.resume) c.resume().catch(function () {});
     return c;
   }
-  // iPhone: el sonido solo se desbloquea con un toque del usuario.
-  document.addEventListener('pointerdown', function () { try { audioCtx(); } catch (e) {} }, { capture: true, passive: true });
+  // iPhone: el sonido solo se desbloquea con un toque del usuario. En iPhone «pointerdown» con el dedo NO cuenta como toque
+  // (solo touchend/click), por eso el sonido no se activaba (feedback 17-12). Se escucha en los tres y se toca un silencio
+  // cortito, que es lo que de verdad deja el audio abierto en Safari y en la app de la App Store.
+  function desbloquear() {
+    try {
+      var c = audioCtx(); if (!c) return;
+      if (!desbloquear.ok) { var b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); }
+      if (c.state === 'running') desbloquear.ok = true;
+    } catch (e) {}
+  }
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, desbloquear, { capture: true, passive: true }); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && beep.c && beep.c.state !== 'running') { desbloquear.ok = false; try { beep.c.resume().catch(function () {}); } catch (e) {} } });
   // Voz «¡Pido!» con cada pedido nuevo (persona, 12-12: voz de mujer). Si config.js tiene sonidoPedido (un archivo grabado), suena ese;
   // si no, la voz en español del propio celular, eligiendo una voz de mujer cuando el celular la tiene.
   var VOCES_MUJER = /paulina|m[oó]nica|helena|laura|lucia|luc[ií]a|elvira|sabina|marisol|dalia|salom[eé]|camila|paloma|esperanza|female|mujer|femenin|google espa/i;
@@ -8338,9 +9509,10 @@
     S.reward = d.reward || null;
     S.custPhone = d.custPhone || '';
     S.hasRecovery = d.hasRecovery;
+    S.claveTemp = d.claveTemp || null;
     S.restId = d.myRest; S.restRole = d.restRole || null;
     save();
-    if (d.myRest && pushOk() && Notification.permission === 'granted' && S.pushOn !== d.myRest && !ui.pushTried) { ui.pushTried = true; pushSubscribe(true); }
+    if (d.myRest && !S.soporte && pushOk() && Notification.permission === 'granted' && S.pushOn !== d.myRest && !ui.pushTried) { ui.pushTried = true; pushSubscribe(true); }
     // new order sound for the restaurant
     var fresh = d.orders.filter(function (o) { return o.restId === d.myRest && o.status === 'recibido'; }).map(function (o) { return o.id; });
     if (seenNew) {
@@ -8427,6 +9599,422 @@
       if (history.length > 1) history.back();
     }, { passive: true });
   })();
+
+  // ---------- Embajadores (#/embajadores, antes «vendedores»; 044 + 045-embajadores.sql, plan 14-16/12/2026) ----------
+  // Cualquiera solicita ser embajador; Pido y Ido aprueba en #/admin y entonces su código sirve. Ve las reglas, su estado, el ranking y lo que ganaría cuando empiece la comisión.
+  // El negocio que se registra con su enlace (pidoyido.co/?v=<código>) queda suyo. Es un programa de referidos, no un empleo.
+  var VD = { pct: 5, parte: 30, meses: 12, oro: 18, gratis: 3, oroNeg: 10, oroAct: 6, ventana: 14, version: 'v2 · 16 de diciembre de 2026', minPago: 20000, plata: 5 };
+  function vdCom(ventas) { return Math.round((ventas || 0) * VD.pct / 100 * VD.parte / 100); }
+  function vdAddM(ymd, m) { var d = new Date(ymd + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + m); return d.toISOString().slice(0, 10); }
+  function vdMil(n) { n = Math.round(n || 0); return n >= 1e6 ? '$' + (n / 1e6).toFixed(1).replace('.', ',').replace(',0', '') + ' M' : n >= 1000 ? '$' + Math.round(n / 1000) + ' mil' : fmt(n); }
+  function vdCalc() { return ui.vc || (ui.vc = { neg: 10, ped: 2, val: 24000 }); }
+  function vdLink(code) { return 'https://pidoyido.co/?v=' + code; }
+  function vdLogged() { return ONLINE ? !!(CLOUD.vendUid && CLOUD.vendUid()) : !!S.vendDemo; }
+  // Un negocio con sus fechas y lo que da al vendedor. Pocos pedidos aún (<5 en 30 días) = se calcula con el ejemplo de la calculadora.
+  function vdNeg(n) {
+    var c = vdCalc(), hoy = hoyCo(), gh = String(n.gratis_hasta || '').slice(0, 10) || vdAddM(hoyCo(Date.parse(n.created_at)), VD.gratis);
+    var fin = vdAddM(gh, n.meses || VD.meses), ej = (n.ped30 || 0) < 5;
+    var est = n.aprobado === false ? 'revision' : hoy <= gh ? 'gratis' : hoy <= fin ? 'ganando' : 'fin';
+    var mes = vdCom(ej ? c.ped * 30 * c.val : n.ven30), ganado = vdCom(n.ven_com);
+    var from = hoy > gh ? hoy : gh, quedan = est === 'fin' ? 0 : Math.max(0, Math.round((Date.parse(fin) - Date.parse(from)) / (30.44 * 864e5)));
+    return Object.assign({}, n, { gh: gh, fin: fin, est: est, ej: ej, mes: mes, ganado: ganado, quedan: quedan, total: ganado + mes * quedan });
+  }
+  // Demo (sin base de datos): un vendedor de ejemplo con 6 negocios en distintos momentos.
+  function vdDemo() {
+    var me = S.vendDemo;
+    var N = [['Asadero El Llanero', 150, 52, 1250000], ['Pizzería La Plaza', 128, 38, 980000], ['Pollos Doña Rosa', 104, 24, 560000], ['Empanadas Don Luis', 60, 14, 210000], ['Heladería Frutal', 21, 3, 40000], ['Droguería San José', 2, 0, 0, false]];
+    return Object.assign({ oro: false, activo: true, created_at: new Date(now() - 160 * 864e5).toISOString() }, me, {
+      negocios: N.map(function (x, i) {
+        var t = now() - x[1] * 864e5, gh = vdAddM(hoyCo(t), 3), dias = Math.max(0, (now() - Date.parse(gh)) / 864e5);
+        return { id: 'demo' + i, name: x[0], town: me.town || 'Villanueva', aprobado: x[4] !== false, created_at: new Date(t).toISOString(), gratis_hasta: gh, meses: 12,
+          poster_ok: i < 3, confirmado: i === 4 ? '' : 'dueno', ped30: x[2], ven30: x[3], ped: Math.round(x[2] * x[1] / 30), ven_com: Math.round(x[3] * Math.min(dias, 365) / 30) };
+      })
+    });
+  }
+  function vdMe() { return ONLINE ? (ui.vd || {}).data : S.vendDemo ? vdDemo() : null; }
+  function vdLoad(force) {
+    var V = ui.vd || (ui.vd = {});
+    if (!ONLINE || V.loading || (!force && V.at && now() - V.at < 30000)) return;
+    V.loading = true;
+    CLOUD.vendEstado().then(function (d) { V.loading = false; V.at = Date.now(); V.data = d; V.err = ''; safeRender(); },
+      function (e) { V.loading = false; V.at = Date.now(); V.err = /vend_estado|schema cache|does not exist/.test(String(e && e.message)) ? 'Falta aplicar 044 y 045 en Supabase.' : errTxt(e); safeRender(); });
+  }
+  function scrVend(sub) {
+    var V = ui.vd || (ui.vd = {});
+    if (ONLINE && !V.checked) {
+      if (!V.checking) { V.checking = true; CLOUD.vendCheck().then(function () { V.checked = true; safeRender(); }, function () { V.checked = true; safeRender(); }); }
+      return scrLoading('Embajadores');
+    }
+    if (sub === 'reglas') return vdReglas();
+    if (sub === 'como-funciona') return vdCondiciones();
+    if (sub === 'entrar') return vdLogged() ? (setTimeout(function () { go('/embajadores'); }, 0), scrLoading('Embajadores')) : vdEntrar();
+    if (!vdLogged()) return sub === 'registro' ? vdRegistro() : vdLanding();
+    if (ONLINE) {
+      vdLoad();
+      if (!V.data) return V.err ? '<div class="screen">' + topbar('Embajadores', '/') + '<div class="note red mt12">' + esc(V.err) + '</div></div>' : V.at ? vdRegistro(true) : scrLoading('Mis referidos');
+    }
+    var me0 = vdMe();
+    if (me0 && me0.estado && me0.estado !== 'aprobado' && sub !== 'cuenta') return vdEspera(me0);
+    if (sub === 'buscar') return vdBuscar();
+    if (sub === 'ranking') return vdRanking();
+    if (sub === 'cuenta') return vdCuenta();
+    return vdEstado();
+  }
+
+  // --- Sin cuenta: pantalla corta que despierta interés; las condiciones completas van en la siguiente ---
+  function vdLanding() {
+    return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('Programa de embajadores', '¡Tu municipio puede crecer contigo!', '/', 'Embajadores', IMG.almuerzo) +
+      '<div class="auth-body"><div class="vd-teaser"><div class="vd-teaser-k">Gana el 30 % de lo que ganamos</div>' +
+      '<div class="small mt8">Buscamos personas que quieran conectar restaurantes, impulsar el comercio local y crecer junto a Pido y Ido.</div></div>' +
+      '<div class="perks mt16">' + [['store', 'Traes negocios de tu municipio a Pido y Ido'], ['wallet', '<span>Recibes el <b>30 % de nuestra comisión</b> por cada negocio, cada mes</span>'], ['clock', 'A tu ritmo, sin horario ni jefe'], ['chart', 'Ves tus referidos y tu ranking en el celular']].map(function (p) { return '<div class="perk"><span class="pi">' + ic(p[0], 18) + '</span>' + p[1] + '</div>'; }).join('') + '</div>' +
+      '<div class="small muted center mt20">Obtén más información y solicita tu código de referidos.</div>' +
+      '<div class="small muted center mt16">¿Ya eres embajador? <a class="link" href="#/embajadores/entrar">Entra aquí</a></div></div></div>' +
+      '<div class="cta-wrap"><a class="btn btn-primary btn-xl btn-block" href="#/embajadores/como-funciona">¡Únete y descubre cómo funciona!</a></div>';
+  }
+  // --- Condiciones completas: se aceptan aquí (versión + hora se guardan) antes de solicitar ---
+  function vdCondiciones() {
+    var on = !!ui.vacepta, logged = vdLogged() && !!vdMe(); // ya es embajador: solo lee
+    var cond = [['users', 'Quién puede participar', 'Domiciliarios, emprendedores y habitantes de cualquier municipio.'],
+      ['store', 'Qué haces', 'Vinculas restaurantes y negocios a Pido y Ido: se registran con tu enlace o tu código.'],
+      ['wallet', 'Cuánto ganas', 'El <b>30 % de lo que gana Pido y Ido</b> con tus negocios. Pido y Ido cobra el ' + VD.pct + ' % de cada pedido entregado; tú recibes el 30 % de ese ' + VD.pct + ' % (o sea, 1,5 % de las ventas). Ganas desde el primer negocio.'],
+      ['clock', 'Desde cuándo y por cuánto tiempo', 'Cada negocio tiene 3 meses gratis. Tu beneficio empieza en el <b>4.º mes de cada negocio</b> y dura <b>' + VD.meses + ' meses seguidos por cada negocio</b>. Embajador Oro: ' + VD.oro + ' meses.'],
+      ['bank', 'Cómo te pagamos', 'A tu Nequi cuando tu saldo llega a <b>' + fmt(VD.minPago) + '</b>. Si no llega, se acumula para el mes siguiente: tu saldo nunca se pierde. Solo cuenta la comisión que los negocios ya le pagaron a Pido y Ido.'],
+      ['check', 'Cómo empiezas', 'Envías tu solicitud, la revisamos y, al aprobarla, recibes tu código y tu enlace únicos.']];
+    return '<div class="screen' + (logged ? '' : ' has-cta') + '" style="padding-bottom:calc(150px + var(--safe-b))">' + topbar('Cómo funciona', '/embajadores', 'Programa de embajadores') +
+      cond.map(function (c) { return '<div class="card mt8 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic(c[0], 18) + '</span><div class="grow"><div class="b">' + c[1] + '</div><div class="small mt4" style="line-height:1.5">' + c[2] + '</div></div></div>'; }).join('') +
+      vdCalcCard('¿Cuánto podrías ganar?') +
+      '<a class="card mt12 row" href="#/embajadores/reglas" style="gap:12px;text-decoration:none;color:inherit"><span class="pi">' + ic('list', 18) + '</span><div class="grow"><div class="b">Todas las reglas</div><div class="xs muted mt4">Embajador Oro y Plata, un negocio por embajador, qué puedes prometer y más.</div></div>' + ic('right', 18) + '</a>' +
+      (logged ? '' : '<div id="vdAc">' + legalCheck(on, 'vdAcepta', 'Leí y acepto las condiciones y las <a class="link" href="#/embajadores/reglas">reglas del programa de embajadores</a> (' + VD.version + '). Entiendo que es un programa de referidos, no un empleo.', ui.vaceptaErr) + '</div>') + '</div>' +
+      (logged ? '' : '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="vdAceptaGo">Solicitar mi código' + ic('right', 20) + '</button></div>');
+  }
+  // --- Solicitud enviada / rechazada ---
+  function vdEspera(me) {
+    var no = me.estado === 'rechazado';
+    return '<div class="screen">' + topbar('Mis referidos', '/', 'Embajador de Pido y Ido') +
+      '<div class="card mt8 center" style="padding:28px 18px"><div class="vd-wait' + (no ? ' no' : '') + '">' + ic(no ? 'info' : 'clock', 30) + '</div>' +
+      '<div class="t-h2 mt12">' + (no ? 'Tu solicitud no fue aprobada' : 'Recibimos tu solicitud') + '</div>' +
+      '<div class="small muted mt8" style="line-height:1.5">' + (no ? 'Por ahora no podemos sumarte al programa. Si crees que es un error, escríbenos.' : 'Gracias, ' + esc(first(me.nombre)) + '. La estamos revisando. Cuando la aprobemos te escribimos por WhatsApp y aquí aparecen tu código y tu enlace.') + '</div>' +
+      (me.acepta_at ? '<div class="xs muted mt12">Aceptaste las condiciones (' + esc(me.acepta_version || VD.version) + ') el ' + fechaLarga(hoyCo(Date.parse(me.acepta_at))) + '.</div>' : '') + '</div>' +
+      '<a class="card mt12 row" href="#/embajadores/reglas" style="gap:12px;text-decoration:none;color:inherit"><span class="pi">' + ic('list', 18) + '</span><div class="grow"><div class="b">Lee las reglas mientras tanto</div></div>' + ic('right', 18) + '</a>' +
+      (supportWa() ? '<a class="card mt12 row" style="gap:12px;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola Pido y Ido, envié mi solicitud de embajador. Soy ' + me.nombre + '.') + '"><span class="pi">' + ic('msg', 18) + '</span><div class="grow"><div class="b">Escríbenos por WhatsApp</div></div></a>' : '') +
+      (!ONLINE && !no ? '<button class="btn btn-outline btn-block mt16" data-a="vdDemoAprobar">Demo: simular que Pido y Ido aprueba</button>' : '') +
+      '<button class="btn btn-ghost btn-block mt8" data-a="vdLogout">Cerrar sesión</button></div>';
+  }
+  // Calculadora: N negocios × pedidos al día × valor del pedido → lo que gana el vendedor al mes y en todo el periodo.
+  function vdCalcOut() {
+    var c = vdCalc(), ventasNeg = c.ped * 30 * c.val, comNeg = Math.round(ventasNeg * VD.pct / 100), tuNeg = vdCom(ventasNeg), mes = tuNeg * c.neg;
+    return '<div class="vd-res"><div><div class="xs muted">Tú, al mes</div><div class="vd-big">' + fmt(mes) + '</div></div>' +
+      '<div><div class="xs muted">En ' + VD.meses + ' meses</div><div class="vd-big">' + fmt(mes * VD.meses) + '</div></div></div>' +
+      '<div class="vd-oro-line mt8">' + ic('star', 14, { fill: true }) + ' Con Embajador Oro (' + VD.oro + ' meses): <b>' + fmt(mes * VD.oro) + '</b></div>' +
+      '<div class="xs muted mt8">Cada negocio vende ' + fmt(ventasNeg) + ' al mes por la app y paga ' + fmt(comNeg) + ' de comisión (' + VD.pct + ' %). Tú recibes el ' + VD.parte + ' %: ' + fmt(tuNeg) + ' por negocio al mes. Empieza en el 4.º mes de cada negocio.</div>';
+  }
+  function vdCalcCard(title) {
+    var c = vdCalc();
+    var sl = function (k, label, min, max, step, txt) { return '<div class="vd-sl"><div class="row between"><span class="small b">' + label + '</span><span class="small b" id="vc_' + k + '">' + txt + '</span></div><input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + c[k] + '" data-calc="' + k + '" aria-label="' + label + '"></div>'; };
+    return '<div class="card mt16 vd-calc"><div class="t-h3">' + title + '</div><div class="xs muted mt4">Mueve las barras. Es un ejemplo: depende de cuánto vendan tus negocios.</div>' +
+      sl('neg', 'Negocios que traes', 1, 40, 1, c.neg) + sl('ped', 'Pedidos al día por negocio', 1, 15, 1, c.ped) + sl('val', 'Valor promedio del pedido', 10000, 60000, 2000, fmt(c.val)) +
+      '<div id="vcOut" class="mt12">' + vdCalcOut() + '</div></div>';
+  }
+  function vdCalcInput(t) {
+    var c = vdCalc(), k = t.dataset.calc; c[k] = +t.value;
+    var l = document.getElementById('vc_' + k); if (l) l.textContent = k === 'val' ? fmt(c[k]) : c[k];
+    var o = document.getElementById('vcOut'); if (o) o.innerHTML = vdCalcOut();
+    var p = document.getElementById('vdProj'); if (p && vdMe()) p.innerHTML = vdProj(vdMe());
+  }
+
+  // --- Inscribirse / entrar ---
+  function vdRegistro(completar) {
+    if (!ui.vacepta) { setTimeout(function () { go('/embajadores/como-funciona'); }, 0); return scrLoading('Embajadores'); }
+    var f = ui.vreg || (ui.vreg = { nombre: '', phone: '', town: S.town || '', nequi: '', pass: '' }), err = ui.vregErr || {};
+    return '<div class="screen flush has-cta auth" style="padding-bottom:calc(150px + var(--safe-b))">' + authHero('Programa de embajadores', completar ? 'Completa tus datos' : 'Solicita tu código de embajador', '/embajadores/como-funciona', 'Embajadores', IMG.almuerzo) +
+      '<div class="auth-body"><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
+      fieldIc('vr1', 'Nombre y apellido' + REQ, 'user', '<input class="input' + (err.nombre ? ' err' : '') + '" id="vr1" data-m="ui.vreg.nombre" value="' + esc(f.nombre) + '" placeholder="Ana Pérez" autocomplete="name">', 'En el ranking sale solo tu nombre y la inicial del apellido.') +
+      (completar ? '' : fieldIc('vr2', 'Tu WhatsApp' + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="vr2" data-m="ui.vreg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', 'Con este número entras a tu panel.', '+57')) +
+      fieldIc('vr3', 'Municipio donde vendes' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="vr3" data-m="ui.vreg.town" value="' + esc(f.town) + '" list="vrTowns" autocomplete="off"><datalist id="vrTowns">' + allTowns().map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist>') +
+      fieldIc('vr4', 'Nequi para pagarte', 'wallet', '<input class="input" id="vr4" data-m="ui.vreg.nequi" inputmode="tel" value="' + esc(f.nequi) + '" placeholder="Si es tu mismo WhatsApp, déjalo vacío">', 'Lo puedes cambiar después.') +
+      (completar ? '' : fieldIc('vr5', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="vr5" data-m="ui.vreg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
+      (ui.vregMsg ? '<div class="err-msg">' + esc(ui.vregMsg) + '</div>' : '') +
+      (ui.vregExists ? '<div class="row mt8" style="gap:8px"><a class="btn btn-green btn-sm" href="#/embajadores/entrar">Entrar</a></div>' : '') + '</div>' +
+      '<div class="xs muted mt12">' + ic('check', 13, { sw: 3 }) + ' Aceptaste las condiciones (' + VD.version + ').</div>' +
+      legalCheck(!!f.legal, 'vdLegal', 'Autorizo a Pido y Ido a usar mis datos para el programa y para pagarme (<a class="link" href="#/legal/privacidad">política de datos</a>).', err.legal) +
+      (completar ? '' : '<div class="small muted center mt16">¿Ya eres embajador? <a class="link" href="#/embajadores/entrar">Entra aquí</a></div>') + '</div></div>' +
+      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="vdRegDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : 'Enviar mi solicitud') + (ui.busy ? '' : ic('right', 20)) + '</button></div>';
+  }
+  function vdEntrar() {
+    var f = ui.vlog || (ui.vlog = { phone: S.lastVendPhone || '', pass: '' });
+    return '<div class="screen flush has-cta auth">' + authHero('Programa de embajadores', 'Hola de nuevo', '/embajadores', 'Embajadores', IMG.almuerzo) +
+      '<div class="auth-body"><div class="card">' +
+      fieldIc('vl1', 'Tu WhatsApp' + REQ, 'msg', '<input class="input" id="vl1" data-m="ui.vlog.phone" inputmode="tel" autocomplete="username" value="' + esc(f.phone) + '" placeholder="310 000 0000">', '', '+57') +
+      fieldIc('vl2', 'Clave' + REQ, 'lock', '<input class="input" id="vl2" data-m="ui.vlog.pass" type="password" autocomplete="current-password" data-enter="vdLoginDo" value="' + esc(f.pass) + '" placeholder="Tu clave">') +
+      (ui.vlogMsg ? '<div class="err-msg">' + esc(ui.vlogMsg) + '</div>' : '') + '</div>' +
+      '<div class="small center mt16"><a class="link" href="#/embajadores/como-funciona">Quiero ser embajador</a></div>' +
+      (supportWa() ? '<div class="small center mt12"><a class="link" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola Pido y Ido, soy embajador y olvidé mi clave. Mi WhatsApp es ') + '">¿Olvidaste tu clave? Escríbenos</a></div>' : '') + '</div></div>' +
+      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="vdLoginDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Entrando…' : 'Entrar') + '</button></div>';
+  }
+
+  // --- Mi estado: enlace, cifras, Oro, lo que ganarías y sus negocios ---
+  var VD_EST = { revision: ['amber', 'En revisión'], gratis: ['orange', '3 meses gratis'], ganando: ['green', 'Ganando'], fin: ['grey', 'Terminado'] };
+  function vdProj(me) {
+    var L = (me.negocios || []).map(vdNeg).filter(function (n) { return n.est !== 'fin' && n.confirmado !== 'rechazado'; });
+    // Barras: los próximos 18 meses. Cada mes suma lo de los negocios que en ese mes ya pagan comisión.
+    var hoy = hoyCo(), ym0 = hoy.slice(0, 7), M = [];
+    for (var i = 0; i < 18; i++) {
+      var d = vdAddM(ym0 + '-15', i), v = 0;
+      L.forEach(function (n) { if (n.est !== 'revision' && d > n.gh && d <= n.fin) v += n.mes; });
+      M.push([d, v]);
+    }
+    var max = Math.max.apply(null, M.map(function (m) { return m[1]; }).concat([1])), pico = Math.max.apply(null, M.map(function (m) { return m[1]; }));
+    var total = L.reduce(function (a, n) { return a + (n.est === 'revision' ? 0 : n.total); }, 0), ganado = (me.negocios || []).map(vdNeg).reduce(function (a, n) { return a + n.ganado; }, 0);
+    var ej = L.some(function (n) { return n.ej && n.est !== 'revision'; }), c = vdCalc();
+    if (!L.length) return '<div class="t-h3">Lo que ganarías</div><div class="small muted mt8">Cuando un negocio se registre con tu enlace, aquí ves cuánto te va a dejar cada mes y en todo el periodo.</div>';
+    return '<div class="t-h3">Lo que ganarías</div><div class="xs muted mt4">Al ritmo de ventas de hoy de tus negocios.</div>' +
+      '<div class="vd-res mt12"><div><div class="xs muted">Al mes, cuando todos paguen</div><div class="vd-big">' + fmt(pico) + '</div></div><div><div class="xs muted">En todo el periodo</div><div class="vd-big">' + fmt(total) + '</div></div></div>' +
+      '<div class="small mt8">Ganado hasta hoy: <b>' + fmt(ganado) + '</b>' + (ganado < VD.minPago ? ' · te pagamos al llegar a ' + fmt(VD.minPago) : '') + '</div>' +
+      '<div class="xs muted mt4">Te pagamos a tu Nequi cuando tu saldo llega a ' + fmt(VD.minPago) + '. Tu saldo nunca se pierde y solo cuenta la comisión que el negocio ya pagó.</div>' +
+      '<div class="row between xs muted mt16"><span>Cada mes</span><span>máx. ' + vdMil(pico) + '</span></div><div class="vd-bars mt4" role="img" aria-label="Lo que ganarías cada mes">' + M.map(function (m) {
+        var h = Math.round(m[1] / max * 100), mm = MESES[+m[0].slice(5, 7) - 1].slice(0, 3);
+        return '<div class="vd-col" title="' + vdMil(m[1]) + '"><i style="height:' + Math.max(h, m[1] ? 4 : 2) + '%' + (m[1] ? '' : ';background:var(--track)') + '"></i><span class="vd-m">' + mm + (m[0].slice(5, 7) === '01' || m === M[0] ? '<br>' + m[0].slice(2, 4) : '') + '</span></div>';
+      }).join('') + '</div>' +
+      '<div class="xs muted mt8">Cada barra es un mes. Los primeros 3 meses de cada negocio son gratis para él, por eso tu ganancia sube cuando terminan.' +
+      (ej ? ' Negocios con menos de 5 pedidos en 30 días se calculan con el ejemplo de la calculadora (' + c.ped + ' pedidos al día de ' + fmt(c.val) + ').' : '') + '</div>';
+  }
+  function vdEstado() {
+    var me = vdMe(), L = (me.negocios || []).map(vdNeg), link = vdLink(me.codigo);
+    var act = L.filter(function (n) { return (n.ped30 || 0) >= 30; }).length, nNeg = L.length;
+    var bar = function (v, goal, label) { var p = Math.min(100, Math.round(v / goal * 100)); return '<div class="mt12"><div class="row between small"><span>' + label + '</span><b>' + Math.min(v, 999) + ' de ' + goal + '</b></div><div class="vd-prog"><i style="width:' + p + '%' + (p >= 100 ? ';background:var(--green)' : '') + '"></i></div></div>'; };
+    var wa = '¡Hola! Te cuento de Pido y Ido: la app de domicilios de nuestro municipio. Los primeros 3 meses no pagas comisión y despachas con tus propios domiciliarios. Regístrate aquí: ' + link;
+    return '<div class="screen has-tabs">' +
+      '<div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="small muted">Mis referidos · Embajador' + (me.town ? ' · ' + esc(me.town) : '') + '</div><h1 class="t-title">Hola, ' + esc(first(me.nombre)) + '</h1></div>' +
+      '<a class="icon-btn" href="#/embajadores/cuenta" aria-label="Mi cuenta">' + ic('user', 22) + '</a></div>' +
+      (me.oro ? '<div class="vd-oro mt8">' + ic('star', 16, { fill: true }) + ' <b>Embajador Oro</b> · ganas ' + VD.oro + ' meses por cada negocio</div>' : act >= VD.plata ? '<div class="vd-plata mt8">' + ic('star', 16, { fill: true }) + ' <b>Embajador Plata</b> · ' + act + ' negocios activos</div>' : '') +
+      (me.activo === false ? '<div class="note red mt12">Tu cuenta de embajador está en pausa. Escríbenos por WhatsApp.</div>' : '') +
+      // Enlace propio
+      '<div class="card mt12"><div class="row between"><div class="t-h3">Tu enlace</div><span class="badge grey">Código ' + esc(me.codigo) + '</span></div>' +
+      '<div class="xs muted mt4">El negocio que se registra con este enlace queda a tu nombre. Si se registró sin él, puede escribir tu código en los primeros ' + VD.ventana + ' días.</div>' +
+      '<div class="linkbox"><span>' + esc(link.replace(/^https?:\/\//, '')) + '</span><button class="btn btn-soft btn-sm" style="height:38px" data-a="vdCopy">' + ic('copy', 16) + ' Copiar</button></div>' +
+      '<div class="row mt12" style="gap:8px"><a class="btn btn-green btn-sm grow" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(wa) + '">' + ic('share', 16) + ' Enviar por WhatsApp</a><button class="btn btn-outline btn-sm grow" data-a="vdQr">' + ic('qr', 16) + ' Mostrar QR</button></div></div>' +
+      // Cifras
+      '<div class="stats mt12"><div class="stat"><div class="xs muted">Negocios</div><div class="v">' + nNeg + '</div></div><div class="stat"><div class="xs muted">Activos</div><div class="v">' + act + '</div></div><div class="stat"><div class="xs muted">Ganando</div><div class="v">' + L.filter(function (n) { return n.est === 'ganando'; }).length + '</div></div></div>' +
+      // Oro
+      '<div class="card mt12"><div class="row between"><div class="t-h3">' + ic('star', 18, { fill: !!me.oro }) + ' Embajador Oro</div>' + (me.oro ? '<span class="badge green">Lo tienes</span>' : '<span class="badge grey">' + VD.oro + ' meses</span>') + '</div>' +
+      '<div class="xs muted mt4">' + (me.oro ? 'Tus negocios que están corriendo y los nuevos te dan ' + VD.oro + ' meses en vez de ' + VD.meses + '.' : 'Llega a las dos metas y ganas ' + VD.oro + ' meses en vez de ' + VD.meses + ' por tus negocios.') + '</div>' +
+      bar(nNeg, VD.oroNeg, 'Negocios con tu enlace') + bar(act, VD.oroAct, 'Activos (1 pedido al día o más)') +
+      (!me.oro && act < VD.plata ? '<div class="xs muted mt12">Con ' + VD.plata + ' negocios activos eres <b>Embajador Plata</b> (insignia en el ranking).</div>' : '') +
+      (me.oro_bloqueado ? '<div class="note amber mt12">Hubo una queja justificada en los últimos 6 meses: por ahora no puedes ser Oro.</div>' : '') + '</div>' +
+      '<div class="card mt12" id="vdProj">' + vdProj(me) + '</div>' +
+      // Negocios
+      '<div class="t-h3 mt20">Tus negocios</div>' +
+      (L.length ? L.map(function (n) {
+        var e = VD_EST[n.est];
+        var linea = n.est === 'revision' ? 'Lo estamos revisando. Cuando lo aprobemos empiezan sus 3 meses gratis.' :
+          n.est === 'gratis' ? 'Gratis hasta el ' + fechaLarga(n.gh) + '. Desde el día siguiente empiezas a ganar.' :
+          n.est === 'ganando' ? 'Ganas hasta el ' + fechaLarga(n.fin) + ' (' + n.meses + ' meses).' : 'Terminó tu periodo el ' + fechaLarga(n.fin) + '.';
+        return '<div class="card mt8"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(n.name) + '</div><div class="xs muted mt4">' + esc(n.town || '') + ' · ' + (n.ped30 || 0) + ' pedidos en 30 días</div></div><span class="badge ' + e[0] + '">' + e[1] + '</span></div>' +
+          '<div class="xs mt8">' + linea + '</div>' +
+          (n.confirmado === '' ? '<div class="xs mt8 amber-t">' + ic('clock', 13) + ' Falta que el dueño confirme que tú lo ayudaste (en su panel o por llamada). Hasta entonces no cuenta.</div>' : n.confirmado === 'rechazado' ? '<div class="xs mt8 red-txt">' + ic('info', 13) + ' El dueño dijo que no te conoce: este negocio no cuenta para ti.</div>' : '') +
+          (n.est !== 'fin' && n.est !== 'revision' ? '<div class="vd-mini mt8"><span>Al mes: <b>' + fmt(n.mes) + '</b>' + (n.ej ? ' <i class="muted">(ejemplo)</i>' : '') + '</span><span>Total: <b>' + fmt(n.total) + '</b></span></div>' : '') +
+          (n.est !== 'revision' && !n.poster_ok ? '<div class="xs muted mt8">' + ic('camera', 13) + ' Pega el póster «¡Ya estamos en Pido y Ido!» y mándanos la foto.</div>' : '') + '</div>';
+      }).join('') : '<div class="card mt8 center"><div class="small muted">Todavía no tienes negocios. Comparte tu enlace con el primero.</div></div>') +
+      vdCalcCard('¿Y si traes más negocios?') +
+      '<div style="height:24px"></div></div>' + tabs('vend', 'estado');
+  }
+  function vdCuenta() {
+    var me = vdMe(), f = ui.vedit || (ui.vedit = { nequi: me.nequi || '', town: me.town || '' });
+    return '<div class="screen has-tabs">' + topbar('Mi cuenta', '/embajadores', 'Embajador') +
+      '<div class="card"><div class="b">' + esc(me.nombre) + '</div><div class="xs muted mt4">Entras con el WhatsApp ' + phoneFmt(me.phone) + ' · código ' + esc(me.codigo) + '</div></div>' +
+      '<div class="card mt12">' + fieldIc('ve1', 'Nequi para pagarte', 'wallet', '<input class="input" id="ve1" data-m="ui.vedit.nequi" inputmode="tel" value="' + esc(f.nequi) + '" placeholder="' + esc(phoneFmt(me.phone)) + '">', 'Vacío = te pagamos al Nequi de tu WhatsApp.') +
+      fieldIc('ve2', 'Municipio donde vendes', 'map', '<input class="input" id="ve2" data-m="ui.vedit.town" value="' + esc(f.town) + '">') +
+      '<button class="btn btn-primary btn-block mt12" data-a="vdEditDo">Guardar</button></div>' +
+      (supportWa() ? '<a class="card mt12 row" style="gap:12px;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola Pido y Ido, soy embajador (código ' + me.codigo + ').') + '"><span class="pi">' + ic('msg', 18) + '</span><div class="grow"><div class="b">Escríbenos por WhatsApp</div><div class="xs muted">Dudas, un negocio que no aparece, la foto del póster</div></div></a>' : '') +
+      '<button class="card mt12 row" style="gap:12px;width:100%;text-align:left" data-a="vdLogout"><span class="pi" style="background:#FDECEA;color:#A1291B">' + ic('logout', 18) + '</span><div class="grow"><div class="b">Cerrar sesión</div></div></button>' +
+      '</div>' + tabs('vend', 'estado');
+  }
+
+  // --- ¿Ya está? ---
+  function vdBuscar() {
+    var V = ui.vd || (ui.vd = {}), q = V.q || '';
+    var res = V.res, h = '<div class="screen has-tabs">' + topbar('¿Ya está?', '', 'Antes de visitar un negocio') +
+      '<div class="small muted">Busca el nombre del negocio. Si ya está en Pido y Ido, no cuenta como nuevo.</div>' +
+      '<div class="row mt12" style="gap:8px"><input class="input grow" id="vdq" data-m="ui.vd.q" data-enter="vdFind" value="' + esc(q) + '" placeholder="Ej.: Pollos, La Plaza…" autocomplete="off"><button class="btn btn-primary btn-sm" style="height:48px" data-a="vdFind">' + ic('search', 18) + '</button></div>';
+    if (V.finding) h += '<div class="empty">Buscando…</div>';
+    else if (res && !res.length) h += '<div class="card mt16 vd-free"><div class="row" style="gap:12px"><span class="pi" style="background:var(--gtint);color:var(--green)">' + ic('check', 18, { sw: 3 }) + '</span><div class="grow"><div class="b">«' + esc(V.lastQ) + '» no está en Pido y Ido</div><div class="xs muted mt4">¡Puedes visitarlo! Que se registre con tu enlace para que quede a tu nombre.</div></div></div></div>';
+    else if (res) h += res.map(function (r) {
+      var b = r.estado === 'revision' ? ['amber', 'En revisión'] : ['green', 'Ya está'];
+      return '<div class="card mt8"><div class="row between" style="gap:10px"><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.name) + '</div><div class="xs muted mt4">' + esc(r.town || '') + '</div></div><span class="badge ' + b[0] + '">' + b[1] + '</span></div>' +
+        '<div class="xs mt8">' + (r.mio ? 'Es tuyo: se registró con tu enlace.' : r.vendedor ? 'Ya lo trajo otro embajador.' : 'Ya se registró sin embajador. No cuenta como nuevo.') + '</div></div>';
+    }).join('') + '<div class="xs muted mt12">¿Es otro negocio con nombre parecido? Revisa el municipio.</div>';
+    return h + '</div>' + tabs('vend', 'buscar');
+  }
+
+  // --- Ranking ---
+  function vdRanking() {
+    var V = ui.vd || (ui.vd = {}), me = vdMe();
+    if (ONLINE && !V.rank && !V.rankLoading) { V.rankLoading = true; CLOUD.vendRanking().then(function (l) { V.rankLoading = false; V.rank = l || []; V.rankAt = Date.now(); safeRender(); }, function (e) { V.rankLoading = false; V.rank = []; toast(errTxt(e)); safeRender(); }); }
+    if (ONLINE && V.rankAt && now() - V.rankAt > 60000 && !V.rankLoading) { V.rankAt = now(); CLOUD.vendRanking().then(function (l) { V.rank = l || []; safeRender(); }, function () {}); }
+    var L = ONLINE ? V.rank : (function () {
+      var mine = (me.negocios || []), act = mine.filter(function (n) { return n.ped30 >= 30; }).length;
+      return [{ nombre: 'Laura M.', town: 'Yopal', negocios: 14, activos: 7, mes: 3, oro: true }, { nombre: 'Camilo R.', town: 'Aguazul', negocios: 11, activos: 5, mes: 2 },
+        { nombre: first(me.nombre) + (String(me.nombre).split(' ')[1] ? ' ' + String(me.nombre).split(' ')[1][0] + '.' : ''), town: me.town, negocios: mine.length, activos: act, mes: 1, yo: true },
+        { nombre: 'Valentina G.', town: 'Villanueva', negocios: 5, activos: 1, mes: 0 }, { nombre: 'Jhon P.', town: 'Tauramena', negocios: 4, activos: 1, mes: 1 }, { nombre: 'Sara L.', town: 'Monterrey', negocios: 2, activos: 0, mes: 2 }];
+    })();
+    var h = '<div class="screen has-tabs">' + topbar('Ranking', '', 'Embajadores de Pido y Ido') +
+      '<div class="small muted">Primero quien tiene más negocios activos (1 pedido al día o más). Después, más negocios en total.</div>';
+    if (!L) return h + '<div class="empty">Cargando…</div></div>' + tabs('vend', 'ranking');
+    h += '<div class="card mt12" style="padding:6px 0">' + L.map(function (r, i) {
+      return '<div class="vd-rk' + (r.yo ? ' yo' : '') + '"><span class="vd-pos' + (i < 3 ? ' p' + (i + 1) : '') + '">' + (i + 1) + '</span><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.nombre) + (r.yo ? ' <span class="badge orange">Tú</span>' : '') + (r.oro ? ' <span class="vd-oro-s">' + ic('star', 12, { fill: true }) + ' Oro</span>' : r.activos >= VD.plata ? ' <span class="vd-plata-s">' + ic('star', 12, { fill: true }) + ' Plata</span>' : '') + '</div><div class="xs muted">' + esc(r.town || '') + (r.mes ? ' · +' + r.mes + ' este mes' : '') + '</div></div>' +
+        '<div class="vd-rk-n"><b>' + r.activos + '</b><span>activos</span></div><div class="vd-rk-n"><b>' + r.negocios + '</b><span>negocios</span></div></div>';
+    }).join('') + (L.length ? '' : '<div class="empty">Todavía no hay embajadores.</div>') + '</div>';
+    return h + '</div>' + tabs('vend', 'ranking');
+  }
+
+  // --- Reglas ---
+  var VD_REGLAS = [
+    ['users', '¿Quién puede ser embajador?', 'Domiciliarios, emprendedores y habitantes de cualquier municipio. Envías tu solicitud con las condiciones aceptadas; Pido y Ido la revisa y, al aprobarla, recibes tu <b>código y tu enlace únicos</b>.'],
+    ['store', '¿Qué hace un embajador?', 'Invitas a negocios de tu municipio (restaurantes, tiendas, droguerías y más) a vender con Pido y Ido. Les muestras cómo funciona y les ayudas a registrarse con <b>tu enlace o tu código</b>. Tú decides cuándo y cuánto: no hay horario, ni metas obligatorias, ni jefe.'],
+    ['wallet', '¿Cuánto ganas?', 'Pido y Ido cobra al negocio el <b>' + VD.pct + ' %</b> de cada pedido entregado (nunca sobre el domicilio). Tú recibes el <b>30 % de lo que gana Pido y Ido</b>, es decir, el 30 % de ese ' + VD.pct + ' %. Ganas desde el primer negocio.<br><br>Ejemplo: un negocio vende ' + fmt(1440000) + ' en un mes por la app (2 pedidos al día de ' + fmt(24000) + '). Paga ' + fmt(72000) + ' de comisión y tú recibes <b>' + fmt(21600) + '</b> ese mes. Con 10 negocios así: ' + fmt(216000) + ' al mes.'],
+    ['clock', '¿Desde cuándo y por cuánto tiempo?', 'Cada negocio tiene sus primeros <b>3 meses sin comisión</b>. Tu beneficio por ese negocio empieza en <b>su 4.º mes</b> y dura <b>' + VD.meses + ' meses seguidos</b>. Los ' + VD.meses + ' meses cuentan por cada negocio, desde su propio 4.º mes.'],
+    ['star', 'Embajador Oro: ' + VD.oro + ' meses en vez de ' + VD.meses, 'Eres Oro cuando cumples todo esto:<br>• <b>' + VD.oroNeg + ' o más negocios</b> registrados con tu enlace;<br>• <b>' + VD.oroAct + ' o más activos</b>: en promedio 1 pedido entregado al día o más en los últimos 30 días;<br>• <b>ninguna queja justificada</b> de un negocio por promesas falsas en los últimos 6 meses.<br><br>Lo revisamos cada mes. Siendo Oro ganas ' + VD.oro + ' meses por tus negocios que están corriendo y por los nuevos. No se pagan meses hacia atrás. Si dejas de ser Oro, los negocios que ya tenían ' + VD.oro + ' meses los conservan y los nuevos vuelven a ' + VD.meses + '.<br><br><b>Embajador Plata</b>: con ' + VD.plata + ' negocios activos recibes la insignia Plata en el ranking (no cambia lo que ganas).'],
+    ['users', 'Un negocio, un embajador', 'Cuenta el embajador con cuyo enlace o código se registró el negocio. El código se puede poner hasta <b>' + VD.ventana + ' días</b> después del registro; después ya no se cambia. Un negocio que ya estaba en Pido y Ido no cuenta: antes de visitar uno, búscalo en <b>¿Ya está?</b>. Tu propio negocio no cuenta.'],
+    ['bank', 'Cuándo y cómo te pagamos', 'A tu Nequi, cuando tu saldo llega a <b>' + fmt(VD.minPago) + '</b>. Si no llega, se acumula para el mes siguiente: <b>tu saldo nunca se pierde</b>. Solo cuenta la comisión que los negocios <b>ya le pagaron</b> a Pido y Ido; pedidos cancelados o no entregados no suman. Si un negocio no paga su factura, esa parte queda pendiente hasta que pague.'],
+    ['check', 'Qué puedes prometer (y qué no)', '<b>Sí:</b> 3 meses sin comisión y después ' + VD.pct + ' % por pedido entregado; sin mensualidad ni contrato; el negocio despacha con sus propios domiciliarios; te ayudamos a montar el menú.<br><b>No:</b> pedidos o ventas garantizadas, otros precios o descuentos, que Pido y Ido pone domiciliarios, ni nada que no esté aquí. Una queja justificada te quita Oro; si se repite, sales del programa.'],
+    ['megaphone', 'Póster «¡Ya estamos en Pido y Ido!»', 'Cuando aprobamos el negocio, pega el póster en su ventana (con permiso del dueño) y mándanos una foto por WhatsApp. Así los demás embajadores ven que ese negocio ya está.'],
+    ['bike', 'Si también eres domiciliario', 'Puedes ser embajador y también domiciliario de un negocio, pero son cosas aparte: no vendas mientras haces un domicilio y nunca te presentes como domiciliario de Pido y Ido. Pido y Ido no tiene domiciliarios: cada negocio usa los suyos.'],
+    ['info', 'Qué es este programa', 'Es un programa de referidos con comisión, no un contrato de trabajo: no hay salario, horario ni subordinación. Si tus ingresos lo exigen, tú declaras tus impuestos. Pido y Ido puede cambiar estas reglas avisándote con 30 días; lo que ya ganaste se respeta. Tus datos se usan solo para el programa y para pagarte (<a class="link" href="#/legal/privacidad">política de datos</a>).']
+  ];
+  function vdReglas() {
+    var logged = vdLogged();
+    return '<div class="screen' + (logged ? ' has-tabs' : '') + '">' + topbar('Reglas del programa', logged ? '' : '/embajadores/como-funciona', 'Embajadores de Pido y Ido') +
+      '<div class="xs muted">Versión ' + VD.version + '.</div>' +
+      VD_REGLAS.map(function (r, i) { return '<div class="card mt12"><div class="row" style="gap:10px"><span class="pi">' + ic(r[0], 18) + '</span><div class="t-h3 grow">' + (i + 1) + '. ' + r[1] + '</div></div><div class="small mt8" style="line-height:1.55">' + r[2] + '</div></div>'; }).join('') +
+      (logged ? '' : '<a class="btn btn-primary btn-block mt16" href="#/embajadores/como-funciona">Quiero ser embajador</a>') + '<div style="height:24px"></div></div>' + (logged ? tabs('vend', 'reglas') : '');
+  }
+
+  // --- Registro del negocio: «Te ayudó …» (enlace pidoyido.co/?v=<código>) ---
+  function vdRefGet() { try { var x = JSON.parse(localStorage.getItem('pyi-vref') || 'null'); if (x && x.c && now() - x.at < VD.ventana * 864e5) return x.c; } catch (e) {} return ''; }
+  function vdRefSet(c) { c = String(c || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14); if (!c) return; try { localStorage.setItem('pyi-vref', JSON.stringify({ c: c, at: now() })); } catch (e) {} if (ui.reg) ui.reg.vend = c; }
+  function vdRegBox(f) {
+    if (!ONLINE) return '';
+    var c = f.vend || vdRefGet(); if (c && !f.vend) f.vend = c;
+    var inf = (ui.vinfo || (ui.vinfo = {}))[c];
+    if (c && inf === undefined) { ui.vinfo[c] = null; CLOUD.vendInfo(c).then(function (d) { ui.vinfo[c] = d || false; safeRender(); }, function () { ui.vinfo[c] = false; }); }
+    if (c && inf) return '<div class="card flat mt16 row" style="gap:12px"><span class="pi">' + ic('users', 18) + '</span><div class="grow small">Te ayudó a registrarte <b>' + esc(inf.nombre) + '</b>, embajador de Pido y Ido <span class="muted">(código ' + esc(inf.codigo) + ')</span></div></div>';
+    return '<div class="field mt16"><label class="label" for="rgV">¿Te ayudó un embajador de Pido y Ido? <span class="muted" style="font-weight:500">(opcional)</span></label><input class="input" id="rgV" data-m="ui.reg.vend" value="' + esc(c || '') + '" placeholder="Su código, ej.: ana57" autocapitalize="off" autocomplete="off">' + (c && inf === false ? '<div class="xs red-txt mt4">Ese código no existe. Revísalo con tu embajador.</div>' : '') + '</div>';
+  }
+
+  // --- Panel del negocio: «Te ayudó X. ¿Es correcto?» (045). Hasta que diga sí (o Pido y Ido lo confirme llamando), el embajador no gana por él. ---
+  function vdRestCard() {
+    if (!ONLINE || !S.restId || esStaff()) return '';
+    if (ui.rembFor !== S.restId) { ui.rembFor = S.restId; ui.remb = undefined; }
+    if (ui.remb === undefined) { ui.remb = null; CLOUD.restEmbajador().then(function (d) { ui.remb = d || false; if (d && d.confirmado === '') safeRender(); }, function () { ui.remb = false; }); }
+    var e = ui.remb; if (!e || e.confirmado !== '') return '';
+    return '<div class="card mt12 vd-conf"><div class="row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('users', 18) + '</span><div class="grow"><div class="b">Te ayudó ' + esc(e.nombre) + ', embajador de Pido y Ido</div><div class="xs muted mt4">¿Es correcto? Así sabemos quién te atendió.</div></div></div>' +
+      '<div class="row mt12" style="gap:8px"><button class="btn btn-green btn-sm grow" data-a="vdResp" data-v="1">Sí, es correcto</button><button class="btn btn-ghost btn-sm grow" data-a="vdResp" data-v="0">No lo conozco</button></div></div>';
+  }
+  var VD_CONF = { dueno: ['green', 'Confirmado por el dueño'], admin: ['green', 'Confirmado por Pido y Ido'], rechazado: ['red', 'El dueño no lo conoce'], '': ['amber', 'Sin confirmar'] };
+  // --- #/admin, pestaña «Vendedores» ---
+  function admVend(A2) {
+    if (!A2.vend && !A2.vendLoading) { A2.vendLoading = true; CLOUD.adminVendedores(A2.key).then(function (l) { A2.vendLoading = false; A2.vend = l || []; render(); }, function (e) { A2.vendLoading = false; A2.vend = []; A2.vendErr = /admin_vendedores/.test(String(e && e.message)) ? 'Falta aplicar 044 y 045 en Supabase.' : errTxt(e); render(); }); }
+    if (!A2.vend) return '<div class="empty">Cargando…</div>';
+    var h = A2.vendErr ? '<div class="note red mt12">' + esc(A2.vendErr) + '</div>' : '';
+    h += '<div class="card mt12"><div class="b">Asignar un negocio a un embajador</div><div class="xs muted mt4">Para cuando el negocio se registró sin el código. Cambia el embajador si ya tenía uno.</div>' +
+      '<select class="input mt8" id="avRest"><option value="">Elige el negocio</option>' + (A2.list || []).map(function (r) { return '<option value="' + esc(r.id) + '">' + esc(r.name) + ' · ' + esc(r.town || '') + '</option>'; }).join('') + '</select>' +
+      '<div class="row mt8" style="gap:8px"><input class="input grow" id="avCod" placeholder="Código del embajador" autocapitalize="off"><button class="btn btn-green btn-sm" style="height:48px" data-a="admVendAsig">Asignar</button></div></div>';
+    h += '<div class="small muted mt12">' + A2.vend.length + ' embajadores' + (function () { var n = A2.vend.filter(function (v) { return v.estado === 'pendiente'; }).length; return n ? ' · <b class="orange">' + n + ' solicitudes por revisar</b>' : ''; })() + ' · ' + A2.vend.reduce(function (a, v) { return a + v.negocios.length; }, 0) + ' negocios con embajador</div>';
+    return h + A2.vend.map(function (v) {
+      return '<div class="card mt12"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="b">' + esc(v.nombre) + (v.oro ? ' <span class="vd-oro-s">' + ic('star', 12, { fill: true }) + ' Oro</span>' : '') + '</div>' +
+        '<div class="xs muted mt4">Código ' + esc(v.codigo) + ' · ' + esc(v.town || '') + ' · <a class="link" target="_blank" rel="noopener" href="' + waLink(v.phone) + '">' + phoneFmt(v.phone) + '</a> · Nequi ' + phoneFmt(v.nequi || v.phone) + '</div></div>' +
+        (function () { var e = v.estado === 'pendiente' ? ['amber', 'Solicitud'] : v.estado === 'rechazado' ? ['red', 'Rechazado'] : v.activo ? ['green', 'Aprobado'] : ['grey', 'En pausa']; return '<span class="badge ' + e[0] + '">' + e[1] + '</span>'; })() + '</div>' +
+        (v.acepta_at ? '<div class="xs muted mt4">Aceptó las condiciones ' + esc(v.acepta_version || '') + ' el ' + new Date(v.acepta_at).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '</div>' : '') +
+        (v.estado === 'pendiente' ? '<div class="row mt12" style="gap:8px"><button class="btn btn-green btn-sm grow" data-a="admVendSet" data-x="aprobar" data-c="' + esc(v.codigo) + '">Aprobar</button><button class="btn btn-ghost btn-sm grow" data-a="admVendSet" data-x="rechazar" data-c="' + esc(v.codigo) + '">Rechazar</button></div>' : '') +
+        (v.estado === 'rechazado' ? '<div class="row mt12"><button class="btn btn-xs btn-ghost" data-a="admVendSet" data-x="aprobar" data-c="' + esc(v.codigo) + '">Aprobar de todos modos</button></div>' : '') +
+        (v.negocios.length ? v.negocios.map(function (n) {
+          var cf = VD_CONF[n.confirmado || ''] || VD_CONF[''], waTxt = 'Hola, te escribimos de Pido y Ido. ¿Registraste ' + n.name + ' en Pido y Ido con ayuda de ' + first(v.nombre) + ', nuestro embajador? Respóndenos sí o no. ¡Gracias!';
+          return '<div class="vd-adm-neg mt8"><div class="row" style="gap:8px;font-size:13px"><div class="grow">' + esc(n.name) + ' <span class="muted">· ' + n.ped30 + ' ped/30 d · ' + n.meses + ' m' + (n.aprobado ? '' : ' · en revisión') + '</span><div class="mt4"><span class="badge ' + cf[0] + '">' + cf[1] + '</span></div></div></div>' +
+            '<div class="row mt8" style="gap:6px;flex-wrap:wrap">' + (n.phone ? '<a class="btn btn-xs btn-outline" target="_blank" rel="noopener" href="' + waLink(n.phone, waTxt) + '">' + ic('msg', 12) + ' Confirmar por WhatsApp</a><a class="btn btn-xs btn-ghost" href="tel:+57' + esc(n.phone) + '">' + ic('phone', 12) + ' Llamar</a>' : '') +
+            (n.confirmado === 'dueno' || n.confirmado === 'admin' ? '' : '<button class="btn btn-xs btn-green" data-a="admVendSet" data-x="confirmar" data-r="' + esc(n.id) + '">Confirmado por llamada</button>') +
+            '<button class="btn btn-xs ' + (n.poster_ok ? 'btn-green' : 'btn-ghost') + '" data-a="admVendSet" data-x="poster" data-r="' + esc(n.id) + '">' + (n.poster_ok ? 'Póster ✓' : 'Póster') + '</button><button class="btn btn-xs btn-ghost" data-a="admVendSet" data-x="quitar" data-r="' + esc(n.id) + '">Quitar</button></div></div>';
+        }).join('') : '<div class="xs muted mt8">Sin negocios todavía.</div>') +
+        (v.estado !== 'aprobado' ? '' : '<div class="row mt12" style="gap:8px"><button class="btn btn-xs ' + (v.oro_bloqueado ? 'btn-primary' : 'btn-ghost') + '" data-a="admVendSet" data-x="queja" data-c="' + esc(v.codigo) + '">' + (v.oro_bloqueado ? 'Queja: sin Oro (quitar)' : 'Marcar queja (sin Oro)') + '</button>' +
+        '<button class="btn btn-xs btn-ghost" data-a="admVendSet" data-x="activo" data-c="' + esc(v.codigo) + '">' + (v.activo ? 'Pausar' : 'Reactivar') + '</button></div>') + '</div>';
+    }).join('') + (A2.vend.length ? '' : '<div class="empty">Todavía no hay embajadores.</div>');
+  }
+
+  Object.assign(A, {
+    vdResp: function (el) {
+      var ok = el.dataset.v === '1';
+      CLOUD.restEmbajadorResponder(ok).then(function () { if (ui.remb) ui.remb.confirmado = ok ? 'dueno' : 'rechazado'; render(); toast(ok ? '¡Gracias por confirmar!' : 'Gracias. Lo revisamos.'); }, function (e) { toast(errTxt(e)); });
+    },
+    vdAcepta: function () { ui.vacepta = !ui.vacepta; ui.vaceptaErr = false; render(); },
+    vdAceptaGo: function () { if (!ui.vacepta) { ui.vaceptaErr = true; render(); toast('Acepta las condiciones para seguir'); return; } go('/embajadores/registro'); },
+    vdDemoAprobar: function () { if (S.vendDemo) { S.vendDemo.estado = 'aprobado'; save(); } toast('Aprobado: ya tienes tu código'); render(); },
+    vdLegal: function () { var f = ui.vreg || (ui.vreg = {}); f.legal = !f.legal; if (ui.vregErr) delete ui.vregErr.legal; render(); },
+    vdRegDo: function () {
+      var f = ui.vreg || {}, err = {}, ph = String(f.phone || '').replace(/\D/g, '').slice(-10), completar = ONLINE && CLOUD.vendUid && CLOUD.vendUid();
+      if (String(f.nombre || '').trim().length < 3) err.nombre = 1;
+      if (!completar && ph.length !== 10) err.phone = 1;
+      if (String(f.town || '').trim().length < 3) err.town = 1;
+      if (!completar && String(f.pass || '').length < 6) err.pass = 1;
+      if (!f.legal) err.legal = 1;
+      ui.vregErr = err;
+      ui.vregMsg = err.nombre ? 'Escribe tu nombre y apellido.' : err.phone ? 'El WhatsApp debe tener 10 números.' : err.town ? 'Escribe tu municipio.' : err.pass ? 'La clave debe tener mínimo 6 letras o números.' : err.legal ? 'Autoriza el uso de tus datos para seguir.' : '';
+      if (ui.vregMsg || ui.busy) return render();
+      var d = { nombre: f.nombre.trim().replace(/\s+/g, ' '), phone: ph, town: normTown(f.town), nequi: String(f.nequi || '').replace(/\D/g, '') };
+      if (!ONLINE) { S.vendDemo = { nombre: d.nombre, phone: ph, town: d.town, nequi: d.nequi, codigo: (first(d.nombre).toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').slice(0, 8) || 'emb') + '27', activo: true, estado: 'pendiente', acepta_version: VD.version, acepta_at: new Date().toISOString() }; save(); ui.vreg = null; go('/embajadores'); toast('¡Solicitud enviada!'); return; }
+      ui.busy = true; render();
+      CLOUD.vendSignup(ph, f.pass, Object.assign(d, { version: VD.version })).then(function () {
+        ui.busy = false; ui.vreg = null; ui.vregErr = null; ui.vregExists = false; S.lastVendPhone = ph || S.lastVendPhone; save();
+        (ui.vd || (ui.vd = {})).at = 0; vdLoad(true); go('/embajadores'); toast('¡Solicitud enviada!');
+      }, function (e) { ui.busy = false; ui.vregExists = /exists_wrong_pass/.test(String(e && e.message)); ui.vregMsg = ui.vregExists ? 'Ese WhatsApp ya tiene cuenta de embajador con otra clave.' : errTxt(e); render(); });
+    },
+    vdLoginDo: function () {
+      var f = ui.vlog || {}, ph = String(f.phone || '').replace(/\D/g, '').slice(-10);
+      if (ph.length !== 10 || !f.pass) { ui.vlogMsg = 'Escribe tu WhatsApp y tu clave.'; return render(); }
+      if (!ONLINE) { ui.vlogMsg = 'En la demo, inscríbete con cualquier dato.'; return render(); }
+      ui.busy = true; ui.vlogMsg = ''; render();
+      CLOUD.vendLogin(ph, f.pass).then(function () { ui.busy = false; ui.vemb = undefined; ui.vlog = null; S.lastVendPhone = ph; save(); var V = ui.vd || (ui.vd = {}); V.data = null; V.at = 0; V.rank = null; vdLoad(true); go('/embajadores'); },
+        function (e) { ui.busy = false; ui.vlogMsg = /invalid|credentials/i.test(String(e && e.message)) ? 'El WhatsApp o la clave no coinciden.' : errTxt(e); render(); });
+    },
+    vdLogout: function () {
+      var done = function () { ui.vd = { checked: true }; ui.vedit = null; go('/'); toast('Cerraste tu sesión de embajador'); };
+      if (!ONLINE) { S.vendDemo = null; save(); return done(); }
+      ui.vemb = undefined; CLOUD.vendLogout().then(done, done);
+    },
+    vdEditDo: function () {
+      var f = ui.vedit || {};
+      if (!ONLINE) { S.vendDemo.nequi = String(f.nequi || '').replace(/\D/g, ''); S.vendDemo.town = f.town || S.vendDemo.town; save(); toast('Guardado'); return go('/embajadores'); }
+      CLOUD.vendEditar(f.nequi || '', f.town || '').then(function () { ui.vedit = null; vdLoad(true); toast('Guardado'); go('/embajadores'); }, function (e) { toast(errTxt(e)); });
+    },
+    vdCopy: function () { var me = vdMe(); if (me) copyTxt(vdLink(me.codigo), 'Enlace copiado'); },
+    vdQr: function () {
+      var me = vdMe(); if (!me) return;
+      sheet('<div class="t-h2">Tu código QR</div><div class="xs muted mt4">El dueño del negocio lo escanea con la cámara y se registra a tu nombre.</div><div class="qr-card mt12"><div class="qr-wrap"><canvas id="vdQrC" width="210" height="210"></canvas><div class="qr-logo">' + logo(40, 'icon') + '</div></div><div class="small b mt12">' + esc(vdLink(me.codigo).replace(/^https?:\/\//, '')) + '</div></div>');
+      var c = document.getElementById('vdQrC'); if (!c || typeof qrcode === 'undefined') return;
+      var q = makeQR(vdLink(me.codigo)), n = q.getModuleCount(), sc = 5; c.width = c.height = n * sc;
+      var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, n * sc, n * sc); x.fillStyle = '#1F4D3A';
+      for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (q.isDark(r, k)) x.fillRect(k * sc, r * sc, sc, sc);
+    },
+    vdFind: function () {
+      var V = ui.vd || (ui.vd = {}), q = String(V.q || '').trim();
+      if (q.length < 3) return toast('Escribe al menos 3 letras');
+      V.lastQ = q;
+      if (!ONLINE) {
+        var nq = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
+        V.res = RESTAURANTS.filter(function (r) { return nq(r.name).indexOf(nq(q)) >= 0; }).slice(0, 15).map(function (r, i) { return { name: r.name, town: townOf(r), estado: 'activo', vendedor: i % 2 === 0, mio: false }; });
+        return render();
+      }
+      V.finding = true; render();
+      CLOUD.vendBuscar(q).then(function (l) { V.finding = false; V.res = l || []; render(); }, function (e) { V.finding = false; toast(errTxt(e)); render(); });
+    },
+    admVendAsig: function () {
+      var A2 = ui.admin, r = (document.getElementById('avRest') || {}).value, c = (document.getElementById('avCod') || {}).value;
+      if (!A2 || !r || !c) return toast('Elige el negocio y escribe el código');
+      CLOUD.adminVendSet(A2.key, 'asignar', r, c).then(function (x) { if (x !== 'ok') return toast(x === 'codigo' ? 'Ese código no existe' : 'No se pudo'); A2.vend = null; render(); toast('Asignado'); }, function (e) { toast(errTxt(e)); });
+    },
+    admVendSet: function (el) {
+      var A2 = ui.admin; if (!A2) return;
+      CLOUD.adminVendSet(A2.key, el.dataset.x, el.dataset.r || '', el.dataset.c || '').then(function () { A2.vend = null; render(); }, function (e) { toast(errTxt(e)); });
+    }
+  });
 
   // ---------- Events ----------
   // ---------- Estados de los negocios (042-estados.sql, pedido de Fecleron 2026-12-13) ----------
@@ -8754,7 +10342,9 @@
   });
   document.addEventListener('input', function (ev) {
     var t = ev.target;
+    if (t.dataset.md && !t.closest('.sheet')) setTimeout(function () { setPath(t.dataset.m, t.value); mdPrevRefresh(); }, 0);
     if (t.dataset.m) { setPath(t.dataset.m, t.value); t.classList.remove('err'); if (ui.signupErr && /^ui\.signup\./.test(t.dataset.m)) delete ui.signupErr[t.dataset.m.slice(10)]; }
+    if (t.dataset.calc) vdCalcInput(t);
     if (t.dataset.pin) { var bx = t.parentNode.querySelectorAll('.pin-boxes i'); t.value = t.value.replace(/\D/g, '').slice(0, bx.length || 4); for (var k = 0; k < bx.length; k++) { bx[k].textContent = t.value[k] || ''; bx[k].className = k === t.value.length ? 'cur' : ''; } if (t.dataset.full && t.value.length === bx.length) A[t.dataset.full](t); }
     if (t.dataset.hc) histRefreshPrev();
     if (t.dataset.price) { ui.choose['p' + t.dataset.price] = t.value.replace(/\D/g, ''); t.classList.remove('err'); }
@@ -8769,6 +10359,7 @@
       var cb = document.getElementById('cbar'); if (cb) cb.innerHTML = cartBar(false);
     }
     // Solo cuenta como cambio si el valor de verdad es distinto de lo guardado (escribir y borrar = sin cambios).
+    if (t.dataset.m && /^ui\.rm\.hor\./.test(t.dataset.m) && t.tagName === 'SELECT') setTimeout(safeRender, 0);
     if (t.dataset.dirty) { var sb = document.getElementById('saveBar'), rd0 = R(S.restId), dz = !!(ui.rm && rd0 && rmDirty(rd0, ui.rm)); if (sb && !ui.busy) sb.innerHTML = saveBtn(dz); if (dz) autoSave(); else clearTimeout(autoSave.t); }
     if (t.dataset.live === 'q') { ui.q = t.value; var res = document.getElementById('results'); if (res) res.innerHTML = searchResults(); }
   });
@@ -8898,7 +10489,13 @@
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ui.installEvt = e; try { localStorage.removeItem('pyi-installed'); } catch (x) {} if (document.getElementById('pyi-install')) safeRender(); });
   window.addEventListener('appinstalled', function () { ui.installEvt = null; try { localStorage.setItem('pyi-installed', '1'); } catch (x) {} if (document.getElementById('pyi-install')) safeRender(); });
   closeStaleLocal();
+  // Modo soporte (060): se cierra solo después de SOPORTE_MIN minutos, para que el panel de un negocio no quede abierto
+  // en el celular de la administración si alguien olvida tocar «Salir».
+  var SOPORTE_MIN = 60;
+  function soporteVencido() { if (ONLINE && S.soporte && now() - (S.soporte.at || 0) > SOPORTE_MIN * 60000 && !ui.soporteCerrando) { ui.soporteCerrando = true; toast('El modo soporte se cerró solo después de ' + SOPORTE_MIN + ' minutos.'); A.soporteSalir(); setTimeout(function () { ui.soporteCerrando = false; }, 15000); } }
+  soporteVencido();
   setInterval(function () {
+    soporteVencido();
     if (closeStaleLocal()) safeRender();
     var p = parse().parts[0];
     if (p === 'admin' && ui.admin && (ui.admin.tab || 'vivo') === 'vivo' && document.visibilityState === 'visible' && !document.querySelector('.sheet-bg') && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) render();
@@ -8907,12 +10504,13 @@
 
   // ---------- Splash + first route ----------
   (function boot() {
+    try { var vq = new URLSearchParams(location.search).get('v'); if (vq && /^[a-z0-9]{2,14}$/i.test(vq) && !location.hash.replace(/^#\/?/, '')) { vdRefSet(vq); history.replaceState(null, '', location.pathname + '#/rest/registro?v=' + vq.toLowerCase()); } } catch (e) {}
     try { var ng = new URLSearchParams(location.search).get('negocio'); if (ng && /^[a-z0-9-]{2,80}$/.test(ng) && !location.hash.replace(/^#\/?/, '')) history.replaceState(null, '', location.pathname + '#/negocio/' + ng); } catch (e) {}
     var h = location.hash.replace(/^#/, '');
     if ((!h || h === '/') && S.role) location.replace('#' + roleById(S.role).home);
     var sp = document.createElement('div');
     sp.className = 'splash';
-    sp.innerHTML = '<div class="splash-mid">' + logo(104, 'white') + '<span>Pido y Ido</span></div><span class="splash-foot">¡SI LO QUIERES, LO TIENES!</span>';
+    sp.innerHTML = '<div class="splash-mid"><div class="splash-ic"><svg width="112" height="112" viewBox="0 0 100 100" aria-label="Pido y Ido"><path d="M38 80V45a18 18 0 1 1 13 17.4" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/><circle cx="62" cy="63" r="7.5" fill="#FF6B2C"/></svg></div><span>Pido <i>y</i> Ido</span></div><span class="splash-foot">¡SI LO QUIERES, LO TIENES!</span>';
     document.body.appendChild(sp);
     setTimeout(function () { sp.classList.add('out'); setTimeout(function () { sp.remove(); }, 400); }, 1500);
   })();

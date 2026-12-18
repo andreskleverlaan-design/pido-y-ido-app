@@ -37,7 +37,7 @@ function takeKey(s) {
   s = String(s || '').trim(); const m = /#\/?admin\/([^\/?#\s]+)/.exec(s) || /[#&]k=([^&\s]+)/.exec(s);
   return m ? decodeURIComponent(m[1]) : (/^[\w-]{6,}$/.test(s) ? s : '');
 }
-{ const k = takeKey(location.hash); if (k) { KEY = k; try { localStorage.setItem('pyi-beheer-k', k); } catch (e) {} history.replaceState(null, '', location.pathname); } }
+{ const k = takeKey(location.hash); if (k) { KEY = k; try { sessionStorage.setItem('pyi-beheer-k', k); } catch (e) {} history.replaceState(null, '', location.pathname); } }
 $('toApp').href = KEY ? '../#/admin/' + encodeURIComponent(KEY) : '../#/admin';
 async function rpc(fn, args) {
   const r = await db.rpc(fn, Object.assign({ p_key: KEY || '' }, args || {}));
@@ -67,7 +67,7 @@ const KINDS = [['restaurante', 'Restaurante'], ['comida_rapida', 'Comida rápida
 const kindT = k => (KINDS.find(x => x[0] === k) || [0, k || 'Restaurante'])[1];
 const isShop = k => ['carniceria', 'drogueria', 'minimercado', 'licorera', 'floristeria', 'ferreteria', 'otro'].includes(k);
 let tt; function toast(m) { const el = $('toast'); el.textContent = TX(String(m)); el.hidden = false; clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 2200); }
-const errTxt = e => /not_admin/.test(String(e && e.message)) ? L('Geen toegang: deze link of sleutel klopt niet.') : L('Er ging iets mis: ') + (e && e.message || e);
+const errTxt = e => /not_admin/.test(String(e && e.message)) ? L('Geen toegang. Log in met je e-mail van Pido y Ido.') : L('Er ging iets mis: ') + (e && e.message || e);
 
 /* ---------- data ---------- */
 let orders = [], RESTS = [], REST = {}, BYID = {}, DOM = {}, loadedAt = 0, loadErr = '';
@@ -304,10 +304,14 @@ function zaakNu(r, t) {
   if (r.pausa_hasta && ts(r.pausa_hasta) > t) return ['amber', L('Pauze')];
   if (!r.open) return ['grey', L('Dicht')];
   const dc = new Date(t + CO), ymd = dc.toISOString().slice(0, 10);
-  if ((r.cerrado_dias || []).includes(ymd)) return ['grey', L('Vandaag dicht')];
-  if (r.horario) { const d = r.horario[dc.getUTCDay()]; const m = dc.getUTCHours() * 60 + dc.getUTCMinutes(); const hm = s => { const p = String(s).split(':'); return +p[0] * 60 + (+p[1] || 0); };
-    if (!d || m < hm(d[0]) || m >= hm(d[1])) return ['grey', L('Buiten openingstijd')]; }
-  return ['green', L('Open')];
+  if (!r.horario) return (r.cerrado_dias || []).includes(ymd) ? ['grey', L('Vandaag dicht')] : ['green', L('Open')];
+  /* horario: per dag null of tijden per twee (meerdere diensten); sluiten <= openen = loopt door na middernacht */
+  const hm = s => { const p = String(s).split(':'); return +p[0] * 60 + (+p[1] || 0); }, m = dc.getUTCHours() * 60 + dc.getUTCMinutes();
+  const prev = new Date(dc.getTime() - 86400000), dichtOp = d => (r.cerrado_dias || []).includes(d.toISOString().slice(0, 10));
+  const inDag = (d, gisteren) => { for (let i = 0; d && i + 1 < d.length; i += 2) { const a = hm(d[i]), c = hm(d[i + 1]);
+    if (c > a ? !gisteren && m >= a && m < c : gisteren ? m < c : m >= a) return true; } return false; };
+  if ((!dichtOp(dc) && inDag(r.horario[dc.getUTCDay()], false)) || (!dichtOp(prev) && inDag(r.horario[prev.getUTCDay()], true))) return ['green', L('Open')];
+  return (r.cerrado_dias || []).includes(ymd) ? ['grey', L('Vandaag dicht')] : ['grey', L('Buiten openingstijd')];
 }
 const chipZ = s => `<span class="chip" style="background:${s[0] === 'green' ? 'var(--good-soft)' : s[0] === 'amber' ? 'var(--amber-soft)' : 'var(--neutral-soft)'};color:${s[0] === 'green' ? 'var(--good)' : s[0] === 'amber' ? 'var(--warn)' : 'var(--muted)'}">${s[1]}</span>`;
 
@@ -659,7 +663,7 @@ let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTime
 
 async function start() {
   try { await loadOp(); }
-  catch (e) { $('login').hidden = false; $('main').hidden = true; if (KEY) { $('loginE').hidden = false; $('loginE').textContent = errTxt(e); } return; }
+  catch (e) { $('login').hidden = false; $('main').hidden = true; const s1 = (await db.auth.getSession()).data.session; if (KEY || (s1 && !s1.user.is_anonymous)) loginErr(errTxt(e)); return; }
   $('login').hidden = true; $('main').hidden = false;
   fillTowns(); fillRestSelect(); renderClock(); renderOp();
   const h = location.hash.replace('#', ''); if (['zaken', 'klanten', 'bezorgers', 'betalingen'].includes(h)) showTab(h);
@@ -672,6 +676,26 @@ $('lang').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) retur
   fillTowns(); fillRestSelect(); renderClock(); if (orders.length || loadedAt) renderOp(); if (LIST) renderZaken(); if (CLI) renderKlanten(); if (FACT) renderFact();
   if (!drawer.hidden && cur) { if (cur.k === 'o') openOrder(cur.id, true); else if (cur.k === 'k') openKlant(cur.id, true); else closeDrawer(); } };
 staticI18n();
-$('loginF').onsubmit = e => { e.preventDefault(); const k = takeKey($('loginK').value); if (!k) { $('loginE').hidden = false; $('loginE').textContent = L('Plak de hele beheerlink of de sleutel.'); return; } KEY = k; try { localStorage.setItem('pyi-beheer-k', k); } catch (x) {} $('toApp').href = '../#/admin/' + encodeURIComponent(KEY); start(); };
+// Inloggen met e-mail + eenmalige code (037-admin-correo.sql). Dezelfde sessie (pyi-admin) als #/admin in de app.
+let MAIL = '';
+const loginErr = t => { $('loginE').hidden = !t; $('loginE').textContent = t || ''; };
+$('loginF').onsubmit = async e => {
+  e.preventDefault(); const em = String($('loginM').value || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return loginErr(L('Typ je hele e-mailadres.'));
+  loginErr('');
+  try {
+    const ok = await db.rpc('admin_puede', { p_email: em }); if (ok.error) throw ok.error; if (!ok.data) return loginErr(L('Dit e-mailadres heeft geen toegang.'));
+    const s0 = (await db.auth.getSession()).data.session; if (s0 && s0.user && s0.user.is_anonymous) await db.auth.signOut({ scope: 'local' });
+    const r = await db.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true } }); if (r.error) throw r.error;
+    MAIL = em; $('loginT2').hidden = false; $('loginC').hidden = false; $('loginK').value = ''; $('loginK').focus(); toast(L('Code gestuurd naar ') + em);
+  } catch (er) { const m = String(er && er.message); loginErr(/rate|seconds|security purposes/i.test(m) ? L('Wacht een minuut voor je een nieuwe code vraagt.') : L('Er ging iets mis: ') + m); }
+};
+$('loginC').onsubmit = async e => {
+  e.preventDefault(); const c = String($('loginK').value || '').replace(/\D/g, '');
+  if (c.length < 6) return loginErr(L('Typ de code uit je mail.'));
+  const r = await db.auth.verifyOtp({ email: MAIL, token: c, type: 'email' });
+  if (r.error) return loginErr(L('Deze code klopt niet of is verlopen. Vraag een nieuwe.'));
+  loginErr(''); KEY = ''; try { localStorage.removeItem('pyi-beheer-k'); sessionStorage.removeItem('pyi-beheer-k'); } catch (x) {} $('toApp').href = '../#/admin'; start();
+};
 start();
 })();

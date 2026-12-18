@@ -1,6 +1,17 @@
 /* Vertalingen voor beheer.js (de code is in het Nederlands geschreven). Ontbreekt een zin, dan blijft het Nederlands. */
 window.I18N = {
 "en": {
+"Log in met je e-mail. Je krijgt een code van 6 cijfers in je mail. Alleen de e-mails van Pido y Ido hebben toegang.": "Log in with your email. You get a 6-digit code in your mail. Only Pido y Ido emails have access.",
+"Code sturen": "Send code",
+"Kijk in je mail (ook in Spam of Promoties) en typ de code.": "Check your mail (also Spam or Promotions) and type the code.",
+"Inloggen": "Log in",
+"Typ je hele e-mailadres.": "Type your full email address.",
+"Dit e-mailadres heeft geen toegang.": "This email has no access.",
+"Code gestuurd naar ": "Code sent to ",
+"Wacht een minuut voor je een nieuwe code vraagt.": "Wait a minute before asking for a new code.",
+"Typ de code uit je mail.": "Type the code from your mail.",
+"Deze code klopt niet of is verlopen. Vraag een nieuwe.": "This code is wrong or expired. Ask for a new one.",
+"Geen toegang. Log in met je e-mail van Pido y Ido.": "No access. Log in with your Pido y Ido email.",
 "In de gratis periode": "In the free period",
 "wat ze met 5% commissie zouden betalen · nu te betalen: $0": "what they would pay with 5% commission · to pay now: $0",
 "5% van de bezorgde bestellingen (zonder bezorgkosten, na korting). De eerste 3 maanden betaalt een zaak niets.": "5% of delivered orders (without delivery fee, after discount). For the first 3 months a business pays nothing.",
@@ -379,6 +390,17 @@ window.I18N = {
 "“Abrir en el computador”": "“Abrir en el computador”"
 },
 "es": {
+"Log in met je e-mail. Je krijgt een code van 6 cijfers in je mail. Alleen de e-mails van Pido y Ido hebben toegang.": "Entra con tu correo. Te llega un código de 6 dígitos. Solo los correos de Pido y Ido tienen acceso.",
+"Code sturen": "Mandar código",
+"Kijk in je mail (ook in Spam of Promoties) en typ de code.": "Revisa tu correo (también Spam o Promociones) y escribe el código.",
+"Inloggen": "Entrar",
+"Typ je hele e-mailadres.": "Escribe tu correo completo.",
+"Dit e-mailadres heeft geen toegang.": "Este correo no tiene acceso.",
+"Code gestuurd naar ": "Código enviado a ",
+"Wacht een minuut voor je een nieuwe code vraagt.": "Espera un minuto antes de pedir otro código.",
+"Typ de code uit je mail.": "Escribe el código que te llegó.",
+"Deze code klopt niet of is verlopen. Vraag een nieuwe.": "Ese código no sirve o ya venció. Pide otro.",
+"Geen toegang. Log in met je e-mail van Pido y Ido.": "Sin acceso. Entra con tu correo de Pido y Ido.",
 "In de gratis periode": "En periodo gratis",
 "wat ze met 5% commissie zouden betalen · nu te betalen: $0": "lo que pagarían con 5 % de comisión · a pagar ahora: $0",
 "5% van de bezorgde bestellingen (zonder bezorgkosten, na korting). De eerste 3 maanden betaalt een zaak niets.": "5 % de los pedidos entregados (sin domicilio, después del descuento). Los primeros 3 meses el negocio no paga nada.",
