@@ -6539,6 +6539,7 @@
     if ('agotado' in p) fl.dishes = r.dishes;
     return restUpdate(fl);
   }
+  function agEnCadena(list) { list.forEach(function (q) { push(restEstado(q)); }); }
   function esStaff() { return ONLINE && S.restRole === 'staff'; }
   function hoyCard(r) {
     if (isShop(r)) return '';
@@ -6594,11 +6595,26 @@
           agToggle(off, 'data-a="agotadoSet" data-v="' + esc(d.id) + '" data-back="1"') + '</div>' + chs;
       }).join('') : '<div class="empty">Todavía no tienes platos.</div>') + '</div>';
   }
-  // Al apagar algo: ¿solo hoy o hasta que lo actives?
+  // La misma opción (mismo nombre, ej. «Papa salada») en otros platos. off: true = las que están agotadas, false = las que hay.
+  function agNorm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function agIguales(d, c, off) {
+    var k = agNorm(c.n), out = [];
+    R(S.restId).dishes.forEach(function (x) {
+      if (x.id === d.id || !agChOk(x) || agRaw(x)) return;
+      optsOf(x).forEach(function (g, gi) { g.ch.forEach(function (y, ci) { if (agNorm(y.n) === k && chOff(y) === off) out.push({ d: x, g: gi, c: ci }); }); });
+    });
+    return out;
+  }
+  function agVarios(l) { return l.map(function (x) { return x.d.name; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).length > 1; }
+  function agNombres(l) { var n = l.map(function (x) { return x.d.name; }).filter(function (v, i, a) { return a.indexOf(v) === i; }); return n.length > 3 ? n.slice(0, 3).join(', ') + ' y ' + (n.length - 3) + ' más' : n.join(', '); }
+  // Al apagar algo: ¿solo hoy o hasta que lo actives? Si la opción está en otros platos, también se apaga allá (se puede quitar).
   function agCuandoSheet(d, gi, ci, back) {
-    var c = gi >= 0 ? optsOf(d)[gi].ch[ci] : null, nm = c ? c.n + ' (' + d.name + ')' : d.name;
+    var c = gi >= 0 ? optsOf(d)[gi].ch[ci] : null, nm = c ? c.n + ' (' + d.name + ')' : d.name, otros = c ? agIguales(d, c, false) : [];
+    if (ui.agTodos == null || ui.agTodosK !== d.id + gi + ci) { ui.agTodos = true; ui.agTodosK = d.id + gi + ci; }
     var a = 'data-a="agotadoDo" data-v="' + esc(d.id) + '"' + (c ? ' data-g="' + gi + '" data-c="' + ci + '"' : '') + (back ? ' data-back="1"' : '');
-    return '<div class="t-h2">' + esc(nm) + ': agotado</div><div class="muted mt4 small">¿Hasta cuándo?</div><div class="mt12">' +
+    return '<div class="t-h2">' + esc(nm) + ': agotado</div>' +
+      (otros.length ? '<button class="radio-row mt12' + (ui.agTodos ? ' on' : '') + '" data-a="agTodosTog" data-v="' + esc(d.id) + '" data-g="' + gi + '" data-c="' + ci + '"' + (back ? ' data-back="1"' : '') + '><span class="ring"></span><span class="grow"><span class="b" style="display:block">' + (ui.agTodos ? 'También en los otros platos' : 'Solo en este plato') + ' (' + (ui.agTodos ? otros.length + 1 : 1) + ')</span><span class="small muted">' + esc(agNombres(otros)) + (agVarios(otros) ? ' también tienen «' : ' también tiene «') + esc(c.n) + '». Toca para cambiar.</span></span></button>' : '') +
+      '<div class="muted mt12 small">¿Hasta cuándo?</div><div class="mt8">' +
       '<button class="radio-row" ' + a + ' data-s="0"><span class="ring"></span><span class="grow"><span class="b" style="display:block">Solo hoy</span><span class="small muted">Mañana vuelve a estar disponible solo</span></span></button>' +
       '<button class="radio-row" ' + a + ' data-s="1"><span class="ring"></span><span class="grow"><span class="b" style="display:block">Hasta que yo lo active</span><span class="small muted">Sigue agotado hasta que toques «Hay»</span></span></button></div>' +
       '<button class="btn btn-ghost btn-block mt8" ' + (back ? 'data-a="agotadoSheet"' : 'data-a="closeSheet"') + '>Cancelar</button>';
@@ -7268,18 +7284,34 @@
       var gi = el.dataset.g != null ? +el.dataset.g : -1, ci = +el.dataset.c, c = gi >= 0 ? (optsOf(d)[gi] || { ch: [] }).ch[ci] : null;
       if (gi >= 0 && !c) return;
       var back = !!el.dataset.back || !!el.closest('.sheet');
-      if (!(c ? chOff(c) : agRaw(d))) { sheet(agCuandoSheet(d, gi, ci, back)); return; }
+      if (!(c ? chOff(c) : agRaw(d))) { ui.agTodos = null; sheet(agCuandoSheet(d, gi, ci, back)); return; }
+      var otros = c ? agIguales(d, c, true) : [];
+      if (otros.length && !el.dataset.solo && !el.dataset.todos) {
+        var a = 'data-a="agotadoSet" data-v="' + esc(d.id) + '" data-g="' + gi + '" data-c="' + ci + '"' + (back ? ' data-back="1"' : '');
+        sheet('<div class="t-h2">Hay ' + esc(c.n) + ' otra vez</div><div class="muted mt4 small">' + esc(agNombres(otros)) + (agVarios(otros) ? ' también lo tienen agotado.' : ' también lo tiene agotado.') + '</div><div class="mt12">' +
+          '<button class="radio-row" ' + a + ' data-todos="1"><span class="ring"></span><span class="grow"><span class="b" style="display:block">En todos los platos (' + (otros.length + 1) + ')</span><span class="small muted">Vuelve a estar en todo el menú</span></span></button>' +
+          '<button class="radio-row" ' + a + ' data-solo="1"><span class="ring"></span><span class="grow"><span class="b" style="display:block">Solo en ' + esc(d.name) + '</span><span class="small muted">En los otros platos sigue agotado</span></span></button></div>' +
+          '<button class="btn btn-ghost btn-block mt8" ' + (back ? 'data-a="agotadoSheet"' : 'data-a="closeSheet"') + '>Cancelar</button>');
+        return;
+      }
+      if (el.dataset.todos) { agEnCadena(otros.map(function (x) { return { agotado: x.d.id, g: x.g, c: x.c, on: false }; })); }
       push(restEstado(c ? { agotado: d.id, g: gi, c: ci, on: false } : { agotado: d.id, on: false }));
       if (back) sheet(agotadoSheet());
-      toast((c ? c.n : d.name) + ': otra vez disponible');
+      toast((c ? c.n : d.name) + ': otra vez disponible' + (el.dataset.todos ? ' (' + (otros.length + 1) + ' platos)' : ''));
     },
     agotadoDo: function (el) {
       var r = R(S.restId), d = r.dishes.filter(function (x) { return x.id === el.dataset.v; })[0]; if (!d) return;
       var gi = el.dataset.g != null ? +el.dataset.g : -1, ci = +el.dataset.c, c = gi >= 0 ? (optsOf(d)[gi] || { ch: [] }).ch[ci] : null, siempre = el.dataset.s === '1';
       var p = { agotado: d.id, on: true }; if (siempre) p.siempre = true; if (c) { p.g = gi; p.c = ci; }
+      var otros = c && ui.agTodos ? agIguales(d, c, false) : [];
       push(restEstado(p));
+      if (otros.length) agEnCadena(otros.map(function (x) { var q = { agotado: x.d.id, g: x.g, c: x.c, on: true }; if (siempre) q.siempre = true; return q; }));
       sheet(el.dataset.back ? agotadoSheet() : null);
-      toast((c ? c.n : d.name) + (siempre ? ': agotado hasta que lo actives' : ': agotado por hoy'));
+      toast((c ? c.n : d.name) + (siempre ? ': agotado hasta que lo actives' : ': agotado por hoy') + (otros.length ? ' (' + (otros.length + 1) + ' platos)' : ''));
+    },
+    agTodosTog: function (el) {
+      var d = R(S.restId).dishes.filter(function (x) { return x.id === el.dataset.v; })[0]; if (!d) return;
+      ui.agTodos = !ui.agTodos; sheet(agCuandoSheet(d, +el.dataset.g, +el.dataset.c, !!el.dataset.back));
     },
     zonaAdd: function () {
       var r = R(S.restId), n = String((ui.zn && ui.zn.n) || '').replace(/\s+/g, ' ').trim().slice(0, 40), fee = +String((ui.zn && ui.zn.fee) || '').replace(/\D/g, '');
