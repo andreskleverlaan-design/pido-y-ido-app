@@ -1515,3 +1515,4 @@ body.hv-open{overflow:hidden}
 .md-foto{flex:none;width:64px;height:64px;border-radius:14px;overflow:hidden;padding:0;box-shadow:inset 0 0 0 1.5px var(--border2);background:var(--input)}
 .md-foto.none{font-size:11px;font-weight:600;color:var(--muted)}
 .md-foto.on{box-shadow:0 0 0 3px var(--green)}
+.radio-row.ch-off{opacity:.6;cursor:not-allowed}
