@@ -2311,9 +2311,12 @@
       '<div class="label mt16">1. ¿Qué tipo de negocio tienes?' + REQ + '</div>' + kindGroups(k.id, 'regKind', { tipo: { path: 'ui.reg.tipo', val: f.tipo, err: err.tipo } }) +
       // Restaurantes y pollerías: qué tipo de comida (los clientes filtran por esto).
       (noCats ? '' : '<div id="rgCats" class="mt16' + (err.cats ? ' cats-err' : '') + '"><div class="label">2. ¿Tu cocina es de algún estilo? <span class="muted" style="font-weight:500">(opcional)</span></div><div class="xs muted mt4">Empanadas, pizza, pollo, jugos y lo demás salen solos de los platos de tu menú.</div><div class="chips mt8">' +
-        Object.keys(CAT_STYLE).map(function (c) { return [c]; }).map(function (c) { var on = (f.cats || []).indexOf(c[0]) >= 0; return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="regCat" data-v="' + esc(c[0]) + '">' + (on ? ic('check', 12, { sw: 3 }) : '') + esc(c[0]) + '</button>'; }).join('') + '</div>' +
+        Object.keys(CAT_STYLE).map(function (c) { return [c]; }).map(function (c) { var on = (f.cats || []).indexOf(c[0]) >= 0; return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="regCat" data-v="' + esc(c[0]) + '">' + (on ? ic('check', 12, { sw: 3 }) : '') + esc(c[0]) + '</button>'; }).join('') +
         ownCats(f).map(function (c) { return '<button class="chip sm on" data-a="regCat" data-v="' + esc(c) + '" aria-label="Quitar ' + esc(c) + '">' + esc(c) + ' ' + ic('x', 12) + '</button>'; }).join('') + '</div>' +
         '<div class="label mt12" style="font-size:13px">¿No está el tuyo? Escríbelo</div><div class="row mt4" style="gap:8px"><input class="input grow" id="rgCatNew" data-m="ui.reg.catNew" data-enter="regCatAdd" maxlength="20" value="' + esc(f.catNew || '') + '" placeholder="Ej.: Mariscos, Sushi"><button class="btn btn-ghost btn-sm" data-a="regCatAdd">Agregar</button></div></div>') +
+      // Menú del día (feedback 18-12: «no vi esa opción cuando estaba creando el negocio»).
+      (noCats ? '' : '<div class="label mt16">¿Das almuerzo o menú del día? <span class="muted" style="font-weight:500">(opcional)</span></div><div class="xs muted mt4">Sopa, seco y jugo a un precio fijo, distinto cada día. Si dices que sí, lo armas justo después de crear la cuenta.</div>' +
+        '<div class="chips mt8">' + [['1', 'Sí, doy almuerzo'], ['0', 'No']].map(function (o) { var on = f.almuerzo === (o[0] === '1'); return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="regAlm" data-v="' + o[0] + '">' + (on ? ic('check', 12, { sw: 3 }) : '') + o[1] + '</button>'; }).join('') + '</div>') +
       (logged ? '' : '<div class="perks mt16">' + perks.map(function (p) { return '<div class="perk"><span class="pi">' + ic(p[0], 18) + '</span>' + p[1] + '</div>'; }).join('') + '</div>') +
       '<div class="label mt16">' + (noCats ? '2' : '3') + '. Tus datos</div><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
       fieldIc('rg1', 'Nombre del negocio' + REQ, k.icon, '<input class="input' + (err.name ? ' err' : '') + '" id="rg1" enterkeyhint="next" data-m="ui.reg.name" value="' + esc(f.name) + '" placeholder="' + esc(k.ex) + '" autocomplete="organization">') +
@@ -4088,11 +4091,12 @@
     ];
     return [
       { ok: true, t: 'Cuenta creada', s: '' },
-      { ok: r.dishes.length >= 3, t: 'Agrega tu menú', s: r.dishes.length ? r.dishes.length + ' de 3 platos o más' : 'Con precio y foto', href: '#/rest/menu' },
+      { ok: r.dishes.length >= 3, t: 'Agrega tu menú', s: r.dishes.length ? r.dishes.length + ' de 3 platos o más' : 'Con precio y foto', href: '#/rest/menu' }].concat(S.mdQuiere && S.mdQuiere[r.id] ? [
+      { ok: r.dishes.some(isMd), t: 'Arma tu menú del día', s: 'Precio, hora, foto y el almuerzo de cada día', href: '#/rest/menu/dia' }] : []).concat([
       { ok: !!r.img, t: 'Pon una foto de portada', s: own ? '' : 'Mejor una foto real de tu comida', href: '#/rest/menu' },
       { ok: hasLoc(r), t: 'Marca tu local en el mapa', s: 'Y hasta dónde entregas', href: '#/rest/menu' },
       { ok: !!S.open[r.id], t: 'Abre para recibir pedidos', s: 'Toca Abierto arriba', a: 'toggleOpen' }
-    ];
+    ]);
   }
   // 018-sin-revision.sql: los negocios salen de una vez; Pido y Ido puede ocultar uno desde #/admin.
   // Verificación (033, feedback 12-12): negocio nuevo = «En revisión» hasta que Pido y Ido lo aprueba; después «Activo».
@@ -8347,6 +8351,7 @@
       A.startGo(el);
     },
     regDo: function () { return regLive(); },
+    regAlm: function (el) { if (!ui.reg) return; var v = el.dataset.v === '1'; ui.reg.almuerzo = ui.reg.almuerzo === v ? undefined : v; render(); },
     install: function () {
       var e = ui.installEvt; if (!e) return render();
       ui.installEvt = null;
@@ -9540,6 +9545,8 @@
       ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; S.role = 'rest'; if (String(f.phone || '').replace(/\D/g, '').length >= 10) S.lastRestPhone = String(f.phone).replace(/\D/g, '').slice(-10); S.seen = S.seen || {}; S.seen.rest = true; save();
       // Ya tenía cuenta y negocio con ese número: entra directo a su panel.
       if (res && res.existing) { go('/rest'); toast('Ya tenías cuenta con este número. Entraste a tu negocio.'); return; }
+      if (f.almuerzo && !shop && S.restId) { S.mdQuiere = S.mdQuiere || {}; S.mdQuiere[S.restId] = 1; save(); }
+      if (f.almuerzo && !shop && ONLINE && R(S.restId)) { go('/rest/menu/dia'); toast('¡Bienvenido! Arma tu menú del día. Después agregas tus otros platos.'); if (!logged && !ayuda) setTimeout(function () { A.recoveryNew(); }, 600); return; }
       go('/rest/menu'); toast(!ONLINE ? '¡Listo! Llenamos un ejemplo. Baja y toca «Crear mi negocio».' : ayuda ? 'Cuenta creada con clave temporal. Llena el negocio con el dueño y luego entrégasela.' : shop ? '¡Bienvenido! Ahora marca tu tienda en el mapa.' : '¡Bienvenido! Ahora agrega tus primeros ' + MIN_DISHES + ' platos.');
       if (!logged && ONLINE && !ayuda) setTimeout(function () { A.recoveryNew(); }, 600);
     }, function (e) { ui.busy = false; ui.regExists = /exists_wrong_pass/.test(String(e && e.message)); ui.regMsg = /kind/.test(String(e && e.message)) ? 'Las tiendas se activan muy pronto. Escríbele a Pido y Ido.' : errTxt(e); render(); });
