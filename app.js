@@ -5279,6 +5279,38 @@
       toast(/bucket|not found|no_upload|row-level|policy/i.test(String(e && e.message)) ? 'Subir tus propias fotos se activa muy pronto. Por ahora elige una de la lista.' : fotoErr(e));
     });
   }
+  // Foto del menú del día -> la IA (leer-carta, modo menu_dia) llena las partes de ese día o de toda la semana.
+  function mdLeerFoto(files, semana) {
+    var c = ui.md; if (!c || upOcupado()) return;
+    var dia0 = c.dia; ui.upBusy = 'mdia'; ui.mdIaDudas = ''; render();
+    if (semana) sheet('<div class="center" style="padding:24px 8px"><div class="t-h2">Leyendo tu menú…</div><div class="small muted mt8">Tarda unos segundos. Después revisas antes de guardar: nada se publica solo.</div></div>');
+    var job = ONLINE ? subirFotosCarta(files).then(function (urls) { return conTiempo(CLOUD.leerCarta({ fotos: urls, modo: 'menu_dia' }), 120000); })
+      : new Promise(function (ok) { setTimeout(function () { ok({ precio: 15000, dudas: '', dias: [{ dia: -1, sopa: ['Sopa de arroz', 'Consomé'], principio: ['Frijoles'], prote: [{ n: 'Pollo guisado', p: 0 }, { n: 'Sobrebarriga', p: 3000 }, { n: 'Hígado encebollado', p: 0 }], acomp: ['Arroz, yuca y ensalada'], bebida: ['Jugo de maracuyá'], postre: ['Gelatina'] }] }); }, 1500); });
+    job.then(function (res) {
+      ui.upBusy = null; if (semana) sheet(null);
+      var ds = (res && res.dias) || [], hechos = [];
+      var llena = function (k, x) {
+        var dd = c.d[k];
+        MD_PARTES.forEach(function (q) {
+          var v = x[q[0]] || [];
+          if (!v.length) return;
+          dd.p[q[0]] = v.map(function (o) { return typeof o === 'string' ? { n: o, p: '' } : { n: o.n, p: o.p ? String(o.p) : '' }; });
+        });
+        dd.off = false; dd.ia = true; hechos.push(k);
+      };
+      var tieneAlgo = function (x) { return MD_PARTES.some(function (q) { return (x[q[0]] || []).length; }); };
+      ds = ds.filter(tieneAlgo);
+      if (semana && ds.some(function (x) { return x.dia >= 0; })) ds.forEach(function (x) { llena(x.dia >= 0 ? x.dia : dia0, x); });
+      else if (ds.length) llena(dia0, ds.filter(function (x) { return x.dia === dia0; })[0] || ds.filter(function (x) { return x.dia < 0; })[0] || ds[0]);
+      if (!hechos.length) { render(); sheet(iaFallo('ia_no')); return; }
+      ui.mdIaDudas = res.dudas || '';
+      var pr = +res.precio || 0, msg = hechos.length > 1 ? 'Listo: llenamos ' + hechos.length + ' días. Revisa cada uno.' : 'Listo: revisa lo amarillo.';
+      if (pr && !+String(c.price || '').replace(/\D/g, '')) c.price = String(pr);
+      else if (pr && pr !== +String(c.price || '').replace(/\D/g, '')) msg += ' En la foto dice ' + fmt(pr) + '; tu precio es ' + fmt(+String(c.price).replace(/\D/g, '')) + '.';
+      if (hechos.indexOf(dia0) < 0) c.dia = hechos[0];
+      render(); toast(msg);
+    }, function (e) { ui.upBusy = null; if (semana) sheet(null); render(); sheet(iaFallo(String(e && e.message || ''))); });
+  }
   function uploadMdFoto(file, dia) {
     if (!ui.md || upOcupado()) return;
     var c = ui.md, k = c.dia; ui.upBusy = 'md'; if (document.querySelector('#sheet-root .sheet')) sheetKeep(mdFotoSheet(dia ? 'dia' : 'all')); else render();
@@ -6700,10 +6732,13 @@
       '<div class="card mt12"><div class="row between"><div class="t-h3">' + capi(MD_DIAS[i]) + (i === dowCo(now()) ? ' <span class="badge orange" style="vertical-align:2px">Hoy</span>' : '') + '</div>' +
       '<button class="toggle sm" data-a="mdOffDia" style="background:' + (dd.off ? 'var(--track)' : 'var(--gtint)') + ';color:' + (dd.off ? 'var(--muted)' : 'var(--green)') + '">' + (dd.off ? 'No hay menú' : 'Hay menú') + '<span class="tr" style="background:' + (dd.off ? '#C9C1B7' : 'var(--green)') + ';--k:' + (dd.off ? '3px' : '19px') + '"></span></button></div>' +
       (dd.off ? '<div class="empty" style="padding:18px 8px">Los ' + MD_DIAS[i] + (i === 6 || i === 0 ? 's' : '') + ' no das menú del día. Tu menú normal sigue igual.</div>'
-        : '<div class="label mt12">Foto del ' + MD_DIAS[i] + '</div><div class="md-fdia">' + ((dd.img || c.img) ? photo(dd.img || c.img, '', 'width:64px;height:48px;border-radius:10px;flex:none;object-fit:cover', 200) : '<span class="md-fdia-none">' + ic('camera', 16) + '</span>') +
+        : (dd.ia ? '<div class="note amber mt12 small">' + ic('check', 14) + ' <b>Leído de tu foto.</b> Revisa lo amarillo y corrige si algo quedó mal.' + (ui.mdIaDudas ? ' <span class="muted">' + esc(ui.mdIaDudas) + '</span>' : '') + '</div>'
+            : '<label class="md-ia mt12"><span class="md-ia-ic">' + ic(ui.upBusy === 'mdia' ? 'refresh' : 'camera', 22) + '</span><span class="grow"><b>' + (ui.upBusy === 'mdia' ? 'Leyendo tu menú…' : 'Subir foto del menú') + '</b><span class="xs" style="display:block">Tómale foto al tablero o al papel. La IA llena el ' + MD_DIAS[i] + ' por ti.</span></span><input type="file" accept="image/*" data-file="mdIA" style="position:absolute;inset:0;opacity:0"' + (ui.upBusy ? ' disabled' : '') + '></label>') +
+          '<div class="label mt12">Foto del ' + MD_DIAS[i] + '</div><div class="md-fdia">' + ((dd.img || c.img) ? photo(dd.img || c.img, '', 'width:64px;height:48px;border-radius:10px;flex:none;object-fit:cover', 200) : '<span class="md-fdia-none">' + ic('camera', 16) + '</span>') +
           '<div class="grow" style="min-width:0"><div class="b small">' + (dd.img ? 'Foto solo del ' + MD_DIAS[i] : 'La misma de todos los días') + '</div><div class="xs muted">' + (esEj(dd.img || c.img) ? 'Foto de ejemplo' : (dd.img || c.img) ? 'Tu foto' : 'Sin foto') + '</div></div>' +
           '<button class="btn btn-soft btn-sm" data-a="mdFoto" data-v="dia">Cambiar</button></div>' +
-          MD_PARTES.map(function (k) { return mdParteEd('ui.md.d.' + i + '.p', dd.p, k); }).join('') +
+          '<div' + (dd.ia ? ' class="md-iaon"' : '') + '>' + MD_PARTES.map(function (k) { return mdParteEd('ui.md.d.' + i + '.p', dd.p, k); }).join('') + '</div>' +
+          '<label class="md-wkia mt12">' + ic('list', 16) + '<span class="grow">¿Tienes el menú de <b>toda la semana</b> en una hoja? <b class="orange">Súbela y llenamos todos los días</b></span><input type="file" accept="image/*" multiple data-file="mdIAsem" style="position:absolute;inset:0;opacity:0"' + (ui.upBusy ? ' disabled' : '') + '></label>' +
           '<button class="btn btn-ghost btn-sm mt16" data-a="mdCopiar">' + ic('copy', 15) + 'Copiar el ' + MD_DIAS[i] + ' a otros días</button>') + '</div>' +
       (dd.off || !mdLleno(dd) ? '' : '<div class="label mt24">Así lo ve el cliente el ' + MD_DIAS[i] + '</div><div id="mdPrev">' + mdCard(r, mdDish(i, c, dd), true) + '</div>') +
       '<div style="height:16px"></div></div>' +
@@ -10617,6 +10652,7 @@
     if (t.dataset.aChange === 'cc') { S.user.cc = t.value; save(); render(); var pi = document.getElementById('ph'); if (pi) pi.focus(); return; }
     if (t.dataset.file === 'wish' && t.files && t.files[0]) { uploadWish(t.files[0], t.dataset.r); t.value = ''; return; }
     if (t.dataset.file === 'dishMas' && t.files && t.files.length) { uploadDishMas(Array.prototype.slice.call(t.files)); t.value = ''; return; }
+    if ((t.dataset.file === 'mdIA' || t.dataset.file === 'mdIAsem') && t.files && t.files.length) { mdLeerFoto(t.files, t.dataset.file === 'mdIAsem'); t.value = ''; return; }
     if ((t.dataset.file === 'mdImg' || t.dataset.file === 'mdImgDia') && t.files && t.files[0]) { uploadMdFoto(t.files[0], t.dataset.file === 'mdImgDia'); t.value = ''; return; }
     if ((t.dataset.file === 'restImg' || t.dataset.file === 'dishImg' || t.dataset.file === 'logoImg') && t.files && t.files[0]) { uploadOwnPhoto(t.files[0], t.dataset.file === 'dishImg' ? 'dish' : t.dataset.file === 'logoImg' ? 'logo' : 'rest'); t.value = ''; return; }
     if ((t.dataset.file === 'dfoto' || t.dataset.file === 'ddoc') && t.files && t.files[0]) { uploadDomiFile(t.files[0], t.dataset.file === 'dfoto' ? 'foto' : t.dataset.k); t.value = ''; return; }

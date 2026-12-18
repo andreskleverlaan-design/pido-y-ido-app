@@ -1557,3 +1557,9 @@ body.hv-open{overflow:hidden}
 .md-ft.on .md-ft-i{box-shadow:0 0 0 3px var(--green)}
 .md-ft-t{display:block;margin-top:4px}
 .md-big img,.md-fbig img,.md-ft-i img{position:relative;z-index:1}
+/* Menú del día: leer la foto con IA (2026-12-18) */
+.md-ia{position:relative;display:flex;gap:12px;align-items:center;border-radius:16px;padding:12px 14px;background:linear-gradient(135deg,#FFF1E8,#FFE4D3);box-shadow:inset 0 0 0 1.5px #FFC7A6;color:#9A3412;cursor:pointer}
+.md-ia-ic{width:42px;height:42px;border-radius:12px;background:var(--orange);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.md-ia .xs{color:#9a6a4f;margin-top:2px}
+.md-wkia{position:relative;display:flex;gap:10px;align-items:center;border-radius:14px;padding:10px 12px;background:var(--input);font-size:13px;cursor:pointer}
+.md-iaon .input{background:#FFF8E6;box-shadow:inset 0 0 0 1.5px #F5C96B}
