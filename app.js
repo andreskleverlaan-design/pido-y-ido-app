@@ -1842,7 +1842,7 @@
   function gastoSec(d) {
     if (d && d.sec) return d.sec;
     var n = String((d && d.name) || '').toLowerCase();
-    return /jugo|gaseosa|limonada|cerveza|agua|bebida|coca|pony|malteada|caf[eé]|tinto|avena|chicha|refresco|batido|milo/.test(n) ? 'Bebidas' : /adicional|porci[oó]n de|extra |salsa/.test(n) ? 'Adicionales' : 'Platos';
+    return /jugo|gaseosa|limonada|cerveza|\bagua\b|bebida|coca|pony|malteada|caf[eé]|tinto|avena|chicha|refresco|batido|milo/.test(n) ? 'Bebidas' : /adicional|porci[oó]n de|extra |salsa/.test(n) ? 'Adicionales' : 'Platos';
   }
   function gastosOf(r) { return r && !isShop(r) && Array.isArray(r.gastos) ? r.gastos.filter(function (g) { return g && g.on !== false && +g.p > 0; }) : []; }
   function dishById(r, id) { var k = String(id || '').split('~')[0]; return ((r && r.dishes) || []).filter(function (x) { return x.id === k; })[0]; }
@@ -2856,9 +2856,43 @@
     if (hit.length) return '<div class="alg-warn mt8">' + ic('alert', 13, { sw: 2.4 }) + ' Contiene ' + esc(listTxt(hit.map(algName)).toLowerCase()) + '</div>';
     return algKnown(d) ? '<div class="alg-ok mt8">' + ic('check', 13, { sw: 2.6 }) + ' Sin tus alérgenos</div>' : '<div class="xs muted mt8">Sin información de alérgenos</div>';
   }
+  // Gerecht sin foto: tegel con icono + sección (no una mancha vacía). Kleur: naranja comida, verde bebidas, ámbar extras/postres/pan.
+  var TILE_IC = {
+    burger: '<path d="M4 10.5C4 6.9 7.6 5 12 5s8 1.9 8 5.5z"/><path d="M3.5 14h17"/><path d="M4.5 17h15v1a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z"/>',
+    perro: '<rect x="2.5" y="8.5" width="19" height="7.5" rx="3.75"/><path d="M5 12.6c1.6-1.2 2.6.9 4.3 0s2.6-1.2 4.3 0 2.6.9 4.4-.3"/>',
+    pizza: '<path d="M12 21L3.5 6.5a17 17 0 0 1 17 0z"/><circle cx="10" cy="10" r="1.1"/><circle cx="14" cy="12.5" r="1.1"/><circle cx="11.8" cy="16" r=".9"/>',
+    pollo: '<path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23"/><path d="M8.29 12.71l-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"/>',
+    carne: '<path d="M5 9c1-3.5 5-5 9-4.5s6 3.5 5.5 7-3 6.5-7.5 6.5-7.5-2-8-4.5S4 11 5 9z"/><circle cx="14" cy="11" r="2"/>',
+    sopa: '<path d="M3.5 11h17a8.5 8.5 0 0 1-17 0z"/><path d="M8 4.5c-1 1 1 2 0 3M12 3.5c-1 1 1 2 0 3M16 4.5c-1 1 1 2 0 3"/>',
+    postre: '<path d="M8 11l4 10 4-10"/><path d="M7.5 11a4.5 4.5 0 1 1 9 0z"/>',
+    arepa: '<path d="M3 15a9 9 0 0 1 18 0z"/><path d="M6 15c.6-1 1.2-1 1.8 0s1.2 1 1.8 0 1.2-1 1.8 0 1.2 1 1.8 0 1.2-1 1.8 0 1.2 1 1.8 0"/>',
+    pan: '<path d="M4 11a4 4 0 0 1 3-6h10a4 4 0 0 1 3 6v8H4z"/><path d="M9 9v3M12 8.5v3M15 9v3"/>',
+    papas: '<path d="M6.5 10.5h11l-1.4 10H7.9z"/><path d="M8.5 10.5V4.5M11 10.5V3.5M13.5 10.5V4M16 10.5V5.5"/>',
+    bebida: '<path d="M6.5 8h11l-1.3 12.5H7.8z"/><path d="M12 8l1.8-5H17"/><path d="M7.2 12.5h9.6"/>',
+    plato: '<circle cx="12" cy="12" r="6"/><path d="M3.5 4v16M2 4v4.5c0 .8.7 1.5 1.5 1.5S5 9.3 5 8.5V4M20.5 20V4c-1.4.8-2 2.6-2 5v3h2"/>'
+  };
+  var TILE_RX = [
+    ['burger', /hambur|burger/], ['perro', /perro|salchi|hot ?dog/], ['pizza', /pizza|calzone/],
+    ['pollo', /pollo|alitas|\balas\b|nugget|pechuga|broaster/], ['carne', /carne|asad|churrasco|costilla|mamona|cerdo|chuleta|lomo|chorizo|picada|parrill|filete|bistec/],
+    ['sopa', /sopa|caldo|sancocho|ajiaco|mondongo|almuerzo|corrientazo|ejecutivo|bandeja|menu del dia|casero/],
+    ['postre', /postre|helado|torta|brownie|flan|cheesecake|pastel|dulce|merengon|fresas con/], ['arepa', /arepa|empanada|pastel de|tamal|patacon/],
+    ['pan', /\bpan\b|panader|croissant|almojabana|pandebono|bunuelo|galleta/], ['papas', /papa|adicion|extra|porcion|acompan|salsa/],
+    ['bebida', /bebida|jugo|limonada|gaseosa|coca|pepsi|\bagua\b|cerveza|cafe|tinto|batido|malteada|\bte\b|avena|kumis|soda|refresco|chocolate/]
+  ];
+  var TILE_COL = { bebida: 'g', postre: 'a', pan: 'a', papas: 'a', arepa: 'a', pollo: 'a' };
+  function tileKind(d) {
+    var n = normTxt(d.name) + ' ', c = normTxt(d.sec) + ' ', k;
+    for (k = 0; k < TILE_RX.length; k++) if (TILE_RX[k][1].test(n)) return TILE_RX[k][0];
+    for (k = 0; k < TILE_RX.length; k++) if (TILE_RX[k][1].test(c)) return TILE_RX[k][0];
+    return 'plato';
+  }
+  function dishTile(d, big) {
+    var k = tileKind(d);
+    return '<span class="dtile dt-' + (TILE_COL[k] || 'o') + (big ? ' big' : '') + '" aria-hidden="true"><svg width="' + (big ? 64 : 38) + '" height="' + (big ? 64 : 38) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + TILE_IC[k] + '</svg>' + (d.sec ? '<b>' + esc(d.sec) + '</b>' : '') + '</span>';
+  }
   function dishRow(r, d) {
     return '<div class="dish' + (algHit(d).length ? ' alg-hit' : '') + (agotado(d) ? ' dish-off' : '') + '" id="dish-' + esc(d.id) + '"><button class="grow dish-txt" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="b" style="font-size:15px">' + esc(d.name) + '</div><div class="small muted mt4">' + esc(d.desc || '') + '</div><div class="b mt8">' + priceDto(d, d.price) + (optsOf(d).length ? ' <span class="xs muted" style="font-weight:500">· eliges ' + esc(optsOf(d).map(function (g) { return g.t.toLowerCase(); }).join(' y ')) + '</span>' : '') + (agotado(d) ? ' <span class="badge grey">' + agTxt(d) + '</span>' : '') + '</div>' + dishAlgLine(d) + '</button>' +
-      '<div class="ph" style="width:96px;height:96px"><button class="imgwrap" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" aria-label="Ver foto de ' + esc(d.name) + '">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' : '') + (d.img && d.ilus ? '<span class="ilus-mini">Ilustrativa</span>' : '') + dtoTag(d, 'on-ph') + '</button>' +
+      '<div class="ph" style="width:96px;height:96px"><button class="imgwrap" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" aria-label="Ver foto de ' + esc(d.name) + '">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' :dishTile(d)) + (d.img && d.ilus ? '<span class="ilus-mini">Ilustrativa</span>' : '') + dtoTag(d, 'on-ph') + '</button>' +
       qtyCtl(r, d) + '</div></div>';
   }
   // Hoja con la foto grande del plato.
@@ -2928,7 +2962,7 @@
     var q = dishQty(r, d);
     var fts = d.img ? [d.img].concat(Array.isArray(d.fotos) ? d.fotos : []).slice(0, 5) : [];
     return '<div class="dish-big">' + (fts.length > 1 ? '<div class="dish-gal" onscroll="var i=Math.round(this.scrollLeft/this.clientWidth),p=this.parentNode.querySelectorAll(\'.dg-dots i\');for(var k=0;k<p.length;k++)p[k].className=k===i?\'on\':\'\'">' + fts.map(function (u, i) { return '<img src="' + esc(imgSrc(u, 900)) + '" alt="' + esc(d.name) + ' ' + (i + 1) + '" decoding="async"' + (i ? ' loading="lazy"' : '') + ' onerror="this.classList.add(\'broken\')">'; }).join('') + '</div><div class="dg-dots">' + fts.map(function (u, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>'
-      : d.img ? '<img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" onerror="this.classList.add(\'broken\')">' : '') + (d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
+      : d.img ? '<img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" onerror="this.classList.add(\'broken\')">' : dishTile(d, true)) + (d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
       '<div class="mt16">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="t-h2">' + esc(d.name) + '</div>' + (d.desc ? '<div class="muted mt4">' + esc(d.desc) + '</div>' : '') + '<div class="num mt8" style="font-size:20px">' + priceDto(d, d.price) + ' ' + dtoTag(d) + '</div>' + (dtoOf(d) && d.dto.hasta ? '<div class="xs orange b mt4">Descuento hasta el ' + dtoHastaTxt(d.dto.hasta) + '</div>' : '') + (isMd(d) ? '<div class="xs muted mt4">' + ic('clock', 12) + ' Almuerzo de hoy · se pide de ' + esc(mdHoras(d)) + '</div>' : '') + (gastosDishTxt(r, d) ? '<div class="xs muted mt4">' + gastosDishTxt(r, d) + '</div>' : '') + '</div>' + dishInfo(d) +
       (agotado(d) ? '<div class="note amber mt12">' + agNota(d) + '</div>' : '') +
       (q && !(ui.opt && ui.opt.edit && ui.opt.d === d.id) ? '<div class="note green mt12 row between"><span>Ya tienes <b>' + q + '</b> en tu carrito' + (cfgOn(r, d) && extrasOf(r, d).length ? '. Este va aparte, con lo que elijas aquí.' : '') + '</span>' + (cfgOn(r, d) ? '<a class="link b" href="#/confirmar">Ver carrito</a>' : '<button class="link b" data-a="dishSheetDec" data-r="' + r.id + '" data-d="' + d.id + '">Quitar 1</button>') + '</div>' : '') +
