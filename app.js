@@ -2913,7 +2913,7 @@
   var EJ = [
     ['hamb_doble', 'Hamburguesa doble', 6697455, /hamburguesa doble|doble carne|burger doble/], ['hamburguesa', 'Hamburguesa', 36007382, /hamburguesa|burger/], ['perro', 'Perro caliente', 4113501, /perro|hot ?dog/],
     ['gallina', 'Gallina criolla', 34130779, /bandeja de gallina|gallina criolla|gallina (sudada|asada|frita)/],
-    ['bandeja', 'Bandeja paisa', 37024910, /bandeja/], ['almuerzo', 'Almuerzo / corrientazo', 38788370, /almuerzo|corrientazo|ejecutivo|menu del dia|casero/],
+    ['bandeja', 'Bandeja paisa', 37024910, /bandeja/], ['almuerzo', 'Almuerzo / corrientazo', 38788370, /almuerzo|corrientazo|ejecutivo|menu del dia/],
     ['frijoles', 'Fríjoles', 38431288, /frijol|frisol/], ['lentejas', 'Lentejas', 35763746, /lenteja/],
     ['sancocho', 'Sancocho', 5268849, /sancocho/], ['ajiaco', 'Ajiaco', 29538429, /ajiaco/], ['caldo', 'Caldo de costilla', 9394514, /caldo|consome/], ['sopa', 'Sopa', 32795462, /sopa|crema de|mondongo|cuchuco|mute\b/],
     ['mamona', 'Carne a la llanera / mamona', 36734939, /mamona|llanera|ternera/],
@@ -2928,7 +2928,7 @@
     ['arroz_pollo', 'Arroz con pollo', 21821579, /arroz con pollo/], ['arroz_chino', 'Arroz chino / frito', 34683317, /arroz chino|arroz frito|arroz especial|chaufa/],
     ['arroz_verduras', 'Arroz con verduras', 19969203, /arroz (con|de) verduras|arroz vegetariano|arroz primavera/],
     ['pescado_sudado', 'Pescado sudado / en salsa', 19068958, /pescado sudado|sudado de pescado|pescado en salsa|viudo de/], ['salmon', 'Salmón', 7627415, /salmon/],
-    ['pescado', 'Pescado frito / mojarra', 37090675, /pescado|mojarra|bagre|cachama|tilapia|trucha|amarillo (frito|asado|dorado)/], ['ceviche', 'Ceviche / cóctel', 29188618, /ceviche|coctel de/], ['cazuela', 'Cazuela de mariscos', 16357831, /cazuela de mariscos|cazuela marinera|mariscos/],
+    ['pescado', 'Pescado frito / mojarra', 5041495, /pescado|mojarra|bagre|cachama|tilapia|trucha|amarillo (frito|asado|dorado)/], ['ceviche', 'Ceviche / cóctel', 29188618, /ceviche|coctel de/], ['cazuela', 'Cazuela de mariscos', 16357831, /cazuela de mariscos|cazuela marinera|mariscos/],
     ['camarones', 'Camarones', 36942418, /camaron/],
     ['guisada', 'Carne guisada / sobrebarriga', 34636462, /carne guisada|carne sudada|sobrebarriga|carne en salsa|estofado|goulash/], ['lengua', 'Lengua en salsa', 17942032, /lengua/], ['higado', 'Hígado encebollado', 8878358, /higado/], ['saltado', 'Lomo saltado', 28503593, /lomo salt|saltado de|carne salteada|res salteada/],
     ['salchipapa', 'Salchipapa', 31533630, /salchipapa/], ['aros_cebolla', 'Aros de cebolla', 40646651, /aros de cebolla|aritos|onion rings/], ['papa_cheddar', 'Papas con queso cheddar', 12946720, /cheddar|papas? (con|en) queso|papas? gratinadas?/], ['papa_espiral', 'Papa en espiral', 8250332, /espiral|papa tornado/], ['mazorcada', 'Mazorcada', 33661250, /mazorcada|desgranado|mazorca|esquite|elote/],
@@ -2939,7 +2939,7 @@
     ['arepa_queso', 'Arepa con queso', 37025263, /arepa (con|de) queso|arepa de choclo|arepa sola/], ['arepa', 'Arepa rellena', 29465175, /arepa/], ['empanadas', 'Empanadas', 37025258, /empanada/],
     ['papa_rellena', 'Papa rellena', 14734398, /papa rellena|papas rellenas|croqueta/], ['deditos', 'Deditos de queso', 33649030, /dedito|dedos de queso|palito de queso|tequeno|mozzarella sticks/],
     ['patacon', 'Patacón', 32655071, /patacon|canastilla/], ['maduro', 'Plátano maduro con queso', 19781591, /platano|^ maduros? | maduros? (con|asado|frito)/], ['desmechada', 'Carne desmechada', 29450678, /desmechada|ropa vieja|pabellon/], ['quesadilla', 'Quesadilla', 4955213, /quesadilla/], ['sushi', 'Sushi', 3147493, /sushi|maki/],
-    ['tamal', 'Tamal', 10949543, /tamal/], ['huevos', 'Huevos pericos', 6109498, /huevo|perico|omelet/], ['desayuno', 'Desayuno con chocolate', 37025259, /desayuno|calentado/],
+    ['tamal', 'Tamal', 14179987, /tamal/], ['huevos', 'Huevos pericos', 6109498, /huevo|perico|omelet/], ['desayuno', 'Desayuno con chocolate', 37025259, /desayuno|calentado/],
     ['aromatica', 'Aromática / aguapanela', 28989042, /aromatica|infusion|agua ?de ?panela|aguapanela|\bte\b(?! helado| frio)/], ['yogurt', 'Yogur / kumis / avena', 7646663, /yogur|kumis|parfait|avena/], ['michelada', 'Michelada', 7377026, /michelada|chelada/],
     ['jugo_botella', 'Jugo en botella / caja', 26791662, /jugo hit|\bhit\b|jugo (de|en) caja|jugo en botella|del valle|tutifruti/],
     ['jugo', 'Jugo natural', 37214597, /jugo|zumo/], ['limonada', 'Limonada', 27551844, /limonada/], ['batido', 'Batido / smoothie', 12119029, /batido|smoothie/], ['malteada', 'Malteada', 6463660, /malteada|milkshake/],
@@ -2962,7 +2962,8 @@
   function ejPx(k) { var e = EJ.filter(function (x) { return x[0] === k; })[0]; return e ? PX(e[2], 900) : ''; }
   // Foto de ejemplo antigua (Pexels sin texto): la etiqueta se pone encima con HTML.
   function ejLbl(d) { return !!(d && d.ej && d.img && d.img === ejPx(d.ej)); }
-  function ejMatch(name) { var n = ' ' + normTxt(name).replace(/\s+/g, ' ') + ' '; if (n.trim().length < 3) return null; return EJ.filter(function (x) { return x[3].test(n); })[0] || null; }
+  function ejMatch(name) { var n = ' ' + normTxt(name).replace(/\s+/g, ' ') + ' '; if (n.trim().length < 3) return null; // «casero/casera» solo da la foto de almuerzo si el nombre no dice otro plato (Pollo casero = pollo).
+    return EJ.filter(function (x) { return x[3].test(n); })[0] || (/ caser[oa]s? /.test(n) ? EJ.filter(function (x) { return x[0] === (/ pollo /.test(n) ? 'sudado_pollo' : 'almuerzo'); })[0] : null); }
   function ejDe(d) { return !!(d && d.ej && d.img && (d.img === ejUrl(d.ej) || d.img === ejPx(d.ej))); }
   function ejSugInner(name) {
     var e = ejMatch(name), tile = 'padding:0;border-radius:14px;overflow:hidden;width:64px;height:64px;flex:none;';
