@@ -1,7 +1,7 @@
 # Empaca el sitio para pidoyido.co.
 # Cada vez que cambia la rama gh-pages, este paso hace la copia publicada en la rama "publicado":
-#  - app.js partido: lo del cliente se carga al abrir; panel del negocio, beheer, domiciliario… (app-extra.js) solo cuando hace falta
-#  - app.js, app-extra.js, cloud.js y app.css empacados (sin espacios ni comentarios)
+#  - app.js partido: lo del cliente se carga al abrir; panel del negocio, beheer, domiciliario… (app-panel.js) solo cuando hace falta
+#  - app.js, app-panel.js, cloud.js y app.css empacados (sin espacios ni comentarios)
 #  - probada contra el código original (demo); si algo sale distinto, no se parte; si aun así falla, NO se publica.
 # El código en gh-pages sigue igual y legible. Detalles: .github/empacar/
 # Pages usa la rama "publicado" (Settings > Pages). Volver atrás = elegir otra vez "gh-pages".

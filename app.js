@@ -5707,7 +5707,7 @@
     var active = document.activeElement && document.activeElement.id;
     // Si una pantalla falla, no queda en blanco (parecía que la app se cerraba): mostramos cómo seguir.
     var html; try { html = view(rt); } catch (e) {
-      // La copia publicada trae el panel del negocio, el beheer y la parte del domiciliario en app-extra.js (.github/empacar).
+      // La copia publicada trae el panel del negocio, el beheer y la parte del domiciliario en app-panel.js (.github/empacar).
       // Mientras llega, esta pantalla dice «Cargando…» y se vuelve a dibujar sola.
       if (e && e.pyiCargando) { html = scrLoading(); } else {
       console.error('render', e);

@@ -1,10 +1,10 @@
 // Parte app.js en dos para la copia publicada (no cambia el código en gh-pages):
 //   app.js        = lo que necesita el cliente (se carga al abrir)
-//   app-extra.js  = panel del negocio, beheer, domiciliario, embajadores… (se carga solo cuando hace falta)
+//   app-panel.js  = panel del negocio, beheer, domiciliario, embajadores… (se carga solo cuando hace falta)
 // Uso: node partir.js <app.js> <raices.txt> <carpeta-salida>
 // Cómo funciona: mira qué funciones usa el código que corre al abrir la app y las pantallas del cliente.
-// Las funciones que solo alcanzan las pantallas de raices.txt van a app-extra.js. En app.js queda un
-// "reemplazo" de una línea que, la primera vez, carga app-extra.js (la pantalla dice «Cargando…»).
+// Las funciones que solo alcanzan las pantallas de raices.txt van a app-panel.js. En app.js queda un
+// "reemplazo" de una línea que, la primera vez, carga app-panel.js (la pantalla dice «Cargando…»).
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const acorn = require('acorn'), walk = require('acorn-walk');
@@ -54,7 +54,7 @@ const extra = Object.keys(nodes).filter(k => !core.has(k) && nodes[k].kind !== '
 const exFn = extra.filter(k => nodes[k].kind === 'fn'), exH = extra.filter(k => nodes[k].kind === 'h');
 for (const r of roots) for (const st of execs) if (scan(st).has(r)) throw new Error('la raíz ' + r + ' se usa al abrir la app');
 
-// ---- app-extra.js ----
+// ---- app-panel.js ----
 const piece = n => src.slice(n.start, n.end);
 const handlers = exH.map(k => piece(nodes[k].node)).join(',\n');
 let extraSrc = '__XS = (function () {\n' + exFn.map(k => piece(nodes[k].node)).join('\n') +
@@ -74,7 +74,7 @@ cuts.sort((a, b) => b.s - a.s);
 let out = src;
 for (const c of cuts) out = out.slice(0, c.s) + c.t + out.slice(c.e);
 const loader = `
-  // ---- app-extra.js (lo agrega .github/empacar/partir.js en la copia publicada) ----
+  // ---- app-panel.js (lo agrega .github/empacar/partir.js en la copia publicada) ----
   var __X = null, __XS = null, __XW = null, __XP = false;
   function __xrun(s) { eval(s); return __XS; }
   function __xload(cb) {
@@ -83,10 +83,10 @@ const loader = `
     __XW = cb ? [cb] : [];
     var tries = 0;
     (function pedir() {
-      var x = new XMLHttpRequest(); x.open('GET', BASE + 'app-extra.js?h=${hash}');
+      var x = new XMLHttpRequest(); x.open('GET', BASE + 'app-panel.js?h=${hash}');
       x.onload = function () {
         if (x.status !== 200 && x.status !== 0) return fallo();
-        try { __X = __xrun(x.responseText); } catch (e) { console.error('app-extra', e); return fallo(); }
+        try { __X = __xrun(x.responseText); } catch (e) { console.error('app-panel', e); return fallo(); }
         var w = __XW; __XW = null; w.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
         if (__XP) { __XP = false; render(); }
       };
@@ -105,9 +105,9 @@ const loader = `
 // después de 'use strict';
 const us = body[0] && body[0].type === 'ExpressionStatement' && body[0].directive ? body[0].end : iife.body.start + 1;
 out = out.slice(0, us) + loader + out.slice(us);
-// Negocio, domiciliario o beheer: traer app-extra.js de una vez, sin esperar.
+// Negocio, domiciliario o beheer: traer app-panel.js de una vez, sin esperar.
 const endBody = out.lastIndexOf('})();');
 out = out.slice(0, endBody) + "  try { if (S.restId || S.role === 'rest' || /^#\\/(rest|dom|admin|kit|hoja|promo|vendedor|embajadores|empleado|entrega)/.test(location.hash)) __xload(); } catch (e) {}\n" + out.slice(endBody);
 fs.writeFileSync(path.join(outDir, 'app.js'), out);
-fs.writeFileSync(path.join(outDir, 'app-extra.js'), extraSrc);
-console.log('partir: ' + exFn.length + ' funciones y ' + exH.length + ' acciones a app-extra.js; app.js ' + src.length + ' -> ' + out.length + ' bytes, app-extra.js ' + extraSrc.length + ' bytes');
+fs.writeFileSync(path.join(outDir, 'app-panel.js'), extraSrc);
+console.log('partir: ' + exFn.length + ' funciones y ' + exH.length + ' acciones a app-panel.js; app.js ' + src.length + ' -> ' + out.length + ' bytes, app-panel.js ' + extraSrc.length + ' bytes');

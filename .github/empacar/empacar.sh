@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Hace la copia publicada en $1 (carpeta vacía) desde la carpeta actual (rama gh-pages).
-# 1) parte app.js en app.js + app-extra.js (partir.js)  2) empaca (esbuild)  3) prueba contra el original.
+# 1) parte app.js en app.js + app-panel.js (partir.js)  2) empaca (esbuild)  3) prueba contra el original.
 # Si la parte (1) o la prueba falla, publica sin partir (solo empacado). Si eso también falla, no publica nada.
 set -euo pipefail
 OUT="$1"; HERE="$(cd "$(dirname "$0")" && pwd)"; SRC="$(pwd)"
@@ -15,7 +15,7 @@ probar() {
   kill $S1 $S2 || true; return $ok
 }
 copiar
-if node "$HERE/partir.js" app.js "$HERE/raices.txt" "$OUT" && empacar app.js app-extra.js cloud.js && probar; then
+if node "$HERE/partir.js" app.js "$HERE/raices.txt" "$OUT" && empacar app.js app-panel.js cloud.js && probar; then
   echo "Publicado: app.js partido + empacado"
 else
   echo "::warning::partir app.js falló; publico la versión sin partir"
