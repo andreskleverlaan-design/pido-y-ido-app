@@ -2856,6 +2856,58 @@
     if (hit.length) return '<div class="alg-warn mt8">' + ic('alert', 13, { sw: 2.4 }) + ' Contiene ' + esc(listTxt(hit.map(algName)).toLowerCase()) + '</div>';
     return algKnown(d) ? '<div class="alg-ok mt8">' + ic('check', 13, { sw: 2.6 }) + ' Sin tus alérgenos</div>' : '<div class="xs muted mt8">Sin información de alérgenos</div>';
   }
+  // Fotos de ejemplo (18 dic, solo demo por ahora: config fotosEjemplo para la app real). Una foto fija por gerecht-tipo,
+  // igual para todos los negocios, siempre con «Foto de ejemplo». Fotos de Pexels (licencia libre, uso comercial).
+  var EJ = [
+    ['bandeja', 'Bandeja paisa', 37024910, /bandeja/], ['almuerzo', 'Almuerzo / corrientazo', 38788370, /almuerzo|corrientazo|ejecutivo|menu del dia|casero/],
+    ['sancocho', 'Sancocho', 5268849, /sancocho/], ['ajiaco', 'Ajiaco', 29538429, /ajiaco/], ['caldo', 'Caldo de costilla', 9394514, /caldo|consome/], ['sopa', 'Sopa', 32795462, /sopa|crema de/],
+    ['mamona', 'Carne a la llanera / mamona', 36734939, /mamona|llanera|ternera/],
+    ['churrasco', 'Churrasco', 38895885, /churrasco/], ['costillas', 'Costillas BBQ', 8250702, /costilla/], ['chuleta', 'Chuleta de cerdo', 40108719, /chuleta|cerdo|lomo de cerdo/],
+    ['picada', 'Picada', 16014227, /picada|parrillada|mixto/], ['chorizo', 'Chorizo', 28736361, /chorizo|longaniza|morcilla/], ['chicharron', 'Chicharrón', 37121088, /chicharron/],
+    ['pollo_frito', 'Pollo frito / broaster', 33254639, /broaster|pollo frito|apanado/], ['pollo_asado', 'Pollo asado', 13458086, /pollo asado|pollo a la brasa|asadero|medio pollo|cuarto de pollo|pollo entero/],
+    ['pechuga', 'Pechuga a la plancha', 6107757, /pechuga|pollo a la plancha|filete de pollo/], ['alitas', 'Alitas', 27562875, /alita|alas\b|wings/], ['nuggets', 'Nuggets', 39853099, /nugget|deditos/],
+    ['arroz_pollo', 'Arroz con pollo', 21821579, /arroz con pollo/], ['arroz_chino', 'Arroz chino / frito', 34683317, /arroz chino|arroz frito|arroz especial|chaufa/],
+    ['pescado', 'Pescado frito / mojarra', 37090675, /pescado|mojarra|bagre|cachama|tilapia|trucha/], ['ceviche', 'Ceviche / cóctel', 29188618, /ceviche|coctel de/], ['camarones', 'Camarones', 36942418, /camaron/],
+    ['hamb_doble', 'Hamburguesa doble', 6697455, /hamburguesa doble|doble carne|burger doble/], ['hamburguesa', 'Hamburguesa', 36007382, /hamburguesa|burger/],
+    ['perro', 'Perro caliente', 4113501, /perro|hot ?dog/], ['salchipapa', 'Salchipapa', 31533630, /salchipapa/], ['papas', 'Papas a la francesa', 29150162, /papas?( a la)? francesa|papas fritas|porcion de papa/],
+    ['pizza_hawaiana', 'Pizza hawaiana', 27582703, /hawaian/], ['pizza', 'Pizza', 12557605, /pizza|calzone/], ['sandwich', 'Sándwich', 19202829, /sandwich|sanduche|sub\b/],
+    ['wrap', 'Wrap', 5175625, /wrap|shawarma/], ['burrito', 'Burrito', 27603260, /burrito/], ['tacos', 'Tacos', 5837196, /taco/], ['nachos', 'Nachos', 12557546, /nacho/],
+    ['espaguetis', 'Espaguetis / pasta', 26207761, /espagueti|spaghetti|pasta|fetuccini|macarron/], ['lasana', 'Lasaña', 5724557, /lasana/], ['ensalada', 'Ensalada', 842545, /ensalada(?! de frutas)/],
+    ['arepa_queso', 'Arepa con queso', 37025263, /arepa (con|de) queso|arepa de choclo|arepa sola/], ['arepa', 'Arepa rellena', 29465175, /arepa/], ['empanadas', 'Empanadas', 37025258, /empanada/],
+    ['patacon', 'Patacón', 32655071, /patacon/], ['tamal', 'Tamal', 10949543, /tamal/], ['huevos', 'Huevos pericos', 6109498, /huevo|perico|omelet/], ['desayuno', 'Desayuno con chocolate', 37025259, /desayuno|calentado/],
+    ['jugo', 'Jugo natural', 37214597, /jugo|zumo/], ['limonada', 'Limonada', 27551844, /limonada/], ['batido', 'Batido / smoothie', 12119029, /batido|smoothie/], ['malteada', 'Malteada', 6463660, /malteada|milkshake/],
+    ['gaseosa', 'Gaseosa', 5860659, /gaseosa|coca|pepsi|postobon|colombiana|sprite|soda|manzana postobon/], ['agua', 'Agua', 31699476, /\bagua\b|cristal/], ['cerveza', 'Cerveza', 5537952, /cerveza|aguila|poker|club colombia|corona/],
+    ['te_helado', 'Té helado', 11009226, /te helado|mr tea|hatsu/], ['cafe', 'Café / tinto', 38523136, /cafe|tinto|capuchino|latte|americano/], ['chocolate', 'Chocolate caliente', 11043663, /chocolate caliente|chocolate en leche|chocolate con/],
+    ['helado', 'Helado', 7761650, /helado|cono|paleta/], ['tres_leches', 'Tres leches', 32590852, /tres leches/], ['cheesecake', 'Cheesecake', 31799935, /cheesecake|cheese cake/], ['flan', 'Flan', 34474024, /flan/],
+    ['brownie', 'Brownie', 15106329, /brownie/], ['torta', 'Torta / pastel', 10249461, /torta|ponque|pastel\b|tajada de/], ['fresas', 'Fresas con crema', 8409208, /fresas con/], ['frutas', 'Ensalada de frutas', 38280506, /ensalada de frutas|salpicon|fruta/],
+    ['waffles', 'Waffles', 19664626, /waffle|wafle/], ['crepes', 'Crepes', 35487016, /crepe|crep\b/], ['donas', 'Donas', 590771, /dona|donut/],
+    ['pandebono', 'Pandebono / pan de queso', 37778433, /pandebono|pan de queso|almojabana|pan de bono/], ['bunuelo', 'Buñuelos', 37178844, /bunuelo/], ['croissant', 'Croissant', 27969785, /croissant|cruasan/], ['pan', 'Pan', 209206, /\bpan\b|pan (aliñado|frances|tajado)/],
+    ['carne', 'Carne asada', 28292008, /carne asada|bistec|filete|lomo de res|punta de anca|sobrebarriga|carne/]
+  ];
+  function ejOn() { return !ONLINE || !!(window.PYI_CONFIG || {}).fotosEjemplo; }
+  function ejUrl(k) { var e = EJ.filter(function (x) { return x[0] === k; })[0]; return e ? PX(e[2], 900) : ''; }
+  function ejMatch(name) { var n = ' ' + normTxt(name).replace(/\s+/g, ' ') + ' '; if (n.trim().length < 3) return null; return EJ.filter(function (x) { return x[3].test(n); })[0] || null; }
+  function ejDe(d) { return !!(d && d.ej && d.img && d.img === ejUrl(d.ej)); }
+  function ejSugInner(name) {
+    var e = ejMatch(name), tile = 'padding:0;border-radius:14px;overflow:hidden;width:64px;height:64px;flex:none;';
+    return e ? '<div class="ej-sug row" style="gap:12px"><span style="' + tile + '">' + photo(PX(e[2], 200), '', 'width:100%;height:100%', 200) + '</span><div class="grow"><div class="b small">¿No tienes foto? Usa la de ejemplo</div><div class="xs muted mt4">' + esc(e[1]) + '. Los clientes la ven con «Foto de ejemplo».</div><button type="button" class="btn btn-soft btn-sm mt8" data-a="ejUse" data-v="' + e[0] + '">Usar foto de ejemplo</button></div></div>'
+      : '<div class="xs muted">¿No tienes foto? Escribe el nombre del plato y te sugerimos una foto de ejemplo, o elígela de la lista.</div>';
+  }
+  function ejBlock() {
+    if (!ejOn() || !ui.dish) return '';
+    if (ui.dish.img && ui.dish.ej && ui.dish.img === ejUrl(ui.dish.ej)) return '<div class="note amber mt8 small">Foto de ejemplo. Los clientes ven «Foto de ejemplo» encima. Cuando puedas, cámbiala por una foto tuya: vende más.</div>';
+    if (ui.dish.img) return '';
+    var nm = (document.getElementById('dn') || {}).value || ui.dish.name || '';
+    return '<div class="card mt8" style="padding:12px"><div id="ejSug">' + ejSugInner(nm) + '</div>' +
+      '<button type="button" class="link small b mt8" data-a="ejAll">' + (ui.ejAll ? 'Cerrar la lista' : 'Ver todas las fotos de ejemplo (' + EJ.length + ')') + '</button>' +
+      (ui.ejAll ? '<div class="ej-grid mt8">' + EJ.slice().sort(function (a, b) { return a[1].localeCompare(b[1], 'es'); }).map(function (e) { return '<button type="button" data-a="ejUse" data-v="' + e[0] + '" aria-label="' + esc(e[1]) + '">' + photo(PX(e[2], 200), '', 'width:100%;aspect-ratio:1;border-radius:12px', 200) + '<span>' + esc(e[1]) + '</span></button>'; }).join('') + '</div>' : '') + '</div>';
+  }
+  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'dn') { var g = document.getElementById('ejSug'); if (g) g.innerHTML = ejSugInner(e.target.value); } });
+  function ejNudge(r) {
+    if (!ejOn()) return '';
+    var n = (r.dishes || []).filter(ejDe).length;
+    return n ? '<div class="note amber mt12 small"><b>' + n + (n > 1 ? ' platos tienen' : ' plato tiene') + ' foto de ejemplo.</b> Los clientes ven «Foto de ejemplo». Sube fotos tuyas cuando puedas: con foto propia se vende más.</div>' : '';
+  }
   // Gerecht sin foto: tegel con icono + sección (no una mancha vacía). Kleur: naranja comida, verde bebidas, ámbar extras/postres/pan.
   var TILE_IC = {
     burger: '<path d="M4 10.5C4 6.9 7.6 5 12 5s8 1.9 8 5.5z"/><path d="M3.5 14h17"/><path d="M4.5 17h15v1a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z"/>',
@@ -2887,12 +2939,13 @@
     return 'plato';
   }
   function dishTile(d, big) {
+    if (ONLINE && !(window.PYI_CONFIG || {}).tegelSinFoto) return ''; // 18 dic: por ahora solo en la demo
     var k = tileKind(d);
     return '<span class="dtile dt-' + (TILE_COL[k] || 'o') + (big ? ' big' : '') + '" aria-hidden="true"><svg width="' + (big ? 64 : 38) + '" height="' + (big ? 64 : 38) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + TILE_IC[k] + '</svg>' + (d.sec ? '<b>' + esc(d.sec) + '</b>' : '') + '</span>';
   }
   function dishRow(r, d) {
     return '<div class="dish' + (algHit(d).length ? ' alg-hit' : '') + (agotado(d) ? ' dish-off' : '') + '" id="dish-' + esc(d.id) + '"><button class="grow dish-txt" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="b" style="font-size:15px">' + esc(d.name) + '</div><div class="small muted mt4">' + esc(d.desc || '') + '</div><div class="b mt8">' + priceDto(d, d.price) + (optsOf(d).length ? ' <span class="xs muted" style="font-weight:500">· eliges ' + esc(optsOf(d).map(function (g) { return g.t.toLowerCase(); }).join(' y ')) + '</span>' : '') + (agotado(d) ? ' <span class="badge grey">' + agTxt(d) + '</span>' : '') + '</div>' + dishAlgLine(d) + '</button>' +
-      '<div class="ph" style="width:96px;height:96px"><button class="imgwrap" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" aria-label="Ver foto de ' + esc(d.name) + '">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' :dishTile(d)) + (d.img && d.ilus ? '<span class="ilus-mini">Ilustrativa</span>' : '') + dtoTag(d, 'on-ph') + '</button>' +
+      '<div class="ph" style="width:96px;height:96px"><button class="imgwrap" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" aria-label="Ver foto de ' + esc(d.name) + '">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' :dishTile(d)) + (ejDe(d) ? '<span class="ilus-mini">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-mini">Ilustrativa</span>' : '') + dtoTag(d, 'on-ph') + '</button>' +
       qtyCtl(r, d) + '</div></div>';
   }
   // Hoja con la foto grande del plato.
@@ -2962,7 +3015,7 @@
     var q = dishQty(r, d);
     var fts = d.img ? [d.img].concat(Array.isArray(d.fotos) ? d.fotos : []).slice(0, 5) : [];
     return '<div class="dish-big">' + (fts.length > 1 ? '<div class="dish-gal" onscroll="var i=Math.round(this.scrollLeft/this.clientWidth),p=this.parentNode.querySelectorAll(\'.dg-dots i\');for(var k=0;k<p.length;k++)p[k].className=k===i?\'on\':\'\'">' + fts.map(function (u, i) { return '<img src="' + esc(imgSrc(u, 900)) + '" alt="' + esc(d.name) + ' ' + (i + 1) + '" decoding="async"' + (i ? ' loading="lazy"' : '') + ' onerror="this.classList.add(\'broken\')">'; }).join('') + '</div><div class="dg-dots">' + fts.map(function (u, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>'
-      : d.img ? '<img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" onerror="this.classList.add(\'broken\')">' : dishTile(d, true)) + (d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
+      : d.img ? '<img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" onerror="this.classList.add(\'broken\')">' : dishTile(d, true)) + (ejDe(d) ? '<span class="ilus-tag">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
       '<div class="mt16">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="t-h2">' + esc(d.name) + '</div>' + (d.desc ? '<div class="muted mt4">' + esc(d.desc) + '</div>' : '') + '<div class="num mt8" style="font-size:20px">' + priceDto(d, d.price) + ' ' + dtoTag(d) + '</div>' + (dtoOf(d) && d.dto.hasta ? '<div class="xs orange b mt4">Descuento hasta el ' + dtoHastaTxt(d.dto.hasta) + '</div>' : '') + (isMd(d) ? '<div class="xs muted mt4">' + ic('clock', 12) + ' Almuerzo de hoy · se pide de ' + esc(mdHoras(d)) + '</div>' : '') + (gastosDishTxt(r, d) ? '<div class="xs muted mt4">' + gastosDishTxt(r, d) + '</div>' : '') + '</div>' + dishInfo(d) +
       (agotado(d) ? '<div class="note amber mt12">' + agNota(d) + '</div>' : '') +
       (q && !(ui.opt && ui.opt.edit && ui.opt.d === d.id) ? '<div class="note green mt12 row between"><span>Ya tienes <b>' + q + '</b> en tu carrito' + (cfgOn(r, d) && extrasOf(r, d).length ? '. Este va aparte, con lo que elijas aquí.' : '') + '</span>' + (cfgOn(r, d) ? '<a class="link b" href="#/confirmar">Ver carrito</a>' : '<button class="link b" data-a="dishSheetDec" data-r="' + r.id + '" data-d="' + d.id + '">Quitar 1</button>') + '</div>' : '') +
@@ -3159,7 +3212,7 @@
   function prodSheet(r, d) {
     var ch = prodChoices(d), s = pqOf(d), c = ch[s.c], pr = prodPrecio(d), inCart = dishQty(r, d), off = agotado(d), pv = pvOf(d) || {};
     var total = (c ? c.p : dpr(d, d.price)) * s.q;
-    return '<div class="dish-big">' + (d.img ? '<span class="pc-emo big">' + (PROD_EMO[d.sec] || '🛒') + '</span><img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" style="position:relative" onerror="this.classList.add(\'broken\')">' : '<span class="pc-emo big">' + (PROD_EMO[d.sec] || '🛒') + '</span>') + (d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
+    return '<div class="dish-big">' + (d.img ? '<span class="pc-emo big">' + (PROD_EMO[d.sec] || '🛒') + '</span><img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" style="position:relative" onerror="this.classList.add(\'broken\')">' : '<span class="pc-emo big">' + (PROD_EMO[d.sec] || '🛒') + '</span>') + (ejDe(d) ? '<span class="ilus-tag">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
       '<div class="mt16"><div class="t-h2">' + esc(d.name) + '</div>' + (d.desc ? '<div class="muted mt4">' + esc(d.desc) + '</div>' : '') +
       '<div class="p-big mt8"><b' + (dtoOf(d) ? ' class="p-new"' : '') + '>' + fmt(pr.big[0]) + '</b>' + (pr.big[1] ? ' / ' + pr.big[1] : '') + (dtoOf(d) ? ' <s class="p-old">' + fmt(pr.big[2]) + '</s> ' + dtoTag(d) : '') + '</div>' + (dtoOf(d) && d.dto.hasta ? '<div class="xs orange b mt4">Descuento hasta el ' + dtoHastaTxt(d.dto.hasta) + '</div>' : '') + (pr.small ? '<div class="muted">' + pr.small + '</div>' : '') +
       (pv.und && pv.ul ? '<div class="xs muted mt4">1 unidad = ' + esc(pv.ul) + '</div>' : '') + '</div>' +
@@ -5018,9 +5071,10 @@
   var FOTOS_MAS = 4;
   function dishPick() {
     var f = ui.dish.fotos || [];
-    return photoPick(ui.dish.img, 'dishImg', 'dish', true) + (ui.dish.img ? '<button class="btn btn-ghost btn-sm mt8" data-a="dishImg" data-v="">' + ic('x', 14) + 'Quitar foto</button>' +
-      '<label class="row mt8 small" style="gap:8px"><input type="checkbox" id="dIlus"' + (ui.dish.ilus ? ' checked' : '') + ' style="width:18px;height:18px"><span>No es foto real de mi plato. Mostrar «Imagen ilustrativa».</span></label>' : '') +
-      (ui.dish.img ? '<div class="label mt12" style="font-size:13px">Más fotos (opcional, hasta ' + FOTOS_MAS + ')</div><div class="pick-row mt4">' +
+    var ejSel = ui.dish.img && ui.dish.ej && ui.dish.img === ejUrl(ui.dish.ej);
+    return photoPick(ui.dish.img, 'dishImg', 'dish', true) + ejBlock() + (ui.dish.img ? '<button class="btn btn-ghost btn-sm mt8" data-a="dishImg" data-v="">' + ic('x', 14) + 'Quitar foto</button>' +
+      (ejSel ? '' : '<label class="row mt8 small" style="gap:8px"><input type="checkbox" id="dIlus"' + (ui.dish.ilus ? ' checked' : '') + ' style="width:18px;height:18px"><span>No es foto real de mi plato. Mostrar «Imagen ilustrativa».</span></label>') : '') +
+      (ui.dish.img && !ejSel ? '<div class="label mt12" style="font-size:13px">Más fotos (opcional, hasta ' + FOTOS_MAS + ')</div><div class="pick-row mt4">' +
         f.map(function (u, i) { return '<span class="pick on" style="position:relative;padding:0;border-radius:14px;overflow:hidden;width:64px;height:64px;flex:none">' + photo(u, '', 'width:100%;height:100%', 200) + '<button class="foto-x" data-a="dishFotoDel" data-v="' + i + '" aria-label="Quitar foto">' + ic('x', 12, { sw: 3 }) + '</button></span>'; }).join('') +
         (f.length < FOTOS_MAS ? '<label class="pick-up" style="padding:0;border-radius:14px;overflow:hidden;width:64px;height:64px;flex:none">' + ic(ui.upBusy === 'mas' ? 'refresh' : 'plus', 20) + '<span>' + (ui.upBusy === 'mas' ? 'Subiendo' : 'Otra') + '</span><input type="file" accept="image/*" multiple data-file="dishMas"></label>' : '') + '</div>' : '');
   }
@@ -5433,7 +5487,7 @@
         (ownCats(f).length < 3 ? '<div class="row mt8" style="gap:8px"><input class="input grow" id="rmCatNew" data-m="ui.rm.catNew" data-enter="rmCatAdd" maxlength="20" value="' + esc(f.catNew || '') + '" placeholder="Otra, ej.: Mariscos"><button class="btn btn-ghost btn-sm" data-a="rmCatAdd">Agregar</button></div>' : '')) +
       '</div>' + '';
     var cComo = (shop ? '<h2 class="t-h2 mt24">Cómo te piden</h2><div class="card mt12"><div class="row top" style="gap:12px"><span class="pi">' + ic('list', 18) + '</span><div class="grow small">Tus clientes <b>escriben su lista</b> o te mandan <b>una foto</b>' + (k.id === 'drogueria' ? ' (por ejemplo de la fórmula)' : '') + '. Tú pones el precio al aceptar y el cliente lo ve en su app. No necesitas subir productos.</div></div></div>' : '') + '';
-    var cMenu = (shop ? '' : cat ? prodAdmin(r) : '<div class="row between mt24" id="rmMenu"><h2 class="t-h2">Tu menú</h2><span class="small muted">' + sinMd(r.dishes).length + ' platos</span></div>' + dishMeter(r) + mdAdminCard(r) + bpBtn(r) + (made && sinMd(r.dishes).length >= 8 ? '' : menuFotoCard(r)) +
+    var cMenu = (shop ? '' : cat ? prodAdmin(r) : '<div class="row between mt24" id="rmMenu"><h2 class="t-h2">Tu menú</h2><span class="small muted">' + sinMd(r.dishes).length + ' platos</span></div>' + dishMeter(r) + ejNudge(r) + mdAdminCard(r) + bpBtn(r) + (made && sinMd(r.dishes).length >= 8 ? '' : menuFotoCard(r)) +
       (sinMd(r.dishes).length ? allSecs(r.dishes).map(function (sx) {
         var list = sinMd(r.dishes).filter(function (d) { return secOf(d) === sx; }); if (!list.length) return '';
         return '<div class="menu-sec-h">' + esc(secTxt(sx)) + ' <span class="muted">' + list.length + '</span></div><div class="card" style="padding:4px 14px">' + list.map(function (d) {
@@ -8825,7 +8879,8 @@
       d = d || {};
       if (isCatalog(r)) { prodForm(d); return; }
       var sec = d.id ? secOf(d) : 'Platos', more = !!(d.ing || algKnown(d));
-      ui.dish = { id: d.id || '', img: d.img || '', fotos: Array.isArray(d.fotos) ? d.fotos.slice(0, FOTOS_MAS) : [], ilus: !!d.ilus, sec: sec, alg: algKnown(d) ? d.alg.slice() : [], algNone: algKnown(d) && !d.alg.length, para: paraOf(d).slice(), opts: optsOf(d).map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { var o = { n: c.n, p: +c.p ? String(c.p) : '' }; if (c.ag) o.ag = c.ag; return o; }) }; }) };
+      ui.ejAll = false;
+      ui.dish = { id: d.id || '', img: d.img || '', ej: d.ej || null, name: d.name || '', fotos: Array.isArray(d.fotos) ? d.fotos.slice(0, FOTOS_MAS) : [], ilus: !!d.ilus, sec: sec, alg: algKnown(d) ? d.alg.slice() : [], algNone: algKnown(d) && !d.alg.length, para: paraOf(d).slice(), opts: optsOf(d).map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { var o = { n: c.n, p: +c.p ? String(c.p) : '' }; if (c.ag) o.ag = c.ag; return o; }) }; }) };
       sheet('<div class="t-h2">' + (d.id ? 'Editar plato' : 'Agregar un plato') + '</div>' +
         '<div class="label mt12">1. Categoría' + REQ + '</div><div class="chips" id="dSec">' + secChips(sec, 'dishSecPick') + '</div><div class="xs muted mt4" id="dSecHint">' + (SEC_HINT[sec] || '') + '</div>' +
         '<div id="dPara">' + (sec === 'Adicionales' ? paraChips() : '') + '</div>' +
@@ -8865,6 +8920,8 @@
     avoidPick: function (el) { var a = ui.avoid, i = a.indexOf(el.dataset.v); if (i >= 0) a.splice(i, 1); else a.push(el.dataset.v); sheet(avoidSheet()); },
     avoidSave: function () { S.avoid = ui.avoid.slice(); save(); sheet(null); render(); toast(S.avoid.length ? 'Te avisamos en los platos que lo tengan' : 'Listo, sin alergias marcadas'); },
     dishImg: function (el) { ui.dish.img = el.dataset.v; refreshPick('dish'); },
+    ejUse: function (el) { ui.dish.img = ejUrl(el.dataset.v); ui.dish.ej = el.dataset.v; ui.dish.ilus = false; ui.dish.fotos = []; ui.ejAll = false; refreshPick('dish'); },
+    ejAll: function () { ui.ejAll = !ui.ejAll; refreshPick('dish'); },
     dishFotoDel: function (el) { ui.dish.fotos.splice(+el.dataset.v, 1); refreshPick('dish'); },
     secNew: function (el) {
       el.outerHTML = '<span class="sec-new"><input class="input" id="secNewIn" maxlength="24" placeholder="Ej.: Hamburguesas" data-enter="secNewOk"><button class="btn btn-primary btn-sm" data-a="secNewOk" data-act="' + esc(el.dataset.act) + '"' + (el.dataset.d ? ' data-d="' + esc(el.dataset.d) + '"' : '') + '>Crear</button></span>';
@@ -8960,6 +9017,7 @@
       var fts = ui.dish.img ? (ui.dish.fotos || []).filter(Boolean).slice(0, FOTOS_MAS) : [];
       if (fts.length) nd.fotos = fts; else delete nd.fotos;
       if (ui.dish.img && ui.dish.ilus) nd.ilus = true; else delete nd.ilus;
+      if (ui.dish.ej && ui.dish.img === ejUrl(ui.dish.ej)) { nd.ej = ui.dish.ej; delete nd.ilus; delete nd.fotos; } else delete nd.ej;
       var dishes = old ? r.dishes.map(function (x) { return x.id === old.id ? nd : x; }) : r.dishes.concat([nd]);
       el.disabled = true;
       restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; ui.prod = null; sheet(null); render(); toast(n + (old ? ' guardado' : ' agregado')); sync(); },
@@ -8976,6 +9034,7 @@
       var fts = ui.dish.img ? (ui.dish.fotos || []).filter(Boolean).slice(0, FOTOS_MAS) : [];
       if (fts.length) nd.fotos = fts; else delete nd.fotos;
       if (ui.dish.img && ui.dish.ilus) nd.ilus = true; else delete nd.ilus;
+      if (ui.dish.ej && ui.dish.img === ejUrl(ui.dish.ej)) { nd.ej = ui.dish.ej; delete nd.ilus; delete nd.fotos; } else delete nd.ej;
       // Opcional: ingredientes y alérgenos. Lo que se deja en blanco no se guarda.
       var ing = ((document.getElementById('di') || {}).value || '').trim().slice(0, 300);
       if (ing) nd.ing = ing; else delete nd.ing;
