@@ -2478,6 +2478,8 @@
       '<button class="btn btn-ghost btn-block mt16" data-a="closeSheet">Cerrar</button>');
   }
   // Entrar a la administración: correo de la lista → código de 6 dígitos al correo → adentro (037-admin-correo.sql).
+  // El correo de soporte se recuerda en este celular (solo el correo, nunca el código).
+  function admEmGuardado() { try { return localStorage.getItem('pyi-adm-em') || ''; } catch (e) { return ''; } }
   function admLogin(A2) {
     var paso2 = !!A2.enviado;
     return '<div class="screen has-cta">' + topbar('Administración', '/', 'Pido y Ido · solo para ti') +
@@ -2494,7 +2496,7 @@
   // Se entra con correo + código (solo 2 correos, 037). La clave vieja (#/admin/<clave>) sirve solo hasta 037b y no se guarda.
   function scrAdmin(urlKey) {
     if (urlKey) { ui.admin = { key: urlKey, list: null, q: '', err: '', ses: 'clave' }; try { history.replaceState(null, '', '#/admin'); } catch (e) {} }
-    var A2 = ui.admin || (ui.admin = { key: '', list: null, q: '', err: '' }), key = A2.key;
+    var A2 = ui.admin || (ui.admin = { key: '', list: null, q: '', err: '', em: admEmGuardado() }), key = A2.key;
     if (A2.ses == null) {
       if (!A2.sesLoading) { A2.sesLoading = true; CLOUD.adminSesion().then(function (em) { A2.sesLoading = false; A2.ses = em || ''; render(); }, function () { A2.sesLoading = false; A2.ses = ''; render(); }); }
       return '<div class="screen">' + topbar('Administración', '/') + '<div class="empty">Cargando…</div></div>';
@@ -7979,7 +7981,7 @@
       var em = String(A2.em || '').trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { A2.msg = 'Escribe tu correo completo.'; render(); return; }
       ui.busy = true; A2.msg = ''; render();
-      CLOUD.adminCodigo(em).then(function () { ui.busy = false; A2.em = em; A2.enviado = true; A2.cod = ''; render(); toast('Código enviado a ' + em); },
+      CLOUD.adminCodigo(em).then(function () { ui.busy = false; A2.em = em; try { localStorage.setItem('pyi-adm-em', em); } catch (e) {} A2.enviado = true; A2.cod = ''; render(); toast('Código enviado a ' + em); },
         function (e) { ui.busy = false; var m = String(e && e.message);
           A2.msg = /admin_no/.test(m) ? 'Este correo no tiene acceso.' : /rate|seconds|security purposes/i.test(m) ? 'Espera un minuto antes de pedir otro código.' : /not authorized|smtp|sending|confirmation/i.test(m) ? 'No pudimos mandar el correo. Revisa la configuración de correo en Supabase.' : errTxt(e); render(); });
     },
@@ -7992,7 +7994,7 @@
         function (e) { ui.busy = false; A2.msg = /expired|invalid|token/i.test(String(e && e.message)) ? 'Ese código no sirve o ya venció. Pide otro.' : errTxt(e); render(); });
     },
     admOtro: function () { if (ui.admin) { ui.admin.enviado = false; ui.admin.cod = ''; ui.admin.msg = ''; } render(); },
-    admSalir: function () { CLOUD.adminSalir().then(function () { ui.admin = { key: '', list: null, q: '', err: '', ses: '' }; render(); }); },
+    admSalir: function () { CLOUD.adminSalir().then(function () { ui.admin = { key: '', list: null, q: '', err: '', ses: '', em: admEmGuardado() }; render(); }); },
     admVivoPer: function (el) { if (ui.admin) ui.admin.opPer = el.dataset.v; render(); },
     admVivoAct: function () { if (ui.admin) ui.admin.opAt = 0; render(); },
     admVivoTip: function (el) { toast(el.dataset.v); },
