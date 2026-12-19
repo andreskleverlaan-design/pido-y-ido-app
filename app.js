@@ -2539,6 +2539,7 @@
       return h + (A2.cli ? admCliente(A2, A2.cli) : admClientes(A2)) + '</div>';
     }
     if (!A2.list) return h + '<div class="empty">Cargando…</div></div>';
+    if (ONLINE && A2.term === undefined) { A2.term = null; CLOUD.adminTerminos(A2.key).then(function (m) { A2.term = m || {}; render(); }, function () { A2.term = {}; }); }
     var q = A2.q.toLowerCase(), list = A2.list.filter(function (r) { return !q || (r.name + ' ' + (r.town || '') + ' ' + (r.phone || '')).toLowerCase().indexOf(q) >= 0; });
     var hid = A2.list.filter(function (r) { return !r.visible; }).length;
     h += (A2.auto == null ? '' : '<div class="card row" style="gap:12px"><div class="grow"><div class="b">Negocios nuevos</div><div class="xs muted mt4">' +
@@ -2554,6 +2555,7 @@
         '<div class="xs muted mt4"><button class="link xs b" data-a="adminKind" data-v="' + esc(r.id) + '">' + esc(k.t) + ' ' + ic('edit', 11) + '</button> · ' + esc(r.town || '') + ' · desde ' + new Date(r.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + '</div>' +
         (r.kind === 'drogueria' ? '<div class="xs mt4 ' + (r.licencia ? '' : 'amber-t ') + 'b">' + (r.licencia ? 'Inscripción Secretaría de Salud: ' + esc(r.licencia) : 'Sin inscripción de la Secretaría de Salud todavía') + '</div>' : '') +
         '<div class="xs muted">' + r.dishes + ' platos · ' + r.pedidos + ' pedidos · ' + r.entregados + ' entregados' + (r.open ? ' · abierto' : '') + '</div>' +
+        (A2.term ? (function (t) { return '<div class="xs mt4 ' + (t && t.version === TERM_NEG_V ? 'green' : 'amber-t') + '">' + (t ? 'Aceptó términos ' + esc(String(t.version).replace('negocios-', '')) + ' el ' + new Date(t.at).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + (t.version === TERM_NEG_V ? '' : ' (versión vieja)') : 'Todavía no aceptó los términos nuevos') + '</div>'; })(A2.term[r.id]) : '') +
         '<button class="link xs mt4" style="color:#C0392B" data-a="admBorrar" data-t="negocio" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '" data-p="' + (r.pedidos || 0) + '">' + ic('trash', 12) + ' Eliminar negocio</button>' +
         (r.gratis_hasta ? '<div class="xs mt4"><b class="' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'green' : 'orange') + '">' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'Sin comisión hasta el ' + fechaLarga(String(r.gratis_hasta).slice(0, 10)) + ' · ' + gratisDias({ gratisHasta: r.gratis_hasta }) + ' días' : 'Periodo sin comisión terminado') + '</b> · <button class="link xs b" data-a="adminGratis" data-v="' + esc(r.id) + '">Ampliar</button></div>' : '') + '</div>' +
         '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Aprobar') + '</button></div>' +
@@ -2732,8 +2734,8 @@
         sec('Reseñas y fotos', 'Puedes calificar y escribir una reseña de un pedido que recibiste. Escribe la verdad, con respeto: sin groserías, sin datos de otras personas y sin publicidad. El negocio puede contestar. Pido y Ido puede ocultar una reseña que no cumpla estas reglas. Tu reseña sale en la app con tu primer nombre.') +
         sec('Premio de cliente fiel', 'Cuando está activo, cada 5.º pedido entregado por la app te sale $2.000 más barato; ese descuento lo paga Pido y Ido. No se cambia por dinero, es solo para tu número y no cuenta en pedidos falsos o cancelados. Ahora está en pausa. Si lo cambiamos o lo terminamos, lo avisamos antes en la app.') +
         sec('Uso correcto', 'No hagas pedidos falsos ni dejes de pagar pedidos entregados. Para evitar abusos hay un límite de pedidos abiertos por persona, y los negocios ven si un número tuvo pedidos sin pagar o sin recibir. Te podemos pedir que confirmes tu celular con un código por SMS. Tu cuenta es tu número: no compartas el código con nadie. Podemos bloquear el número de quien abuse.') +
-        sec('Si la app falla', 'Hacemos todo lo posible para que la app funcione siempre, pero puede fallar o estar en mantenimiento. Pido y Ido responde por el buen funcionamiento de la app; por los productos y la entrega responde el negocio.') +
-        cierre + vigente('12 de diciembre de 2026');
+        sec('Si la app falla', 'Hacemos todo lo posible para que la app funcione siempre, pero puede fallar, ir lenta o estar en mantenimiento, también por causas de otros proveedores (internet, servidores, Google, Apple, WhatsApp). Si tu pedido no se pudo hacer, no se te cobra nada. Por los productos y la entrega responde el negocio.') +
+        cierre + vigente('19 de diciembre de 2026');
     } else if (which === 'negocios') {
       h += sec('Qué es Pido y Ido para tu negocio', 'Pido y Ido es una herramienta tecnológica para que los clientes de tu municipio te hagan pedidos. ' + quien + ' opera la app. Tu negocio es el vendedor: tú pones los productos y los precios, preparas, entregas y cobras. Al registrarte aceptas estos términos.') +
         sec('Tu cuenta', 'Registrarse es gratis. Usa datos reales: nombre, WhatsApp, dirección y tipo de negocio. Cuida tu clave y tu código de recuperación; respondes por lo que se haga con tu cuenta, también por tu personal. Pido y Ido puede revisar los negocios nuevos antes de mostrarlos. Para ayudarte, el equipo de soporte de Pido y Ido puede entrar a tu panel sin conocer ni cambiar tu clave; cada entrada queda registrada.') +
@@ -2745,8 +2747,8 @@
         sec('Datos de tus clientes', 'Recibes el nombre, el celular y la dirección de tus clientes solo para preparar y entregar sus pedidos y atender sus reclamos. No los uses para publicidad sin su permiso (Ley 1581 de 2012 y Ley 2300 de 2023), no los vendas ni se los pases a otros, y cuídalos. Tú respondes por el uso que les des.') +
         sec('Reseñas', 'Los clientes pueden calificar tus pedidos. Puedes contestar con respeto. No puedes borrar reseñas; si una es falsa u ofensiva, escríbenos y la revisamos.') +
         sec('Salir o pausar', 'Puedes pausar tu negocio en la app cuando quieras, o sacarlo de Pido y Ido tú mismo en el menú de la cuenta &gt; <b>Eliminar mi cuenta</b>. Pido y Ido puede ocultar un negocio con datos falsos, quejas repetidas, fraude o que no cumpla estos términos; salvo en casos graves, te avisamos antes y te escuchamos.') +
-        sec('Responsabilidad', 'Hacemos todo lo posible para que la app funcione bien, pero no garantizamos un número de pedidos ni que nunca falle. Si un cliente o una autoridad le reclama a Pido y Ido por tus productos o tu servicio, tú respondes por ello.') +
-        cierre + vigente('12 de diciembre de 2026');
+        sec('Responsabilidad y fallas de la app', 'La app se ofrece tal como está. Hacemos todo lo posible para que funcione bien, pero puede tener fallas, demoras o estar en mantenimiento, también por causas de otros proveedores (internet, servidores, Google, Apple, WhatsApp). No garantizamos un número de pedidos ni que nunca falle. <b>Pido y Ido no responde por ventas, pedidos o ganancias que dejes de recibir, ni por otros perjuicios indirectos, cuando la app no funcione o funcione mal.</b> Si en algún caso tuviéramos que responder, el máximo es lo que nos pagaste en comisión en los últimos 3 meses. Esto no aplica si hubo dolo o culpa grave de nuestra parte. Ten siempre otra forma de recibir pedidos, por ejemplo tu WhatsApp. Si un cliente o una autoridad le reclama a Pido y Ido por tus productos o tu servicio, tú respondes por ello.') +
+        cierre + vigente('19 de diciembre de 2026');
     } else {
       h += sec('Qué es la bolsa', 'La bolsa de domiciliarios es un tablero de anuncios gratis: publicas tu perfil y los negocios de tu municipio te escriben por WhatsApp. ' + quien + ' opera la app. <b>Pido y Ido no es tu empleador ni tu contratante: no te asigna pedidos, no te paga, no te califica y no fija tus tarifas, horarios ni zonas.</b> Al publicar tu perfil aceptas estos términos.') +
         sec('Tu acuerdo con cada negocio', 'El pago, el horario y la forma de trabajar los acuerdas directamente con cada negocio. Lo que pide la ley (por ejemplo, seguridad social) también es entre tú y el negocio. Puedes trabajar con los negocios que quieras, también fuera de Pido y Ido.') +
@@ -4186,7 +4188,7 @@
     var base = ONLINE ? [0, 0] : { llanero: [14, 412000], plaza: [9, 318000], rosa: [11, 276000] }[r.id] || [0, 0];
     var doneT = today.filter(function (o) { return o.deliveredAt && o.createdAt; });
     var avgMin = ONLINE ? (doneT.length ? Math.round(doneT.reduce(function (a, o) { return a + (o.deliveredAt - o.createdAt); }, 0) / doneT.length / 60000) : '—') : 24;
-    var h = '<div class="screen has-tabs">' + restHeader(r) + townBar(r) + vdRestCard() +
+    var h = '<div class="screen has-tabs">' + restHeader(r) + townBar(r) + termCard() + vdRestCard() +
       '<div class="stats mt16"><div class="stat"><div class="xs muted">Hoy</div><div class="v">' + (base[0] + today.length) + '</div><div class="xs muted">pedidos</div></div>' +
       '<div class="stat"><div class="xs muted">Ventas</div><div class="v">$' + Math.round((base[1] + today.reduce(function (a, o) { return a + o.total; }, 0)) / 1000) + 'k</div><div class="xs muted">COP</div></div>' +
       '<div class="stat"><div class="xs muted">Promedio</div><div class="v">' + avgMin + '</div><div class="xs muted">min</div></div></div>' +
@@ -9583,7 +9585,7 @@
       if (!ayuda || (r && r.existing)) return r;
       var guarda = function (e) { S.ayudante = S.ayudante || {}; S.ayudante[r] = { clave: f.pass, phone: ph, expira: e || null, name: name }; save(); return r; };
       return CLOUD.vendAyudaMarcar(r).then(guarda, function () { guarda(null); toast('Ojo: la clave no quedó como temporal. Pídele a Pido y Ido una clave temporal para este negocio.'); return r; });
-    }).then(function (r) { res = r; if (ONLINE && pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); if (vcode && !(r && r.existing)) return CLOUD.vendAsignar(vcode).then(function () { try { localStorage.removeItem('pyi-vref'); } catch (e) {} }, function () {}).then(function () { return sync(true); }); return sync(true); }).then(function () {
+    }).then(function (r) { res = r; if (ONLINE && !ayuda && !(r && r.existing)) CLOUD.restTerminosAcepto(TERM_NEG_V).catch(function () {}); if (ONLINE && pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); if (vcode && !(r && r.existing)) return CLOUD.vendAsignar(vcode).then(function () { try { localStorage.removeItem('pyi-vref'); } catch (e) {} }, function () {}).then(function () { return sync(true); }); return sync(true); }).then(function () {
       ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; S.role = 'rest'; if (String(f.phone || '').replace(/\D/g, '').length >= 10) S.lastRestPhone = String(f.phone).replace(/\D/g, '').slice(-10); S.seen = S.seen || {}; S.seen.rest = true; save();
       // Ya tenía cuenta y negocio con ese número: entra directo a su panel.
       if (res && res.existing) { go('/rest'); toast('Ya tenías cuenta con este número. Entraste a tu negocio.'); return; }
@@ -10184,6 +10186,18 @@
     return '<div class="field mt16"><label class="label" for="rgV">¿Te ayudó un embajador de Pido y Ido? <span class="muted" style="font-weight:500">(opcional)</span></label><input class="input" id="rgV" data-m="ui.reg.vend" value="' + esc(c || '') + '" placeholder="Su código, ej.: ana57" autocapitalize="off" autocomplete="off">' + (c && inf === false ? '<div class="xs red-txt mt4">Ese código no existe. Revísalo con tu embajador.</div>' : '') + '</div>';
   }
 
+  // --- Términos para negocios (066): versión vigente; el dueño la acepta al registrarse o con esta tarjeta. ---
+  var TERM_NEG_V = 'negocios-2026-12-19';
+  function termCard() {
+    if (!ONLINE || !S.restId || esStaff() || S.soporte || ayudaMio() || S.claveTemp) return '';
+    if (ui.termFor !== S.restId) { ui.termFor = S.restId; ui.term = undefined; }
+    if (ui.term === undefined) { ui.term = null; CLOUD.restTerminos().then(function (d) { ui.term = d || false; if (!d || d.version !== TERM_NEG_V) safeRender(); }, function () { ui.term = null; }); }
+    if (ui.term === null || (ui.term && ui.term.version === TERM_NEG_V)) return '';
+    return '<div class="card mt12 term-card"><div class="row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('info', 18) + '</span><div class="grow"><div class="b">Actualizamos los términos para negocios</div>' +
+      '<div class="xs muted mt4">Dejamos más claro qué pasa si la app falla: Pido y Ido no responde por ventas que dejes de recibir. Léelos y acéptalos para seguir usando Pido y Ido.</div>' +
+      '<a class="link xs b mt4" style="display:inline-block" href="#/legal/negocios">Leer los términos ' + ic('right', 11) + '</a></div></div>' +
+      '<button class="btn btn-green btn-sm btn-block mt12" data-a="termAcepto"' + (ui.busy ? ' disabled' : '') + '>' + ic('check', 15) + ' Acepto los términos</button></div>';
+  }
   // --- Panel del negocio: «Te ayudó X. ¿Es correcto?» (045). Hasta que diga sí (o Pido y Ido lo confirme llamando), el embajador no gana por él. ---
   function vdRestCard() {
     if (!ONLINE || !S.restId || esStaff()) return '';
@@ -10223,6 +10237,7 @@
   }
 
   Object.assign(A, {
+    termAcepto: function () { ui.busy = true; render(); CLOUD.restTerminosAcepto(TERM_NEG_V).then(function () { ui.busy = false; ui.term = { version: TERM_NEG_V, at: new Date().toISOString() }; render(); toast('¡Gracias! Quedó guardado que aceptaste los términos.'); }, function (e) { ui.busy = false; render(); toast(errTxt(e)); }); },
     vdResp: function (el) {
       var ok = el.dataset.v === '1';
       CLOUD.restEmbajadorResponder(ok).then(function () { if (ui.remb) ui.remb.confirmado = ok ? 'dueno' : 'rechazado'; render(); toast(ok ? '¡Gracias por confirmar!' : 'Gracias. Lo revisamos.'); }, function (e) { toast(errTxt(e)); });
