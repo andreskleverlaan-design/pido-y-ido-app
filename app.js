@@ -4011,11 +4011,22 @@
     return h + '</div>';
   }
   // Negocio: aviso arriba en Pedidos cuando un cliente espera respuesta.
+  function reclPend(mine) {
+    return mine.filter(function (o) { var e = reclEstado(o); return e === 'espera' || (e === 'pyi' && !(o.sol && !o.solResp)); })
+      .sort(function (a, b) { return (a.issueAt || 0) - (b.issueAt || 0); });
+  }
+  function reclFila(o) {
+    var pyi = reclEstado(o) === 'pyi', h = reclHoras(o), nv = reclNuevos(o, 'neg');
+    return '<a class="recl-fila" href="#/rest/reclamo/' + o.id + '" data-a="closeSheet"><span class="grow"><span class="b" style="display:block">' + esc(first(o.customer.name)) + ' · pedido #' + esc(o.id) + '</span><span class="small muted" style="display:block">' + esc(o.issue) + (o.issueNote ? ' · ' + esc(o.issueNote.slice(0, 40)) : '') + '</span></span>' +
+      (nv ? '<span class="badge-dot">' + nv + '</span>' : '') + '<span class="badge ' + (pyi ? 'blue' : h <= 6 ? 'red' : 'amber') + '">' + (pyi ? 'Pido y Ido lo revisa' : 'quedan ' + h + ' h') + '</span>' + ic('right', 16) + '</a>';
+  }
   function reclAviso(mine) {
-    var l = mine.filter(function (o) { var e = reclEstado(o); return e === 'espera' || (e === 'pyi' && !(o.sol && !o.solResp)); });
+    var l = reclPend(mine);
     if (!l.length) return '';
     var o = l[0];
-    return '<a class="recl-aviso mt12" href="#/rest/reclamo/' + o.id + '"><span class="recl-ic amber">' + ic('alert', 18, { sw: 2.4 }) + '</span><span class="grow"><span class="b" style="display:block">' + (l.length > 1 ? l.length + ' reclamos esperan tu respuesta' : esc(first(o.customer.name)) + ' tuvo un problema con el pedido #' + esc(o.id)) + '</span>' +
+    if (l.length > 1) return '<div class="recl-aviso col mt12"><div class="row" style="gap:12px"><span class="recl-ic amber">' + ic('alert', 18, { sw: 2.4 }) + '</span><span class="grow"><span class="b" style="display:block">' + l.length + ' reclamos esperan tu respuesta</span><span class="small" style="display:block">Empieza por el que tiene menos tiempo.</span></span></div>' +
+      l.slice(0, 3).map(reclFila).join('') + (l.length > 3 ? '<button class="link b small mt8" data-a="reclLista">Ver los ' + l.length + ' reclamos</button>' : '') + '</div>';
+    return '<a class="recl-aviso mt12" href="#/rest/reclamo/' + o.id + '"><span class="recl-ic amber">' + ic('alert', 18, { sw: 2.4 }) + '</span><span class="grow"><span class="b" style="display:block">' + esc(first(o.customer.name)) + ' tuvo un problema con el pedido #' + esc(o.id) + '</span>' +
       '<span class="small" style="display:block">«' + esc(o.issue) + '» · ' + (reclEstado(o) === 'pyi' ? 'Pido y Ido lo revisa' : 'te quedan ' + reclHoras(o) + ' h') + '</span></span>' + ic('right', 18) + '</a>';
   }
   function restIssue(o) {
@@ -8973,6 +8984,7 @@
       reclAdd(o, { de: 'sys', t: 'Pido y Ido cerró el reclamo' + (fin === 'cliente' ? ' a favor del cliente.' : fin === 'negocio' ? ' a favor del negocio.' : ': se arreglaron.'), at: now() + 1 });
       if (ONLINE) push(CLOUD.adminReclCerrar(ui.admin.key, o.dbId, fin, t));
     },
+    reclLista: function () { var l = reclPend(S.orders.filter(function (o) { return o.restId === S.restId; })); sheet('<div class="t-h2">Reclamos por responder</div><div class="small muted mt4">Primero el que tiene menos tiempo.</div><div class="mt8">' + l.map(reclFila).join('') + '</div><button class="btn btn-ghost btn-block mt12" data-a="closeSheet">Cerrar</button>'); },
     admReclF: function (el) { ui.admin = ui.admin || {}; ui.admin.reclF = el.dataset.v; render(); },
     issueDone: function (el) {
       var o = order(el.dataset.id); if (!o) return;
