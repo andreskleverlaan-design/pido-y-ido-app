@@ -32,13 +32,14 @@ const db = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth
 
 /* ---------- toegang: sleutel uit de link (#k=…) of e-mailsessie (037) ---------- */
 let KEY = '';
-try { KEY = sessionStorage.getItem('pyi-beheer-k') || localStorage.getItem('pyi-beheer-k') || ''; } catch (e) {}
+// De clave vieja ya no sirve (037b, 18 dic): se borra lo guardado y solo se entra con correo + código.
+try { localStorage.removeItem('pyi-beheer-k'); sessionStorage.removeItem('pyi-beheer-k'); } catch (e) {}
 function takeKey(s) {
   s = String(s || '').trim(); const m = /#\/?admin\/([^\/?#\s]+)/.exec(s) || /[#&]k=([^&\s]+)/.exec(s);
   return m ? decodeURIComponent(m[1]) : (/^[\w-]{6,}$/.test(s) ? s : '');
 }
-{ const k = takeKey(location.hash); if (k) { KEY = k; try { sessionStorage.setItem('pyi-beheer-k', k); } catch (e) {} history.replaceState(null, '', location.pathname); } }
-$('toApp').href = KEY ? '../#/admin/' + encodeURIComponent(KEY) : '../#/admin';
+{ const k = takeKey(location.hash); if (k) history.replaceState(null, '', location.pathname); }
+$('toApp').href = '../#/admin';
 async function rpc(fn, args) {
   const r = await db.rpc(fn, Object.assign({ p_key: KEY || '' }, args || {}));
   if (r.error) throw new Error(r.error.message || 'error');
