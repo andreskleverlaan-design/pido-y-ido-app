@@ -264,9 +264,13 @@ async function pedidoNuevo(id: number) {
   const text = "De " + nombre + (ord.wish ? " · lista por confirmar precio" : " · " + money(ord.total)) + ". Toca para aceptarlo.";
   return await alNegocio(ord.rest_id, title, text, "pyi-" + ord.id);
 }
+// Hora de Colombia, ej. «7:30 p. m.».
+function horaCo(t: string | Date) {
+  return new Date(t).toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s+/g, " ");
+}
 // Pedidos que siguen en «recibido»: primer aviso si nunca salió, recordatorio a los 3 y a los 10 min, y la administración a los 5.
 async function recordar() {
-  const r = { primero: 0, min3: 0, min10: 0, admin: 0, provecho: 0 };
+  const r = { primero: 0, min3: 0, min10: 0, admin: 0, provecho: 0, prog: 0, cierre: 0 };
   const sin = await sql`select id from public.orders where status = 'recibido' and push_at is null
     and created_at < now() - interval '25 seconds' and created_at > now() - interval '10 minutes' limit 20`;
   for (const o of sin) r.primero += (await pedidoNuevo(o.id)) ? 1 : 0;
@@ -285,6 +289,35 @@ async function recordar() {
       and o.created_at < now() - interval '5 minutes' and o.created_at > now() - interval '15 minutes'
     returning o.id, (select coalesce(nullif(short, ''), name) from public.restaurants x where x.id = o.rest_id) as rest`;
   for (const o of c) { await alAdmin(String(o.rest || "Un negocio") + " no responde", "El pedido " + num(o.id) + " lleva 5 minutos esperando. Se cancela a los 15.", "pyi-adm-" + o.id); r.admin++; }
+  // 070: pedidos programados. Recordatorio a los 30 min si sigue sin aceptar, último aviso 80 min antes (se cancela 20 min antes),
+  // y si ya está aceptado, recordatorio 45 min antes de la hora para que empiecen a prepararlo.
+  const pa = await sql`update public.orders set prog_push_at = now()
+    where status = 'recibido' and scheduled_for is not null and prog_push_at is null
+      and created_at < now() - interval '30 minutes' and scheduled_for > now() + interval '80 minutes'
+    returning id, rest_id, scheduled_for`;
+  for (const o of pa) { await alNegocio(o.rest_id, "Pedido programado " + num(o.id) + " sin aceptar", "Es para las " + horaCo(o.scheduled_for) + ". Toca para aceptarlo o rechazarlo.", "pyi-" + o.id); r.prog++; }
+  const pb = await sql`update public.orders set prog_push2_at = now()
+    where status = 'recibido' and scheduled_for is not null and prog_push2_at is null
+      and scheduled_for < now() + interval '80 minutes' and scheduled_for > now() + interval '20 minutes'
+    returning id, rest_id, scheduled_for`;
+  for (const o of pb) { await alNegocio(o.rest_id, "Último aviso: pedido programado " + num(o.id), "Es para las " + horaCo(o.scheduled_for) + ". Si no lo aceptas, se cancela 20 minutos antes.", "pyi-" + o.id); r.prog++; }
+  const pc = await sql`update public.orders set prog_push2_at = now()
+    where status = 'preparando' and scheduled_for is not null and prog_push2_at is null
+      and scheduled_for < now() + interval '45 minutes' and scheduled_for > now() - interval '10 minutes'
+    returning id, rest_id, scheduled_for`;
+  for (const o of pc) { await alNegocio(o.rest_id, "Pedido programado " + num(o.id) + " para las " + horaCo(o.scheduled_for), "Falta menos de una hora. Ya es momento de prepararlo.", "pyi-" + o.id); r.prog++; }
+  // 070: el pedido se cerró sin entregar (nadie respondió, o el negocio dijo que no se entregó): aviso al cliente, una vez.
+  const cc = await sql`update public.orders o set cli_cierre_at = now(), push_estado = o.status
+    where o.status in ('sin_respuesta', 'no_entregado') and o.customer_uid is not null and o.cli_cierre_at is null
+      and o.push_estado is distinct from o.status and coalesce(o.closed_at, o.created_at) > now() - interval '30 minutes'
+    returning o.id, o.status, o.customer_uid, (select coalesce(nullif(short, ''), name) from public.restaurants x where x.id = o.rest_id) as rest`;
+  for (const o of cc) {
+    const rest = String(o.rest || "El negocio");
+    const [t, x] = o.status === "sin_respuesta"
+      ? [rest + " no respondió a tiempo", "Tu pedido se canceló. Si ya transferiste, toca para pedir ayuda; si no, puedes pedir en otro lugar."]
+      : [rest + " cerró tu pedido sin entregar", "Si pagaste o hubo un problema, toca para contarnos y te ayudamos."];
+    await alCliente(o.customer_uid, t, x, "/#/pedido/" + String(o.id).padStart(4, "0"), "pyi-c" + o.id); r.cierre++;
+  }
   // 068: reclamo que el negocio no contestó en 24 h = le toca a Pido y Ido.
   const rc = await sql`update public.orders o set recl_adm_at = now()
     where o.issue is not null and o.issue_done_at is null and o.recl_adm_at is null
