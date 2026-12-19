@@ -3761,7 +3761,7 @@
         '<div class="divider dashed"></div><div class="row between small" style="padding:3px 0"><span>Productos</span><span class="b">La tienda confirma el precio</span></div>' +
         '<div class="row between small" style="padding:3px 0"><span class="' + (fee ? '' : 'green b') + '">' + (S.cart.mode === 'dom' ? 'Domicilio' : 'Recoges tú') + '</span><span class="' + (fee ? '' : 'green b') + '">' + (fee ? fmt(fee) : 'Gratis') + '</span></div>' +
         '<div class="note green mt12">Te avisamos aquí el precio total. Si no estás de acuerdo, puedes cancelar antes de que salga.</div>' +
-        '<button class="btn btn-ghost btn-block mt8" data-a="clearCart">Borrar mi pedido</button>' + orderLegal();
+        '<button class="btn btn-ghost btn-block mt8 red-txt" data-a="clearCartAsk">' + ic('trash', 16) + ' Borrar mi pedido</button>' + orderLegal();
       return h + '</div><div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="placeOrder"' + (ctaOff(r) || ui.busy || far ? ' disabled' : '') + '>' + ctaTxt(r, 'Enviar pedido a ' + esc(r.short)) + '</button></div>';
     }
     // Resumen editable: cambiar cantidades o quitar platos sin volver al menú.
@@ -3792,7 +3792,7 @@
       '<div class="divider dashed"></div><div class="row between"><span class="t-h3">Total</span><span class="num" style="font-size:18px">' + fmt(total) + '</span></div></div>' +
       (!disc && rw && rw.ready && sub < rw.min ? '<div class="note green mt12">Tienes un premio de ' + fmt(rw.amount) + '. Se usa en pedidos desde ' + fmt(rw.min) + '.</div>' : '') +
       (short > 0 ? '<div class="note amber mt12">El pedido mínimo es ' + fmt(r.min) + '. Te faltan <b>' + fmt(short) + '</b>. <a class="b" href="#/r/' + r.id + '" style="text-decoration:underline">Agregar más</a></div>' : '') +
-      '<button class="btn btn-ghost btn-block mt8" data-a="clearCart">Vaciar carrito</button>' + orderLegal();
+      '<button class="btn btn-ghost btn-block mt8 red-txt" data-a="clearCartAsk">' + ic('trash', 16) + ' Vaciar carrito</button>' + orderLegal();
     h += '</div><div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="placeOrder"' + (short > 0 || ctaOff(r) || ui.busy || far || lines.some(function (l) { return l.off; }) ? ' disabled' : '') + '>' + ctaTxt(r, 'Hacer pedido · ' + fmt(total)) + '</button></div>';
     return h;
   }
@@ -8114,7 +8114,7 @@
       if (String(f.code || '').length !== 6) { f.msg = 'El código tiene 6 números.'; render(); return; }
       f.msg = ''; ui.busy = true; render();
       CLOUD.verifyCode(f.phone, f.code).then(function () {
-        ui.busy = false; S.custPhone = f.phone; S.user.phone = f.phone; S.user.cc = '57'; f.step = 'name'; f.code = ''; save();
+        ui.busy = false; S.custPhone = f.phone; S.user.phone = f.phone; S.user.cc = '57'; f.step = 'name'; f.code = ''; save(); custPush(false);
         render(); setTimeout(function () { var n = document.getElementById('nm'); if (n && !n.value) n.focus(); }, 60);
         sync(true).then(render, function () {});
       }, function (e) { ui.busy = false; f.code = ''; f.msg = codeErr(e); render(); });
@@ -8150,7 +8150,7 @@
       var next = (el && el.dataset && el.dataset.next) || (parse().query.next) || '/perfil';
       f.msg = ''; ui.busy = true; render();
       CLOUD.verifyCode(f.phone, code).then(function (moved) {
-        ui.busy = false; S.custPhone = f.phone; S.user.phone = f.phone; ui.cuenta = null; save();
+        ui.busy = false; S.custPhone = f.phone; S.user.phone = f.phone; ui.cuenta = null; save(); custPush(false);
         return sync(true).then(function () { go(next); toast(moved ? '¡Listo! Tu número quedó confirmado y tus pedidos quedaron guardados.' : '¡Listo! Tu número quedó confirmado.'); });
       }, function (e) { ui.busy = false; f.msg = codeErr(e); render(); });
     },
@@ -8233,6 +8233,12 @@
     whenLater: function () { S.co.later = true; save(); render(); },
     whenDay: function (el) { S.co.day = +el.dataset.v; S.co.when = null; save(); render(); },
     whenPick: function (el) { S.co.when = +el.dataset.v; S.co.later = true; save(); render(); },
+    clearCartAsk: function () {
+      if (S.cart.addTo) return A.addQuit();
+      sheet('<div class="t-h2">¿Vaciar tu carrito?</div><div class="small muted mt8">Se borra todo lo que agregaste. Esto no se puede deshacer.</div>' +
+        '<div class="row mt16" style="gap:8px"><button class="btn btn-ghost grow" data-a="closeSheet">No, seguir</button><button class="btn grow" style="background:#C0392B;color:#fff" data-a="clearCartSi">Sí, vaciar</button></div>');
+    },
+    clearCartSi: function () { sheet(null); A.clearCart(); toast('Carrito vacío'); },
     clearCart: function () { if (S.cart.addTo) return A.addQuit(); ui.again = null; S.cart = { restId: null, items: {}, mode: 'dom' }; save(); go('/inicio'); },
     geo: function () {
       if (ONLINE) {
@@ -10787,7 +10793,7 @@
     if (p === 'denied' || (p !== 'granted' && !ask)) return;
     (p === 'granted' ? Promise.resolve(p) : Notification.requestPermission()).then(function (q) {
       if (q !== 'granted') return;
-      return NATIVE.getToken().then(function (t) { if (t && S.custPushTok !== t) return CLOUD.pushNative(t, NATIVE.platform, false).then(function () { S.custPushTok = t; save(); }); });
+      return NATIVE.getToken().then(function (t) { var k = t + '|' + (S.custPhone || ''); if (t && S.custPushTok !== k) return CLOUD.pushNative(t, NATIVE.platform, false).then(function () { S.custPushTok = k; save(); }); });
     }).catch(function () {});
   }
   if (NATIVE) {
