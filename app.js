@@ -3032,7 +3032,7 @@
     ['guisada', 'Carne guisada / sobrebarriga', 34636462, /carne guisada|carne sudada|sobrebarriga|carne en salsa|estofado|goulash/], ['lengua', 'Lengua en salsa', 17942032, /lengua/], ['higado', 'Hígado encebollado', 8878358, /higado/], ['saltado', 'Lomo saltado', 28503593, /lomo salt|saltado de|carne salteada|res salteada/],
     ['salchipapa', 'Salchipapa', 31533630, /salchipapa/], ['aros_cebolla', 'Aros de cebolla', 40646651, /aros de cebolla|aritos|onion rings/], ['papa_cheddar', 'Papas con queso cheddar', 12946720, /cheddar|papas? (con|en) queso|papas? gratinadas?/], ['papa_espiral', 'Papa en espiral', 8250332, /espiral|papa tornado/], ['mazorcada', 'Mazorcada', 33661250, /mazorcada|desgranado|mazorca|esquite|elote/],
     ['papas', 'Papas a la francesa', 29150162, /papas?( a la)? francesa|papas fritas|porcion de papa|^ combo/],
-    ['pizza_hawaiana', 'Pizza hawaiana', 27582703, /hawaian/], ['pizza', 'Pizza', 12557605, /pizza|calzone/], ['sandwich', 'Sándwich', 19202829, /sandwich|sanduche|sub\b/],
+    ['pizza_hawaiana', 'Pizza hawaiana', 27582703, /hawaian/], ['pizza_pollo_champinon', 'Pizza pollo y champiñón', 2762942, /pizza.*champi/], ['pizza_mazorca', 'Pizza pollo mazorca', 367915, /pizza.*(mazorca|pollo.*ma[ií]z)/], ['pizza_carnes', 'Pizza carnes frías', 825661, /pizza.*(carnes|peperoni|pepperoni|salami)/], ['pizza_colombiana', 'Pizza colombiana', 2619967, /pizza.*colombian/], ['pizza_criolla', 'Pizza criolla', 803290, /pizza.*criolla/], ['pizza_mexicana', 'Pizza mexicana', 1566837, /pizza.*mexican/], ['pizza_bolonesa', 'Pizza boloñesa', 4773767, /pizza.*bolo[ñn]esa/], ['pizza_vegetariana', 'Pizza vegetariana', 1260968, /pizza.*vegetarian/], ['pizza_granja', 'Pizza de la granja', 315755, /pizza.*(granja|ranchera)/], ['pizza', 'Pizza', 12557605, /pizza|calzone/], ['sandwich', 'Sándwich', 19202829, /sandwich|sanduche|sub\b/],
     ['wrap', 'Wrap', 5175625, /wrap|shawarma/], ['burrito', 'Burrito', 27603260, /burrito/], ['tacos', 'Tacos', 5837196, /\btaco/], ['nachos', 'Nachos', 12557546, /nacho/],
     ['espaguetis', 'Espaguetis / pasta', 26207761, /espagueti|spaghetti|pasta|fetuccini|macarron/], ['lasana', 'Lasaña', 5724557, /lasana/], ['ensalada', 'Ensalada', 842545, /ensalada(?! de frutas)/],
     ['arepa_queso', 'Arepa con queso', 37025263, /arepa (con|de) queso|arepa de choclo|arepa sola/], ['arepa', 'Arepa rellena', 29465175, /arepa/], ['empanadas', 'Empanadas', 37025258, /empanada/],
@@ -3125,6 +3125,25 @@
       '<div class="ph" style="width:96px;height:96px"><button class="imgwrap" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" aria-label="Ver foto de ' + esc(d.name) + '">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' :dishTile(d)) + (ejLbl(d) ? '<span class="ilus-mini ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-mini">Ilustrativa</span>' : '') + dtoTag(d, 'on-ph') + '</button>' +
       qtyCtl(r, d) + '</div></div>';
   }
+  // Sabores como platos (2026-12-19): una pizza con pregunta «Sabor» se muestra en el menú como una tarjeta por sabor (foto + ingredientes).
+  // Al tocarla se abre la misma pizza con ese sabor ya elegido. Para el negocio sigue siendo un solo plato.
+  function esPizza(d) { return /pizza/i.test((d && d.name || '') + ' ' + secOf(d)); }
+  function saborIdx(d) { if (!esPizza(d)) return -1; var g = optsOf(d); for (var i = 0; i < g.length; i++) if (!g[i].mitad && /sabor/i.test(g[i].t || '') && (g[i].ch || []).length >= 3) return i; return -1; }
+  function pzEj(n) { n = normTxt(n || ''); var m = [[/hawai/, 'pizza_hawaiana'], [/champi/, 'pizza_pollo_champinon'], [/mazorca|maiz/, 'pizza_mazorca'], [/carnes|peperoni|pepperoni|salami/, 'pizza_carnes'], [/colombian/, 'pizza_colombiana'], [/criolla/, 'pizza_criolla'], [/mexican/, 'pizza_mexicana'], [/bolo[nñ]esa/, 'pizza_bolonesa'], [/vegetarian|vegana/, 'pizza_vegetariana'], [/granja|ranchera/, 'pizza_granja']].filter(function (x) { return x[0].test(n); })[0]; return m ? m[1] : 'pizza'; }
+  function saborImg(d, ch) { return ch.img || ejUrl(pzEj(ch.n)) || d.img; }
+  function saborNom(d, ch) { return (/pizza/i.test(d.name) ? d.name : 'Pizza') + ' ' + ch.n; }
+  function saborRows(r, d) {
+    var si = saborIdx(d), g = optsOf(d), extra = g.some(function (x, i) { return i !== si && !x.mitad && x.ch.some(function (c) { return +c.p > 0; }); });
+    var otras = g.filter(function (x, i) { return i !== si && !x.mitad; }).map(function (x) { return x.t.toLowerCase(); });
+    return g[si].ch.map(function (ch, j) {
+      var off = agotado(d) || chOff(ch), at = ' data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" data-sab="' + j + '"', ing = String(ch.ing || '').trim();
+      return '<div class="dish' + (off ? ' dish-off' : '') + '" id="dish-' + esc(d.id) + '-' + j + '"><button class="grow dish-txt"' + at + '>' + (d.top && j === 0 ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') +
+        '<div class="b" style="font-size:15px">' + esc(saborNom(d, ch)) + '</div><div class="small muted mt4">' + esc(ing ? ing.charAt(0).toUpperCase() + ing.slice(1) : d.desc || '') + '</div>' +
+        '<div class="b mt8">' + (extra ? '<span class="xs muted" style="font-weight:500">Desde</span> ' : '') + priceDto(d, +d.price + (+ch.p || 0)) + (otras.length ? ' <span class="xs muted" style="font-weight:500">· eliges ' + esc(otras.join(' y ')) + (mitadDe(d) >= 0 ? ' · mitad y mitad' : '') + '</span>' : '') + (off ? ' <span class="badge grey">' + (chOff(ch) ? 'Agotado' : agTxt(d)) + '</span>' : '') + '</div></button>' +
+        '<div class="ph" style="width:96px;height:96px"><button class="imgwrap"' + at + ' aria-label="Ver ' + esc(saborNom(d, ch)) + '"><img src="' + esc(imgSrc(saborImg(d, ch), 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' + dtoTag(d, 'on-ph') + '</button>' +
+        '<div class="qty"><button' + at + ' aria-label="Elegir ' + esc(saborNom(d, ch)) + '"' + (off ? ' disabled' : '') + '>' + ic('plus', 20) + '</button></div></div></div>';
+    }).join('');
+  }
   // Hoja con la foto grande del plato.
   // «¿Le agregas algo?»: los Adicionales del restaurante (queso extra, salsas…) salen al abrir cada plato.
   // Desde 2026-12-15 van DENTRO del plato que estás armando: 3 perros = 3 líneas, cada una con sus adicionales y su nota.
@@ -3212,6 +3231,7 @@
   function dishSheet(r, d) {
     var q = dishQty(r, d);
     if (isMd(d) && !d.img && mdImg(d)) d = Object.assign({}, d, { img: mdImg(d) });
+    var si = saborIdx(d); if (si >= 0 && cfgOn(r, d)) { var sv = cfgOf(d).sel[si], sch = sv >= 0 ? optsOf(d)[si].ch[sv] : null; if (sch) d = Object.assign({}, d, { img: saborImg(d, sch), fotos: [], ej: '', name: saborNom(d, sch), desc: sch.ing ? 'Lleva ' + sch.ing + '.' : d.desc }); }
     var fts = d.img ? [d.img].concat(Array.isArray(d.fotos) ? d.fotos : []).slice(0, 5) : [];
     return '<div class="dish-big">' + (fts.length > 1 ? '<div class="dish-gal" onscroll="var i=Math.round(this.scrollLeft/this.clientWidth),p=this.parentNode.querySelectorAll(\'.dg-dots i\');for(var k=0;k<p.length;k++)p[k].className=k===i?\'on\':\'\'">' + fts.map(function (u, i) { return '<img src="' + esc(imgSrc(u, 900)) + '" alt="' + esc(d.name) + ' ' + (i + 1) + '" decoding="async"' + (i ? ' loading="lazy"' : '') + ' onerror="this.classList.add(\'broken\')">'; }).join('') + '</div><div class="dg-dots">' + fts.map(function (u, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>'
       : d.img ? '<img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" onerror="this.classList.add(\'broken\')">' : dishTile(d, true)) + (ejLbl(d) ? '<span class="ilus-tag ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
@@ -3248,10 +3268,10 @@
     if (av.length || r.dishes.some(algKnown)) h += '<div class="pad"><button class="alg-btn mt12' + (av.length ? ' on' : '') + '" data-a="avoidForm">' + ic('alert', 16) + '<span class="grow">' + (av.length ? 'Tus alergias: <b>' + esc(listTxt(av.map(algName)).toLowerCase()) + '</b>' : '¿Tienes alguna alergia? Márcala y te avisamos') + '</span>' + ic('right', 16) + '</button></div>';
     // Bebidas siempre a la vista (2026-12-12): botón fijo a la izquierda, aunque la sección quede al final de la fila.
     var bevK = -1; secs.forEach(function (x, k) { if (x.t === secTxt('Bebidas')) bevK = k; });
-    if (secs.length > 1) h += '<div class="sec-tabs row" id="secTabs" style="gap:8px">' + (bevK > 0 ? '<button class="bev-pin" data-a="secGo" data-v="' + bevK + '">' + ic('cup', 16, { sw: 2.2 }) + 'Bebidas</button>' : '') + '<div class="chips scroll grow" style="min-width:0">' + secs.map(function (x, k) { return k === bevK && bevK > 0 ? '' : '<button class="chip sm' + (k === 0 ? ' on' : '') + '" data-a="secGo" data-v="' + k + '">' + esc(x.t) + ' <span class="sec-n">' + x.list.length + '</span></button>'; }).join('') + '</div></div>';
+    if (secs.length > 1) h += '<div class="sec-tabs row" id="secTabs" style="gap:8px">' + (bevK > 0 ? '<button class="bev-pin" data-a="secGo" data-v="' + bevK + '">' + ic('cup', 16, { sw: 2.2 }) + 'Bebidas</button>' : '') + '<div class="chips scroll grow" style="min-width:0">' + secs.map(function (x, k) { return k === bevK && bevK > 0 ? '' : '<button class="chip sm' + (k === 0 ? ' on' : '') + '" data-a="secGo" data-v="' + k + '">' + esc(x.t) + ' <span class="sec-n">' + x.list.reduce(function (n, d) { var si = saborIdx(d); return n + (si >= 0 ? optsOf(d)[si].ch.length : 1); }, 0) + '</span></button>'; }).join('') + '</div></div>';
     h += '<div class="pad">';
     h += secs.map(function (x, k) {
-      return '<div class="sec-block" id="sec' + k + '"><div class="t-h2 mt20">' + (secs.length > 1 ? esc(x.t) : (conDia ? 'Platos a la carta' : 'Menú')) + '</div><div class="mt12">' + x.list.map(function (d) { return dishRow(r, d); }).join('') + '</div></div>';
+      return '<div class="sec-block" id="sec' + k + '"><div class="t-h2 mt20">' + (secs.length > 1 ? esc(x.t) : (conDia ? 'Platos a la carta' : 'Menú')) + '</div><div class="mt12">' + x.list.map(function (d) { return saborIdx(d) >= 0 ? saborRows(r, d) : dishRow(r, d); }).join('') + '</div></div>';
     }).join('');
     h += '<div>';
     if (!r.dishes.length) h += '<div class="empty">Este restaurante aún no tiene menú.</div>';
@@ -8358,7 +8378,7 @@
       ui.opt = { d: l.id, sel: l.sel.slice(), qty: 1, u: [{ x: l.x.map(function (x) { return x.id; }), n: l.n || '', none: !l.x.length }], edit: l.key };
       sheet(dishSheet(r, l.d));
     },
-    dishView: function (el) { if (ui.opt && ui.opt.edit) ui.opt = null; var r = R(el.dataset.r), d = r && r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0]; if (d && isCatalog(r) && prodChoices(d).length) { ui.pq = null; ui.pqR = r.id; sheet(prodSheet(r, d)); } else if (d) sheet(dishSheet(r, d)); },
+    dishView: function (el) { if (ui.opt && ui.opt.edit) ui.opt = null; var r = R(el.dataset.r), d = r && r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0]; if (d && el.dataset.sab != null && saborIdx(d) >= 0) { ui.opt = null; cfgOf(d).sel[saborIdx(d)] = +el.dataset.sab; } if (d && isCatalog(r) && prodChoices(d).length) { ui.pq = null; ui.pqR = r.id; sheet(prodSheet(r, d)); } else if (d) sheet(dishSheet(r, d)); },
     pqPick: function (el) { var r = R(el.dataset.r), d = dishById(r, el.dataset.d); if (!d) return; var s = pqOf(d); if (s.c !== +el.dataset.v) { s.c = +el.dataset.v; s.q = (prodChoices(d)[s.c] || {}).k === '5' ? 40 : 1; } pqOf(d); sheetKeep(prodSheet(r, d)); },
     pqQty: function (el) { var r = R(el.dataset.r), d = dishById(r, el.dataset.d); if (!d) return; var s = pqOf(d), v = +el.dataset.v; s.q = Math.abs(v) === 10 ? (v > 0 ? Math.floor(s.q / 10) * 10 + 10 : Math.ceil(s.q / 10) * 10 - 10) : s.q + v; pqOf(d); sheetKeep(prodSheet(r, d)); },
     pqG: function (el) { var r = R(el.dataset.r), d = dishById(r, el.dataset.d); if (!d) return; pqOf(d).q = +el.dataset.v / 5; pqOf(d); sheetKeep(prodSheet(r, d)); },
