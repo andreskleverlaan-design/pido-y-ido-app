@@ -2916,7 +2916,8 @@
   // Fotos de ejemplo (18 dic, solo demo por ahora: config fotosEjemplo para la app real). Una foto fija por gerecht-tipo,
   // igual para todos los negocios, siempre con «Foto de ejemplo». Fotos de Pexels (licencia libre, uso comercial).
   var EJ = [
-    ['hamb_doble', 'Hamburguesa doble', 6697455, /hamburguesa doble|doble carne|burger doble/], ['hamburguesa', 'Hamburguesa', 36007382, /hamburguesa|burger/], ['perro', 'Perro caliente', 4113501, /perro|hot ?dog/],
+    ['choriperro', 'Choriperro', 4637726, /chori ?perro|choripan/], ['hamb_papas', 'Hamburguesa con papas', 3219483, /(hamburguesa|burger|burguer).* con papas/], ['perro_papas', 'Perro con papas', 24870639, /(perro|hot ?dog).* con papas/],
+    ['hamb_doble', 'Hamburguesa doble', 6697455, /hamburguesa doble|doble carne|burger doble/], ['hamburguesa', 'Hamburguesa', 36007382, /hamburguesa|burger|burguer/], ['perro', 'Perro caliente', 4113501, /perro|hot ?dog/],
     ['gallina', 'Gallina criolla', 34130779, /bandeja de gallina|gallina criolla|gallina (sudada|asada|frita)/],
     ['bandeja', 'Bandeja paisa', 37024910, /bandeja/], ['almuerzo', 'Almuerzo / corrientazo', 38788370, /almuerzo|corrientazo|ejecutivo|menu del dia/],
     ['frijoles', 'Fríjoles', 38431288, /frijol|frisol/], ['lentejas', 'Lentejas', 35763746, /lenteja/],
@@ -2944,7 +2945,7 @@
     ['arepa_queso', 'Arepa con queso', 37025263, /arepa (con|de) queso|arepa de choclo|arepa sola/], ['arepa', 'Arepa rellena', 29465175, /arepa/], ['empanadas', 'Empanadas', 37025258, /empanada/],
     ['papa_rellena', 'Papa rellena', 14734398, /papa rellena|papas rellenas|croqueta/], ['deditos', 'Deditos de queso', 33649030, /dedito|dedos de queso|palito de queso|tequeno|mozzarella sticks/],
     ['patacon', 'Patacón', 32655071, /patacon|canastilla/], ['maduro', 'Plátano maduro con queso', 19781591, /platano|^ maduros? | maduros? (con|asado|frito)/], ['desmechada', 'Carne desmechada', 29450678, /desmechada|ropa vieja|pabellon/], ['quesadilla', 'Quesadilla', 4955213, /quesadilla/], ['sushi', 'Sushi', 3147493, /sushi|maki/],
-    ['tamal', 'Tamal', 14179987, /tamal/], ['huevos', 'Huevos pericos', 6109498, /huevo|perico|omelet/], ['desayuno', 'Desayuno con chocolate', 37025259, /desayuno|calentado/],
+    ['tamal', 'Tamal', 14179987, /tamal/], ['huevo_frito', 'Huevo frito', 722223, /huevos? (frito|estrellado)/], ['huevos', 'Huevos pericos', 6109498, /huevo|perico|omelet/], ['desayuno', 'Desayuno con chocolate', 37025259, /desayuno|calentado/],
     ['aromatica', 'Aromática / aguapanela', 28989042, /aromatica|infusion|agua ?de ?panela|aguapanela|\bte\b(?! helado| frio)/], ['yogurt', 'Yogur / kumis / avena', 7646663, /yogur|kumis|parfait|avena/], ['michelada', 'Michelada', 7377026, /michelada|chelada/],
     ['jugo_botella', 'Jugo en botella / caja', 26791662, /jugo hit|\bhit\b|jugo (de|en) caja|jugo en botella|del valle|tutifruti/],
     ['jugo', 'Jugo natural', 37214597, /jugo|zumo/], ['limonada', 'Limonada', 27551844, /limonada/], ['batido', 'Batido / smoothie', 12119029, /batido|smoothie/], ['malteada', 'Malteada', 6463660, /malteada|milkshake/],
@@ -2958,6 +2959,7 @@
     ['waffles', 'Waffles', 19664626, /waffle|wafle/], ['crepes', 'Crepes', 35487016, /crepe|crep\b/], ['galletas', 'Galletas', 28786988, /galleta|cookie/],
     ['donas', 'Donas', 590771, /dona|donut/],
     ['pandebono', 'Pandebono / pan de queso', 37778433, /pandebono|pan de queso|almojabana|pan de bono/], ['bunuelo', 'Buñuelos', 37178844, /bunuelo/], ['croissant', 'Croissant', 27969785, /croissant|cruasan/], ['pan', 'Pan', 209206, /\bpan\b|pan (aliñado|frances|tajado)/],
+    ['tocineta', 'Tocineta', 14133033, / tocinetas? | bacon /],
     ['carne', 'Carne asada', 28292008, /carne asada|bistec|filete|lomo de res|punta de anca|sobrebarriga|carne/]
   ];
   function ejOn() { return !ONLINE || !!(window.PYI_CONFIG || {}).fotosEjemplo; }
