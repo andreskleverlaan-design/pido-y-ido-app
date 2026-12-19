@@ -755,9 +755,11 @@
   // Demo (15 dic): un negocio que tú registras en la demo sigue las mismas reglas que en la app real (revisión, mínimo de platos, abrir).
   function nuevoDemo(r) { return !ONLINE && !!(r && r.demoNew); }
   function real(r) { return ONLINE || nuevoDemo(r); }
-  function shown() { return RESTAURANTS.filter(function (r) { return !real(r) || (r.aprobado !== false && (isShop(r) ? hasLoc(r) : (r.lite ? r.nPlatos : r.dishes.length) >= MIN_DISHES)); }); }
+  function shown() { return RESTAURANTS.filter(function (r) { return !real(r) || (r.aprobado !== false && (isShop(r) ? hasLoc(r) : (r.lite ? r.nPlatos : nPlatos(r)) >= MIN_DISHES)); }); }
   // Un restaurante sale en la app con 3 platos o más.
   var MIN_DISHES = 3;
+  // Igual que restaurants.n_platos (067): un plato con opciones cuenta como las opciones de su pregunta más grande (ej. «Pizza» con 10 sabores).
+  function nPlatos(r) { return (r.dishes || []).reduce(function (n, d) { return n + Math.max(1, (Array.isArray(d.opts) ? d.opts : []).reduce(function (m, g) { return Math.max(m, Array.isArray(g && g.ch) ? g.ch.length : 0); }, 0)); }, 0); }
   // Campos obligatorios: asterisco rojo (feedback 12-12).
   var REQ = '<span class="req" aria-label="obligatorio"> *</span>';
   // ---------- Not on Pido y Ido yet ----------
