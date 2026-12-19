@@ -98,6 +98,9 @@
       riderKey: o.rider_key || '', pickedAt: ms(o.picked_at), riderOk: o.rider_ok || '', riderOkRider: o.rider_ok_rider || '', riderOkAt: ms(o.rider_ok_at), deliveredBy: o.delivered_by || '',
       phoneOk: !!o.phone_ok, readyAt: ms(o.ready_at), payOk: o.pay_ok == null ? null : !!o.pay_ok, flags: 0,
       issue: o.issue || '', issueNote: o.issue_note || '', issueAt: ms(o.issue_at), issueDoneAt: ms(o.issue_done_at),
+      // 068-reclamo-chat.sql: chat del reclamo, propuesta del negocio y respuesta del cliente.
+      issueFoto: o.issue_foto || '', chat: Array.isArray(o.chat) ? o.chat : [], chatVisto: o.chat_visto || {}, sol: o.sol || null, solResp: o.sol_resp || null,
+      issueEsc: ms(o.issue_esc), issueFin: o.issue_fin || '', bonoUsado: o.bono_usado || null, bonoDesc: o.bono_desc || 0,
       vistoAt: o.visto_at ? Date.parse(o.visto_at) : null,
       promoDesc: o.promo_desc || 0, promoTxt: o.promo_txt || '', zona: o.zona || '', review: o.review || '', reviewReply: o.review_reply || '',
       agregar: o.agregar || null, agregados: o.agregados || [], pagoExtra: o.pago_extra || 0
@@ -429,7 +432,32 @@
   async function riderPicked(dbId, key) { await ensureCust(); return check(await cust.rpc('rider_picked', { p_id: dbId, p_key: key || '' })); }
   // El cliente confirma "Ya lo recibí".
   // "¿Algo salió mal?" (016-reclamo.sql).
-  async function reportIssue(dbId, kind, note) { await ensureCust(); return check(await cust.rpc('report_issue', { p_id: dbId, p_kind: kind, p_note: note || '' })); }
+  // 068-reclamo-chat.sql: reclamo con chat. Después de cada paso se avisa al otro lado (avisos-push { reclamo }).
+  function avisarRecl(c, dbId) { try { c.functions.invoke('avisos-push', { body: { reclamo: dbId } }).catch(function () {}); } catch (e) {} }
+  async function reportIssue(dbId, kind, note, foto) { await ensureCust(); var r = check(await cust.rpc('report_issue', { p_id: dbId, p_kind: kind, p_note: note || '', p_foto: foto || '' })); if (r === 'ok') avisarRecl(cust, dbId); return r; }
+  async function reclMsg(dbId, quien, texto, foto) {
+    var c = quien === 'neg' ? rest : cust; if (quien !== 'neg') await ensureCust();
+    var r = check(await c.rpc('recl_msg', { p_id: dbId, p_quien: quien, p_texto: texto || '', p_foto: foto || '' }));
+    if (r !== 'ok') throw new Error('recl_' + r);
+    avisarRecl(c, dbId); return r;
+  }
+  async function reclVisto(dbId, quien) { var c = quien === 'neg' ? rest : cust; if (quien !== 'neg') await ensureCust(); var r = await c.rpc('recl_visto', { p_id: dbId, p_quien: quien }); return r.error ? null : r.data; }
+  async function reclSol(dbId, sol) { var r = check(await rest.rpc('recl_sol', { p_id: dbId, p_sol: sol })); if (r !== 'ok') throw new Error('recl_' + r); avisarRecl(rest, dbId); return r; }
+  async function reclResp(dbId, ok, texto) { await ensureCust(); var r = check(await cust.rpc('recl_resp', { p_id: dbId, p_ok: !!ok, p_texto: texto || '' })); if (r !== 'ok') throw new Error('recl_' + r); avisarRecl(cust, dbId); return r; }
+  async function reclFotoUp(blob, quien) {
+    var c = cust, uid;
+    if (quien === 'neg') { c = rest; uid = restUid; } else if (quien === 'pyi') { await ensureAdm(); c = adm; var ss = await adm.auth.getSession(); uid = ss.data && ss.data.session && ss.data.session.user.id; } else { await ensureCust(); uid = custUid; }
+    if (!uid) throw new Error('not_logged');
+    var path = uid + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + '.jpg';
+    check(await c.storage.from('reclamos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false }));
+    return { path: path, url: c.storage.from('reclamos').getPublicUrl(path).data.publicUrl };
+  }
+  async function adminReclamos(key) {
+    await ensureAdm();
+    return (check(await adm.rpc('admin_reclamos', { p_key: key })) || []).map(function (o) { var m = mapOrder(o, false, ''); m.restName = o.rest_name || ''; m.restShort = o.rest_short || o.rest_name || ''; return m; });
+  }
+  async function adminReclMsg(key, dbId, texto, foto) { await ensureAdm(); var r = check(await adm.rpc('admin_recl_msg', { p_key: key, p_id: dbId, p_texto: texto || '', p_foto: foto || '' })); avisarRecl(adm, dbId); return r; }
+  async function adminReclCerrar(key, dbId, fin, texto) { await ensureAdm(); var r = check(await adm.rpc('admin_recl_cerrar', { p_key: key, p_id: dbId, p_fin: fin, p_texto: texto || '' })); avisarRecl(adm, dbId); return r; }
   async function confirmReceived(dbId) { await ensureCust(); return check(await cust.rpc('confirm_received', { p_id: dbId })); }
 
   // ---------- restaurant ----------
@@ -730,7 +758,7 @@
   var API = {
     fetchAll: fetchAll, probarAviso: probarAviso, adminPushSave: adminPushSave, placeOrder: placeOrder, orderContact: orderContact, markPaid: markPaid, cancelOrder: cancelOrder, rateOrder: rateOrder,
     deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
-    restLogin: restLogin, factClaveEstado: factClaveEstado, factClaveCrear: factClaveCrear, factClaveOk: factClaveOk, factClaveCambiar: factClaveCambiar, factClaveOlvido: factClaveOlvido, adminFactClaveBorrar: adminFactClaveBorrar, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone,
+    restLogin: restLogin, factClaveEstado: factClaveEstado, factClaveCrear: factClaveCrear, factClaveOk: factClaveOk, factClaveCambiar: factClaveCambiar, factClaveOlvido: factClaveOlvido, adminFactClaveBorrar: adminFactClaveBorrar, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone, reclMsg: reclMsg, reclVisto: reclVisto, reclSol: reclSol, reclResp: reclResp, reclFotoUp: reclFotoUp, adminReclamos: adminReclamos, adminReclMsg: adminReclMsg, adminReclCerrar: adminReclCerrar,
     addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
     restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminEntrar: adminEntrar, adminSesion: adminSesion, adminCodigo: adminCodigo, adminConCodigo: adminConCodigo, adminSalir: adminSalir, soporteSalir: soporteSalir, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
     newRecoveryCode: newRecoveryCode, vendAyudaMarcar: vendAyudaMarcar, vendAprobado: vendAprobado, claveEstado: claveEstado, clavePropia: clavePropia, adminClaveTemporal: adminClaveTemporal, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSetKind: adminSetKind, adminSettings: adminSettings, adminSetAuto: adminSetAuto,

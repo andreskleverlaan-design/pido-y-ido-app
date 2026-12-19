@@ -11,6 +11,8 @@
 // 6) { agregar: <pedido> } el cliente quiere agregar algo (049); { agregado: <pedido> } el negocio respondió.
 // 7) { seguidores: "estado" | "oferta", texto } el negocio publicó un estado o una oferta (056-seguir.sql): aviso a quienes lo siguen.
 //    Máximo 1 al día por negocio, 3 al día por cliente, solo de 7 a. m. a 9 p. m. (hora de Colombia). Llega por app nativa y página instalada.
+// 8) { reclamo: <pedido> } algo nuevo en el chat de un reclamo (068-reclamo-chat.sql): aviso al otro lado (negocio, cliente o administración).
+//    Dentro de { recordar }: reclamo sin respuesta del negocio en 24 h = aviso a la administración.
 // Se despliega con verify_jwt = false (el reloj no tiene token). Cada rama solo avisa una vez por pedido, así que llamarla de más no hace daño.
 // Claves VAPID: Supabase Vault «pyi_vapid» (se crean solas).
 // Firebase: JSON de la cuenta de servicio en el secreto FCM_SERVICE_ACCOUNT o en Vault «pyi_fcm». Sin eso, los avisos nativos se saltan.
@@ -188,6 +190,69 @@ async function aSeguidores(uid: string, tipo: string, texto: string) {
   return { sent, seguidores: uids.length };
 }
 const num = (id: number) => "#" + String(id).padStart(4, "0");
+// Al cliente: app nativa y página instalada.
+async function alCliente(uid: string, title: string, text: string, url: string, tag: string) {
+  if (!uid) return 0;
+  let sent = 0;
+  const web = await sql`select endpoint, p256dh, auth from public.push_cli where uid = ${uid}`;
+  if (web.length) {
+    await vapid();
+    const payload = JSON.stringify({ title, body: text, tag, url });
+    await Promise.all(web.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 3600, urgency: "high" });
+        sent++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await sql`delete from public.push_cli where endpoint = ${s.endpoint}`;
+        else console.error("push cli", code, String(e));
+      }
+    }));
+  }
+  const nat = await sql`select token from public.push_native where uid = ${uid}`;
+  sent += await fcmSend(nat.map((t) => t.token), title, text, url, tag);
+  return sent;
+}
+// 068: reclamo con chat. recl_push_n = cuántos mensajes del chat ya se avisaron (null = ni el reclamo mismo).
+async function reclamo(id: number) {
+  const prev = await sql`select recl_push_n from public.orders where id = ${id} and issue is not null and issue_at > now() - interval '30 days'`;
+  if (!prev.length) return 0;
+  const antes = prev[0].recl_push_n;
+  const o = await sql`update public.orders o set recl_push_n = jsonb_array_length(o.chat)
+    where o.id = ${id} and o.recl_push_n is not distinct from ${antes}::int and (o.recl_push_n is null or o.recl_push_n < jsonb_array_length(o.chat))
+    returning o.id, o.rest_id, o.customer_uid, o.customer->>'name' as name, o.issue, o.chat, o.sol_resp, o.issue_fin,
+      (select coalesce(nullif(short, ''), name) from public.restaurants r where r.id = o.rest_id) as rest`;
+  if (!o.length) return 0;
+  const ord = o[0], rest = String(ord.rest || "El negocio"), nombre = String(ord.name || "").trim().split(/\s+/)[0] || "El cliente";
+  const urlC = "/#/reclamo/" + String(ord.id).padStart(4, "0"), tag = "pyi-r" + ord.id;
+  let sent = 0;
+  if (antes == null) sent += await alNegocio(ord.rest_id, "Reclamo del pedido " + num(ord.id), nombre + ": «" + String(ord.issue) + "». Tienes 24 horas para responderle en el chat.", tag);
+  const chat = Array.isArray(ord.chat) ? ord.chat : [];
+  const nuevos = chat.slice(antes == null ? 0 : antes) as { de: string; t?: string; foto?: string; sol?: unknown }[];
+  const de = (q: string) => nuevos.filter((m) => m.de === q);
+  const corto = (m: { t?: string; foto?: string }) => m.t ? String(m.t).slice(0, 110) : "Te mandó una foto.";
+  const cli = de("cli"), neg = de("neg"), pyi = de("pyi"), sys = de("sys");
+  if (cli.length) sent += await alNegocio(ord.rest_id, nombre + " escribió · reclamo " + num(ord.id), corto(cli[cli.length - 1]), tag);
+  if (neg.length) {
+    const u = neg[neg.length - 1];
+    sent += await alCliente(ord.customer_uid, u.sol ? rest + " te propone una solución" : rest + " te respondió", u.sol ? "Ábrela y dinos si estás de acuerdo." : corto(u), urlC, tag);
+  }
+  if (pyi.length) {
+    sent += await alCliente(ord.customer_uid, "Pido y Ido escribió en tu reclamo", corto(pyi[pyi.length - 1]), urlC, tag);
+    sent += await alNegocio(ord.rest_id, "Pido y Ido escribió · reclamo " + num(ord.id), corto(pyi[pyi.length - 1]), tag);
+  }
+  if (sys.length) {
+    if (ord.issue_fin === "acepto" && !pyi.length && ord.sol_resp === "ok") sent += await alNegocio(ord.rest_id, nombre + " aceptó tu solución ✅", "Reclamo del pedido " + num(ord.id) + " resuelto.", tag);
+    else if (ord.issue_fin) {
+      const fin = ord.issue_fin === "cliente" ? "a favor del cliente" : ord.issue_fin === "negocio" ? "a favor del negocio" : "";
+      if (!pyi.length) {
+        sent += await alCliente(ord.customer_uid, "Tu reclamo se cerró", fin ? "Pido y Ido lo cerró " + fin + "." : "Toca para ver.", urlC, tag);
+        if (fin) sent += await alNegocio(ord.rest_id, "Reclamo " + num(ord.id) + " cerrado", "Pido y Ido lo cerró " + fin + ".", tag);
+      }
+    } else if (ord.sol_resp === "no") sent += await alAdmin("Reclamo sin acuerdo · " + rest, nombre + " no aceptó la solución del pedido " + num(ord.id) + ". Te toca revisarlo.", "pyi-adm-r" + ord.id);
+  }
+  return sent;
+}
 async function pedidoNuevo(id: number) {
   const o = await sql`update public.orders set push_at = now()
     where id = ${id} and push_at is null and status = 'recibido' and created_at > now() - interval '10 minutes'
@@ -220,6 +285,13 @@ async function recordar() {
       and o.created_at < now() - interval '5 minutes' and o.created_at > now() - interval '15 minutes'
     returning o.id, (select coalesce(nullif(short, ''), name) from public.restaurants x where x.id = o.rest_id) as rest`;
   for (const o of c) { await alAdmin(String(o.rest || "Un negocio") + " no responde", "El pedido " + num(o.id) + " lleva 5 minutos esperando. Se cancela a los 15.", "pyi-adm-" + o.id); r.admin++; }
+  // 068: reclamo que el negocio no contestó en 24 h = le toca a Pido y Ido.
+  const rc = await sql`update public.orders o set recl_adm_at = now()
+    where o.issue is not null and o.issue_done_at is null and o.recl_adm_at is null
+      and o.issue_at < now() - interval '24 hours' and o.issue_at > now() - interval '7 days'
+      and not exists (select 1 from jsonb_array_elements(o.chat) m where m->>'de' = 'neg')
+    returning o.id, (select coalesce(nullif(short, ''), name) from public.restaurants x where x.id = o.rest_id) as rest`;
+  for (const o of rc) await alAdmin("Reclamo sin respuesta · " + String(o.rest || "un negocio"), "El pedido " + num(o.id) + " lleva 24 horas sin respuesta del negocio. Te toca revisarlo.", "pyi-adm-r" + o.id);
   // 30 min después de entregado: «¡Buen provecho!» + invitación a calificar (solo app nativa, 7 a. m. a 10 p. m. de Colombia).
   const hora = Number((await sql`select extract(hour from now() at time zone 'America/Bogota')::int as h`)[0].h);
   if (hora >= 7 && hora < 22) {
@@ -320,6 +392,10 @@ Deno.serve(async (req) => {
       const toks = await sql`select token from public.push_native where uid = ${o[0].customer_uid}`;
       return json({ sent: await fcmSend(toks.map((t) => t.token), ok ? r + " aceptó lo que agregaste" : r + " no pudo agregarlo", ok ? "Tu nuevo total es " + money(o[0].total) + "." : "Tu pedido sigue igual. Toca para ver.", "/#/pedidos", "pyi-c" + o[0].id) });
     }
+
+    // 068: algo nuevo en el chat de un reclamo.
+    const rcl = Number(body.reclamo);
+    if (rcl) return json({ sent: await reclamo(rcl) });
 
     // Cada minuto (cron, 047-recordatorios.sql): pedidos que siguen esperando.
     if (body.recordar) return json(await recordar());

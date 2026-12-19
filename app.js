@@ -419,7 +419,7 @@
   function mdTk(d) { return d && d.md && d.md.tipo === 'des' ? 'des' : 'alm'; }
   function mdT(d) { return MD_T[mdTk(d)]; }
   var RESTAURANTS = [
-    { id: 'llanero', kind: 'asadero', name: 'Asadero El Llanero', short: 'El Llanero', img: IMG.asado, rating: 4.7, count: 86, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 0,
+    { id: 'llanero', kind: 'asadero', name: 'Asadero El Llanero', short: 'El Llanero', img: IMG.asado, rating: 4.7, count: 86, recl: { n: 12, ok: 11, mal: 1, abiertos: 0, ped: 412 }, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 0,
       cats: ['Asados', 'Empanadas', 'Arepas', 'Jugos'], sub: 'Carne a la llanera · Pollo asado', address: 'Calle 10 # 8-24, El Centro', phone: '3100000001', nequi: '310 000 0001', davi: '311 000 0001', pagos: ['nequi', 'davi'], promo: { tipo: 'pct', valor: 10, min: 30000 },
       dishes: [
         { id: 'carne', name: 'Carne a la llanera', desc: '300 g a la brasa, yuca, papa y ají', price: 28000, img: IMG.carne, top: true, opts: [{ t: 'Término', ch: [{ n: 'Término medio', p: 0 }, { n: 'Tres cuartos', p: 0 }, { n: 'Bien asada', p: 0 }] }, { t: 'Acompañante', ch: [{ n: 'Yuca', p: 0 }, { n: 'Papa salada', p: 0 }, { n: 'Arroz', p: 0 }] }] },
@@ -2114,6 +2114,17 @@
     var st = Math.max(normal - used * 4, 0);
     return { every: 5, amount: 2000, min: 10000, stamps: st, ready: st >= 4 };
   }
+  // 068: descuento aceptado en un reclamo. Se descuenta solo en el siguiente pedido en ese negocio (el servidor hace lo mismo).
+  function bonoDe(restId) {
+    var bad = ['rechazado', 'cancelado', 'no_entregado', 'sin_respuesta'];
+    return S.orders.filter(function (o) {
+      if (!(o.mine && o.restId === restId && o.issueFin === 'acepto' && o.sol && o.sol.tipo === 'bono' && o.sol.monto > 0)) return false;
+      if (!o.bonoUsado) return true;
+      var u = S.orders.filter(function (x) { return (x.dbId || x.id) === o.bonoUsado; })[0];
+      return !!u && bad.indexOf(u.status) >= 0;
+    }).sort(function (a, b) { return (a.dbId || 0) - (b.dbId || 0); })[0] || null;
+  }
+  function cartBono(base) { if (!S.cart.restId || cartShop()) return 0; var b = bonoDe(S.cart.restId); return b ? Math.min(b.sol.monto, Math.max(base, 0)) : 0; }
   function cartDiscount() { var rw = reward(); return rw && rw.ready && !cartShop() && cartSubtotal() >= rw.min ? rw.amount : 0; }
   function stampCard(cls) {
     var rw = reward(); if (!rw) return '';
@@ -2572,10 +2583,11 @@
         function (e) { A2.loading = false; A2.err = /not_admin/.test(String(e && e.message)) ? (A2.ses === 'clave' ? 'Este enlace ya no sirve. Entra con tu correo.' : 'El correo ' + A2.ses + ' no tiene acceso a esta página.') : errTxt(e); render(); });
     }
     var tab = A2.tab || 'vivo';
-    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : tab === 'dom' ? 'Domiciliarios' : tab === 'ven' ? 'Embajadores' : 'Negocios', '/', 'Pido y Ido · solo para ti');
+    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'rec' ? 'Reclamos' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : tab === 'dom' ? 'Domiciliarios' : tab === 'ven' ? 'Embajadores' : 'Negocios', '/', 'Pido y Ido · solo para ti');
     if (A2.err) return h + '<div class="empty">' + esc(A2.err) + '</div><div class="center mt16"><button class="btn btn-outline btn-sm" data-a="admSalir">' + (A2.ses === 'clave' ? 'Entrar con mi correo' : 'Salir y entrar con otro correo') + '</button></div></div>';
     h += '<div class="xs muted mt4">' + (A2.ses === 'clave' ? 'Entraste con el enlace viejo · <button class="link xs b" data-a="admSalir">Entrar con mi correo</button>' : 'Entraste como <b>' + esc(A2.ses) + '</b> · <button class="link xs b" data-a="admSalir">Salir</button>') + '</div>';
-    h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button><button class="chip' + (tab === 'est' ? ' on' : '') + '" data-a="adminTab" data-v="est">Estados</button><button class="chip' + (tab === 'dom' ? ' on' : '') + '" data-a="adminTab" data-v="dom">Domiciliarios</button><button class="chip' + (tab === 'ven' ? ' on' : '') + '" data-a="adminTab" data-v="ven">Embajadores</button></div>';
+    h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'rec' ? ' on' : '') + '" data-a="adminTab" data-v="rec">Reclamos' + (A2.reclN ? ' <span class="cnt">' + A2.reclN + '</span>' : '') + '</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button><button class="chip' + (tab === 'est' ? ' on' : '') + '" data-a="adminTab" data-v="est">Estados</button><button class="chip' + (tab === 'dom' ? ' on' : '') + '" data-a="adminTab" data-v="dom">Domiciliarios</button><button class="chip' + (tab === 'ven' ? ' on' : '') + '" data-a="adminTab" data-v="ven">Embajadores</button></div>';
+    if (tab === 'rec') return h + admReclamos(A2) + '</div>';
     if (tab === 'vivo') return h + admVivo(A2) + '</div>';
     if (tab === 'men') return h + admMenus(A2) + '</div>';
     if (tab === 'pid') return h + admPiden(A2) + '</div>';
@@ -3750,7 +3762,7 @@
       return '<div class="screen">' + topbar('Tu carrito', '/inicio') + '<div class="empty"><div class="ic">' + ic('bag', 28) + '</div><div class="b" style="color:var(--text)">Tu carrito está vacío</div><div class="small mt4">Elige un restaurante y agrega algo rico.</div><a class="btn btn-primary mt16" href="#/inicio">Ver restaurantes</a></div></div>';
     }
     if (needDatos()) return scrDatos();
-    var r = R(S.cart.restId), sub = cartSubtotal(), fee = cartFee(), emp = cartEmp(), disc = cartDiscount(), prm = cartPromo(), total = Math.max(sub + fee + emp - disc - prm, 0), co = S.co, rw = reward();
+    var r = R(S.cart.restId), sub = cartSubtotal(), fee = cartFee(), emp = cartEmp(), disc = cartDiscount(), prm = cartPromo(), bono = cartBono(sub + fee + emp - disc - prm), total = Math.max(sub + fee + emp - disc - prm - bono, 0), co = S.co, rw = reward();
     var short = shop ? 0 : r.min - sub;
     if (co.cash !== 'exact' && co.cash !== 'bills') co.cash = 'exact';
     var cashVal = co.cash === 'bills' && billsSum() ? billsSum() : total;
@@ -3826,6 +3838,7 @@
       '<div class="row between small" style="padding:3px 0"><span class="' + (fee ? '' : 'green b') + '">' + (S.cart.mode === 'dom' ? 'Domicilio' : 'Recoges tú') + '</span><span class="' + (fee ? '' : 'green b') + '">' + (fee ? fmt(fee) : 'Gratis') + '</span></div>' + gastoRowsHtml(gastosLines(r, lines)) +
       (disc ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + 'Premio 5º pedido</span><span>−' + fmt(disc) + '</span></div>' : '') +
       (prm ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + esc(promoTxt(r, true)) + '</span><span>−' + fmt(prm) + '</span></div>' : '') +
+      (bono ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + 'Descuento por tu reclamo</span><span>−' + fmt(bono) + '</span></div>' : '') +
       (promoOn(r) && r.promo.codigo ? '<div class="row mt8" style="gap:8px"><input class="input grow" id="pcode" data-m="co.codigo" data-enter="codeOk" value="' + esc(co.codigo || '') + '" placeholder="Código de promoción" autocapitalize="characters" style="height:42px"><button class="btn btn-ghost btn-sm" data-a="codeOk">Usar</button></div>' +
         (co.codigo && !prm ? '<div class="xs mt4 ' + (String(co.codigo).trim().toUpperCase() === String(r.promo.codigo).toUpperCase() ? 'muted">El código vale en pedidos desde ' + fmt(r.promo.min || 0) : 'red-txt">Ese código no es de ' + esc(r.short)) + '</div>' : '') : '') +
       (promoOn(r) && !prm && !r.promo.codigo && r.promo.min && sub < r.promo.min ? '<div class="xs muted mt4">' + ic('gift', 12) + ' Te faltan ' + fmt(r.promo.min - sub) + ' para ' + esc(promoTxt(r, true).toLowerCase()) + '.</div>' : '') +
@@ -3877,14 +3890,235 @@
     if (o.status === 'entregado') return ['Entregado', 'A las ' + hora(o.deliveredAt)];
     return ['—', statusLine(o)];
   }
-  // ---------- "¿Algo salió mal?" (016-reclamo.sql): hasta 24 h después de la entrega, una vez por pedido ----------
-  var ISSUES = ['Faltó algo', 'Llegó frío o en mal estado', 'No era lo que pedí', 'Me cobraron mal', 'No me llegó', 'Otro problema'];
+  // ---------- «¿Algo salió mal?» = reclamo con chat (016-reclamo.sql + 068-reclamo-chat.sql, diseño 19-12) ----------
+  // Hasta 24 h después de la entrega, una vez por pedido. Abre un chat de ese pedido entre cliente y negocio:
+  // nadie ve el número del otro y Pido y Ido puede leerlo. El negocio propone una solución y el cliente la acepta o no.
+  // Si el negocio no contesta en 24 h, o el cliente no está de acuerdo, el reclamo pasa a Pido y Ido (#/admin › Reclamos).
+  var ISSUES = ['Faltó algo', 'Llegó frío', 'No era lo que pedí', 'Llegó tarde', 'Llegó en mal estado', 'Me cobraron mal', 'No me llegó', 'Otro problema'];
+  var SOLS = [['reenviar', 'refresh', 'Te lo enviamos de nuevo', 'Sin costo para el cliente'], ['bono', 'gift', 'Descuento en tu próximo pedido', 'Se descuenta solo en su próximo pedido contigo'],
+    ['devolver', 'wallet', 'Te devolvemos el dinero', 'Por Nequi, Daviplata o en efectivo'], ['otro', 'msg', 'Otra solución', 'La escribes tú']];
+  var RECL_H = 24, RECL_MIN_PEDIDOS = 10;
+  function solDe(t) { return SOLS.filter(function (s) { return s[0] === t; })[0] || SOLS[3]; }
+  function reclChat(o) { return o.chat || []; }
+  function reclNegResp(o) { return reclChat(o).some(function (m) { return m.de === 'neg'; }); }
+  // espera (el negocio tiene que contestar) · propuesta (el cliente tiene que decidir) · pyi (lo revisa Pido y Ido) · resuelto
+  function reclEstado(o) {
+    if (!o.issue) return '';
+    if (o.issueDoneAt) return 'resuelto';
+    if (o.solResp === 'no' || o.issueEsc) return 'pyi';
+    if (!reclNegResp(o) && now() - (o.issueAt || now()) > RECL_H * 3600000) return 'pyi';
+    if (o.sol && !o.solResp) return 'propuesta';
+    return 'espera';
+  }
+  function reclHoras(o) { return Math.max(1, Math.ceil((RECL_H * 3600000 - (now() - (o.issueAt || now()))) / 3600000)); }
+  function reclNuevos(o, quien) { var v = (o.chatVisto || {})[quien] || 0; return reclChat(o).filter(function (m) { return m.de !== quien && m.at > v; }).length; }
+  function solTxt(s, r, para) {
+    var d = s.tipo === 'reenviar' ? (s.txt ? (para === 'neg' ? 'Le envías: ' : 'Te envían: ') + esc(s.txt) : 'Sin costo')
+      : s.tipo === 'bono' ? '<b>' + fmt(s.monto) + '</b> menos en ' + (para === 'neg' ? 'su' : 'tu') + ' próximo pedido en ' + esc(r.short) + (s.txt ? '<br>' + esc(s.txt) : '')
+      : s.tipo === 'devolver' ? '<b>' + fmt(s.monto) + '</b> por ' + esc(s.medio || 'Nequi') + (s.txt ? '<br>' + esc(s.txt) : '')
+      : esc(s.txt || '');
+    return d;
+  }
+  // Fin del reclamo, para la puntuación del negocio: acepto (el cliente aceptó) · negocio (Pido y Ido le dio la razón al negocio) ·
+  // cliente (Pido y Ido le dio la razón al cliente) · sinresp (el negocio no contestó en 24 h).
+  function reclCuenta(list) {
+    var s = { n: 0, ok: 0, mal: 0, abiertos: 0 };
+    list.forEach(function (o) {
+      if (!o.issue) return; s.n++;
+      if (o.issueFin === 'acepto' || o.issueFin === 'negocio') s.ok++;
+      else if (o.issueFin === 'cliente' || o.issueFin === 'sinresp' || (!o.issueDoneAt && !reclNegResp(o) && now() - (o.issueAt || now()) > RECL_H * 3600000)) s.mal++;
+      else s.abiertos++;
+    });
+    return s;
+  }
+  function reclScore(r) { return r.recl || reclCuenta(S.orders.filter(function (o) { return o.restId === r.id; })); }
+  // (Apagado 19-12, queda en pendientes: el dueño todavía no quiere mostrarlo a los clientes.)
+  // En la página del negocio: cuánto sale mal. «12 reclamos en 412 pedidos (3 %) · 1 sin resolver». Desde 10 pedidos entregados.
+  function reclLinea(r) {
+    var s = reclScore(r), ped = s.ped != null ? s.ped : S.orders.filter(function (o) { return o.restId === r.id && o.status === 'entregado'; }).length;
+    if (ped < RECL_MIN_PEDIDOS) return '';
+    var pct = s.n * 100 / ped, cls = s.mal > 2 || pct >= 6 ? 'bad' : pct >= 2 || s.mal ? 'mid' : 'ok';
+    var pt = s.n ? (pct < 1 ? 'menos del 1' : Math.round(pct)) + ' %' : '';
+    return '<div class="recl-box mt12 ' + cls + '"><span class="recl-num">' + s.n + '</span><div class="grow"><div class="b">' + (s.n === 1 ? 'reclamo' : 'reclamos') + ' en ' + ped + ' pedidos' + (pt ? ' (' + pt + ')' : '') + '</div>' +
+      '<div class="xs">' + (s.n ? (s.mal ? '<b>' + s.mal + ' sin resolver</b> · ' : '') + s.ok + ' resuelto' + (s.ok === 1 ? '' : 's') + ' con el cliente' + (s.abiertos ? ' · ' + s.abiertos + ' en curso' : '') : 'Ningún cliente ha tenido problemas') + '</div></div></div>';
+  }
   function issueOpen(o) { return o.status === 'entregado' && !o.issue && now() - (o.deliveredAt || o.createdAt || 0) < 24 * 3600000; }
   function issueCard(o, r) {
-    if (o.issue) return '<div class="card mt12' + (o.issueDoneAt ? '' : ' issue-card') + '"><div class="b">' + (o.issueDoneAt ? ic('check', 16, { sw: 3 }) + ' ' + esc(r.short) + ' marcó tu reclamo como resuelto' : 'Le avisamos a ' + esc(r.short)) + '</div>' +
-      '<div class="small muted mt4">«' + esc(o.issue) + (o.issueNote ? ': ' + esc(o.issueNote) : '') + '»' + (o.issueDoneAt ? '' : ' · Te van a escribir por WhatsApp.') + '</div></div>';
+    if (o.issue) {
+      var e = reclEstado(o), nv = reclNuevos(o, 'cli');
+      var t = { espera: ['amber', 'alert', 'Le avisamos a ' + esc(r.short), 'Tiene ' + reclHoras(o) + ' h para responderte en el chat.'],
+        propuesta: ['orange', 'gift', esc(r.short) + ' te propone una solución', 'Ábrela y dinos si estás de acuerdo.'],
+        pyi: ['blue', 'info', 'Pido y Ido revisa tu reclamo', 'Te respondemos en el chat.'],
+        resuelto: ['green', 'check', 'Reclamo resuelto', o.sol && o.issueFin === 'acepto' ? solDe(o.sol.tipo)[2] : 'Gracias por avisarnos.'] }[e];
+      return '<a class="card mt12 recl-card ' + t[0] + '" href="#/reclamo/' + o.id + '"><span class="recl-ic">' + ic(t[1], 18, { sw: 2.4 }) + '</span><span class="grow"><span class="b" style="display:block">' + t[2] + '</span>' +
+        '<span class="small muted" style="display:block">«' + esc(o.issue) + '» · ' + t[3] + '</span></span>' + (nv ? '<span class="badge-dot">' + nv + '</span>' : '') + ic('right', 18) + '</a>';
+    }
     if (!issueOpen(o)) return '';
     return '<button class="btn btn-ghost btn-block mt8" data-a="issueAsk" data-id="' + o.id + '">' + ic('alert', 16) + ' ¿Algo salió mal?</button>';
+  }
+  // Pantalla del chat del reclamo. quien: 'cli' (cliente) · 'neg' (negocio) · 'pyi' (Pido y Ido, desde #/admin).
+  function reclOrden(id, quien) {
+    if (quien === 'pyi' && ONLINE) { var l = (ui.admin && ui.admin.recl) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+    return order(id);
+  }
+  function reclFoto(u, cls) { return u ? '<button class="recl-foto ' + (cls || '') + '" data-a="reclVerFoto" data-v="' + esc(u) + '"><img src="' + esc(u) + '" alt="Foto"></button>' : ''; }
+  function reclMsg(o, r, m, quien, i) {
+    if (m.de === 'sys') return '<div class="recl-sys">' + esc(m.t) + '</div>';
+    var mio = m.de === quien, quienTxt = m.de === 'pyi' ? 'Pido y Ido' : m.de === 'neg' ? r.short : first(o.customer.name);
+    if (m.sol) {
+      var s = m.sol, sd = solDe(s.tipo), actual = o.sol && o.sol.at === s.at, resp = actual ? o.solResp : 'viejo';
+      return '<div class="recl-sol' + (mio ? ' out' : '') + '"><div class="xs muted b">' + (mio ? 'Tu propuesta' : esc(quienTxt) + ' propone') + '</div>' +
+        '<div class="row mt8" style="gap:10px;align-items:flex-start"><span class="recl-ic orange">' + ic(sd[1], 18, { sw: 2.4 }) + '</span><div class="grow"><div class="b">' + sd[2] + '</div><div class="small mt4">' + solTxt(s, r, quien) + '</div></div></div>' +
+        (resp === 'ok' ? '<div class="recl-tag green mt8">' + ic('check', 13, { sw: 3 }) + ' Aceptada</div>' : resp === 'no' ? '<div class="recl-tag red mt8">No aceptada</div>' : resp === 'viejo' ? '<div class="recl-tag grey mt8">Cambiada por otra propuesta</div>'
+          : quien === 'cli' ? '<button class="btn btn-green btn-block mt12" data-a="reclAcepto" data-id="' + o.id + '">' + ic('check', 18, { sw: 2.6 }) + ' Aceptar solución</button><button class="btn btn-ghost btn-block mt8" data-a="reclNoAcepto" data-id="' + o.id + '">No estoy de acuerdo</button>'
+          : '<div class="recl-tag grey mt8">' + ic('clock', 13) + ' Esperando la respuesta de ' + esc(first(o.customer.name)) + '</div>') +
+        '<div class="time">' + hora(m.at) + '</div></div>';
+    }
+    return '<div class="recl-b ' + (mio ? 'out' : m.de === 'pyi' ? 'pyi' : 'in') + '">' + (mio ? '' : '<div class="xs b recl-who">' + esc(quienTxt) + '</div>') + (m.foto ? reclFoto(m.foto) : '') + (m.t ? '<div>' + esc(m.t).replace(/\n/g, '<br>') + '</div>' : '') + '<div class="time">' + hora(m.at) + '</div></div>';
+  }
+  function reclBanner(o, r, quien) {
+    var e = reclEstado(o), tarde = !reclNegResp(o) && now() - (o.issueAt || now()) > RECL_H * 3600000;
+    var B = function (c, i, t, s) { return '<div class="recl-banner ' + c + '"><span class="recl-ic ' + c + '">' + ic(i, 18, { sw: 2.4 }) + '</span><div class="grow"><div class="b">' + t + '</div>' + (s ? '<div class="small mt4">' + s + '</div>' : '') + '</div></div>'; };
+    var fin = o.sol && o.issueFin === 'acepto' ? '<b>' + solDe(o.sol.tipo)[2] + '</b><br>' + solTxt(o.sol, r, quien) : '';
+    if (quien === 'cli') return {
+      espera: B('amber', 'clock', 'Le avisamos a ' + esc(r.short), 'Tiene ' + reclHoras(o) + ' h para responderte aquí. Si no responde, Pido y Ido te ayuda.'),
+      propuesta: B('orange', 'gift', esc(r.short) + ' te propone una solución', 'Mírala abajo y dinos si estás de acuerdo.'),
+      pyi: B('blue', 'info', 'Pido y Ido revisa tu reclamo', (tarde ? esc(r.short) + ' no respondió a tiempo. ' : '') + 'Leemos el chat y te respondemos aquí.'),
+      resuelto: B('green', 'check', 'Reclamo resuelto', fin + (o.sol && o.issueFin === 'acepto' && o.sol.tipo === 'bono' ? '<br>Se descuenta solo cuando vuelvas a pedir en ' + esc(r.short) + '.' : ''))
+    }[e];
+    if (quien === 'neg') return {
+      espera: B('amber', 'clock', esc(first(o.customer.name)) + ' espera tu respuesta', 'Te quedan ' + reclHoras(o) + ' h. Escríbele y propón una solución. Si no respondes, pasa a Pido y Ido y cuenta como reclamo sin resolver.'),
+      propuesta: B('grey', 'clock', 'Le propusiste una solución', 'Esperando que ' + esc(first(o.customer.name)) + ' la acepte.'),
+      pyi: B('blue', 'info', 'Pido y Ido revisa este reclamo', (o.solResp === 'no' ? esc(first(o.customer.name)) + ' no aceptó tu propuesta.' : tarde ? 'No respondiste en 24 horas.' : '') + ' Todavía puedes proponer otra solución.'),
+      resuelto: B('green', 'check', o.issueFin === 'acepto' ? esc(first(o.customer.name)) + ' aceptó tu solución' : 'Reclamo cerrado', fin + (o.issueFin === 'acepto' && o.sol && o.sol.tipo === 'devolver' ? '<br><b>Recuerda devolverle el dinero</b> por ' + esc(o.sol.medio || 'Nequi') + ' en máximo 15 días.' : o.issueFin === 'acepto' && o.sol && o.sol.tipo === 'reenviar' ? '<br><b>Recuerda enviárselo.</b>' : ''))
+    }[e];
+    var why = o.solResp === 'no' ? 'El cliente no aceptó la propuesta.' : tarde ? 'El negocio no respondió en 24 horas.' : o.issueEsc ? 'El cliente pidió ayuda.' : '';
+    return e === 'resuelto' ? B('green', 'check', 'Cerrado', { acepto: 'El cliente aceptó la solución.', negocio: 'A favor del negocio.', cliente: 'A favor del cliente.', sinresp: 'El negocio no respondió.' }[o.issueFin] || '')
+      : B(e === 'pyi' ? 'blue' : 'grey', 'info', e === 'pyi' ? 'Te toca revisar' : 'Entre ellos todavía', why || (e === 'propuesta' ? 'El negocio propuso; el cliente todavía no responde.' : 'El negocio tiene ' + reclHoras(o) + ' h para responder.'));
+  }
+  function scrReclamo(id, quien) {
+    var o = reclOrden(id, quien), back = quien === 'cli' ? '/pedido/' + id : quien === 'neg' ? '/rest' : '/admin';
+    if (quien === 'pyi' && ONLINE) {
+      if (!ui.admin || !ui.admin.ses) { setTimeout(function () { go('/admin'); }, 0); return scrLoading('Reclamos'); }
+      if (!ui.admin.recl) { admReclCargar(); return scrLoading('Reclamos'); }
+    }
+    if (!o || !o.issue) return '<div class="screen">' + topbar('Reclamo', back) + '<div class="empty">No encontramos este reclamo.</div></div>';
+    var r = R(o.restId), e = reclEstado(o), chat = reclChat(o);
+    if (!r.id || !r.name) r = { id: o.restId, name: o.restName || 'Negocio', short: o.restShort || o.restName || 'el negocio' };
+    if (quien !== 'pyi' && reclNuevos(o, quien)) { o.chatVisto = o.chatVisto || {}; o.chatVisto[quien] = now(); save(); if (ONLINE) push(CLOUD.reclVisto(o.dbId, quien)); }
+    var sub = quien === 'cli' ? r.name : quien === 'neg' ? 'Cliente: ' + esc(o.customer.name) : esc(r.name) + ' · ' + esc(o.customer.name);
+    var h = '<div class="screen flush recl"><div class="recl-head"><a class="icon-btn" href="#' + back + '" aria-label="Volver">' + ic('back', 22) + '</a><div class="grow"><div class="b">Reclamo del pedido #' + esc(o.id) + '</div><div class="xs muted">' + sub + '</div></div></div>' +
+      '<div class="pad">' + reclBanner(o, r, quien) +
+      (quien === 'pyi' ? (function (s) { return '<div class="xs muted mt8">' + esc(r.name) + ': ' + s.n + ' reclamos' + (s.ped ? ' en ' + s.ped + ' pedidos' : '') + ' · ' + s.ok + ' resueltos · ' + s.mal + ' sin resolver</div>'; })(ONLINE ? reclCuenta(((ui.admin && ui.admin.recl) || []).filter(function (x) { return x.restId === o.restId; })) : reclScore(r)) : '') +
+      '<div class="recl-priv mt12">' + ic('lock', 13) + ' Chat privado de este pedido. ' + (quien === 'pyi' ? 'Cliente y negocio no ven sus números.' : 'No se comparten números y Pido y Ido puede leerlo.') + '</div>' +
+      '<div class="recl-body">' +
+      // Primer mensaje = el reclamo del cliente.
+      '<div class="recl-b ' + (quien === 'cli' ? 'out' : 'in') + ' first">' + (quien === 'cli' ? '' : '<div class="xs b recl-who">' + esc(first(o.customer.name)) + '</div>') +
+      '<div class="recl-kind">' + ic('alert', 14, { sw: 2.4 }) + ' ' + esc(o.issue) + '</div>' + (o.issueNote ? '<div class="mt4">' + esc(o.issueNote) + '</div>' : '') + reclFoto(o.issueFoto) +
+      '<div class="xs muted mt8">Pedido #' + esc(o.id) + ' · ' + esc((o.items || []).map(function (it) { return (it.qty > 1 ? it.qty + '× ' : '') + it.name; }).join(', ') || (o.wish ? 'Lista' : '')) + ' · ' + fmt(o.total) + '</div><div class="time">' + hora(o.issueAt) + '</div></div>' +
+      chat.map(function (m, i) { return reclMsg(o, r, m, quien, i); }).join('') + '</div>';
+    // Abajo: proponer solución (negocio), cerrar (Pido y Ido) y la barra para escribir.
+    var cerrado = e === 'resuelto';
+    if (quien === 'neg' && !cerrado && e !== 'propuesta') h += '<button class="btn btn-primary btn-block mt12" data-a="reclSolAsk" data-id="' + o.id + '">' + ic('gift', 18) + ' Proponer una solución</button>';
+    if (quien === 'pyi' && !cerrado) h += '<button class="btn btn-outline btn-block mt12" data-a="reclCerrarAsk" data-id="' + o.id + '">' + ic('check', 18) + ' Cerrar reclamo</button>';
+    if (!ONLINE && quien !== 'pyi') h += '<div class="demo-bar mt16"><b>Modo demo</b>En la vida real cada uno lo ve en su celular. Aquí puedes cambiar:' +
+      '<div class="row mt8" style="gap:8px"><a class="btn btn-outline btn-sm grow" href="#/' + (quien === 'cli' ? 'rest/reclamo/' : 'reclamo/') + o.id + '">Ver como ' + (quien === 'cli' ? 'negocio' : 'cliente') + '</a><a class="btn btn-outline btn-sm grow" href="#/admin/reclamos">Ver como Pido y Ido</a></div></div>';
+    h += '</div>' + (cerrado ? '<div class="recl-closed">' + ic('lock', 14) + ' Este reclamo está cerrado.</div>'
+      : '<div class="recl-input"><label class="recl-cam" aria-label="Mandar foto">' + ic('camera', 20) + '<input type="file" accept="image/*" data-file="reclFoto" data-id="' + o.id + '" data-q="' + quien + '" hidden></label>' +
+        '<input id="reclMsg" maxlength="500" placeholder="' + (quien === 'pyi' ? 'Escribe como Pido y Ido…' : 'Escribe un mensaje…') + '" data-enter="reclSend" data-id="' + o.id + '" data-q="' + quien + '"><button data-a="reclSend" data-id="' + o.id + '" data-q="' + quien + '" aria-label="Enviar">' + ic('send', 20) + '</button></div>');
+    return h + '</div>';
+  }
+  // Negocio: aviso arriba en Pedidos cuando un cliente espera respuesta.
+  function reclPend(mine) {
+    return mine.filter(function (o) { var e = reclEstado(o); return e === 'espera' || (e === 'pyi' && !(o.sol && !o.solResp)); })
+      .sort(function (a, b) { return (a.issueAt || 0) - (b.issueAt || 0); });
+  }
+  function reclFila(o) {
+    var pyi = reclEstado(o) === 'pyi', h = reclHoras(o), nv = reclNuevos(o, 'neg');
+    return '<a class="recl-fila" href="#/rest/reclamo/' + o.id + '" data-a="closeSheet"><span class="grow"><span class="b" style="display:block">' + esc(first(o.customer.name)) + ' · pedido #' + esc(o.id) + '</span><span class="small muted" style="display:block">' + esc(o.issue) + (o.issueNote ? ' · ' + esc(o.issueNote.slice(0, 40)) : '') + '</span></span>' +
+      (nv ? '<span class="badge-dot">' + nv + '</span>' : '') + '<span class="badge ' + (pyi ? 'blue' : h <= 6 ? 'red' : 'amber') + '">' + (pyi ? 'Pido y Ido lo revisa' : 'quedan ' + h + ' h') + '</span>' + ic('right', 16) + '</a>';
+  }
+  function reclAviso(mine) {
+    var l = reclPend(mine);
+    if (!l.length) return '';
+    var o = l[0];
+    if (l.length > 1) return '<div class="recl-aviso col mt12"><div class="row" style="gap:12px"><span class="recl-ic amber">' + ic('alert', 18, { sw: 2.4 }) + '</span><span class="grow"><span class="b" style="display:block">' + l.length + ' reclamos esperan tu respuesta</span><span class="small" style="display:block">Empieza por el que tiene menos tiempo.</span></span></div>' +
+      l.slice(0, 3).map(reclFila).join('') + (l.length > 3 ? '<button class="link b small mt8" data-a="reclLista">Ver los ' + l.length + ' reclamos</button>' : '') + '</div>';
+    return '<a class="recl-aviso mt12" href="#/rest/reclamo/' + o.id + '"><span class="recl-ic amber">' + ic('alert', 18, { sw: 2.4 }) + '</span><span class="grow"><span class="b" style="display:block">' + esc(first(o.customer.name)) + ' tuvo un problema con el pedido #' + esc(o.id) + '</span>' +
+      '<span class="small" style="display:block">«' + esc(o.issue) + '» · ' + (reclEstado(o) === 'pyi' ? 'Pido y Ido lo revisa' : 'te quedan ' + reclHoras(o) + ' h') + '</span></span>' + ic('right', 18) + '</a>';
+  }
+  function restIssue(o) {
+    if (!o.issue) return '';
+    var e = reclEstado(o), nv = reclNuevos(o, 'neg');
+    var t = { espera: ['amber', 'El cliente avisó: ' + esc(o.issue)], propuesta: ['grey', 'Propusiste una solución'], pyi: ['blue', 'Pido y Ido revisa el reclamo'], resuelto: ['green', 'Reclamo resuelto: ' + esc(o.issue)] }[e];
+    if (e === 'resuelto') return '<a class="xs muted mt8" style="display:block" href="#/rest/reclamo/' + o.id + '">' + ic('check', 12, { sw: 3 }) + ' ' + t[1] + ' · Ver chat</a>';
+    return '<div class="issue-box mt8"><div class="xs b">' + ic('alert', 13) + ' ' + t[1] + '</div>' + (o.issueNote ? '<div class="xs mt4">«' + esc(o.issueNote) + '»</div>' : '') +
+      '<a class="btn btn-green btn-xs btn-block mt8" href="#/rest/reclamo/' + o.id + '">' + ic('msg', 14) + ' Abrir chat' + (nv ? ' · ' + nv + ' nuevo' + (nv > 1 ? 's' : '') : '') + '</a></div>';
+  }
+  // Pido y Ido (#/admin › Reclamos): primero los que le tocan revisar, después los abiertos y los cerrados.
+  function admReclamos(A2) {
+    var l = ONLINE ? A2.recl : S.orders.filter(function (o) { return o.issue; });
+    if (ONLINE && !l) {
+      admReclCargar();
+      return '<div class="empty">Cargando…</div>';
+    }
+    var f = A2.reclF || 'pyi', ord = { pyi: 0, espera: 1, propuesta: 1, resuelto: 2 };
+    var cnt = { pyi: 0, abiertos: 0, resuelto: 0 };
+    l.forEach(function (o) { var e = reclEstado(o); cnt[e === 'pyi' ? 'pyi' : e === 'resuelto' ? 'resuelto' : 'abiertos']++; });
+    A2.reclN = cnt.pyi;
+    var vis = l.filter(function (o) { var e = reclEstado(o); return f === 'pyi' ? e === 'pyi' : f === 'resuelto' ? e === 'resuelto' : e === 'espera' || e === 'propuesta'; })
+      .sort(function (a, b) { return (ord[reclEstado(a)] - ord[reclEstado(b)]) || (b.issueAt - a.issueAt); });
+    var EC = { pyi: ['blue', 'Te toca'], espera: ['amber', 'Espera al negocio'], propuesta: ['orange', 'Espera al cliente'], resuelto: ['green', 'Cerrado'] };
+    return (A2.reclErr ? '<div class="note red mt12">' + esc(A2.reclErr) + '</div>' : '') +
+      '<div class="small muted mt12">Cada reclamo es un chat entre cliente y negocio. Llega aquí cuando el negocio no responde en 24 horas o cuando el cliente no acepta la solución.</div>' +
+      '<div class="chips mt12">' + [['pyi', 'Para revisar', cnt.pyi], ['abiertos', 'Entre ellos', cnt.abiertos], ['resuelto', 'Cerrados', cnt.resuelto]].map(function (c) {
+        return '<button class="chip' + (f === c[0] ? ' on' : '') + '" data-a="admReclF" data-v="' + c[0] + '">' + c[1] + (c[2] ? ' <span class="cnt">' + c[2] + '</span>' : '') + '</button>';
+      }).join('') + '</div>' +
+      (vis.length ? vis.map(function (o) {
+        var r = R(o.restId), e = reclEstado(o), ec = EC[e], last = reclChat(o).slice(-1)[0];
+        if (!r.name) r = { name: o.restName || '' };
+        return '<a class="card mt12 recl-adm" href="#/admin/reclamo/' + esc(o.id) + '"><div class="row between" style="gap:8px"><div class="b">' + esc(r.name || o.restName || '') + '</div><span class="badge ' + ec[0] + '">' + ec[1] + '</span></div>' +
+          '<div class="small mt4"><b>' + esc(o.issue) + '</b>' + (o.issueNote ? ' · ' + esc(o.issueNote) : '') + '</div>' +
+          '<div class="xs muted mt4">Pedido #' + esc(o.id) + ' · ' + esc(o.customer.name) + ' · ' + new Date(o.issueAt).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' + (reclChat(o).length + 1) + ' mensajes</div>' +
+          (last && last.t ? '<div class="xs mt4" style="color:var(--soft-t)">Último: «' + esc(last.t.slice(0, 80)) + '»</div>' : '') + '</a>';
+      }).join('') : '<div class="empty">' + (f === 'pyi' ? 'Nada para revisar. ¡Bien!' : 'No hay reclamos aquí.') + '</div>');
+  }
+  // Demo: #/admin/reclamos funciona sin internet, con los pedidos de este celular.
+  function scrAdminReclamosDemo() {
+    var A2 = ui.admin || (ui.admin = {});
+    return '<div class="screen">' + topbar('Reclamos', '/', 'Pido y Ido · solo para ti') + '<div class="demo-bar mt8"><b>Modo demo</b>Así lo ves tú en #/admin, en la pestaña Reclamos.</div>' + admReclamos(A2) + '</div>';
+  }
+  // Pido y Ido no usa la sincronización normal: después de escribir recarga su lista de reclamos.
+  function admReclCargar() {
+    var A2 = ui.admin; if (!ONLINE || !A2 || A2.reclLoading) return;
+    A2.reclLoading = true;
+    CLOUD.adminReclamos(A2.key).then(function (x) { A2.reclLoading = false; A2.recl = x || []; A2.reclErr = ''; A2.reclAt = now(); reclRender(); }, function (e) { A2.reclLoading = false; if (!A2.recl) A2.recl = []; A2.reclErr = errTxt(e); render(); });
+  }
+  if (ONLINE) setInterval(function () {
+    var p = parse().parts || [];
+    if (document.hidden || p[0] !== 'admin' || !ui.admin || !ui.admin.ses) return;
+    if (p[1] === 'reclamo' || (ui.admin.tab === 'rec' && !p[1])) admReclCargar();
+  }, 20000);
+  function reclPush(p, quien) {
+    if (quien !== 'pyi') return push(p);
+    if (p && p.then) p.then(admReclCargar, function (e) { toast(errTxt(e)); admReclCargar(); });
+  }
+  // Redibuja el chat aunque el cursor esté en la caja de texto (sin perder lo escrito).
+  function reclRender() {
+    var inp = document.getElementById('reclMsg'), foc = inp && document.activeElement === inp, val = inp ? inp.value : '';
+    if (document.querySelector('.sheet-bg')) { ui.pendingRender = true; return; }
+    render();
+    var n = document.getElementById('reclMsg'); if (n && val) n.value = val; if (n && foc) { n.focus(); try { n.setSelectionRange(val.length, val.length); } catch (e) {} }
+  }
+  function reclAdd(o, m) {
+    o.chat = (o.chat || []).concat([m]); o.chatVisto = o.chatVisto || {}; if (m.de !== 'sys') o.chatVisto[m.de] = now(); save(); render();
+    setTimeout(function () { window.scrollTo(0, document.body.scrollHeight); }, 30);
+  }
+  function reclSubirFoto(file, cb, quien) {
+    shrinkPhoto(file, 'list').then(function (x) {
+      if (!ONLINE) { cb(x.dataUrl, ''); return; }
+      CLOUD.reclFotoUp(x.blob, quien).then(function (up) { cb(up.url, up.path); }, function (e) { cb(null); toast(errTxt(e)); });
+    }, function () { cb(null); toast('No se pudo abrir la foto. Prueba con otra.'); });
   }
   function payDigits(ct) { var d = String(ct.nequi || '').replace(/\D/g, ''); return d.length === 12 && d.indexOf('57') === 0 ? d.slice(2) : d; }
   function payBox(o, r, ct, payApp) {
@@ -4083,6 +4317,7 @@
           : '<div class="small muted mt4">' + (ct.loading ? 'Cargando el número…' : 'Paga al recibir o pregúntale al domiciliario.') + '</div>') + '</div>';
     }
     h += '<div class="card mt12 small">' + (o.discount ? '<div class="row between green b" style="padding:3px 0"><span>Premio 5º pedido (ya descontado)</span><span>−' + fmt(o.discount) + '</span></div>' : '') +
+      (o.bonoDesc ? '<div class="row between green b" style="padding:3px 0"><span>Descuento por tu reclamo (ya descontado)</span><span>−' + fmt(o.bonoDesc) + '</span></div>' : '') +
       (o.promoDesc ? '<div class="row between green b" style="padding:3px 0"><span>' + esc(o.promoTxt || 'Promoción') + ' (ya descontado)</span><span>−' + fmt(o.promoDesc) + '</span></div>' : '') + (unpriced(o) ? '<div class="row between" style="padding:3px 0"><span class="muted">Total</span><span class="b">Por confirmar</span></div>' : o.pay === 'ef' ? '<div class="row between" style="padding:3px 0"><span class="muted">Pagas en efectivo</span><span class="b">' + fmt(o.total) + '</span></div>' +
       (o.cashGiven > o.total ? '<div class="row between" style="padding:3px 0"><span class="muted">Ten listo</span><span class="b" style="text-align:right">' + (o.cashBills ? esc(o.cashBills) : fmt(o.cashGiven)) + ' · cambio ' + fmt(o.cashGiven - o.total) + '</span></div>' : '') : '<div class="row between" style="padding:3px 0"><span class="muted">Total</span><span class="b">' + fmt(o.total) + '</span></div>') +
       '<div class="row between" style="padding:3px 0"><span class="muted">' + (o.mode === 'rec' ? 'Recoges en' : 'Entrega') + '</span><span class="b" style="text-align:right;max-width:65%">' + esc(o.mode === 'rec' ? r.address : o.customer.address) + '</span></div>' +
@@ -4278,7 +4513,7 @@
       '<div class="stat"><div class="xs muted">Ventas</div><div class="v">$' + Math.round((base[1] + today.reduce(function (a, o) { return a + o.total; }, 0)) / 1000) + 'k</div><div class="xs muted">COP</div></div>' +
       '<div class="stat"><div class="xs muted">Promedio</div><div class="v">' + avgMin + '</div><div class="xs muted">min</div></div></div>' +
       '<div class="chips scroll mt12 rest-links"><a class="chip sm" href="#/rest/resenas">' + ic('star', 14) + ' Reseñas' + (restRating(r).count ? ' · ' + ratingTxt(r).split(' ')[0] : '') + '</a><a class="chip sm" href="#/rest/cifras">' + ic('chart', 14) + ' Tus cifras</a>' + (esStaff() ? '' : '<a class="chip sm" href="#/rest/equipo">' + ic('users', 14) + ' Tu equipo</a>') + '</div>' +
-      (esStaff() ? '' : ayudaCard(r)) + hiddenCard(r) + (real(r) && !esStaff() ? setupCard(r) : '') + (esStaff() ? '' : recoveryCard()) + pausaAutoCard(r) + notifCard() + (S.open[r.id] ? hoyCard(r) : '') +
+      (esStaff() ? '' : ayudaCard(r)) + hiddenCard(r) + (real(r) && !esStaff() ? setupCard(r) : '') + (esStaff() ? '' : recoveryCard()) + pausaAutoCard(r) + notifCard() + reclAviso(mine) + (S.open[r.id] ? hoyCard(r) : '') +
       (S.open[r.id] && r.horario && !enHorario(r, now()) ? '<div class="note grey mt12"><b style="color:var(--text)">Fuera de tu horario.</b> Los clientes ven: «' + estadoTxt(r) + '». Pueden programar pedidos para cuando abras. <a href="#/rest/menu" class="b orange">Cambiar horario</a></div>' : '') +
       (S.open[r.id] || (ONLINE && !setupDone(r)) ? '' : '<div class="note amber mt12"><b>Estás cerrado.</b> ' + (ONLINE ? 'Cuando quieras recibir pedidos, toca <b>Abierto</b> arriba.' : 'Los clientes ven tu menú, pero no pueden pedir.') + '</div>') +
       '<div class="chips scroll mt16">' + [['nuevos', 'Nuevos'], ['preparando', 'Preparando'], ['camino', 'En camino'], ['hechos', 'Terminados']].map(function (t) {
@@ -4701,14 +4936,6 @@
         (rd ? '' : '<div class="next-step mt12">' + ic('store', 18) + '<span><b>Lo llevas tú.</b> Al entregar, pídele al cliente su código de 4 números.</span></div><button class="btn btn-green btn-block mt8" data-a="pinAsk" data-id="' + o.id + '">' + ic('check', 18) + ' Entregar · código del cliente</button>') + closeBits(o) + '</div></div>';
     }
     return '<div class="order-card" style="opacity:' + (o.status === 'entregado' ? 1 : .6) + '"><div class="ob">' + head + (o.status === 'entregado' && o.deliveredAt ? '<div class="xs muted mt4">' + ic('check', 12, { sw: 3 }) + ' Entregado a las ' + hora(o.deliveredAt) + (porTxt(o) ? ' · ' + porTxt(o) : '') + '</div>' : '') + ((o.status === 'no_entregado' || o.status === 'sin_respuesta') && o.rejectReason ? '<div class="xs muted mt4">' + esc(o.rejectReason) + '</div>' : '') + restIssue(o) + (o.rating ? '<div class="small mt4"><span style="color:var(--orange)">' + '★★★★★'.slice(0, o.rating) + '</span> ' + esc((o.tags || []).join(', ')) + '</div>' : '') + '</div></div>';
-  }
-  function restIssue(o) {
-    if (!o.issue) return '';
-    if (o.issueDoneAt) return '<div class="xs muted mt8">' + ic('check', 12, { sw: 3 }) + ' Reclamo resuelto: ' + esc(o.issue) + '</div>';
-    var msg = 'Hola ' + first(o.customer.name) + ', somos ' + R(o.restId).name + '. Vimos tu mensaje sobre el pedido #' + o.id + ' («' + o.issue + '»). ';
-    return '<div class="issue-box mt8"><div class="xs b">' + ic('alert', 13) + ' El cliente avisó: ' + esc(o.issue) + '</div>' + (o.issueNote ? '<div class="xs mt4">«' + esc(o.issueNote) + '»</div>' : '') +
-      '<div class="row mt8" style="gap:8px"><a class="btn btn-green btn-xs" style="flex:1" target="_blank" rel="noopener" href="' + waLink(o.customer.phone, msg) + '">' + ic('msg', 14) + 'Escribirle</a>' +
-      '<button class="btn btn-outline btn-xs" style="flex:1" data-a="issueDone" data-id="' + o.id + '">' + ic('check', 14, { sw: 2.6 }) + 'Resuelto</button></div></div>';
   }
   // ---------- Mis domiciliarios: hoy trabaja, nota, nombre propio, cuentas del día y la semana ----------
   function rmetaOf(rest, id) { var m = (S.rmeta || {})[rest] || {}; return m[id] || {}; }
@@ -5903,6 +6130,7 @@
       case 'confirmar': return scrConfirmar();
       case 'pedido': return scrPedido(p[1]);
       case 'calificar': return scrCalificar(p[1]);
+      case 'reclamo': return scrReclamo(p[1], 'cli');
       case 'entrega': return scrEntrega(p[1]);
       case 'rest':
         if (p[1] === 'registro') { if (rt.query.v) vdRefSet(rt.query.v); if (rt.query.n && !(ui.reg && ui.reg.pslug === rt.query.n)) { var pq = prontoById(rt.query.n); ui.reg = pq ? { kind: pq.kind, name: pq.name, phone: '', addr: '', pass: '', town: pq.town, pslug: pq.id } : Object.assign(ui.reg || { name: '', phone: '', addr: '', pass: '' }, { pslug: rt.query.n }); } return scrRestRegistro(); }
@@ -5918,6 +6146,7 @@
         if (p[1] === 'negocio' && p[2] === 'estado') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } return scrHistRest(); }
         if (p[1] === 'menu' && (p[2] === 'dia' || p[2] === 'desayuno')) { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } return scrMenuDia(p[2] === 'desayuno' ? 'des' : 'alm'); }
         if (p[1] === 'menu' || p[1] === 'negocio') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } if (p[1] === 'menu' && isShop(R(S.restId)) && madeRest(R(S.restId))) { try { history.replaceState(null, '', '#/rest/negocio'); } catch (e) {} return scrRestMenu('negocio'); } return scrRestMenu(p[1], p[2]); }
+        if (p[1] === 'reclamo') return scrReclamo(p[2], 'neg');
         if (p[1] === 'resenas') return scrRestResenas();
         if (p[1] === 'cifras') return scrRestCifras(rt.query);
         if (p[1] === 'equipo') return scrRestEquipo();
@@ -5931,7 +6160,11 @@
       case 'dom': return p[1] === 'perfil' ? scrDomPerfil() : p[1] === 'negocios' ? scrDomNegocios() : p[1] === 'unirse' ? scrDomUnirse(p[2] || '') : p[1] === 'bolsa' ? scrBolsa(false) : scrDom();
       case 'wa': return scrWa(p[1]);
       case 'legal': return scrLegal(p[1]);
-      case 'admin': return ONLINE ? scrAdmin(p[1]) : scrStart();
+      case 'admin':
+        if (p[1] === 'reclamo') return scrReclamo(p[2], 'pyi');
+        if (!ONLINE) return p[1] === 'reclamos' ? scrAdminReclamosDemo() : scrStart();
+        if (p[1] === 'reclamos') { (ui.admin || (ui.admin = { key: '', list: null, q: '', err: '', em: admEmGuardado() })).tab = 'rec'; try { history.replaceState(null, '', '#/admin'); } catch (e) {} }
+        return scrAdmin(p[1] === 'reclamos' ? '' : p[1]);
       case 'empleado': return scrEmpleado(rt.query);
       case 'cuenta': return loginOn() ? scrCuenta(rt.query) : scrPerfil();
       case 'promo': return p[1] === 'ganancias' ? scrGanancias() : scrPromo();
@@ -8156,7 +8389,7 @@
       }, function (e) { ui.busy = false; sheet(''); toast(/not_admin/.test(String(e && e.message)) ? 'Solo la administración puede eliminar.' : 'No se pudo eliminar: ' + errTxt(e)); });
     },
     admDomF: function (el) { if (ui.admin) ui.admin.domF = el.dataset.v; render(); },
-    adminTab: function (el) { if (ui.admin) { ui.admin.tab = el.dataset.v; ui.admin.cli = null; if (el.dataset.v === 'dom') ui.admin.domis = null; if (el.dataset.v === 'ven') ui.admin.vend = null; if (el.dataset.v === 'pag') ui.admin.pagOp = null; } render(); },
+    adminTab: function (el) { if (ui.admin) { ui.admin.tab = el.dataset.v; ui.admin.cli = null; if (el.dataset.v === 'dom') ui.admin.domis = null; if (el.dataset.v === 'ven') ui.admin.vend = null; if (el.dataset.v === 'pag') ui.admin.pagOp = null; if (el.dataset.v === 'rec') ui.admin.recl = null; } render(); },
     adminCli: function (el) { if (ui.admin) { ui.admin.cli = el.dataset.v; ui.admin.det = null; } render(); window.scrollTo(0, 0); },
     adminCliBack: function () { if (ui.admin) { ui.admin.cli = null; ui.admin.det = null; ui.admin.cl = null; } render(); },
     adminNeed: function () {
@@ -8357,7 +8590,7 @@
       if (needLogin() && phone.length !== 10) { toast('Por ahora confirmamos solo celulares de Colombia'); return; }
       if (needLogin()) { ui.cuenta = { phone: phone.slice(-10), code: '', step: 1, msg: '' }; save(); go('/cuenta?next=/confirmar'); toast('Confirma tu número una vez y listo'); return; }
       if (lines.some(function (l) { return l.off; })) { toast('Quita lo que está agotado'); return; }
-      var sub = cartSubtotal(), fee = cartFee(), emp = cartEmp(), disc = cartDiscount(), prm = cartPromo(), total = Math.max(sub + fee + emp - disc - prm, 0);
+      var sub = cartSubtotal(), fee = cartFee(), emp = cartEmp(), disc = cartDiscount(), prm = cartPromo(), bonoO = bonoDe(S.cart.restId), bono = cartBono(sub + fee + emp - disc - prm), total = Math.max(sub + fee + emp - disc - prm - bono, 0);
       var bills = S.co.pay === 'ef' && S.co.cash === 'bills' ? billsSum() : 0;
       if (bills && !shop && bills < total) { toast('Con esos billetes te faltan ' + fmt(total - bills)); return; }
       var o = {
@@ -8366,7 +8599,7 @@
         items: lines.map(function (l) { var it = { id: l.dishId || l.id, name: l.name, price: l.price, qty: l.qty, o: l.sel || [] }, pl = prodLine(r, l); if (l.dto) it.dto = l.dto;
           // Gramos: una sola línea «Pechuga de pollo (750 g)» (igual que el servidor); q5 = cuántos de 5 g se mandan.
           if (pl && pl.g5) { it.name = pl.name + ' (' + pl.cant + ')'; it.price = l.price * l.qty; it.qty = 1; it.q5 = l.qty; } if ((l.x || []).length || l.n) { it.b = l.b; it.x = (l.x || []).map(function (x) { return { id: x.id, n: x.n, p: x.p }; }); it.n = l.n || ''; } return it; }),
-        subtotal: sub, fee: fee, empaque: emp, gastos: gastosLines(r, lines), total: total, discount: disc, promoDesc: prm, promoTxt: prm ? promoTxt(r, true) : '', zona: S.cart.mode === 'dom' && zonaFee(r) != null ? S.co.zona : '', mode: S.cart.mode, note: S.co.note, pay: S.co.pay,
+        subtotal: sub, fee: fee, empaque: emp, gastos: gastosLines(r, lines), total: total, discount: disc, bonoDesc: bono, promoDesc: prm, promoTxt: prm ? promoTxt(r, true) : '', zona: S.cart.mode === 'dom' && zonaFee(r) != null ? S.co.zona : '', mode: S.cart.mode, note: S.co.note, pay: S.co.pay,
         cashGiven: S.co.pay === 'ef' ? (bills || (shop ? 0 : total)) : 0, cashBills: bills ? billsTxt(S.co.bills) : '',
         pin: randPin(), status: 'recibido', createdAt: now(), geo: S.co.geo, scheduledFor: when,
         ref: S.ref && S.ref.restId === r.id ? { slug: S.ref.slug } : null
@@ -8374,6 +8607,7 @@
       if (shop) { o.wish = String(S.cart.wish || '').trim().slice(0, 1000) || '(Ver la foto)'; o.wishImg = S.cart.wishImg || ''; }
       var finish = function () {
         if (o.mode === 'dom' && o.customer.address) addrSave(o.customer.address, (addrList().filter(function (a) { return a.address === o.customer.address; })[0] || {}).label || (addrList().some(function (a) { return a.label === 'Casa'; }) ? 'Otra' : 'Casa'), o.geo);
+        if (bono && bonoO) bonoO.bonoUsado = o.dbId || o.id;
         S.orders.unshift(o); ui.again = null; S.co.codigo = '';
         S.cart = { restId: null, items: {}, mode: 'dom' }; S.co.note = ''; S.co.cash = 'exact'; S.co.bills = {}; S.co.later = false; S.co.when = null; S.co.day = 0; if (!ONLINE) S.co.geo = null;
         save(); go('/pedido/' + o.id); celebrate(o, 'placed'); custPush(true);
@@ -8383,7 +8617,7 @@
       ui.busy = true; render();
       CLOUD.placeOrder({ rest_id: r.id, items: o.items.map(function (i) { return { id: i.id, qty: i.q5 || i.qty, o: i.o, x: (i.x || []).map(function (x) { return x.id; }), n: i.n || '' }; }), codigo: S.co.codigo || undefined, zona: o.zona || undefined, mode: o.mode, note: o.note, pay: o.pay, cash_given: o.cashGiven,
         customer: o.customer, geo: o.geo, ref_slug: o.ref ? o.ref.slug : null, wish: shop ? o.wish : undefined, wish_img: shop ? o.wishImg : undefined, scheduled_for: when ? new Date(when).toISOString() : undefined })
-        .then(function (res) { ui.busy = false; o.dbId = res.id; o.id = String(res.id).padStart(4, '0'); o.pin = res.pin; if (res.total != null) { o.total = res.total + (res.empaque == null ? emp : 0); if (res.empaque != null) o.empaque = res.empaque; o.discount = res.discount || 0; o.promoDesc = res.promo || 0; if (res.fee != null) o.fee = res.fee; } else { o.total = sub + fee + emp; o.discount = 0; } finish(); sync(); CLOUD.avisarPush(res.id); },
+        .then(function (res) { ui.busy = false; o.dbId = res.id; o.id = String(res.id).padStart(4, '0'); o.pin = res.pin; if (res.total != null) { o.total = res.total + (res.empaque == null ? emp : 0); if (res.empaque != null) o.empaque = res.empaque; o.discount = res.discount || 0; o.promoDesc = res.promo || 0; if (res.fee != null) o.fee = res.fee; if (bono) o.total = Math.max(o.total - bono, 0); } else { o.total = sub + fee + emp; o.discount = 0; } finish(); sync(); CLOUD.avisarPush(res.id); },
           function (e) { ui.busy = false; render(); toast(errTxt(e)); sync(); });
     },
     // ---------- Agregar algo a un pedido en curso ----------
@@ -8689,29 +8923,112 @@
       if (ONLINE) push(CLOUD.payOk(o.dbId, ok));
     },
     issueAsk: function (el) {
-      var id = el.dataset.id; ui.issue = { id: id, kind: null };
-      sheet('<div class="t-h2">¿Qué salió mal?</div><div class="small muted mt4">Le avisamos al negocio para que lo arregle contigo.</div><div class="mt12" id="issueList">' + ISSUES.map(function (x) {
-        return '<button class="radio-row" data-a="issuePick" data-v="' + x + '"><span class="ring"></span><span class="grow">' + x + '</span></button>';
-      }).join('') + '</div><label class="label mt12" for="issueNote">Cuéntanos un poco más (opcional)</label><textarea class="input" id="issueNote" rows="2" maxlength="300" placeholder="Ej.: faltó el jugo de maracuyá"></textarea>' +
-        '<div class="err-msg" id="issueErr"></div><button class="btn btn-primary btn-block mt12" data-a="issueSend">Enviar</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>');
+      var id = el.dataset.id; ui.issue = { id: id, kind: null, foto: '' };
+      A.issueSheet();
     },
-    issuePick: function (el) {
-      if (!ui.issue) return; ui.issue.kind = el.dataset.v;
-      var er = document.getElementById('issueErr'); if (er) er.textContent = '';
-      var rows = document.querySelectorAll('#issueList .radio-row'); for (var k = 0; k < rows.length; k++) rows[k].classList.toggle('on', rows[k] === el);
+    issueSheet: function () {
+      var q = ui.issue; if (!q) return;
+      var note = document.getElementById('issueNote'); if (note) q.note = note.value;
+      sheetKeep('<div class="t-h2">¿Qué salió mal?</div><div class="small muted mt4">Se abre un chat con el negocio para que lo arregle contigo. No se comparten números.</div>' +
+        '<div class="chips mt12" id="issueList">' + ISSUES.map(function (x) { return '<button class="chip' + (q.kind === x ? ' on' : '') + '" data-a="issuePick" data-v="' + x + '">' + x + '</button>'; }).join('') + '</div>' +
+        '<label class="label mt12" for="issueNote">Cuéntale qué pasó</label><textarea class="input" id="issueNote" rows="2" maxlength="300" placeholder="Ej.: faltó el jugo de maracuyá">' + esc(q.note || '') + '</textarea>' +
+        '<div class="label mt12">Foto (opcional)</div><div class="small muted">Una foto ayuda a que lo arreglen más rápido.</div>' +
+        (q.foto ? '<div class="row mt8" style="gap:10px"><img src="' + esc(q.foto) + '" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:12px"><button class="btn btn-ghost btn-sm" data-a="issueFotoQuitar">' + ic('x', 14) + ' Quitar</button></div>'
+          : '<label class="btn btn-outline btn-sm mt8" style="display:inline-flex">' + ic(ui.upBusy === 'issue' ? 'refresh' : 'camera', 16) + (ui.upBusy === 'issue' ? ' Subiendo…' : ' Tomar o subir foto') + '<input type="file" accept="image/*" data-file="issueFoto" hidden></label>') +
+        '<div class="err-msg" id="issueErr"></div><button class="btn btn-primary btn-block mt16" data-a="issueSend">Enviar y abrir el chat</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>');
     },
+    issuePick: function (el) { if (!ui.issue) return; ui.issue.kind = el.dataset.v; A.issueSheet(); },
+    issueFotoQuitar: function () { if (!ui.issue) return; ui.issue.foto = ''; ui.issue.fotoPath = ''; A.issueSheet(); },
     issueSend: function (el) {
       var q = ui.issue, o = q && order(q.id); if (!o) return;
       if (!q.kind) { document.getElementById('issueErr').textContent = 'Elige qué pasó.'; return; }
+      if (ui.upBusy === 'issue') { document.getElementById('issueErr').textContent = 'Espera que termine de subir la foto.'; return; }
       var note = (document.getElementById('issueNote').value || '').trim().slice(0, 300);
-      var done = function () { o.issue = q.kind; o.issueNote = note; o.issueAt = now(); ui.issue = null; save(); sheet(null); render(); toast('Listo, le avisamos a ' + R(o.restId).short); };
+      var done = function () { o.issue = q.kind; o.issueNote = note; o.issueFoto = q.foto || ''; o.issueAt = now(); o.chat = []; o.chatVisto = { cli: now() }; ui.issue = null; save(); sheet(null); go('/reclamo/' + o.id); toast('Listo, le avisamos a ' + R(o.restId).short); };
       if (!ONLINE) { done(); return; }
       el.disabled = true;
-      CLOUD.reportIssue(o.dbId, q.kind, note).then(function (res) {
+      CLOUD.reportIssue(o.dbId, q.kind, note, q.foto || '').then(function (res) {
         if (res === 'ok' || res === 'ya') { done(); sync(); return; }
-        el.disabled = false; document.getElementById('issueErr').textContent = res === 'tarde' ? 'Ya pasaron más de 24 horas. Escríbele directamente al negocio.' : 'No se pudo enviar.';
-      }, function (err) { el.disabled = false; document.getElementById('issueErr').textContent = /report_issue|function/i.test(String(err && err.message)) ? 'Falta un paso en la base de datos (016-reclamo.sql).' : errTxt(err); });
+        el.disabled = false; document.getElementById('issueErr').textContent = res === 'tarde' ? 'Ya pasaron más de 24 horas. Escríbenos por el número de ayuda.' : 'No se pudo enviar.';
+      }, function (err) { el.disabled = false; document.getElementById('issueErr').textContent = errTxt(err); });
     },
+    reclSend: function (el) {
+      var id = el.dataset.id, quien = el.dataset.q, o = reclOrden(id, quien), inp = document.getElementById('reclMsg'); if (!o || !inp) return;
+      var t = (inp.value || '').trim().slice(0, 500); if (!t) { inp.focus(); return; }
+      reclAdd(o, { de: quien, t: t, at: now() });
+      if (ONLINE) reclPush(quien === 'pyi' ? CLOUD.adminReclMsg(ui.admin.key, o.dbId, t, '') : CLOUD.reclMsg(o.dbId, quien, t, ''), quien);
+    },
+    reclVerFoto: function (el) { sheet('<img src="' + esc(el.dataset.v) + '" alt="Foto" style="width:100%;border-radius:14px"><button class="btn btn-ghost btn-block mt12" data-a="closeSheet">Cerrar</button>'); },
+    reclSolAsk: function (el) { var o = order(el.dataset.id); if (!o) return; ui.sol = { id: o.id, tipo: null, medio: o.pay === 'davi' ? 'Daviplata' : o.pay === 'ef' ? 'Efectivo' : 'Nequi' }; A.reclSolSheet(); },
+    reclSolSheet: function () {
+      var u = ui.sol, o = u && order(u.id); if (!o) return;
+      ['solTxt', 'solMonto'].forEach(function (k) { var x = document.getElementById(k); if (x) u[k] = x.value; });
+      var campos = u.tipo === 'reenviar' ? '<label class="label mt12" for="solTxt">¿Qué le envías?</label><input class="input" id="solTxt" maxlength="150" value="' + esc(u.solTxt || '') + '" placeholder="Ej.: el jugo de maracuyá que faltó">'
+        : u.tipo === 'bono' || u.tipo === 'devolver' ? '<label class="label mt12" for="solMonto">' + (u.tipo === 'bono' ? '¿Cuánto descuento?' : '¿Cuánto le devuelves?') + '</label><input class="input" id="solMonto" inputmode="numeric" value="' + esc(u.solMonto || '') + '" placeholder="Ej.: 5000">' +
+            '<div class="xs muted mt4">Valor del pedido: ' + fmt(o.total) + '</div>' +
+            (u.tipo === 'devolver' ? '<div class="label mt12">¿Por dónde?</div><div class="chips mt4">' + ['Nequi', 'Daviplata', 'Efectivo'].map(function (m) { return '<button class="chip' + (u.medio === m ? ' on' : '') + '" data-a="reclSolMedio" data-v="' + m + '">' + m + '</button>'; }).join('') + '</div>' : '') +
+            '<label class="label mt12" for="solTxt">Mensaje (opcional)</label><input class="input" id="solTxt" maxlength="150" value="' + esc(u.solTxt || '') + '" placeholder="Ej.: disculpa la demora">'
+        : u.tipo === 'otro' ? '<label class="label mt12" for="solTxt">¿Qué le propones?</label><textarea class="input" id="solTxt" rows="2" maxlength="300" placeholder="Ej.: te regalamos una gaseosa en tu próximo pedido">' + esc(u.solTxt || '') + '</textarea>' : '';
+      sheetKeep('<div class="t-h2">Proponer una solución</div><div class="small muted mt4">' + esc(first(o.customer.name)) + ' la ve en el chat y la acepta o no.</div><div class="mt12">' + SOLS.map(function (s) {
+        return '<button class="radio-row' + (u.tipo === s[0] ? ' on' : '') + '" data-a="reclSolPick" data-v="' + s[0] + '"><span class="ring"></span><span class="grow"><span class="b" style="display:block">' + s[2] + '</span><span class="xs muted">' + s[3] + '</span></span>' + ic(s[1], 18) + '</button>';
+      }).join('') + '</div>' + campos + '<div class="err-msg" id="solErr"></div>' +
+        '<button class="btn btn-primary btn-block mt16" data-a="reclSolSend"' + (u.tipo ? '' : ' disabled') + '>Enviar propuesta</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>');
+    },
+    reclSolPick: function (el) { if (!ui.sol) return; ui.sol.tipo = el.dataset.v; A.reclSolSheet(); },
+    reclSolMedio: function (el) { if (!ui.sol) return; ui.sol.medio = el.dataset.v; A.reclSolSheet(); },
+    reclSolSend: function () {
+      var u = ui.sol, o = u && order(u.id); if (!o || !u.tipo) return;
+      var tx = (document.getElementById('solTxt') || {}).value || '', mEl = document.getElementById('solMonto'), monto = mEl ? +String(mEl.value).replace(/\D/g, '') : 0, er = document.getElementById('solErr');
+      if ((u.tipo === 'bono' || u.tipo === 'devolver') && !(monto >= 500)) { er.textContent = 'Escribe el valor.'; return; }
+      if ((u.tipo === 'bono' || u.tipo === 'devolver') && monto > Math.max(o.total * 2, 20000)) { er.textContent = 'Ese valor es muy alto para este pedido.'; return; }
+      if (u.tipo === 'otro' && tx.trim().length < 4) { er.textContent = 'Escribe qué le propones.'; return; }
+      var s = { tipo: u.tipo, txt: tx.trim().slice(0, 300), at: now() }; if (monto) s.monto = monto; if (u.tipo === 'devolver') s.medio = u.medio;
+      o.sol = s; o.solResp = null; ui.sol = null; sheet(null);
+      reclAdd(o, { de: 'neg', sol: s, at: s.at });
+      if (ONLINE) push(CLOUD.reclSol(o.dbId, s));
+      toast('Le enviamos tu propuesta');
+    },
+    reclAcepto: function (el) {
+      var o = order(el.dataset.id); if (!o || !o.sol) return;
+      o.solResp = 'ok'; o.issueDoneAt = now(); o.issueFin = 'acepto';
+      if (o.sol.tipo === 'bono') { S.bonos = S.bonos || {}; S.bonos[o.restId] = { monto: o.sol.monto, pedido: o.id, at: now() }; }
+      reclAdd(o, { de: 'sys', t: first(o.customer.name) + ' aceptó la solución. Reclamo resuelto.', at: now() });
+      if (ONLINE) push(CLOUD.reclResp(o.dbId, true, ''));
+      confetti();
+    },
+    reclNoAcepto: function (el) {
+      var id = el.dataset.id;
+      sheet('<div class="t-h2">¿Por qué no estás de acuerdo?</div><div class="small muted mt4">Pido y Ido lee el chat y te ayuda. El negocio todavía puede proponerte otra solución.</div>' +
+        '<textarea class="input mt12" id="noTxt" rows="3" maxlength="300" placeholder="Ej.: el pedido llegó frío, prefiero que me devuelvan el dinero"></textarea><div class="err-msg" id="noErr"></div>' +
+        '<button class="btn btn-primary btn-block mt12" data-a="reclNoSend" data-id="' + id + '">Enviar a Pido y Ido</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Volver</button>');
+    },
+    reclNoSend: function (el) {
+      var o = order(el.dataset.id); if (!o) return;
+      var t = (document.getElementById('noTxt').value || '').trim().slice(0, 300);
+      if (t.length < 3) { document.getElementById('noErr').textContent = 'Cuéntanos en pocas palabras.'; return; }
+      o.solResp = 'no'; o.issueEsc = o.issueEsc || now(); sheet(null);
+      o.chat = (o.chat || []).concat([{ de: 'cli', t: t, at: now() }]);
+      reclAdd(o, { de: 'sys', t: 'No aceptó la propuesta. Pido y Ido revisa el reclamo.', at: now() + 1 });
+      if (ONLINE) push(CLOUD.reclResp(o.dbId, false, t));
+    },
+    reclCerrarAsk: function (el) {
+      var id = el.dataset.id;
+      sheet('<div class="t-h2">Cerrar reclamo</div><div class="small muted mt4">Cuenta en la puntuación del negocio: «a favor del cliente» es un reclamo sin resolver.</div><div class="mt12">' +
+        [['cliente', 'A favor del cliente', 'El negocio tenía que arreglarlo y no lo hizo'], ['negocio', 'A favor del negocio', 'El negocio hizo lo justo'], ['acepto', 'Se arreglaron', 'Llegaron a un acuerdo en el chat']].map(function (x) {
+          return '<button class="radio-row" data-a="reclCerrar" data-id="' + esc(id) + '" data-v="' + x[0] + '"><span class="ring"></span><span class="grow"><span class="b" style="display:block">' + x[1] + '</span><span class="xs muted">' + x[2] + '</span></span></button>';
+        }).join('') + '</div><label class="label mt12" for="cerrarTxt">Mensaje para los dos (opcional)</label><input class="input" id="cerrarTxt" maxlength="300" placeholder="Ej.: el negocio te devuelve $5.000 por Nequi">' +
+        '<button class="btn btn-ghost btn-block mt12" data-a="closeSheet">Volver</button>');
+    },
+    reclCerrar: function (el) {
+      var o = reclOrden(el.dataset.id, 'pyi'); if (!o) return;
+      var t = ((document.getElementById('cerrarTxt') || {}).value || '').trim().slice(0, 300), fin = el.dataset.v;
+      o.issueFin = fin; o.issueDoneAt = now(); sheet(null);
+      if (t) o.chat = (o.chat || []).concat([{ de: 'pyi', t: t, at: now() }]);
+      reclAdd(o, { de: 'sys', t: 'Pido y Ido cerró el reclamo' + (fin === 'cliente' ? ' a favor del cliente.' : fin === 'negocio' ? ' a favor del negocio.' : ': se arreglaron.'), at: now() + 1 });
+      if (ONLINE) reclPush(CLOUD.adminReclCerrar(ui.admin.key, o.dbId, fin, t), 'pyi');
+    },
+    reclLista: function () { var l = reclPend(S.orders.filter(function (o) { return o.restId === S.restId; })); sheet('<div class="t-h2">Reclamos por responder</div><div class="small muted mt4">Primero el que tiene menos tiempo.</div><div class="mt8">' + l.map(reclFila).join('') + '</div><button class="btn btn-ghost btn-block mt12" data-a="closeSheet">Cerrar</button>'); },
+    admReclF: function (el) { ui.admin = ui.admin || {}; ui.admin.reclF = el.dataset.v; render(); },
     issueDone: function (el) {
       var o = order(el.dataset.id); if (!o) return;
       o.issueDoneAt = now(); save(); render(); toast('Reclamo marcado como resuelto');
@@ -9605,6 +9922,10 @@
   function errTxt(e) {
     var m = String((e && (e.message || e.error_description)) || e || '');
     if (/sesion_red|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Sin conexión por un momento. Seguimos intentando; tu sesión sigue abierta.';
+    if (/recl_cerrado/.test(m)) return 'Este reclamo ya está cerrado.';
+    if (/recl_pendiente/.test(m)) return 'Ya hay una propuesta esperando respuesta.';
+    if (/recl_monto/.test(m)) return 'Ese valor no sirve para este pedido.';
+    if (/recl_/.test(m)) return 'No se pudo enviar. Intenta otra vez.';
     if (/ya_salio/.test(m)) return 'Tu pedido ya salió o se cerró. Ya no se puede agregar.';
     if (/ya_pendiente/.test(m)) return 'Ya le preguntaste por algo que agregaste. Espera su respuesta.';
     if (/max_agregar/.test(m)) return 'Ya agregaste 3 veces a este pedido. Haz un pedido nuevo.';
@@ -9999,6 +10320,7 @@
   }
   function safeRender() {
     var a = document.activeElement;
+    if (a && a.id === 'reclMsg' && !document.querySelector('.sheet-bg')) { reclRender(); return; }
     if (document.querySelector('.sheet-bg') || (a && /INPUT|TEXTAREA/.test(a.tagName))) { ui.pendingRender = true; return; }
     render();
   }
@@ -10813,6 +11135,8 @@
   document.addEventListener('change', function (ev) {
     var t = ev.target;
     if (t.dataset.aChange === 'zona') { S.co.zona = t.value; save(); render(); return; }
+    if (t.dataset.file === 'issueFoto' && t.files && t.files[0] && ui.issue) { ui.upBusy = 'issue'; A.issueSheet(); reclSubirFoto(t.files[0], function (u, path) { ui.upBusy = null; if (ui.issue && u) { ui.issue.foto = u; ui.issue.fotoPath = path || ''; } A.issueSheet(); }, 'cli'); t.value = ''; return; }
+    if (t.dataset.file === 'reclFoto' && t.files && t.files[0]) { var rid = t.dataset.id, rq = t.dataset.q; toast('Subiendo foto…'); reclSubirFoto(t.files[0], function (u, path) { var ro = reclOrden(rid, rq); if (!u || !ro) return; reclAdd(ro, { de: rq, foto: u, at: now() }); if (ONLINE) reclPush(rq === 'pyi' ? CLOUD.adminReclMsg(ui.admin.key, ro.dbId, '', u) : CLOUD.reclMsg(ro.dbId, rq, '', u), rq); }, rq); t.value = ''; return; }
     if (t.dataset.file === 'histVideo' && t.files && t.files[0]) { histPickVideo(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'histFoto' && t.files && t.files[0]) { histPickFoto(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'menuFoto' && t.files && t.files.length) { uploadMenuFotos(t.files); t.value = ''; return; }
