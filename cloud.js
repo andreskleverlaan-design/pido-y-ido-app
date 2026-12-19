@@ -72,7 +72,7 @@
   function mapRest(r) {
     return {
       id: r.id, owner: r.owner, kind: r.kind || 'restaurante', tipo: r.tipo || '', name: r.name, short: r.short || r.name, sub: r.sub || '', img: r.img || '', cats: r.cats || [],
-      eta: r.eta, pickup: r.pickup, min: r.min, fee: r.fee, gastos: Array.isArray(r.gastos) ? r.gastos : [], address: r.address, phone: r.phone, nequi: r.nequi || r.phone, davi: r.davi || '', licencia: r.licencia || '',
+      eta: r.eta, pickup: r.pickup, min: r.min, fee: r.fee, gastos: Array.isArray(r.gastos) ? r.gastos : [], address: r.address, phone: r.phone, nequi: r.nequi || r.phone, davi: r.davi || '', llave: r.llave || '', licencia: r.licencia || '',
       // 035-daviplata.sql: medios por transferencia que acepta el negocio. null = los dos (como antes).
       pagos: Array.isArray(r.pagos) ? r.pagos : null, pagosOk: Object.prototype.hasOwnProperty.call(r, 'pagos'),
       dishes: Array.isArray(r.dishes) ? r.dishes : [], open: r.open, createdAt: r.created_at ? Date.parse(r.created_at) : null, logo: r.logo || '', logoOk: Object.prototype.hasOwnProperty.call(r, 'logo'),
@@ -256,11 +256,13 @@
       // Mi WhatsApp y Nequi: ya no son públicos, solo los ve el dueño (006-clientes-fieles.sql).
       try {
         var ct = await slow('contacto', 300000, force, async function () {
-          var c = await rest.from('rest_contact').select('phone,nequi,davi').eq('rest_id', myRest).maybeSingle();
+          // 069-llave-breb.sql: la llave Bre-B. Sin esa columna, como antes.
+          var c = await rest.from('rest_contact').select('phone,nequi,davi,llave').eq('rest_id', myRest).maybeSingle();
+          if (c.error) c = await rest.from('rest_contact').select('phone,nequi,davi').eq('rest_id', myRest).maybeSingle();
           if (c.error) c = await rest.from('rest_contact').select('phone,nequi').eq('rest_id', myRest).maybeSingle();
           return c;
         });
-        if (!ct.error && ct.data) out.restaurants.forEach(function (r) { if (r.id === myRest) { r.phone = ct.data.phone || r.phone; var pg = r.pagos; r.nequi = pg && pg.indexOf('nequi') < 0 ? '' : ct.data.nequi || ct.data.phone || r.nequi; r.davi = pg && pg.indexOf('davi') < 0 ? '' : ct.data.davi || ''; } });
+        if (!ct.error && ct.data) out.restaurants.forEach(function (r) { if (r.id === myRest) { r.phone = ct.data.phone || r.phone; var pg = r.pagos; r.nequi = pg && pg.indexOf('nequi') < 0 ? '' : ct.data.nequi || ct.data.phone || r.nequi; r.davi = pg && pg.indexOf('davi') < 0 ? '' : ct.data.davi || ''; r.llaveOk = Object.prototype.hasOwnProperty.call(ct.data, 'llave'); r.llave = pg && pg.indexOf('llave') < 0 ? '' : ct.data.llave || ''; } });
       } catch (e) {}
       var missing = out.myRiders.filter(function (id) { return !out.riders[id]; });
       if (missing.length) check(await slow('faltan:' + missing.join(','), 60000, force, function () { return rest.from('riders').select('*').in('id', missing); })).forEach(function (r) { out.riders[r.id] = mapRider(r); });
