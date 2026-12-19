@@ -3188,7 +3188,7 @@
       '<div class="mt16">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="t-h2">' + esc(d.name) + '</div>' + (d.desc ? '<div class="muted mt4">' + esc(d.desc) + '</div>' : '') + '<div class="num mt8" style="font-size:20px">' + priceDto(d, d.price) + ' ' + dtoTag(d) + '</div>' + (dtoOf(d) && d.dto.hasta ? '<div class="xs orange b mt4">Descuento hasta el ' + dtoHastaTxt(d.dto.hasta) + '</div>' : '') + (isMd(d) ? '<div class="xs muted mt4">' + ic('clock', 12) + ' Almuerzo de hoy · se pide de ' + esc(mdHoras(d)) + '</div>' : '') + (gastosDishTxt(r, d) ? '<div class="xs muted mt4">' + gastosDishTxt(r, d) + '</div>' : '') + '</div>' + dishInfo(d) +
       (agotado(d) ? '<div class="note amber mt12">' + agNota(d) + '</div>' : '') +
       (q && !(ui.opt && ui.opt.edit && ui.opt.d === d.id) ? '<div class="note green mt12 row between"><span>Ya tienes <b>' + q + '</b> en tu carrito' + (cfgOn(r, d) && extrasOf(r, d).length ? '. Este va aparte, con lo que elijas aquí.' : '') + '</span>' + (cfgOn(r, d) ? '<a class="link b" href="#/confirmar">Ver carrito</a>' : '<button class="link b" data-a="dishSheetDec" data-r="' + r.id + '" data-d="' + d.id + '">Quitar 1</button>') + '</div>' : '') +
-      (cfgOn(r, d) ? optSheet(r, d) :
+      (cfgOn(r, d) ? optSheet(r, d) : bebidaSug(r, d) +
       '<button class="btn btn-primary btn-block btn-xl mt16" data-a="dishSheetAdd" data-r="' + r.id + '" data-d="' + d.id + '"' + (agotado(d) ? ' disabled' : '') + '>' + ic('plus', 18) + (agotado(d) ? ' ' + agTxt(d) : (q ? ' Agregar otro · ' : ' Agregar · ') + priceTxt(dpr(d, d.price))) + '</button>');
   }
   function scrMenu(id, query) {
@@ -3811,7 +3811,7 @@
       return rows.map(function (l, k) {
       if (l.unit) return '<div class="sum-line"><div class="grow"><div class="b" style="font-size:14px">' + unitPill(nums[k]) + esc(l.b || l.name) + dtoPill(l.dto) + '</div>' + lineXtra(l) +
         ((l.x || []).length || l.n ? '' : '<div class="xs muted mt4">Sin adicionales</div>') +
-        '<button class="link small b mt4" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap" data-a="cfgEdit" data-d="' + esc(l.id) + '">' + ic('edit', 13) + ((l.x || []).length || l.n ? ' Cambiar adicionales' : ' Elegir adicionales') + '</button>' +
+        '<div class="row" style="gap:14px"><button class="link small b mt4" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap" data-a="cfgEdit" data-d="' + esc(l.id) + '">' + ic('edit', 13) + ((l.x || []).length || l.n ? ' Cambiar adicionales' : ' Elegir adicionales') + '</button><button class="link small b mt4" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap" data-a="coAdd" data-d="' + esc(l.id) + '">' + ic('refresh', 13) + ' Repetir</button></div>' +
         (l.off ? '<div class="xs red-txt b">Agotado · quítalo</div>' : '') + '</div>' +
         '<div class="mini-qty"><button data-a="coDec" data-d="' + esc(l.id) + '" aria-label="Quitar este">' + ic('x', 15) + '</button><span>1</span><button data-a="dishView" data-r="' + r.id + '" data-d="' + esc(l.dishId) + '" aria-label="Agregar otro">' + ic('plus', 15) + '</button></div>' +
         '<div class="b" style="min-width:74px;text-align:right;font-size:14px">' + fmt(l.price) + '</div></div>';
@@ -3820,7 +3820,7 @@
         (pl && pl.g5 ? '<div class="mini-qty"><button data-a="coDel" data-d="' + esc(l.id) + '" aria-label="Quitar ' + esc(pl.name) + '">' + ic('x', 15) + '</button><button data-a="dishView" data-r="' + r.id + '" data-d="' + esc(l.dishId) + '" aria-label="Agregar más">' + ic('plus', 15) + '</button></div>' :
         '<div class="mini-qty"><button data-a="coDec" data-d="' + esc(l.id) + '" aria-label="' + (l.qty > 1 ? 'Uno menos' : 'Quitar ' + esc(l.name)) + '">' + ic(l.qty > 1 ? 'minus' : 'x', 15) + '</button><span>' + l.qty + '</span><button data-a="coAdd" data-d="' + esc(l.id) + '" aria-label="Uno más">' + ic('plus', 15) + '</button></div>') +
         '<div class="b" style="min-width:74px;text-align:right;font-size:14px">' + fmt(l.qty * l.price) + '</div></div>';
-    }).join(''); })() + '<div class="divider dashed"></div><div class="row between small" style="padding:3px 0"><span>Productos</span><span>' + fmt(sub) + '</span></div>' +
+    }).join('') + (function () { var pz = null; lines.forEach(function (l) { var d = r.dishes.filter(function (x) { return x.id === l.dishId; })[0]; if (!pz && d && /pizza/i.test(secOf(d) + ' ' + d.name) && !/adicional/i.test(secOf(d))) pz = d; }); return pz ? '<button class="link b mt8" style="display:inline-flex;align-items:center;gap:4px" data-a="dishView" data-r="' + r.id + '" data-d="' + esc(pz.id) + '">' + ic('plus', 15) + ' Agregar otra pizza</button>' : ''; })(); })() + '<div class="divider dashed"></div><div class="row between small" style="padding:3px 0"><span>Productos</span><span>' + fmt(sub) + '</span></div>' +
       '<div class="row between small" style="padding:3px 0"><span class="' + (fee ? '' : 'green b') + '">' + (S.cart.mode === 'dom' ? 'Domicilio' : 'Recoges tú') + '</span><span class="' + (fee ? '' : 'green b') + '">' + (fee ? fmt(fee) : 'Gratis') + '</span></div>' + gastoRowsHtml(gastosLines(r, lines)) +
       (disc ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + 'Premio 5º pedido</span><span>−' + fmt(disc) + '</span></div>' : '') +
       (prm ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + esc(promoTxt(r, true)) + '</span><span>−' + fmt(prm) + '</span></div>' : '') +
@@ -6611,6 +6611,17 @@
     var b = d.name + (names.length ? ' (' + names.join(', ') + ')' : '');
     return { key: key, id: d.id, d: d, dto: dtoOf(d), pl: pl, sel: sel, b: b, x: xs, n: n, name: b + xs.map(function (x) { return ' + ' + x.n; }).join('') + (n ? ' · ' + n : ''), price: price, off: chO || xs.some(function (x) { return x.off; }) };
   }
+  // «¿Le sumas una bebida?» en la hoja de un plato principal: la bebida grande del mismo restaurante (1,5 L primero). Se agrega con un toque.
+  function bebidaSug(r, d) {
+    if (!r || !d || /bebida|adicional|postre|gaseosa|jugo/i.test(secOf(d)) || isMd(d)) return '';
+    var bs = (r.dishes || []).filter(function (x) { return /bebida|gaseosa|jugo/i.test(secOf(x)) && x.price > 0 && !agotado(x); });
+    if (!bs.length) return '';
+    var b = bs.filter(function (x) { return /1[.,]5|litro|\b2 ?l|familiar|1\.?5 ?l/i.test(x.name); })[0] || bs[0];
+    var ya = S.cart.restId === r.id && Object.keys(S.cart.items || {}).some(function (k) { return k.split('~')[0] === b.id && S.cart.items[k] > 0; });
+    return '<div class="beb-sug mt16">' + (b.img ? '<img src="' + esc(imgSrc(b.img, 120)) + '" alt="" loading="lazy" onerror="this.remove()">' : '<span class="beb-ic">' + ic('cup', 20) + '</span>') +
+      '<div class="grow"><div class="b small">¿Le sumas ' + esc(b.name) + '?</div><div class="xs muted">+ ' + fmt(dpr(b, b.price)) + '</div></div>' +
+      (ya ? '<span class="xs green b" style="white-space:nowrap">' + ic('check', 14, { sw: 3 }) + ' En tu carrito</span>' : '<button class="beb-add" data-a="bebSug" data-r="' + r.id + '" data-d="' + d.id + '" data-b="' + b.id + '" aria-label="Agregar ' + esc(b.name) + '">' + ic('plus', 18, { sw: 2.6 }) + '</button>') + '</div>';
+  }
   function optSheet(r, d) {
     var g = optsOf(d), c = cfgOf(d), sel = c.sel;
     var xp = function (id) { var e = r.dishes.filter(function (x) { return x.id === id; })[0]; return e ? dpr(e, e.price) : 0; };
@@ -6632,7 +6643,7 @@
     }).join('') +
       (c.edit ? '' : '<div class="row between mt16"><span class="t-h3">¿Cuántos?</span><div class="mini-qty"><button data-a="cfgQty" data-r="' + r.id + '" data-d="' + d.id + '" data-v="-1" aria-label="Uno menos"' + (c.qty < 2 ? ' disabled' : '') + '>' + ic('minus', 15) + '</button><span>' + c.qty + '</span><button data-a="cfgQty" data-r="' + r.id + '" data-d="' + d.id + '" data-v="1" aria-label="Uno más">' + ic('plus', 15) + '</button></div></div>' +
         (c.qty > 1 && extrasOf(r, d).length ? '<div class="xs muted mt4">Elige los adicionales de cada uno.</div>' : '')) +
-      units.join('') +
+      units.join('') + bebidaSug(r, d) +
       '<button class="btn btn-primary btn-block btn-xl mt16" data-a="optAdd" data-r="' + r.id + '" data-d="' + d.id + '"' + (ready || mdOff(r, d) ? '' : ' data-need="1"') + (mdOff(r, d) ? ' disabled' : '') + '>' + ic('plus', 18) + (mdOff(r, d) ? (isMd(d) && !agotado(d) ? ' Desde las ' + horaCorta(d.md.desde) : ' ' + agTxt(d)) : (c.edit ? ' Guardar · ' : c.qty > 1 ? ' Agregar ' + c.qty + ' · ' : dishQty(r, d) ? ' Agregar otro · ' : ' Agregar · ') + fmt(price)) + '</button>';
   }
   // Editor de opciones en «Agregar un plato»: un texto por grupo, «Bebida: Limonada, Coca-Cola +1500».
@@ -7565,6 +7576,7 @@
     save(); render();
   }
   var A = {
+    bebSug: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0], b = r.dishes.filter(function (x) { return x.id === el.dataset.b; })[0]; if (!d || !b) return; if (S.cart.restId && S.cart.restId !== r.id && cartCount() > 0) return toast('Tu carrito es de otro restaurante'); if (S.cart.restId !== r.id) S.cart = { restId: r.id, items: {}, mode: 'dom' }; S.cart.items[b.id] = (S.cart.items[b.id] || 0) + 1; save(); toast(b.name + ' en tu carrito'); sheetKeep(dishSheet(r, d)); },
     closeSheet: function () { if (ui.opt && ui.opt.edit) ui.opt = null; sheet(null); },
     // ---------- 026 gemakken ----------
     ingTog: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.p; })[0]; if (!d) return; var u = cfgOf(d).u[+el.dataset.i || 0]; if (!u) return; u.sin = u.sin || []; var v = el.dataset.v, k = u.sin.indexOf(v); if (k >= 0) u.sin.splice(k, 1); else u.sin.push(v); sheetKeep(dishSheet(r, d)); },
