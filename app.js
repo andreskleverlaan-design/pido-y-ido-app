@@ -5083,7 +5083,7 @@
           '<button class="btn btn-ghost btn-sm" data-a="riderEditForm" data-v="' + rid + '" aria-label="Editar">' + ic('edit', 15) + '</button></div></div>';
       }).join('') + '</div>' : '<div class="card mt12"><div class="empty">Aún no tienes domiciliarios guardados.</div></div>') +
       '<button class="dashed-btn mt12" data-a="addRiderForm">' + ic('plus', 18) + ' Guardar un domiciliario</button>' +
-      (ids.length ? '' : '<div class="note amber mt16">Consejo de prueba: guarda tu propio número como domiciliario. Al enviarle un pedido te llega el mensaje de verdad a WhatsApp.</div>') +
+      (ids.length ? '' : '<div class="note amber mt16">Consejo de prueba: registra tu propio número como domiciliario y entra con él en otro celular. Al enviarle un pedido lo ves en «Entregas».</div>') +
       (esStaff() ? '' : buscaSec()) +
       // La bolsa, en la misma página, abajo.
       '<div id="bolsa" class="bolsa-sec"><div class="row" style="gap:10px"><span class="pi">' + ic('users', 18) + '</span><div class="grow"><h2 class="t-h2">Bolsa de domiciliarios</h2><div class="small muted">Gente de tu municipio buscando trabajo. Escríbeles y acuerden pago y horario. Toca <b>Guardar</b> y queda en tu lista de arriba. Solo los negocios ven esta lista.</div></div></div>' +
@@ -10436,7 +10436,7 @@
     S.riderRests = d.riderRests || null;
     if (prevR && S.riderRests) {
       var nuevosR = S.riderRests.filter(function (x) { return !prevR.some(function (y) { return y.restId === x.restId; }); });
-      if (nuevosR.length) { var tr = nuevosR[0].name + ' te guardó como domiciliario'; toast(tr); notifyNew(tr, 'Te escriben por WhatsApp cuando tengan un pedido para ti.'); }
+      if (nuevosR.length) { var tr = nuevosR[0].name + ' te guardó como domiciliario'; toast(tr); notifyNew(tr, 'Cuando tengan un pedido para ti te llega un aviso aquí, en Entregas.'); }
     }
     S.reward = d.reward || null;
     S.custPhone = d.custPhone || '';
