@@ -175,11 +175,12 @@
       // 031-domiciliarios.sql: la bolsa solo la ven negocios. Con la sesión de cliente solo traigo mi propio perfil.
       slow('perfil', 60000, force, async function () { return check(await cust.from('riders').select('*').eq('owner', custUid).order('board', { ascending: false }).limit(5)); })
     ];
-    if (restUid) q.push(slow('mirest', 300000, force, async function () { return check(await rest.from('restaurants').select('id').eq('owner', restUid).limit(1)); }));
+    // Una cuenta puede tener varios negocios (p. ej. los que Pido y Ido prepara antes de entregarlos): o.want elige cuál abrir (modo soporte).
+    if (restUid) q.push(slow('mirest', 300000, force, async function () { return check(await rest.from('restaurants').select('id').eq('owner', restUid).order('created_at').limit(100)); }));
     var res = await Promise.all(q);
     var mineRows = check(res[0]);
     res[1].forEach(function (r) { out.riders[r.id] = mapRider(r); if (r.owner === custUid && !out.myProfile) out.myProfile = r.id; });
-    myRest = restUid ? ((res[2][0] || {}).id || null) : null;
+    myRest = restUid ? ((o.want && res[2].some(function (x) { return x.id === o.want; }) ? { id: o.want } : res[2][0]) || {}).id || null : null;
     // Ya se pueden pedir a la vez: premio, bolsa, estados, códigos de mis pedidos y mis datos de domiciliario.
     var soft = function (pr) { return Promise.resolve(pr).then(function (v) { return v; }, function (e) { return { error: e }; }); };
     var rwP = soft(slow('premio', 120000, force, function () { return cust.rpc('my_reward'); }));
