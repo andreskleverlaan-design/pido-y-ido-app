@@ -650,7 +650,7 @@ function renderOp() { renderKpis(); renderBoard(); renderAtt(); renderTrend(); r
 function renderClock() { $('clock').textContent = loadErr ? L('Geen verbinding') : 'Live · ' + fmtT(now()); $('clock').previousElementSibling.className = 'dot' + (loadErr ? ' off' : ''); }
 
 async function refresh() {
-  try { await loadOp(); } catch (e) { renderClock(); return; }
+  try { await loadOp(); } catch (e) { if (/not_admin/.test(String(e && e.message))) { location.reload(); return; } renderClock(); return; }
   fillTowns(); fillRestSelect(); renderClock();
   renderKpis(); renderBoard(); renderAtt(); renderDom();
   if (document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName)) return; // niet storen tijdens typen
@@ -662,9 +662,29 @@ async function refresh() {
 }
 let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { renderTrend(); renderHours(); }, 150); });
 
+// 072: na 30 min niets doen log je uit (zelfde teller als #/admin in de app); de database stopt een login na 12 uur.
+const ADM_IDLE = 30 * 60000, ADM_ACT = 'pyi-admin-act';
+const admAct = () => { try { return +localStorage.getItem(ADM_ACT) || 0; } catch (e) { return 0; } };
+const admTocar = () => { try { localStorage.setItem(ADM_ACT, String(Date.now())); } catch (e) {} };
+const admIdle = () => Date.now() - admAct() > ADM_IDLE;
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (!admIdle()) admTocar(); }, true));
+async function admVencer() {
+  const s = (await db.auth.getSession()).data.session;
+  if (s && s.user && !s.user.is_anonymous && admIdle()) { try { await db.auth.signOut({ scope: 'local' }); } catch (e) {} return true; }
+  return false;
+}
+setInterval(async () => { if (!$('main').hidden && await admVencer()) location.reload(); }, 30000);
 async function start() {
+  const vencida = await admVencer();
   try { await loadOp(); }
-  catch (e) { $('login').hidden = false; $('main').hidden = true; const s1 = (await db.auth.getSession()).data.session; if (KEY || (s1 && !s1.user.is_anonymous)) loginErr(errTxt(e)); return; }
+  catch (e) {
+    $('login').hidden = false; $('main').hidden = true;
+    const s1 = (await db.auth.getSession()).data.session;
+    if (s1 && !s1.user.is_anonymous && /not_admin/.test(String(e && e.message))) { try { await db.auth.signOut({ scope: 'local' }); } catch (x) {} loginErr(L('Je sessie is verlopen (maximaal 12 uur). Log opnieuw in met een code.')); return; }
+    if (vencida) loginErr(L('Je was 30 minuten niet actief. Log opnieuw in met een code.'));
+    else if (KEY || (s1 && !s1.user.is_anonymous)) loginErr(errTxt(e));
+    return;
+  }
   $('login').hidden = true; $('main').hidden = false;
   fillTowns(); fillRestSelect(); renderClock(); renderOp();
   const h = location.hash.replace('#', ''); if (['zaken', 'klanten', 'bezorgers', 'betalingen'].includes(h)) showTab(h);
@@ -696,7 +716,7 @@ $('loginC').onsubmit = async e => {
   if (c.length < 6) return loginErr(L('Typ de code uit je mail.'));
   const r = await db.auth.verifyOtp({ email: MAIL, token: c, type: 'email' });
   if (r.error) return loginErr(L('Deze code klopt niet of is verlopen. Vraag een nieuwe.'));
-  loginErr(''); KEY = ''; try { localStorage.removeItem('pyi-beheer-k'); sessionStorage.removeItem('pyi-beheer-k'); } catch (x) {} $('toApp').href = '../#/admin'; start();
+  admTocar(); loginErr(''); KEY = ''; try { localStorage.removeItem('pyi-beheer-k'); sessionStorage.removeItem('pyi-beheer-k'); } catch (x) {} $('toApp').href = '../#/admin'; start();
 };
 start();
 })();
