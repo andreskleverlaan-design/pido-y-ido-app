@@ -3680,7 +3680,7 @@
       h += back + '<div class="card datos-card"><h2 class="datos-h">Escribe el código</h2>' +
         '<div class="small muted mt4">Te lo mandamos por ' + canalTxt() + ' al <b style="color:var(--text)">' + phoneFmt(f.phone) + '</b>.</div>' +
         '<div class="note green mt12 row" style="gap:8px;align-items:flex-start">' + ic('msg', 16) + '<span>' + (codCanal() === 'sms' ? '<b>Revisa tus mensajes de texto (SMS).</b> El código puede tardar un minuto en llegar.' : '<b>Revisa tu WhatsApp.</b> El mensaje de Pido y Ido puede llegar sin sonido.') + '</span></div>' +
-        '<label class="pin-wrap otp mt16"><input id="dCode" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="Código de 6 números" data-enter="datosCode" data-pin="1" data-full="datosCode" value="' + esc(f.code || '') + '">' +
+        '<label class="pin-wrap otp mt16"><input id="dCode" data-m="ui.datos.code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="Código de 6 números" data-enter="datosCode" data-pin="1" data-full="datosCode" value="' + esc(f.code || '') + '">' +
         '<span class="pin-boxes" aria-hidden="true">' + [0, 1, 2, 3, 4, 5].map(function (k) { var c = (f.code || '')[k] || ''; return '<i' + (k === (f.code || '').length ? ' class="cur"' : '') + '>' + c + '</i>'; }).join('') + '</span></label>' +
         (f.msg ? '<div class="err-msg center">' + esc(f.msg) + '</div>' : '') +
         '<div class="row between mt12 small">' + (navigator.clipboard && navigator.clipboard.readText ? '<button class="link b" data-a="datosPegar">' + ic('copy', 14) + ' Pegar código</button>' : '<span></span>') +
