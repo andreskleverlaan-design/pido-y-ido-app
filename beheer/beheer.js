@@ -416,10 +416,20 @@ async function loadZaken(force) {
   const [l, s] = await Promise.all([rpc('admin_list'), rpc('admin_settings').catch(() => ({}))]);
   LIST = l || []; SET = s || {};
 }
-const mist = r => { const f = r.falta || {}, shop = isShop(r.kind), m = [];
-  const np = r.n_platos ?? r.dishes ?? 0; if (!shop && np < 3) m.push('{{menu}} (' + np + ' {{gerechten}})');
-  if (!f.img) m.push('{{omslagfoto}}'); if (!f.logo) m.push('{{logo}}'); if (!f.horario) m.push('{{openingstijden}}'); if (!f.loc) m.push('{{locatie}}');
-  if (!f.push) m.push('{{meldingen}}'); if (!shop && !f.riders) m.push('{{eigen bezorgers}}'); return m; };
+// Wat een zaak nog mist: [sleutel, label, test]. Filter «Mist nog» en kolom gebruiken dezelfde lijst.
+const MIST = [
+  ['menu', '{{menu}}', (r, f, shop) => !shop && (r.n_platos ?? r.dishes ?? 0) < 3],
+  ['img', '{{omslagfoto}}', (r, f) => !f.img],
+  ['logo', '{{logo}}', (r, f) => !f.logo],
+  ['horario', '{{openingstijden}}', (r, f) => !f.horario],
+  ['loc', '{{locatie}}', (r, f) => !f.loc],
+  ['pago', '{{Nequi of Bre-B}}', (r, f) => !((f.nequi && (!f.pagos || f.pagos.includes('nequi'))) || (f.llave && f.pagos && f.pagos.includes('llave')))],
+  ['push', '{{meldingen}}', (r, f) => !f.push],
+  ['riders', '{{eigen bezorgers}}', (r, f, shop) => !shop && !f.riders],
+];
+const mistK = r => { const f = r.falta || {}, shop = isShop(r.kind); return MIST.filter(x => x[2](r, f, shop)).map(x => x[0]); };
+const mist = r => mistK(r).map(k => { const x = MIST.find(y => y[0] === k); return k === 'menu' ? x[1] + ' (' + (r.n_platos ?? r.dishes ?? 0) + ' {{gerechten}})' : x[1]; });
+let zm = '';
 function renderZaken() {
   if (!LIST) { $('z-t').innerHTML = TX('<tbody><tr><td class="empty">{{Laden…}}</td></tr></tbody>'); return; }
   const t = now(), ZL = LIST.filter(r => !town() || r.town === town());
@@ -443,6 +453,8 @@ function renderZaken() {
   const q = ($('z-q').value || '').toLowerCase().trim(), qd = q.replace(/\D/g, '');
   let rows = ZL.filter(r => !q || String(r.name).toLowerCase().includes(q) || String(r.town || '').toLowerCase().includes(q) || (qd && String(r.phone || '').includes(qd)));
   if (zf === 'rev') rows = rows.filter(r => !r.visible); if (zf === 'act') rows = rows.filter(r => r.visible); if (zf === 'mis') rows = rows.filter(r => r.visible && mist(r).length);
+  if (zm) rows = rows.filter(r => mistK(r).includes(zm));
+  const ms = $('z-mis'); ms.innerHTML = TX(`<option value="">{{Mist nog: alles}}</option>` + MIST.map(x => `<option value="${x[0]}" ${x[0] === zm ? 'selected' : ''}>{{Mist}} ${x[1]} (${ZL.filter(r => mistK(r).includes(x[0])).length})</option>`).join(''));
   rows.sort((a, b) => (a.visible - b.visible) || ts(b.created_at) - ts(a.created_at));
   $('z-sub').textContent = rows.length + ' ' + L('getoond');
   $('z-t').innerHTML = `<thead><tr><th>{{Zaak}}</th><th>{{Soort}}</th><th>{{Sinds}}</th><th class="r">{{Gerechten}}</th><th class="r">{{Bestellingen}}</th><th>{{Mist nog}}</th><th>{{Commissie}}</th><th>{{WhatsApp}}</th><th></th></tr></thead><tbody>` +
@@ -457,6 +469,7 @@ function renderZaken() {
   TXel($('z-kpis')); TXel($('z-t'));
 }
 $('z-q').oninput = renderZaken;
+$('z-mis').onchange = e => { zm = e.target.value; renderZaken(); };
 segs('z-f', v => { zf = v; renderZaken(); });
 $('z-kpis').onclick = e => { const b = e.target.closest('[data-zf]'); if (!b) return; zf = b.dataset.zf; [...$('z-f').children].forEach(x => x.setAttribute('aria-pressed', x.dataset.v === zf)); renderZaken(); };
 $('z-t').addEventListener('click', async e => {

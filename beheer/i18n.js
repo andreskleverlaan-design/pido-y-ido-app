@@ -1,6 +1,10 @@
 /* Vertalingen voor beheer.js (de code is in het Nederlands geschreven). Ontbreekt een zin, dan blijft het Nederlands. */
 window.I18N = {
 "en": {
+"Mist nog: alles": "Missing: everything",
+"Mist": "Missing",
+"Nequi of Bre-B": "Nequi or Bre-B",
+"Filter op wat nog mist": "Filter by what is missing",
 "Je sessie is verlopen (maximaal 12 uur). Log opnieuw in met een code.": "Your session expired (max. 12 hours). Log in again with a code.",
 "Je was 30 minuten niet actief. Log opnieuw in met een code.": "You were inactive for 30 minutes. Log in again with a code.",
 "Log in met je e-mail. Je krijgt een code van 6 cijfers in je mail. Alleen de e-mails van Pido y Ido hebben toegang.": "Log in with your email. You get a 6-digit code in your mail. Only Pido y Ido emails have access.",
@@ -392,6 +396,10 @@ window.I18N = {
 "“Abrir en el computador”": "“Abrir en el computador”"
 },
 "es": {
+"Mist nog: alles": "Le falta: todo",
+"Mist": "Falta",
+"Nequi of Bre-B": "Nequi o Bre-B",
+"Filter op wat nog mist": "Filtrar por lo que falta",
 "Je sessie is verlopen (maximaal 12 uur). Log opnieuw in met een code.": "Tu sesión terminó (máximo 12 horas). Entra otra vez con un código.",
 "Je was 30 minuten niet actief. Log opnieuw in met een code.": "Estuviste 30 minutos sin actividad. Entra otra vez con un código.",
 "Log in met je e-mail. Je krijgt een code van 6 cijfers in je mail. Alleen de e-mails van Pido y Ido hebben toegang.": "Entra con tu correo. Te llega un código de 6 dígitos. Solo los correos de Pido y Ido tienen acceso.",
