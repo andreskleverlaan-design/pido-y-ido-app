@@ -165,7 +165,9 @@
     var force = !!o.force;
     await ensureCust();
     await restSession();
-    await closeStale();
+    // Snelheid (2026-12-19): lo que no depende de nada va en paralelo, en vez de una petición tras otra.
+    // Cerrar pedidos colgados corre al mismo tiempo; si cierra uno, se ve en el siguiente sync (10 s).
+    var staleP = closeStale().catch(function () {});
     var acct = await custAccount();
     var out = { custPhone: acct.phone, custUid: custUid, restUid: restUid, myRest: null, restaurants: [], orders: [], riders: {}, myRiders: [], myProfile: null, reward: null };
     var q = [
@@ -178,6 +180,15 @@
     var mineRows = check(res[0]);
     res[1].forEach(function (r) { out.riders[r.id] = mapRider(r); if (r.owner === custUid && !out.myProfile) out.myProfile = r.id; });
     myRest = restUid ? ((res[2][0] || {}).id || null) : null;
+    // Ya se pueden pedir a la vez: premio, bolsa, estados, códigos de mis pedidos y mis datos de domiciliario.
+    var soft = function (pr) { return Promise.resolve(pr).then(function (v) { return v; }, function (e) { return { error: e }; }); };
+    var rwP = soft(slow('premio', 120000, force, function () { return cust.rpc('my_reward'); }));
+    var buP = soft(slow('buscas', 120000, force, function () { return cust.from('rest_busca').select('*').eq('activo', true); }));
+    var hsP = soft(slow('estados', 60000, force, function () { return cust.from('estados').select('*').gt('expires_at', new Date().toISOString()).eq('oculto', false).order('created_at'); }));
+    var rnP = out.myProfile ? soft(slow('rneg', 60000, force, function () { return cust.rpc('rider_negocios'); })) : null;
+    var miP = out.myProfile ? soft(slow('minteres', 60000, force, function () { return cust.from('rider_interes').select('rest_id').eq('rider_id', out.myProfile); })) : null;
+    var pinsP = mineRows.length ? cust.from('order_pins').select('order_id,pin').in('order_id', mineRows.map(function (o) { return o.id; })) : null;
+    if (pinsP) pinsP = soft(pinsP);
     out.restaurants = (await loadRests(o.town || '', (o.need || []).concat(mineRows.map(function (x) { return x.rest_id; }), [myRest]), force)).map(function (r) { return Object.assign({}, r); });
     out.restRole = myRest ? 'owner' : null;
     // 026-gemakken.sql: empleado de un negocio (entra con su propia clave).
@@ -194,43 +205,57 @@
     }
     // ¿Ya guardó su código para recuperar la clave? (null = falta 017-lanzamiento.sql)
     out.hasRecovery = null;
-    if (myRest) try { var hr = await slow('recov', 300000, force, function () { return rest.rpc('has_recovery_code'); }); if (!hr.error) out.hasRecovery = !!hr.data; } catch (e) {}
+    // Negocio: estas cuatro también a la vez.
+    var recP = null, ctP = null, hmP = null, sgP = null;
+    if (myRest) {
+      recP = soft(slow('recov', 300000, force, function () { return rest.rpc('has_recovery_code'); }));
+      if (out.restRole === 'owner') ctP = soft(slow('ctemp', 60000, force, function () { return rest.rpc('rest_clave_estado'); }));
+      hmP = soft(slow('misestados', 60000, force, function () { return rest.from('estados').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }).limit(30); }));
+      sgP = soft(slow('seguidores', 60000, force, function () { return rest.rpc('rest_seguidores'); }));
+    }
+    if (recP) try { var hr = await recP; if (!hr.error) out.hasRecovery = !!hr.data; } catch (e) {}
     // 058-clave-temporal.sql: ¿el dueño entró con una clave temporal? null = no (o falta el paso 058).
     out.claveTemp = null;
-    if (myRest && out.restRole === 'owner') try { var ct = await slow('ctemp', 60000, force, function () { return rest.rpc('rest_clave_estado'); }); if (!ct.error && ct.data) out.claveTemp = ct.data; } catch (e) {}
+    if (ctP) try { var ct = await ctP; if (!ct.error && ct.data) out.claveTemp = ct.data; } catch (e) {}
 
     // Premio "cada 5º pedido" (null si todavía no se pegó supabase/006-clientes-fieles.sql).
-    try { var rw = await slow('premio', 120000, force, function () { return cust.rpc('my_reward'); }); if (!rw.error && rw.data) out.reward = rw.data; } catch (e) {}
+    try { var rw = await rwP; if (!rw.error && rw.data) out.reward = rw.data; } catch (e) {}
 
     // Negocios que guardaron mi perfil de domiciliario (null si todavía no se pegó supabase/022-domiciliario-negocios.sql).
     out.riderRests = null;
-    if (out.myProfile) try { var rn = await slow('rneg', 60000, force, function () { return cust.rpc('rider_negocios'); }); if (!rn.error) out.riderRests = (rn.data || []).map(function (x) { return { restId: x.rest_id, name: x.name, town: x.town || '', since: x.since ? Date.parse(x.since) : null, verificado: !!x.verificado }; }); } catch (e) {}
+    if (rnP) try { var rn = await rnP; if (!rn.error) out.riderRests = (rn.data || []).map(function (x) { return { restId: x.rest_id, name: x.name, town: x.town || '', since: x.since ? Date.parse(x.since) : null, verificado: !!x.verificado }; }); } catch (e) {}
     // Negocios que buscan domiciliarios (031). Sin esa tabla: lista vacía.
     out.buscas = [];
-    try { var bu = await slow('buscas', 120000, force, function () { return cust.from('rest_busca').select('*').eq('activo', true); }); if (!bu.error) out.buscas = (bu.data || []).map(mapBusca); } catch (e) {}
+    try { var bu = await buP; if (!bu.error) out.buscas = (bu.data || []).map(mapBusca); } catch (e) {}
     out.myInteres = [];
-    if (out.myProfile) try { var mi = await slow('minteres', 60000, force, function () { return cust.from('rider_interes').select('rest_id').eq('rider_id', out.myProfile); }); if (!mi.error) out.myInteres = (mi.data || []).map(function (x) { return x.rest_id; }); } catch (e) {}
+    if (miP) try { var mi = await miP; if (!mi.error) out.myInteres = (mi.data || []).map(function (x) { return x.rest_id; }); } catch (e) {}
 
     // Estados de los negocios (042-estados.sql): vigentes 24 h. Sin la tabla: nada.
     out.hist = [];
-    try { var hs = await slow('estados', 60000, force, function () { return cust.from('estados').select('*').gt('expires_at', new Date().toISOString()).eq('oculto', false).order('created_at'); }); if (!hs.error) out.hist = (hs.data || []).map(mapHist); } catch (e) {}
+    try { var hs = await hsP; if (!hs.error) out.hist = (hs.data || []).map(mapHist); } catch (e) {}
     out.myHist = null;
     if (myRest) try {
-      var hm = await slow('misestados', 60000, force, function () { return rest.from('estados').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }).limit(30); });
+      var hm = await hmP;
       if (!hm.error) { out.myHist = (hm.data || []).map(mapHist); histLimpiar(out.myHist); }
     } catch (e) {}
 
     // 056: cuántos siguen mi negocio. Sin la función: null.
     out.seguidores = null;
-    if (myRest) try { var sg = await slow('seguidores', 60000, force, function () { return rest.rpc('rest_seguidores'); }); if (!sg.error && sg.data) out.seguidores = sg.data; } catch (e) {}
+    if (sgP) try { var sg = await sgP; if (!sg.error && sg.data) out.seguidores = sg.data; } catch (e) {}
 
     var pins = {};
-    if (mineRows.length) {
-      check(await cust.from('order_pins').select('order_id,pin').in('order_id', mineRows.map(function (o) { return o.id; }))).forEach(function (p) { pins[p.order_id] = p.pin; });
+    if (pinsP) {
+      check(await pinsP).forEach(function (p) { pins[p.order_id] = p.pin; });
     }
     var byId = {};
     mineRows.forEach(function (o) { byId[o.id] = mapOrder(o, true, pins[o.id]); });
     if (myRest) {
+      // La bolsa se pide al mismo tiempo que los pedidos del negocio.
+      var r3P = slow('bolsa', 60000, force, function () { return Promise.all([
+        rest.from('riders').select('*').eq('board', true).order('created_at', { ascending: false }).limit(200),
+        rest.from('rider_interes').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }),
+        rest.from('rest_busca').select('*').eq('rest_id', myRest).maybeSingle()
+      ]); });
       var r2 = await Promise.all([
         rest.from('orders').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }).limit(100),
         slow('misdomis', 60000, force, function () { return rest.from('rest_riders').select('*').eq('rest_id', myRest).order('created_at'); })
@@ -245,11 +270,7 @@
       out.myRiders = check(r2[1]).map(function (x) { return x.rider_id; });
       out.riderMeta = {}; check(r2[1]).forEach(function (x) { out.riderMeta[x.rider_id] = { hoy: x.hoy || null, nota: x.nota || '', alias: x.alias || '', verificado: !!x.verificado }; });
       // La bolsa (solo negocios) + quién marcó «Me interesa» + mi aviso «Buscamos domiciliarios».
-      var r3 = await slow('bolsa', 60000, force, function () { return Promise.all([
-        rest.from('riders').select('*').eq('board', true).order('created_at', { ascending: false }).limit(200),
-        rest.from('rider_interes').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }),
-        rest.from('rest_busca').select('*').eq('rest_id', myRest).maybeSingle()
-      ]); });
+      var r3 = await r3P;
       if (!r3[0].error) (r3[0].data || []).forEach(function (r) { out.riders[r.id] = mapRider(r); });
       out.interesados = r3[1].error ? [] : (r3[1].data || []).map(function (x) { return { riderId: x.rider_id, at: Date.parse(x.created_at) }; });
       out.myBusca = !r3[2].error && r3[2].data ? mapBusca(r3[2].data) : null;
@@ -267,6 +288,7 @@
       var missing = out.myRiders.filter(function (id) { return !out.riders[id]; });
       if (missing.length) check(await slow('faltan:' + missing.join(','), 60000, force, function () { return rest.from('riders').select('*').in('id', missing); })).forEach(function (r) { out.riders[r.id] = mapRider(r); });
     }
+    await staleP;
     out.orders = Object.keys(byId).map(function (k) { return byId[k]; }).sort(function (a, b) { return b.createdAt - a.createdAt; });
     // «Verificado por …» y fotos de perfil (privadas: enlace firmado por 1 día).
     var who = myRest ? rest : cust, ids = Object.keys(out.riders);

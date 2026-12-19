@@ -220,7 +220,7 @@
   var PROD_EMO = { Pollo: '🐔', Carnes: '🥩', Res: '🥩', Cerdo: '🐖', 'Lácteos': '🧀', Huevos: '🥚', Embutidos: '🌭', Frutas: '🍎', Verduras: '🥕', Hierbas: '🌿', Granos: '🫘', Pescado: '🐟', Abarrotes: '🛒' };
   // Fotos para elegir tipo de negocio (2026-12-11, opción 3: foto completa con el nombre encima).
   var KIND_FOTO = { restaurante: 37024910, comida_rapida: 3356409, asadero: 31917730, pizzeria: US('1574071318508-1cdbab80d002', 300), heladeria: US('1497034825429-c343d7c6a68f', 300), panaderia: 18545412, cafeteria: US('1546173159-315724a31696', 300), pasteleria: 19651306, comida_tipica: 32655226, comida_otra: 37024910, polleria: 6210933, carniceria: 6896527, fruver: 15484709, drogueria: 15525818, minimercado: 264537, licorera: 15945604, otro: 30741854 };
-  function kindFoto(id, w) { var f = KIND_FOTO[id] || KIND_FOTO.otro; return typeof f === 'number' ? PX(f, w || 300) : f; }
+  function kindFoto(id, w) { var f = KIND_FOTO[id] || KIND_FOTO.otro; return typeof f === 'number' ? PX(f, w || 300) : w ? imgSrc(f, w) : f; }
   // Elegir tipo de negocio (2026-12-15): pestañas Comidas / Tiendas, 3 fotos grandes y «Otros» con la lista corta.
   // «Otra categoría» = comida_otra (con menú) u otro (tienda); el dueño escribe qué es (o.tipo = {path, val, err}).
   var KIND_TOP = {
@@ -2937,7 +2937,7 @@
       var kinds = KINDS.filter(function (k) { return shops.concat(prShops).some(function (r) { return r.kind === k.id; }); });
       if (kinds.length > 1) h += '<div class="chips scroll mt16">' + kinds.map(function (k) { return '<button class="chip' + (ui.kind === k.id ? ' on' : '') + '" data-a="kindPick" data-v="' + k.id + '">' + ic(k.icon, 16) + k.t + '</button>'; }).join('') + '</div>';
     } else if (!fk) h += (ui.cat ? '' : '<div class="t-h2 mt20">¿Antojo?</div><div class="xs muted">Toca una foto y te mostramos dónde lo hay</div>') + '<div class="cats ' + (ui.cat ? 'mt16' : 'mt12') + '">' + catList().map(function (c) {
-      return '<button class="cat' + (ui.cat === c[0] ? ' on' : '') + '" data-a="cat" data-v="' + esc(c[0]) + '">' + photo(c[1]) + '<span>' + esc(c[0]) + '</span></button>';
+      return '<button class="cat' + (ui.cat === c[0] ? ' on' : '') + '" data-a="cat" data-v="' + esc(c[0]) + '">' + photo(c[1], '', '', 160) + '<span>' + esc(c[0]) + '</span></button>';
     }).join('') + '</div>';
     if (!ui.cat && !ui.kind && !fk) {
       var again = againList(6).filter(function (o) { return enTiendas(R(o.restId)) === !!tiendas; });
