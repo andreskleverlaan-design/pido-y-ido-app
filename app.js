@@ -755,9 +755,11 @@
   // Demo (15 dic): un negocio que tú registras en la demo sigue las mismas reglas que en la app real (revisión, mínimo de platos, abrir).
   function nuevoDemo(r) { return !ONLINE && !!(r && r.demoNew); }
   function real(r) { return ONLINE || nuevoDemo(r); }
-  function shown() { return RESTAURANTS.filter(function (r) { return !real(r) || (r.aprobado !== false && (isShop(r) ? hasLoc(r) : (r.lite ? r.nPlatos : r.dishes.length) >= MIN_DISHES)); }); }
+  function shown() { return RESTAURANTS.filter(function (r) { return !real(r) || (r.aprobado !== false && (isShop(r) ? hasLoc(r) : (r.lite ? r.nPlatos : nPlatos(r)) >= MIN_DISHES)); }); }
   // Un restaurante sale en la app con 3 platos o más.
   var MIN_DISHES = 3;
+  // Igual que restaurants.n_platos (067): un plato con opciones cuenta como las opciones de su pregunta más grande (ej. «Pizza» con 10 sabores).
+  function nPlatos(r) { return (r.dishes || []).reduce(function (n, d) { return n + Math.max(1, (Array.isArray(d.opts) ? d.opts : []).reduce(function (m, g) { return Math.max(m, Array.isArray(g && g.ch) ? g.ch.length : 0); }, 0)); }, 0); }
   // Campos obligatorios: asterisco rojo (feedback 12-12).
   var REQ = '<span class="req" aria-label="obligatorio"> *</span>';
   // ---------- Not on Pido y Ido yet ----------
@@ -3112,18 +3114,39 @@
   }
   function cfgOn(r, d) { return !!d && secOf(d) !== 'Adicionales'; }
   // Lo que estás armando en la hoja: cuántos (qty) y, por cada uno, sus adicionales (x), nota (n) o «Sin adicionales» (none).
+  // Ingredientes de una opción (ej. sabor Hawaiana: piña, jamón, queso). Salen marcados; el cliente puede quitar los que no quiere.
+  function ingList(t) { return String(t || '').split(/[,;\n]| y /).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 12); }
+  // Por cada opción elegida que trae ingredientes: { t: 'Hawaiana', xs: [...] }. Con «Igual al anterior» no se repite. Media y media = 2 grupos.
+  function ingDe(d, sel) { var out = []; optsOf(d).forEach(function (g, i) { var c = sel[i] >= 0 ? g.ch[sel[i]] : null; if (c && c.ing && !out.some(function (o) { return o.t === c.n; })) out.push({ t: c.n, xs: ingList(c.ing) }); }); return out; }
+  // Lo que va a la cocina: «Sin cebolla, sin piña» (con el sabor si es media y media) + la nota del cliente. u.sin guarda «Sabor|ingrediente».
+  function unitNota(u, multi) { var sin = (u.sin || []).map(function (k) { var a = k.split('|'); return 'sin ' + a[1].toLowerCase() + (multi ? ' (' + a[0] + ')' : ''); }).join(', '); sin = sin ? sin.charAt(0).toUpperCase() + sin.slice(1) : ''; return (sin && u.n ? sin + '. ' + u.n : sin || u.n || '').slice(0, 120); }
+  function notaDe(d, c, u) { return unitNota(u, ingDe(d, c.sel).length > 1); }
   function cfgOf(d) {
     if (!ui.opt || ui.opt.d !== d.id) ui.opt = { d: d.id, sel: optsOf(d).map(function () { return -1; }), qty: 1, u: [] };
     var c = ui.opt; c.qty = Math.max(1, Math.min(10, +c.qty || 1)); c.u = c.u || [];
-    while (c.u.length < c.qty) c.u.push({ x: [], n: '', none: false });
+    while (c.u.length < c.qty) c.u.push({ x: [], n: '', none: false, sin: [] });
     c.u.length = c.qty;
+    // Mitad y mitad: la otra mitad solo se pregunta si el cliente lo pidió; si no, va «Igual» (opción 0).
+    var mi = mitadDe(d);
+    if (mi >= 0) { if (!c.mitad) c.sel[mi] = 0; else if (c.sel[mi] === 0) c.sel[mi] = -1; }
     return c;
   }
+  function mitadDe(d) { var g = optsOf(d); for (var i = 1; i < g.length; i++) if (g[i].mitad) return i; return -1; }
   function unitOk(u) { return !!u && (u.none || u.x.length > 0); }
   // Un bloque por cada plato: con 3 perros salen Perro #1, #2 y #3, cada uno con sus adicionales (obligatorio elegir o «Sin adicionales»).
   function unitBlock(r, d, i) {
     var xs = extrasOf(r, d), c = cfgOf(d), u = c.u[i], many = c.qty > 1, ok = unitOk(u);
     var h = many ? '<div class="unit-h"><span class="unit-n">#' + (i + 1) + '</span>' + esc(d.name) + '</div>' : '';
+    var ings = ingDe(d, c.sel), keys = []; ings.forEach(function (g) { g.xs.forEach(function (x) { keys.push(g.t + '|' + x); }); });
+    u.sin = (u.sin || []).filter(function (k) { return keys.indexOf(k) >= 0; });
+    if (ings.length) {
+      h += '<div class="t-h3' + (many ? ' mt8' : ' mt16') + '">Ingredientes</div><div class="xs muted">Vienen incluidos. Toca el que no quieras.</div>' + ings.map(function (g) {
+        return (ings.length > 1 ? '<div class="small b mt8">' + esc(g.t) + '</div>' : '') + '<div class="xchips mt8">' + g.xs.map(function (x) {
+          var k = g.t + '|' + x, on = u.sin.indexOf(k) < 0;
+          return '<button class="xchip ing-chip' + (on ? ' on' : ' off') + '" data-a="ingTog" data-r="' + r.id + '" data-p="' + d.id + '" data-i="' + i + '" data-v="' + esc(k) + '">' + (on ? ic('check', 13, { sw: 3 }) : ic('x', 13, { sw: 3 })) + esc(x) + '</button>';
+        }).join('') + '</div>';
+      }).join('') + (u.sin.length ? '<div class="xs mt8 orange b">' + esc(unitNota({ sin: u.sin }, ings.length > 1)) + '</div>' : '');
+    }
     if (xs.length) {
       h += '<div class="row between" style="gap:8px;align-items:flex-end"><div><div class="t-h3' + (many ? ' mt8' : ' mt16') + '">¿Le agregas algo?</div><div class="xs ' + (ok ? 'muted' : ui.optTry === d.id ? 'req-miss b' : 'orange b') + '">' + (ok ? ic('check', 12) + ' Listo' : 'Obligatorio · elige o marca «Sin adicionales»') + '</div></div>' +
         (many && i > 0 ? '<button class="link small b" style="white-space:nowrap" data-a="xSame" data-r="' + r.id + '" data-p="' + d.id + '" data-i="' + i + '">Igual que el #1</button>' : '') + '</div>';
@@ -3167,7 +3190,7 @@
       '<div class="mt16">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="t-h2">' + esc(d.name) + '</div>' + (d.desc ? '<div class="muted mt4">' + esc(d.desc) + '</div>' : '') + '<div class="num mt8" style="font-size:20px">' + priceDto(d, d.price) + ' ' + dtoTag(d) + '</div>' + (dtoOf(d) && d.dto.hasta ? '<div class="xs orange b mt4">Descuento hasta el ' + dtoHastaTxt(d.dto.hasta) + '</div>' : '') + (isMd(d) ? '<div class="xs muted mt4">' + ic('clock', 12) + ' Almuerzo de hoy · se pide de ' + esc(mdHoras(d)) + '</div>' : '') + (gastosDishTxt(r, d) ? '<div class="xs muted mt4">' + gastosDishTxt(r, d) + '</div>' : '') + '</div>' + dishInfo(d) +
       (agotado(d) ? '<div class="note amber mt12">' + agNota(d) + '</div>' : '') +
       (q && !(ui.opt && ui.opt.edit && ui.opt.d === d.id) ? '<div class="note green mt12 row between"><span>Ya tienes <b>' + q + '</b> en tu carrito' + (cfgOn(r, d) && extrasOf(r, d).length ? '. Este va aparte, con lo que elijas aquí.' : '') + '</span>' + (cfgOn(r, d) ? '<a class="link b" href="#/confirmar">Ver carrito</a>' : '<button class="link b" data-a="dishSheetDec" data-r="' + r.id + '" data-d="' + d.id + '">Quitar 1</button>') + '</div>' : '') +
-      (cfgOn(r, d) ? optSheet(r, d) :
+      (cfgOn(r, d) ? optSheet(r, d) : bebidaSug(r, d) +
       '<button class="btn btn-primary btn-block btn-xl mt16" data-a="dishSheetAdd" data-r="' + r.id + '" data-d="' + d.id + '"' + (agotado(d) ? ' disabled' : '') + '>' + ic('plus', 18) + (agotado(d) ? ' ' + agTxt(d) : (q ? ' Agregar otro · ' : ' Agregar · ') + priceTxt(dpr(d, d.price))) + '</button>');
   }
   function scrMenu(id, query) {
@@ -3790,7 +3813,7 @@
       return rows.map(function (l, k) {
       if (l.unit) return '<div class="sum-line"><div class="grow"><div class="b" style="font-size:14px">' + unitPill(nums[k]) + esc(l.b || l.name) + dtoPill(l.dto) + '</div>' + lineXtra(l) +
         ((l.x || []).length || l.n ? '' : '<div class="xs muted mt4">Sin adicionales</div>') +
-        '<button class="link small b mt4" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap" data-a="cfgEdit" data-d="' + esc(l.id) + '">' + ic('edit', 13) + ((l.x || []).length || l.n ? ' Cambiar adicionales' : ' Elegir adicionales') + '</button>' +
+        '<div class="row" style="gap:14px"><button class="link small b mt4" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap" data-a="cfgEdit" data-d="' + esc(l.id) + '">' + ic('edit', 13) + ((l.x || []).length || l.n ? ' Cambiar adicionales' : ' Elegir adicionales') + '</button><button class="link small b mt4" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap" data-a="coAdd" data-d="' + esc(l.id) + '">' + ic('refresh', 13) + ' Repetir</button></div>' +
         (l.off ? '<div class="xs red-txt b">Agotado · quítalo</div>' : '') + '</div>' +
         '<div class="mini-qty"><button data-a="coDec" data-d="' + esc(l.id) + '" aria-label="Quitar este">' + ic('x', 15) + '</button><span>1</span><button data-a="dishView" data-r="' + r.id + '" data-d="' + esc(l.dishId) + '" aria-label="Agregar otro">' + ic('plus', 15) + '</button></div>' +
         '<div class="b" style="min-width:74px;text-align:right;font-size:14px">' + fmt(l.price) + '</div></div>';
@@ -3799,7 +3822,7 @@
         (pl && pl.g5 ? '<div class="mini-qty"><button data-a="coDel" data-d="' + esc(l.id) + '" aria-label="Quitar ' + esc(pl.name) + '">' + ic('x', 15) + '</button><button data-a="dishView" data-r="' + r.id + '" data-d="' + esc(l.dishId) + '" aria-label="Agregar más">' + ic('plus', 15) + '</button></div>' :
         '<div class="mini-qty"><button data-a="coDec" data-d="' + esc(l.id) + '" aria-label="' + (l.qty > 1 ? 'Uno menos' : 'Quitar ' + esc(l.name)) + '">' + ic(l.qty > 1 ? 'minus' : 'x', 15) + '</button><span>' + l.qty + '</span><button data-a="coAdd" data-d="' + esc(l.id) + '" aria-label="Uno más">' + ic('plus', 15) + '</button></div>') +
         '<div class="b" style="min-width:74px;text-align:right;font-size:14px">' + fmt(l.qty * l.price) + '</div></div>';
-    }).join(''); })() + '<div class="divider dashed"></div><div class="row between small" style="padding:3px 0"><span>Productos</span><span>' + fmt(sub) + '</span></div>' +
+    }).join('') + (function () { var pz = null; lines.forEach(function (l) { var d = r.dishes.filter(function (x) { return x.id === l.dishId; })[0]; if (!pz && d && /pizza/i.test(secOf(d) + ' ' + d.name) && !/adicional/i.test(secOf(d))) pz = d; }); return pz ? '<button class="link b mt8" style="display:inline-flex;align-items:center;gap:4px" data-a="dishView" data-r="' + r.id + '" data-d="' + esc(pz.id) + '">' + ic('plus', 15) + ' Agregar otra pizza</button>' : ''; })(); })() + '<div class="divider dashed"></div><div class="row between small" style="padding:3px 0"><span>Productos</span><span>' + fmt(sub) + '</span></div>' +
       '<div class="row between small" style="padding:3px 0"><span class="' + (fee ? '' : 'green b') + '">' + (S.cart.mode === 'dom' ? 'Domicilio' : 'Recoges tú') + '</span><span class="' + (fee ? '' : 'green b') + '">' + (fee ? fmt(fee) : 'Gratis') + '</span></div>' + gastoRowsHtml(gastosLines(r, lines)) +
       (disc ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + 'Premio 5º pedido</span><span>−' + fmt(disc) + '</span></div>' : '') +
       (prm ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + esc(promoTxt(r, true)) + '</span><span>−' + fmt(prm) + '</span></div>' : '') +
@@ -6590,6 +6613,17 @@
     var b = d.name + (names.length ? ' (' + names.join(', ') + ')' : '');
     return { key: key, id: d.id, d: d, dto: dtoOf(d), pl: pl, sel: sel, b: b, x: xs, n: n, name: b + xs.map(function (x) { return ' + ' + x.n; }).join('') + (n ? ' · ' + n : ''), price: price, off: chO || xs.some(function (x) { return x.off; }) };
   }
+  // «¿Le sumas una bebida?» en la hoja de un plato principal: la bebida grande del mismo restaurante (1,5 L primero). Se agrega con un toque.
+  function bebidaSug(r, d) {
+    if (!r || !d || /bebida|adicional|postre|gaseosa|jugo/i.test(secOf(d)) || isMd(d)) return '';
+    var bs = (r.dishes || []).filter(function (x) { return /bebida|gaseosa|jugo/i.test(secOf(x)) && x.price > 0 && !agotado(x); });
+    if (!bs.length) return '';
+    var b = bs.filter(function (x) { return /1[.,]5|litro|\b2 ?l|familiar|1\.?5 ?l/i.test(x.name); })[0] || bs[0];
+    var ya = S.cart.restId === r.id && Object.keys(S.cart.items || {}).some(function (k) { return k.split('~')[0] === b.id && S.cart.items[k] > 0; });
+    return '<div class="beb-sug mt16">' + (b.img ? '<img src="' + esc(imgSrc(b.img, 120)) + '" alt="" loading="lazy" onerror="this.remove()">' : '<span class="beb-ic">' + ic('cup', 20) + '</span>') +
+      '<div class="grow"><div class="b small">¿Le sumas ' + esc(b.name) + '?</div><div class="xs muted">+ ' + fmt(dpr(b, b.price)) + '</div></div>' +
+      (ya ? '<span class="xs green b" style="white-space:nowrap">' + ic('check', 14, { sw: 3 }) + ' En tu carrito</span>' : '<button class="beb-add" data-a="bebSug" data-r="' + r.id + '" data-d="' + d.id + '" data-b="' + b.id + '" aria-label="Agregar ' + esc(b.name) + '">' + ic('plus', 18, { sw: 2.6 }) + '</button>') + '</div>';
+  }
   function optSheet(r, d) {
     var g = optsOf(d), c = cfgOf(d), sel = c.sel;
     var xp = function (id) { var e = r.dishes.filter(function (x) { return x.id === id; })[0]; return e ? dpr(e, e.price) : 0; };
@@ -6598,15 +6632,20 @@
     sel.forEach(function (v, i) { if (v >= 0 && g[i] && chOff(g[i].ch[v])) sel[i] = -1; });
     var ready = sel.every(function (v) { return v >= 0; });
     var units = []; for (var i = 0; i < c.qty; i++) units.push(unitBlock(r, d, i));
+    var mi = mitadDe(d);
     return g.map(function (x, i) {
-      return '<div class="t-h3 mt16">' + esc(x.t) + '</div><div class="xs ' + (sel[i] >= 0 ? 'muted' : ui.optTry === d.id ? 'req-miss b' : 'orange b') + '">' + (sel[i] >= 0 ? ic('check', 12) + ' Listo' : 'Obligatorio · elige 1') + '</div><div class="extras mt8">' + x.ch.map(function (ch, j) {
+      if (i === mi && !c.mitad) return '';
+      var pre = i === mi - 1 ? '<div class="t-h3 mt16">¿Entera o mitad y mitad?</div><div class="seg mt8 co-mode"><button class="' + (c.mitad ? '' : 'on') + '" data-a="mitadSet" data-r="' + r.id + '" data-d="' + d.id + '" data-v="0"><span class="co-m-t">Entera</span><span class="co-m-s">Un solo sabor</span></button><button class="' + (c.mitad ? 'on' : '') + '" data-a="mitadSet" data-r="' + r.id + '" data-d="' + d.id + '" data-v="1"><span class="co-m-t">Mitad y mitad</span><span class="co-m-s">Dos sabores</span></button></div>' : '';
+      var tt = c.mitad && i === mi - 1 ? 'Primera mitad' : c.mitad && i === mi ? 'Segunda mitad' : x.t;
+      return pre + '<div class="t-h3 mt16">' + esc(tt) + '</div><div class="xs ' + (sel[i] >= 0 ? 'muted' : ui.optTry === d.id ? 'req-miss b' : 'orange b') + '">' + (sel[i] >= 0 ? ic('check', 12) + ' Listo' : 'Obligatorio · elige 1') + '</div><div class="extras mt8">' + x.ch.map(function (ch, j) {
+        if (i === mi && j === 0) return '';
         var on = sel[i] === j, off = chOff(ch);
         return '<button class="radio-row' + (on ? ' on' : '') + (off ? ' ch-off' : '') + '" style="margin:0 0 6px" data-a="optPick" data-r="' + r.id + '" data-d="' + d.id + '" data-g="' + i + '" data-v="' + j + '"' + (off ? ' disabled' : '') + '><span class="ring"></span><span class="grow b">' + esc(ch.n) + '</span><span class="small ' + (off ? 'red-txt b' : 'muted') + '">' + (off ? (ch.ag === 'x' ? 'Agotado' : 'Agotado hoy') : +ch.p ? '+ ' + fmt(ch.p) : '') + '</span></button>';
       }).join('') + '</div>';
     }).join('') +
       (c.edit ? '' : '<div class="row between mt16"><span class="t-h3">¿Cuántos?</span><div class="mini-qty"><button data-a="cfgQty" data-r="' + r.id + '" data-d="' + d.id + '" data-v="-1" aria-label="Uno menos"' + (c.qty < 2 ? ' disabled' : '') + '>' + ic('minus', 15) + '</button><span>' + c.qty + '</span><button data-a="cfgQty" data-r="' + r.id + '" data-d="' + d.id + '" data-v="1" aria-label="Uno más">' + ic('plus', 15) + '</button></div></div>' +
         (c.qty > 1 && extrasOf(r, d).length ? '<div class="xs muted mt4">Elige los adicionales de cada uno.</div>' : '')) +
-      units.join('') +
+      units.join('') + bebidaSug(r, d) +
       '<button class="btn btn-primary btn-block btn-xl mt16" data-a="optAdd" data-r="' + r.id + '" data-d="' + d.id + '"' + (ready || mdOff(r, d) ? '' : ' data-need="1"') + (mdOff(r, d) ? ' disabled' : '') + '>' + ic('plus', 18) + (mdOff(r, d) ? (isMd(d) && !agotado(d) ? ' Desde las ' + horaCorta(d.md.desde) : ' ' + agTxt(d)) : (c.edit ? ' Guardar · ' : c.qty > 1 ? ' Agregar ' + c.qty + ' · ' : dishQty(r, d) ? ' Agregar otro · ' : ' Agregar · ') + fmt(price)) + '</button>';
   }
   // Editor de opciones en «Agregar un plato»: un texto por grupo, «Bebida: Limonada, Coca-Cola +1500».
@@ -6615,14 +6654,18 @@
   function optsEd() {
     var g = (ui.dish && ui.dish.opts) || [];
     return g.map(function (x, i) {
+      var ingOn = x.ingOn || x.ch.some(function (c) { return String(c.ing || '').trim(); });
       return '<div class="opt-grp mt12"><div class="row" style="gap:8px"><input class="input grow oq" data-g="' + i + '" maxlength="30" value="' + esc(x.t) + '" placeholder="Pregunta, ej.: ¿Qué término?"><button class="icon-btn sm" data-a="optGrDel" data-g="' + i + '" aria-label="Quitar pregunta">' + ic('x', 16) + '</button></div>' +
         '<div class="xs muted mt8">Opciones (el cliente elige 1):</div>' +
         x.ch.map(function (c, j) {
           return '<div class="row mt8" style="gap:6px"><input class="input grow ocn" data-g="' + i + '" data-c="' + j + '" maxlength="40" value="' + esc(c.n) + '" placeholder="' + (j === 0 ? 'Ej.: Término medio' : j === 1 ? 'Ej.: Bien asada' : 'Otra opción') + '">' +
             '<div class="input-ic num-in" style="width:118px;flex:none"><span class="pre money">+$</span><input class="input ocp" data-g="' + i + '" data-c="' + j + '" inputmode="numeric" value="' + esc(c.p) + '" placeholder="0"></div>' +
-            (x.ch.length > 2 ? '<button class="icon-btn sm" data-a="optChDel" data-g="' + i + '" data-c="' + j + '" aria-label="Quitar opción">' + ic('x', 15) + '</button>' : '') + '</div>';
+            (x.ch.length > 2 ? '<button class="icon-btn sm" data-a="optChDel" data-g="' + i + '" data-c="' + j + '" aria-label="Quitar opción">' + ic('x', 15) + '</button>' : '') + '</div>' +
+            (ingOn ? '<input class="input oci mt4" data-g="' + i + '" data-c="' + j + '" maxlength="160" value="' + esc(c.ing || '') + '" placeholder="Ingredientes: piña, jamón, queso" style="font-size:13px;min-height:38px">' : '');
         }).join('') +
-        (x.ch.length < 12 ? '<button class="link small b mt8" data-a="optChAdd" data-g="' + i + '">' + ic('plus', 14) + ' Otra opción</button>' : '') + '</div>';
+        (x.ch.length < 12 ? '<button class="link small b mt8" data-a="optChAdd" data-g="' + i + '">' + ic('plus', 14) + ' Otra opción</button>' : '') +
+        (i > 0 ? '<button class="link small b mt8" style="display:block" data-a="optMitad" data-g="' + i + '">' + ic(x.mitad ? 'check' : 'plus', 14) + (x.mitad ? ' Es la otra mitad (mitad y mitad) · quitar' : ' Es la otra mitad (pizza mitad y mitad)') + '</button>' : '') +
+        (ingOn ? '<div class="xs muted mt8">El cliente ve estos ingredientes marcados y puede quitar los que no quiere. A la cocina le llega «sin …».</div>' : '<button class="link small b mt8" style="display:block" data-a="optIngOn" data-g="' + i + '">' + ic('plus', 14) + ' Ingredientes por opción (ej.: sabores de pizza)</button>') + '</div>';
     }).join('') +
     (g.length < 4 ? '<button class="dashed-btn mt12" data-a="optGrAdd">' + ic('plus', 16) + (g.length ? ' Agregar otra pregunta' : ' Agregar una pregunta') + '</button>' : '') +
     (g.length ? '' : '<div class="xs muted mt8">+$ es lo que cuesta de más esa opción. Déjalo vacío si cuesta lo mismo.</div>');
@@ -6632,17 +6675,19 @@
     Array.prototype.forEach.call(document.querySelectorAll('#dOpts .oq'), function (el) { var x = g[+el.dataset.g]; if (x) x.t = el.value; });
     Array.prototype.forEach.call(document.querySelectorAll('#dOpts .ocn'), function (el) { var x = g[+el.dataset.g]; if (x && x.ch[+el.dataset.c]) x.ch[+el.dataset.c].n = el.value; });
     Array.prototype.forEach.call(document.querySelectorAll('#dOpts .ocp'), function (el) { var x = g[+el.dataset.g]; if (x && x.ch[+el.dataset.c]) x.ch[+el.dataset.c].p = el.value; });
+    Array.prototype.forEach.call(document.querySelectorAll('#dOpts .oci'), function (el) { var x = g[+el.dataset.g]; if (x && x.ch[+el.dataset.c]) x.ch[+el.dataset.c].ing = el.value; });
   }
   function optsRedraw(focus) { var box = document.getElementById('dOpts'); if (!box) return; box.innerHTML = optsEd(); if (focus) { var f = box.querySelector(focus); if (f) f.focus(); } }
   function optsFrom() {
     optsSync();
     var out = [], bad = '';
     ((ui.dish && ui.dish.opts) || []).forEach(function (g) {
-      var t = String(g.t || '').trim().slice(0, 30), ch = g.ch.map(function (c) { var o = { n: String(c.n || '').trim().slice(0, 40), p: +String(c.p || '').replace(/\D/g, '') || 0 }; if (agOff(c.ag)) o.ag = c.ag; return o; }).filter(function (c) { return c.n; });
+      var t = String(g.t || '').trim().slice(0, 30), ch = g.ch.map(function (c) { var o = { n: String(c.n || '').trim().slice(0, 40), p: +String(c.p || '').replace(/\D/g, '') || 0 }, ing = ingList(c.ing).join(', '); if (ing) o.ing = ing.slice(0, 160); if (agOff(c.ag)) o.ag = c.ag; return o; }).filter(function (c) { return c.n; });
       if (!t && !ch.length) return;
       if (!t) { bad = bad || 'Escribe la pregunta (ej.: ¿Qué bebida?).'; return; }
       if (ch.length < 2) { bad = bad || 'La pregunta «' + t + '» necesita mínimo 2 opciones.'; return; }
-      out.push({ t: t, ch: ch.slice(0, 12) });
+      if (g.mitad && !/^igual/i.test(ch[0] && ch[0].n || '')) ch.unshift({ n: 'Igual (toda de un sabor)', p: 0 });
+      var go = { t: t, ch: ch.slice(0, 12) }; if (g.mitad) go.mitad = true; out.push(go);
     });
     return { opts: out.slice(0, 4), bad: bad };
   }
@@ -6867,10 +6912,10 @@
   function cpTxt(opts) { return opts.map(function (g) { return '<b>' + esc(g.t) + ':</b> ' + g.ch.map(function (c) { return esc(c.n) + (+c.p ? ' <span class="muted">+' + fmt(c.p) + '</span>' : ''); }).join(', '); }).join('<br>'); }
   function cpDishes(r) { return r.dishes.filter(function (d) { return d.id !== ui.cp.from && secOf(d) !== 'Adicionales' && !pvOf(d); }); }
   function cpMerge(d, opts, mode) {
-    if (mode !== 'add') return opts.map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { return { n: c.n, p: c.p }; }) }; });
+    if (mode !== 'add') return opts.map(function (g) { return { t: g.t, mitad: g.mitad || undefined, ch: g.ch.map(function (c) { var o = { n: c.n, p: c.p }; if (c.ing) o.ing = c.ing; return o; }) }; });
     var key = function (t) { return String(t || '').toLowerCase().replace(/[¿?:\s]+/g, ''); };
     var out = optsOf(d).filter(function (g) { return !opts.some(function (x) { return key(x.t) === key(g.t); }); });
-    return out.concat(opts.map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { return { n: c.n, p: c.p }; }) }; })).slice(0, 4);
+    return out.concat(opts.map(function (g) { return { t: g.t, mitad: g.mitad || undefined, ch: g.ch.map(function (c) { var o = { n: c.n, p: c.p }; if (c.ing) o.ing = c.ing; return o; }) }; })).slice(0, 4);
   }
   function cpHtml() {
     var r = R(S.restId), c = ui.cp, src = dishById(r, c.from), list = cpDishes(r);
@@ -7533,13 +7578,16 @@
     save(); render();
   }
   var A = {
+    bebSug: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0], b = r.dishes.filter(function (x) { return x.id === el.dataset.b; })[0]; if (!d || !b) return; if (S.cart.restId && S.cart.restId !== r.id && cartCount() > 0) return toast('Tu carrito es de otro restaurante'); if (S.cart.restId !== r.id) S.cart = { restId: r.id, items: {}, mode: 'dom' }; S.cart.items[b.id] = (S.cart.items[b.id] || 0) + 1; save(); toast(b.name + ' en tu carrito'); sheetKeep(dishSheet(r, d)); },
     closeSheet: function () { if (ui.opt && ui.opt.edit) ui.opt = null; sheet(null); },
     // ---------- 026 gemakken ----------
+    ingTog: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.p; })[0]; if (!d) return; var u = cfgOf(d).u[+el.dataset.i || 0]; if (!u) return; u.sin = u.sin || []; var v = el.dataset.v, k = u.sin.indexOf(v); if (k >= 0) u.sin.splice(k, 1); else u.sin.push(v); sheetKeep(dishSheet(r, d)); },
+    mitadSet: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0]; if (!d) return; var c = cfgOf(d); c.mitad = el.dataset.v === '1'; cfgOf(d); sheetKeep(dishSheet(r, d)); },
     optPick: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0]; if (!d) return; var g = optsOf(d)[+el.dataset.g]; if (!g || chOff(g.ch[+el.dataset.v])) return; cfgOf(d).sel[+el.dataset.g] = +el.dataset.v; sheetKeep(dishSheet(r, d)); },
     // Marca o quita un adicional del plato que estás armando (no va al carrito hasta «Agregar»).
     xTog: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.p; })[0]; if (!d) return; var u = cfgOf(d).u[+el.dataset.i || 0]; if (!u) return; var k = u.x.indexOf(el.dataset.d); if (k >= 0) u.x.splice(k, 1); else { u.x.push(el.dataset.d); u.none = false; } sheetKeep(dishSheet(r, d)); },
     xNone: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.p; })[0]; if (!d) return; var u = cfgOf(d).u[+el.dataset.i || 0]; if (!u) return; u.none = !u.none; if (u.none) u.x = []; sheetKeep(dishSheet(r, d)); },
-    xSame: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.p; })[0]; if (!d) return; var c = cfgOf(d), a = c.u[0], u = c.u[+el.dataset.i]; if (!u) return; u.x = a.x.slice(); u.none = a.none; u.n = a.n; sheetKeep(dishSheet(r, d)); },
+    xSame: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.p; })[0]; if (!d) return; var c = cfgOf(d), a = c.u[0], u = c.u[+el.dataset.i]; if (!u) return; u.x = a.x.slice(); u.none = a.none; u.n = a.n; u.sin = (a.sin || []).slice(); sheetKeep(dishSheet(r, d)); },
     cfgQty: function (el) { var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0]; if (!d) return; var c = cfgOf(d); c.qty = Math.max(1, Math.min(10, c.qty + (+el.dataset.v))); cfgOf(d); sheetKeep(dishSheet(r, d)); },
     optAdd: function (el) {
       var r = R(el.dataset.r), d = r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0]; if (!d || agotado(d)) return;
@@ -7552,7 +7600,7 @@
         if (falta >= 0) { ui.optTry = d.id; sheetKeep(dishSheet(r, d)); var m2 = document.querySelector('.sheet .req-miss'); if (m2) m2.scrollIntoView({ block: 'center', behavior: 'smooth' }); toast(c.qty > 1 ? 'Elige los adicionales del #' + (falta + 1) + ' o marca «Sin adicionales»' : 'Elige adicionales o marca «Sin adicionales»'); return; }
       }
       if (c.edit) {
-        var nk = lineKey(d.id, sel, c.u[0].x, c.u[0].n);
+        var nk = lineKey(d.id, sel, c.u[0].x, notaDe(d, c, c.u[0]));
         // El plato cambiado se queda en su lugar (#2 sigue siendo #2).
         if (nk !== c.edit && S.cart.items[c.edit]) {
           var old = S.cart.items, ni = {};
@@ -7566,9 +7614,9 @@
         ui.opt = null; sheet(null); render(); toast('Listo, cambiado'); return;
       }
       var before = dishQty(r, d);
-      addToCart(r.id, lineKey(d.id, sel, c.u[0].x, c.u[0].n));
+      addToCart(r.id, lineKey(d.id, sel, c.u[0].x, notaDe(d, c, c.u[0])));
       if (dishQty(r, d) > before) {
-        for (var ui2 = 1; ui2 < c.qty; ui2++) { var kk = lineKey(d.id, sel, c.u[ui2].x, c.u[ui2].n); S.cart.items[kk] = (S.cart.items[kk] || 0) + 1; }
+        for (var ui2 = 1; ui2 < c.qty; ui2++) { var kk = lineKey(d.id, sel, c.u[ui2].x, notaDe(d, c, c.u[ui2])); S.cart.items[kk] = (S.cart.items[kk] || 0) + 1; }
         save(); render(); ui.opt = null; ui.optTry = null; sheet(null); toast((c.qty > 1 ? c.qty + ' × ' : '') + d.name + ' en tu carrito');
       }
     },
@@ -9142,7 +9190,7 @@
       if (isCatalog(r)) { prodForm(d); return; }
       var sec = d.id ? secOf(d) : 'Platos', more = !!(d.ing || algKnown(d));
       ui.ejAll = false;
-      ui.dish = { id: d.id || '', img: d.img || '', ej: d.ej || null, name: d.name || '', fotos: Array.isArray(d.fotos) ? d.fotos.slice(0, FOTOS_MAS) : [], ilus: !!d.ilus, sec: sec, alg: algKnown(d) ? d.alg.slice() : [], algNone: algKnown(d) && !d.alg.length, para: paraOf(d).slice(), opts: optsOf(d).map(function (g) { return { t: g.t, ch: g.ch.map(function (c) { var o = { n: c.n, p: +c.p ? String(c.p) : '' }; if (c.ag) o.ag = c.ag; return o; }) }; }) };
+      ui.dish = { id: d.id || '', img: d.img || '', ej: d.ej || null, name: d.name || '', fotos: Array.isArray(d.fotos) ? d.fotos.slice(0, FOTOS_MAS) : [], ilus: !!d.ilus, sec: sec, alg: algKnown(d) ? d.alg.slice() : [], algNone: algKnown(d) && !d.alg.length, para: paraOf(d).slice(), opts: optsOf(d).map(function (g) { return { t: g.t, mitad: !!g.mitad, ch: g.ch.map(function (c) { var o = { n: c.n, p: +c.p ? String(c.p) : '', ing: c.ing || '' }; if (c.ag) o.ag = c.ag; return o; }) }; }) };
       sheet('<div class="t-h2">' + (d.id ? 'Editar plato' : 'Agregar un plato') + '</div>' +
         '<div class="label mt12">1. Categoría' + REQ + '</div><div class="chips" id="dSec">' + secChips(sec, 'dishSecPick') + '</div><div class="xs muted mt4" id="dSecHint">' + (SEC_HINT[sec] || '') + '</div>' +
         '<div id="dPara">' + (sec === 'Adicionales' ? paraChips() : '') + '</div>' +
@@ -9171,6 +9219,8 @@
     optGrAdd: function () { optsSync(); ui.dish.opts.push({ t: '', ch: [{ n: '', p: '' }, { n: '', p: '' }] }); optsRedraw('.oq[data-g="' + (ui.dish.opts.length - 1) + '"]'); },
     optGrDel: function (el) { optsSync(); ui.dish.opts.splice(+el.dataset.g, 1); optsRedraw(); },
     optChAdd: function (el) { optsSync(); var g = ui.dish.opts[+el.dataset.g]; g.ch.push({ n: '', p: '' }); optsRedraw('.ocn[data-g="' + el.dataset.g + '"][data-c="' + (g.ch.length - 1) + '"]'); },
+    optMitad: function (el) { optsSync(); var g = ui.dish.opts[+el.dataset.g]; if (g) g.mitad = !g.mitad; optsRedraw(); },
+    optIngOn: function (el) { optsSync(); var g = ui.dish.opts[+el.dataset.g]; if (g) g.ingOn = true; optsRedraw('.oci[data-g="' + el.dataset.g + '"]'); },
     optChDel: function (el) { optsSync(); ui.dish.opts[+el.dataset.g].ch.splice(+el.dataset.c, 1); optsRedraw(); },
     dishAlg: function (el) {
       var k = el.dataset.v, a = ui.dish.alg;
