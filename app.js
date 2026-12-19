@@ -419,7 +419,7 @@
   function mdTk(d) { return d && d.md && d.md.tipo === 'des' ? 'des' : 'alm'; }
   function mdT(d) { return MD_T[mdTk(d)]; }
   var RESTAURANTS = [
-    { id: 'llanero', kind: 'asadero', name: 'Asadero El Llanero', short: 'El Llanero', img: IMG.asado, rating: 4.7, count: 86, recl: { n: 12, ok: 11, mal: 1, abiertos: 0 }, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 0,
+    { id: 'llanero', kind: 'asadero', name: 'Asadero El Llanero', short: 'El Llanero', img: IMG.asado, rating: 4.7, count: 86, recl: { n: 12, ok: 11, mal: 1, abiertos: 0, ped: 412 }, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 0,
       cats: ['Asados', 'Empanadas', 'Arepas', 'Jugos'], sub: 'Carne a la llanera · Pollo asado', address: 'Calle 10 # 8-24, El Centro', phone: '3100000001', nequi: '310 000 0001', davi: '311 000 0001', pagos: ['nequi', 'davi'], promo: { tipo: 'pct', valor: 10, min: 30000 },
       dishes: [
         { id: 'carne', name: 'Carne a la llanera', desc: '300 g a la brasa, yuca, papa y ají', price: 28000, img: IMG.carne, top: true, opts: [{ t: 'Término', ch: [{ n: 'Término medio', p: 0 }, { n: 'Tres cuartos', p: 0 }, { n: 'Bien asada', p: 0 }] }, { t: 'Acompañante', ch: [{ n: 'Yuca', p: 0 }, { n: 'Papa salada', p: 0 }, { n: 'Arroz', p: 0 }] }] },
@@ -3885,7 +3885,7 @@
   var ISSUES = ['Faltó algo', 'Llegó frío', 'No era lo que pedí', 'Llegó tarde', 'Llegó en mal estado', 'Me cobraron mal', 'No me llegó', 'Otro problema'];
   var SOLS = [['reenviar', 'refresh', 'Te lo enviamos de nuevo', 'Sin costo para el cliente'], ['bono', 'gift', 'Descuento en tu próximo pedido', 'Se descuenta solo en su próximo pedido contigo'],
     ['devolver', 'wallet', 'Te devolvemos el dinero', 'Por Nequi, Daviplata o en efectivo'], ['otro', 'msg', 'Otra solución', 'La escribes tú']];
-  var RECL_H = 24, RECL_MIN_PUBLICO = 3;
+  var RECL_H = 24, RECL_MIN_PEDIDOS = 10;
   function solDe(t) { return SOLS.filter(function (s) { return s[0] === t; })[0] || SOLS[3]; }
   function reclChat(o) { return o.chat || []; }
   function reclNegResp(o) { return reclChat(o).some(function (m) { return m.de === 'neg'; }); }
@@ -3920,12 +3920,14 @@
     return s;
   }
   function reclScore(r) { return r.recl || reclCuenta(S.orders.filter(function (o) { return o.restId === r.id; })); }
-  // En la página del negocio: «Resuelve sus reclamos · 11 de 12». Solo desde 3 reclamos cerrados.
+  // En la página del negocio: cuánto sale mal. «12 reclamos en 412 pedidos (3 %) · 1 sin resolver». Desde 10 pedidos entregados.
   function reclLinea(r) {
-    var s = reclScore(r), cer = s.ok + s.mal;
-    if (cer < RECL_MIN_PUBLICO) return '';
-    var pct = Math.round(s.ok * 100 / cer);
-    return '<div class="xs mt8 recl-score ' + (pct >= 80 ? 'ok' : pct >= 50 ? 'mid' : 'bad') + '">' + ic('check', 12, { sw: 3 }) + ' Resolvió <b>' + s.ok + ' de ' + cer + '</b> reclamos</div>';
+    var s = reclScore(r), ped = s.ped != null ? s.ped : S.orders.filter(function (o) { return o.restId === r.id && o.status === 'entregado'; }).length;
+    if (ped < RECL_MIN_PEDIDOS) return '';
+    var pct = s.n * 100 / ped, cls = s.mal > 2 || pct >= 6 ? 'bad' : pct >= 2 || s.mal ? 'mid' : 'ok';
+    var pt = s.n ? (pct < 1 ? 'menos del 1' : Math.round(pct)) + ' %' : '';
+    return '<div class="recl-box mt12 ' + cls + '"><span class="recl-num">' + s.n + '</span><div class="grow"><div class="b">' + (s.n === 1 ? 'reclamo' : 'reclamos') + ' en ' + ped + ' pedidos' + (pt ? ' (' + pt + ')' : '') + '</div>' +
+      '<div class="xs">' + (s.n ? (s.mal ? '<b>' + s.mal + ' sin resolver</b> · ' : '') + s.ok + ' resuelto' + (s.ok === 1 ? '' : 's') + ' con el cliente' + (s.abiertos ? ' · ' + s.abiertos + ' en curso' : '') : 'Ningún cliente ha tenido problemas') + '</div></div></div>';
   }
   function issueOpen(o) { return o.status === 'entregado' && !o.issue && now() - (o.deliveredAt || o.createdAt || 0) < 24 * 3600000; }
   function issueCard(o, r) {
@@ -3989,7 +3991,7 @@
     var sub = quien === 'cli' ? r.name : quien === 'neg' ? 'Cliente: ' + esc(o.customer.name) : esc(r.name) + ' · ' + esc(o.customer.name);
     var h = '<div class="screen flush recl"><div class="recl-head"><a class="icon-btn" href="#' + back + '" aria-label="Volver">' + ic('back', 22) + '</a><div class="grow"><div class="b">Reclamo del pedido #' + esc(o.id) + '</div><div class="xs muted">' + sub + '</div></div></div>' +
       '<div class="pad">' + reclBanner(o, r, quien) +
-      (quien === 'pyi' ? (function (s) { return '<div class="xs muted mt8">' + esc(r.name) + ': ' + s.n + ' reclamos · ' + s.ok + ' resueltos · ' + s.mal + ' sin resolver</div>'; })(reclScore(r)) : '') +
+      (quien === 'pyi' ? (function (s) { return '<div class="xs muted mt8">' + esc(r.name) + ': ' + s.n + ' reclamos' + (s.ped ? ' en ' + s.ped + ' pedidos' : '') + ' · ' + s.ok + ' resueltos · ' + s.mal + ' sin resolver</div>'; })(reclScore(r)) : '') +
       '<div class="recl-priv mt12">' + ic('lock', 13) + ' Chat privado de este pedido. ' + (quien === 'pyi' ? 'Cliente y negocio no ven sus números.' : 'No se comparten números y Pido y Ido puede leerlo.') + '</div>' +
       '<div class="recl-body">' +
       // Primer mensaje = el reclamo del cliente.

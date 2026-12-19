@@ -1584,8 +1584,9 @@ body.hv-open{overflow:hidden}
 .recl-card{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none}
 .recl-card.amber{box-shadow:inset 0 0 0 2px #F5D38A}.recl-card.orange{box-shadow:inset 0 0 0 2px #FFB896}.recl-card.blue{box-shadow:inset 0 0 0 2px #B8D2F0}
 .badge-dot{min-width:22px;height:22px;border-radius:999px;background:var(--cta);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 6px}
-.recl-score{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--gtint);color:var(--green)}
-.recl-score.mid{background:var(--amber);color:var(--amber-t)}.recl-score.bad{background:#FDE8E6;color:#A1291B}
+.recl-box{display:flex;align-items:center;gap:12px;border-radius:14px;padding:10px 14px;background:var(--gsoft);color:var(--green)}
+.recl-box.mid{background:var(--amber);color:var(--amber-t)}.recl-box.bad{background:#FDE8E6;color:#A1291B}
+.recl-num{font-family:var(--head);font-weight:700;font-size:30px;line-height:1;min-width:34px;text-align:center}
 .recl{background:#F4EFE8;min-height:100vh}
 .recl-head{position:sticky;top:0;z-index:5;background:#fff;display:flex;align-items:center;gap:8px;padding:calc(10px + var(--safe-t)) 12px 10px;border-bottom:1px solid var(--border)}
 .recl-banner{display:flex;gap:12px;align-items:flex-start;border-radius:16px;padding:12px 14px;margin-top:12px;background:#fff;box-shadow:var(--shadow)}
