@@ -3228,8 +3228,8 @@
       (open ? '' : '<div class="note amber mt12"><b>' + punto(estadoTxt(r)) + '</b> ' + (progOn() ? 'Puedes pedir y programarlo para más tarde.' : 'Puedes mirar el menú, pero no recibe pedidos.') + '</div>') +
       (S.ref && S.ref.restId === r.id ? '<div class="note green mt12">Llegaste con el enlace de un vecino que recomienda este restaurante.</div>' : '') +
       '</div>';
-    var dsHoy = mdDe(r, null, 'des'); if (dsHoy && mdEstado(r, dsHoy) !== 'despues') h += '<div class="pad">' + mdCard(r, dsHoy) + '</div>';
-    var mdHoy = mdDe(r); if (mdHoy) h += '<div class="pad">' + mdCard(r, mdHoy) + '</div>';
+    var dsHoy = mdDe(r, null, 'des'), conDia = false; if (dsHoy && mdEstado(r, dsHoy) !== 'despues') { conDia = true; h += '<div class="pad">' + mdCard(r, dsHoy) + '</div>'; }
+    var mdHoy = mdDe(r); if (mdHoy) { conDia = true; h += '<div class="pad">' + mdCard(r, mdHoy) + '</div>'; }
     var secs = menuSecs(r.dishes), av = S.avoid || [];
     if (av.length || r.dishes.some(algKnown)) h += '<div class="pad"><button class="alg-btn mt12' + (av.length ? ' on' : '') + '" data-a="avoidForm">' + ic('alert', 16) + '<span class="grow">' + (av.length ? 'Tus alergias: <b>' + esc(listTxt(av.map(algName)).toLowerCase()) + '</b>' : '¿Tienes alguna alergia? Márcala y te avisamos') + '</span>' + ic('right', 16) + '</button></div>';
     // Bebidas siempre a la vista (2026-12-12): botón fijo a la izquierda, aunque la sección quede al final de la fila.
@@ -3237,7 +3237,7 @@
     if (secs.length > 1) h += '<div class="sec-tabs row" id="secTabs" style="gap:8px">' + (bevK > 0 ? '<button class="bev-pin" data-a="secGo" data-v="' + bevK + '">' + ic('cup', 16, { sw: 2.2 }) + 'Bebidas</button>' : '') + '<div class="chips scroll grow" style="min-width:0">' + secs.map(function (x, k) { return k === bevK && bevK > 0 ? '' : '<button class="chip sm' + (k === 0 ? ' on' : '') + '" data-a="secGo" data-v="' + k + '">' + esc(x.t) + ' <span class="sec-n">' + x.list.length + '</span></button>'; }).join('') + '</div></div>';
     h += '<div class="pad">';
     h += secs.map(function (x, k) {
-      return '<div class="sec-block" id="sec' + k + '"><div class="t-h2 mt20">' + (secs.length > 1 ? esc(x.t) : 'Menú') + '</div><div class="mt12">' + x.list.map(function (d) { return dishRow(r, d); }).join('') + '</div></div>';
+      return '<div class="sec-block" id="sec' + k + '"><div class="t-h2 mt20">' + (secs.length > 1 ? esc(x.t) : (conDia ? 'Platos a la carta' : 'Menú')) + '</div><div class="mt12">' + x.list.map(function (d) { return dishRow(r, d); }).join('') + '</div></div>';
     }).join('');
     h += '<div>';
     if (!r.dishes.length) h += '<div class="empty">Este restaurante aún no tiene menú.</div>';
