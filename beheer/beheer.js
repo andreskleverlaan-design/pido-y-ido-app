@@ -417,7 +417,7 @@ async function loadZaken(force) {
   LIST = l || []; SET = s || {};
 }
 const mist = r => { const f = r.falta || {}, shop = isShop(r.kind), m = [];
-  if (!shop && (r.dishes || 0) < 3) m.push('{{menu}} (' + (r.dishes || 0) + ' {{gerechten}})');
+  const np = r.n_platos ?? r.dishes ?? 0; if (!shop && np < 3) m.push('{{menu}} (' + np + ' {{gerechten}})');
   if (!f.img) m.push('{{omslagfoto}}'); if (!f.logo) m.push('{{logo}}'); if (!f.horario) m.push('{{openingstijden}}'); if (!f.loc) m.push('{{locatie}}');
   if (!f.push) m.push('{{meldingen}}'); if (!shop && !f.riders) m.push('{{eigen bezorgers}}'); return m; };
 function renderZaken() {
