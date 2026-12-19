@@ -6,6 +6,7 @@
 //    después de cambiarlo. Solo llega a clientes con la app de la tienda (push_native). Cada estado se avisa una vez (orders.push_estado).
 // La app web del negocio pide la clave pública con { key: true } para suscribirse.
 // 4) { recordar: true } cada minuto desde la base de datos (047-recordatorios.sql): recordatorios y aviso a la administración.
+// 4b) Dentro de { recordar }: «¡Buen provecho!» 30 min después de entregado, para calificar. { provecho: <pedido> } lo manda ya.
 // 5) { probar: true } aviso de prueba al negocio que llama.
 // 6) { agregar: <pedido> } el cliente quiere agregar algo (049); { agregado: <pedido> } el negocio respondió.
 // 7) { seguidores: "estado" | "oferta", texto } el negocio publicó un estado o una oferta (056-seguir.sql): aviso a quienes lo siguen.
@@ -200,7 +201,7 @@ async function pedidoNuevo(id: number) {
 }
 // Pedidos que siguen en «recibido»: primer aviso si nunca salió, recordatorio a los 3 y a los 10 min, y la administración a los 5.
 async function recordar() {
-  const r = { primero: 0, min3: 0, min10: 0, admin: 0 };
+  const r = { primero: 0, min3: 0, min10: 0, admin: 0, provecho: 0 };
   const sin = await sql`select id from public.orders where status = 'recibido' and push_at is null
     and created_at < now() - interval '25 seconds' and created_at > now() - interval '10 minutes' limit 20`;
   for (const o of sin) r.primero += (await pedidoNuevo(o.id)) ? 1 : 0;
@@ -219,7 +220,29 @@ async function recordar() {
       and o.created_at < now() - interval '5 minutes' and o.created_at > now() - interval '15 minutes'
     returning o.id, (select coalesce(nullif(short, ''), name) from public.restaurants x where x.id = o.rest_id) as rest`;
   for (const o of c) { await alAdmin(String(o.rest || "Un negocio") + " no responde", "El pedido " + num(o.id) + " lleva 5 minutos esperando. Se cancela a los 15.", "pyi-adm-" + o.id); r.admin++; }
+  // 30 min después de entregado: «¡Buen provecho!» + invitación a calificar (solo app nativa, 7 a. m. a 10 p. m. de Colombia).
+  const hora = Number((await sql`select extract(hour from now() at time zone 'America/Bogota')::int as h`)[0].h);
+  if (hora >= 7 && hora < 22) {
+    const p = await sql`select id from public.orders where status = 'entregado' and customer_uid is not null and rating is null
+      and push_estado is distinct from 'provecho' and delivered_at < now() - interval '30 minutes' and delivered_at > now() - interval '3 hours' limit 20`;
+    for (const o of p) r.provecho += await provecho(o.id, false);
+  }
   return r;
+}
+// «¡Buen provecho!» al cliente, una sola vez por pedido. ya = sin esperar los 30 min (prueba).
+async function provecho(id: number, ya: boolean) {
+  const o = await sql`update public.orders o set push_estado = 'provecho'
+    where o.id = ${id} and o.status = 'entregado' and o.customer_uid is not null and o.rating is null
+      and o.push_estado is distinct from 'provecho' and o.delivered_at > now() - interval '1 day'
+      and (${ya} or o.delivered_at < now() - interval '30 minutes')
+    returning o.id, o.customer_uid, o.customer->>'name' as name,
+      (select coalesce(nullif(short, ''), name) from public.restaurants r where r.id = o.rest_id) as rest`;
+  if (!o.length) return 0;
+  const ord = o[0];
+  const nombre = String(ord.name || "").trim().split(/\s+/)[0];
+  const toks = await sql`select token from public.push_native where uid = ${ord.customer_uid}`;
+  return await fcmSend(toks.map((t) => t.token), "¡Buen provecho" + (nombre ? ", " + nombre : "") + "! 😋",
+    "¿Cómo estuvo tu pedido de " + String(ord.rest || "el restaurante") + "? Toca para calificarlo.", "/#/pedido/" + String(ord.id).padStart(4, "0"), "pyi-c" + ord.id, true);
 }
 // Quién llama: se le pregunta a Supabase Auth con el token que mandó la app (la puerta ya no revisa la firma, porque el reloj no tiene token).
 async function quien(req: Request): Promise<string> {
@@ -300,6 +323,9 @@ Deno.serve(async (req) => {
 
     // Cada minuto (cron, 047-recordatorios.sql): pedidos que siguen esperando.
     if (body.recordar) return json(await recordar());
+    // Prueba del «¡Buen provecho!» sin esperar (solo pedidos entregados, una vez).
+    const pv = Number(body.provecho);
+    if (pv) return json({ sent: await provecho(pv, true) });
 
     // Aviso de prueba al propio negocio (botón «Enviar aviso de prueba»). Aquí sí hace falta saber quién llama.
     if (body.probar) {
