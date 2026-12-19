@@ -256,6 +256,7 @@
         rest.from('rider_interes').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }),
         rest.from('rest_busca').select('*').eq('rest_id', myRest).maybeSingle()
       ]); });
+      r3P.catch(function () {});
       var r2 = await Promise.all([
         rest.from('orders').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }).limit(100),
         slow('misdomis', 60000, force, function () { return rest.from('rest_riders').select('*').eq('rest_id', myRest).order('created_at'); })
