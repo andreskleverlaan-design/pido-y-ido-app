@@ -3669,6 +3669,9 @@
     if (ag) h += '<div class="note green row mb12" style="gap:10px;align-items:flex-start">' + ic('refresh', 18, { sw: 2.4 }) + '<span><b>Repetimos tu pedido.</b> Con la misma dirección y forma de pago. Revisa y toca el botón naranja.' +
       (ag.gone && ag.gone.length ? '<br><b>Ya no está en el menú:</b> ' + esc(ag.gone.join(', ')) + '.' : '') + (ag.changed ? '<br>Algunos precios cambiaron desde la última vez.' : '') + '</span></div>';
     if (datosOn()) h += datosResumen();
+    // Domicilio o recoger también aquí: muchos buscan «Lo recojo yo» al final, no arriba en la página del negocio.
+    if (!S.cart.addTo) { var feeDom = zonaFee(r); feeDom = feeDom == null ? r.fee : feeDom;
+      h += '<div class="card mb12"><div class="t-h3">¿Cómo lo quieres?</div><div class="seg mt12 co-mode"><button class="' + (S.cart.mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">' + ic('bike', 18) + '<span class="co-m-t">Te lo llevamos</span><span class="co-m-s">Domicilio ' + (feeDom ? fmt(feeDom) : 'gratis') + '</span></button><button class="' + (S.cart.mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">' + ic('store', 18) + '<span class="co-m-t">Lo recojo yo</span><span class="co-m-s">Listo en ' + esc(pickupDe(r)) + ' · gratis</span></button></div></div>'; }
     if (S.cart.mode === 'dom') {
       h += '<div class="card"><div class="row b" style="gap:8px"><span class="orange">' + ic('pin', 18) + '</span>¿Dónde te lo llevamos?</div>' +
         '<textarea class="input mt12" id="addr" data-m="user.address" rows="2" placeholder="Barrio, calle y cómo llegar (ej.: dos casas después de la iglesia, puerta azul)">' + esc(S.user.address) + '</textarea>' +
