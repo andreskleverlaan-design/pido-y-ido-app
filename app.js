@@ -2573,6 +2573,7 @@
   function admLogin(A2) {
     var paso2 = !!A2.enviado;
     return '<div class="screen has-cta">' + topbar('Administración', '/', 'Pido y Ido · solo para ti') +
+      (A2.msg0 && !paso2 ? '<div class="card mt12 small">' + esc(A2.msg0) + '</div>' : '') +
       '<div class="card mt12">' + (paso2
         ? '<div class="b">Revisa tu correo</div><div class="small muted mt4">Te mandamos un código a <b>' + esc(A2.em) + '</b>. Si no llega en un minuto, mira en Spam o Promociones.</div>' +
           '<label class="label mt12" for="adCod">Código</label><input class="input" id="adCod" data-m="ui.admin.cod" data-enter="admConCodigo" inputmode="numeric" autocomplete="one-time-code" maxlength="10" value="' + esc(A2.cod || '') + '" placeholder="123456">' +
@@ -2585,8 +2586,9 @@
   // Página de Pido y Ido (#/admin): ver todos los negocios y ocultar uno falso. 018-sin-revision.sql.
   // Se entra con correo + código (solo 2 correos, 037). La clave vieja (#/admin/<clave>) sirve solo hasta 037b y no se guarda.
   function scrAdmin(urlKey) {
-    if (urlKey) { ui.admin = { key: urlKey, list: null, q: '', err: '', ses: 'clave' }; try { history.replaceState(null, '', '#/admin'); } catch (e) {} }
-    var A2 = ui.admin || (ui.admin = { key: '', list: null, q: '', err: '', em: admEmGuardado() }), key = A2.key;
+    // La clave vieja ya no sirve (037b, 18 dic): un enlace viejo #/admin/<clave> lleva directo a entrar con correo.
+    if (urlKey) { ui.admin = { key: '', list: null, q: '', err: '', em: admEmGuardado(), msg0: 'Ese enlace viejo ya no sirve. Entra con tu correo y el código que te llega.' }; try { history.replaceState(null, '', '#/admin'); } catch (e) {} }
+    var A2 = ui.admin || (ui.admin = { key: '', list: null, q: '', err: '', em: admEmGuardado() }), key = A2.key || '';
     if (A2.ses == null) {
       if (!A2.sesLoading) { A2.sesLoading = true; CLOUD.adminSesion().then(function (em) { A2.sesLoading = false; A2.ses = em || ''; render(); }, function () { A2.sesLoading = false; A2.ses = ''; render(); }); }
       return '<div class="screen">' + topbar('Administración', '/') + '<div class="empty">Cargando…</div></div>';
@@ -4124,7 +4126,7 @@
   }
   // Demo: #/admin/reclamos funciona sin internet, con los pedidos de este celular.
   function scrAdminReclamosDemo() {
-    var A2 = ui.admin || (ui.admin = {});
+    var A2 = ui.admin || (ui.admin = { key: '', list: null, q: '', err: '', em: admEmGuardado() });
     return '<div class="screen">' + topbar('Reclamos', '/', 'Pido y Ido · solo para ti') + '<div class="demo-bar mt8"><b>Modo demo</b>Así lo ves tú en #/admin, en la pestaña Reclamos.</div>' + admReclamos(A2) + '</div>';
   }
   // Pido y Ido no usa la sincronización normal: después de escribir recarga su lista de reclamos.
