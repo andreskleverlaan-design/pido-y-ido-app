@@ -1569,3 +1569,5 @@ body.hv-open{overflow:hidden}
 .co-mode .co-m-t{font-weight:700}
 .co-mode .co-m-s{font-size:12px;font-weight:500;opacity:.75}
 .seg.co-mode{height:auto}
+/* Ingredientes que el cliente puede quitar */
+.xchip.ing-chip.off{background:var(--bg);color:var(--muted);text-decoration:line-through;box-shadow:inset 0 0 0 1.5px var(--border2)}
