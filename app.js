@@ -7171,6 +7171,11 @@
   }
 
   // ----- Cliente: tarjeta arriba en la página del restaurante -----
+  function mdLvHtml(d, p) {
+    if (p.ch.length < 2) return esc(mdChTxt(p.ch, true));
+    var hay = p.ch.filter(function (c) { var a = mdAgDe(d, p.k, c.n); return !(a && a.off); }), no = p.ch.filter(function (c) { return hay.indexOf(c) < 0; });
+    return esc(mdChTxt(hay.length ? hay : p.ch, true)) + (no.length && hay.length ? '<span class="md-agot"> · Agotado: ' + esc(no.map(function (c) { return c.n; }).join(', ').toLowerCase()) + '</span>' : '');
+  }
   function mdCard(r, d, prev) {
     var st = prev ? 'ok' : mdEstado(r, d), ps = mdPartes(d), T = mdT(d);
     if (st === 'despues') return '<div class="md-card md-past mt12">' + ic(T.ic, 16) + '<span class="grow small"><b>' + T.nom + '</b> · hoy fue hasta las ' + esc(horaCorta(d.md.hasta)) + '. Mañana vuelve.</span></div>';
@@ -7181,7 +7186,7 @@
       '<div class="md-top"><span class="md-kick">' + ic(T.ic, 14, { sw: 2.4 }) + T.nom + '</span><span class="md-hr">' + ic('clock', 12) + esc(mdHoras(d)) + '</span></div>' +
       '<div class="row mt12" style="gap:12px"><div class="grow" style="min-width:0"><div class="md-title">' + (prev ? T.Com + ' del ' + MD_DIAS[d.md.dia] : T.Com + ' de hoy') + '</div>' +
       '<div class="small muted mt4">' + (prev ? 'Así sale arriba en tu página' : capi(MD_DIAS[dowCo(now())]) + ' · ' + T.sub) + '</div></div></div>' +
-      '<div class="md-list">' + ps.map(function (p) { return '<div class="md-li"><span class="md-lt">' + esc(p.t) + (p.ch.length > 1 ? '<span class="md-elige">eliges 1</span>' : '') + '</span><span class="md-lv">' + esc(mdChTxt(p.ch, true)) + '</span></div>'; }).join('') + '</div>' +
+      '<div class="md-list">' + ps.map(function (p) { return '<div class="md-li"><span class="md-lt">' + esc(p.t) + (p.ch.length > 1 ? '<span class="md-elige">eliges 1</span>' : '') + '</span><span class="md-lv">' + mdLvHtml(d, p) + '</span></div>'; }).join('') + '</div>' +
       '<div class="md-foot"><div><div class="md-price">' + fmt(d.price) + '</div><div class="xs muted mt4">precio fijo</div></div>' + foot + '</div></div>';
   }
   // Inicio: fila «Almuerzo de hoy» con los restaurantes que tienen menú del día.
@@ -7211,14 +7216,26 @@
     }
     return (ui.md = c);
   }
-  function mdParteEd(base, p, k) {
+  // Agotado por opción del menú del día (2026-12-19): usa el mismo «ag» de las opciones (rest_estado g/c). Solo hoy; mañana vuelve solo.
+  function mdAgDe(hd, k, n) {
+    n = String(n || '').replace(/\s+/g, ' ').trim(); if (!hd || !n) return null;
+    var g = optsOf(hd), gi = -1; for (var i = 0; i < g.length; i++) if (g[i].t === MD_PREG[k]) gi = i; if (gi < 0) return null;
+    for (var j = 0; j < g[gi].ch.length; j++) if (g[gi].ch[j].n === n) return { g: gi, c: j, off: chOff(g[gi].ch[j]) };
+    return null;
+  }
+  function mdKeepAg(nd, od) { if (!nd || !od) return nd; optsOf(nd).forEach(function (g) { g.ch.forEach(function (c) { optsOf(od).forEach(function (og) { if (og.t === g.t) og.ch.forEach(function (oc) { if (oc.n === c.n && oc.ag && agOff(oc.ag)) c.ag = oc.ag; }); }); }); }); return nd; }
+  function mdAgBtn(hd, ag, o) { return agToggle(ag.off, 'data-a="mdChAg" data-d="' + esc(hd.id) + '" data-g="' + ag.g + '" data-c="' + ag.c + '" aria-label="' + esc(o.n) + ': ' + (ag.off ? 'agotado hoy, toca si vuelve a haber' : 'hay, toca si se acaba') + '"'); }
+  function mdParteEd(base, p, k, hd) {
     var ch = p[k[0]], pr = k[0] === 'prote';
     return '<div class="md-parte"><div class="row between"><div class="label" style="margin:0">' + k[1] + (k[0] === 'postre' ? ' <span style="font-weight:500">(opcional)</span>' : '') + '</div>' + (ch.length > 1 ? '<span class="md-elige">El cliente elige 1</span>' : '') + '</div>' +
       ch.map(function (o, j) {
-        return '<div class="row mt8" style="gap:6px"><input class="input grow" maxlength="40" data-md="1" data-m="' + base + '.' + k[0] + '.' + j + '.n" value="' + esc(o.n) + '" placeholder="' + (j ? 'Otra opción' : 'Ej.: ' + k[2]) + '">' +
+        var ag = ch.length > 1 ? mdAgDe(hd, k[0], o.n) : null;
+        return '<div class="row mt8' + (ag && ag.off ? ' md-ag-off' : '') + '" style="gap:6px"><input class="input grow" maxlength="40" data-md="1" data-m="' + base + '.' + k[0] + '.' + j + '.n" value="' + esc(o.n) + '" placeholder="' + (j ? 'Otra opción' : 'Ej.: ' + k[2]) + '">' +
+          (ag && !pr ? mdAgBtn(hd, ag, o) : '') +
           (pr ? '<div class="input-ic num-in" style="width:118px;flex:none"><span class="pre money">+$</span><input class="input" inputmode="numeric" data-md="1" data-m="' + base + '.prote.' + j + '.p" value="' + esc(o.p) + '" placeholder="0"></div>' : '') +
-          (ch.length > 1 ? '<button class="icon-btn sm" data-a="mdChDel" data-b="' + base + '" data-k="' + k[0] + '" data-v="' + j + '" aria-label="Quitar opción">' + ic('x', 15) + '</button>' : '') + '</div>';
+          (ch.length > 1 ? '<button class="icon-btn sm" data-a="mdChDel" data-b="' + base + '" data-k="' + k[0] + '" data-v="' + j + '" aria-label="Quitar opción">' + ic('x', 15) + '</button>' : '') + '</div>' + (ag && pr ? '<div class="row md-ag-l' + (ag.off ? ' md-ag-off' : '') + '"><span class="xs muted grow">' + (ag.off ? 'Agotado hoy' : 'Hoy hay') + '</span>' + mdAgBtn(hd, ag, o) + '</div>' : '');
       }).join('') +
+      (hd && ch.length > 1 && ch.some(function (o) { return mdAgDe(hd, k[0], o.n); }) ? '<div class="xs muted mt4">«Hay / No hay» vale solo para hoy. Si se acaba una opción, tus clientes la ven agotada. Mañana vuelve sola.</div>' : '') +
       (ch.length < 6 ? '<button class="link small b md-add" data-a="mdChAdd" data-b="' + base + '" data-k="' + k[0] + '">' + ic('plus', 14) + (ch.length > 1 ? 'Otra opción' : 'Otra opción para elegir') + '</button>' : '') + '</div>';
   }
   function mdAdminCard(r, tipo) {
@@ -7261,7 +7278,7 @@
           '<div class="label mt12">Foto del ' + MD_DIAS[i] + '</div><div class="md-fdia">' + ((dd.img || c.img) ? photo(dd.img || c.img, '', 'width:64px;height:48px;border-radius:10px;flex:none;object-fit:cover', 200) : '<span class="md-fdia-none">' + ic('camera', 16) + '</span>') +
           '<div class="grow" style="min-width:0"><div class="b small">' + (dd.img ? 'Foto solo del ' + MD_DIAS[i] : 'La misma de todos los días') + '</div><div class="xs muted">' + (esEj(dd.img || c.img) ? 'Foto de ejemplo' : (dd.img || c.img) ? 'Tu foto' : 'Sin foto') + '</div></div>' +
           '<button class="btn btn-soft btn-sm" data-a="mdFoto" data-v="dia">Cambiar</button></div>' +
-          '<div' + (dd.ia ? ' class="md-iaon"' : '') + '>' + T.partes.map(function (k) { return mdParteEd('ui.md.d.' + i + '.p', dd.p, k); }).join('') + '</div>' +
+          '<div' + (dd.ia ? ' class="md-iaon"' : '') + '>' + T.partes.map(function (k) { return mdParteEd('ui.md.d.' + i + '.p', dd.p, k, i === dowCo(now()) ? mdDe(r, null, tipo) : null); }).join('') + '</div>' +
           (des ? '' : '<label class="md-wkia mt12">' + ic('list', 16) + '<span class="grow">¿Tienes el menú de <b>toda la semana</b> en una hoja? <b class="orange">Súbela y llenamos todos los días</b></span><input type="file" accept="image/*" multiple data-file="mdIAsem" style="position:absolute;inset:0;opacity:0"' + (ui.upBusy ? ' disabled' : '') + '></label>') +
           '<button class="btn btn-ghost btn-sm mt16" data-a="mdCopiar">' + ic('copy', 15) + 'Copiar el ' + MD_DIAS[i] + ' a otros días</button>') + '</div>' +
       (dd.off || !mdLleno(dd) ? '' : '<div class="label mt24">Así lo ve el cliente el ' + MD_DIAS[i] + '</div><div id="mdPrev">' + mdCard(r, mdDish(i, c, dd), true) + '</div>') +
@@ -7294,15 +7311,16 @@
       '<button class="btn btn-primary btn-block btn-xl mt16" data-a="mdCpGo"' + (ui.mdCp.length ? '' : ' disabled') + '>' + (ui.mdCp.length ? 'Copiar a ' + ui.mdCp.length + (ui.mdCp.length > 1 ? ' días' : ' día') : 'Elige los días') + '</button>';
   }
   // Pedidos > «Menú de hoy»: cambiar rápido lo de hoy (solo hoy o para siempre ese día) y «Se acabó».
+  function mdHoyTipo(r) { var t = ui.mdhT || 'alm'; return mdDe(r, null, t) ? t : mdDe(r) ? 'alm' : 'des'; }
   function mdHoySheet() {
-    var r = R(S.restId), d = mdDe(r); if (!d) return '<div class="empty">Hoy no tienes menú del día.</div>';
-    var w = dowCo(now());
-    if (!ui.mdh || ui.mdh.id !== d.id) { ui.mdh = { id: d.id, p: {} }; MD_PARTES.forEach(function (k) { var ch = d.md.p[k[0]] || []; ui.mdh.p[k[0]] = ch.length ? ch.map(function (o) { return { n: o.n, p: o.p ? String(o.p) : '' }; }) : [{ n: '', p: '' }]; }); }
+    var r = R(S.restId), tp = mdHoyTipo(r), d = mdDe(r, null, tp); if (!d) return '<div class="empty">Hoy no tienes menú del día.</div>';
+    var w = dowCo(now()), T = MD_T[tp], dos = mdDe(r) && mdDe(r, null, 'des'), PT = T.partes;
+    if (!ui.mdh || ui.mdh.id !== d.id) { ui.mdh = { id: d.id, p: {} }; PT.forEach(function (k) { var ch = d.md.p[k[0]] || []; ui.mdh.p[k[0]] = ch.length ? ch.map(function (o) { return { n: o.n, p: o.p ? String(o.p) : '' }; }) : [{ n: '', p: '' }]; }); }
     var off = agotado(d);
-    return '<div class="t-h2">Menú de hoy</div><div class="muted small mt4">' + capi(MD_DIAS[w]) + ' · ' + fmt(d.price) + ' · ' + esc(mdHoras(d)) + (d.md.fecha ? ' · <b>cambiado solo para hoy</b>' : '') + '</div>' +
-      '<button class="hoy-btn mt12' + (off ? ' on' : '') + '" data-a="mdAgotado">' + ic('utensils', 18) + '<span class="grow"><span class="b" style="display:block">' + (off ? 'Se acabó por hoy' : 'Todavía hay almuerzo') + '</span><span class="xs muted">' + (off ? 'Toca si vuelves a tener' : 'Toca cuando se acabe: nadie más lo puede pedir hoy') + '</span></span>' +
+    return '<div class="t-h2">' + (tp === 'des' ? 'Desayuno de hoy' : 'Menú de hoy') + '</div>' + (dos ? '<div class="seg mt8 md-tipo"><button class="' + (tp === 'alm' ? 'on' : '') + '" data-a="mdHoyT" data-v="alm">' + ic('utensils', 15) + ' Almuerzo</button><button class="' + (tp === 'des' ? 'on' : '') + '" data-a="mdHoyT" data-v="des">' + ic('cup', 15) + ' Desayuno</button></div>' : '') + '<div class="muted small mt4">' + capi(MD_DIAS[w]) + ' · ' + fmt(d.price) + ' · ' + esc(mdHoras(d)) + (d.md.fecha ? ' · <b>cambiado solo para hoy</b>' : '') + '</div>' +
+      '<button class="hoy-btn mt12' + (off ? ' on' : '') + '" data-a="mdAgotado">' + ic('utensils', 18) + '<span class="grow"><span class="b" style="display:block">' + (off ? 'Se acabó por hoy' : 'Todavía hay ' + T.com) + '</span><span class="xs muted">' + (off ? 'Toca si vuelves a tener' : 'Toca cuando se acabe: nadie más lo puede pedir hoy') + '</span></span>' +
       '<span class="toggle sm" style="background:' + (off ? 'var(--track)' : 'var(--gtint)') + ';color:' + (off ? 'var(--muted)' : 'var(--green)') + '">' + (off ? 'No hay' : 'Hay') + '<span class="tr" style="background:' + (off ? '#C9C1B7' : 'var(--green)') + ';--k:' + (off ? '3px' : '19px') + '"></span></span></button>' +
-      '<div class="label mt16">¿Cambió algo hoy?</div>' + MD_PARTES.filter(function (k) { return k[0] === 'prote' || k[0] === 'sopa' || k[0] === 'principio' || (ui.mdh.p[k[0]] || []).some(function (c) { return String(c.n || '').trim(); }); }).map(function (k) { return mdParteEd('ui.mdh.p', ui.mdh.p, k); }).join('') +
+      '<div class="label mt16">¿Se acabó algo o cambió algo hoy?</div>' + PT.filter(function (k) { return k[0] === 'prote' || k[0] === 'sopa' || k[0] === 'principio' || k[0] === 'principal' || (ui.mdh.p[k[0]] || []).some(function (c) { return String(c.n || '').trim(); }); }).map(function (k) { return mdParteEd('ui.mdh.p', ui.mdh.p, k, d); }).join('') +
       '<button class="btn btn-primary btn-block btn-xl mt16" data-a="mdHoySave" data-v="hoy">' + ic('check', 18) + 'Guardar solo para hoy</button>' +
       '<button class="btn btn-ghost btn-block mt8" data-a="mdHoySave" data-v="siempre">Guardar para todos los ' + MD_DIAS[w] + (w === 6 || w === 0 ? 's' : '') + '</button>';
   }
@@ -7372,9 +7390,9 @@
   function esStaff() { return ONLINE && S.restRole === 'staff'; }
   function hoyCard(r) {
     if (isShop(r)) return '';
-    var off = r.dishes.filter(agRaw).map(function (d) { return d.name; }).concat(chOffList(r)), x = extraMin(r), pz = enPausa(r), md = mdDe(r), mdp = md && mdPartes(md).filter(function (p) { return p.k === 'prote'; })[0];
+    var off = r.dishes.filter(agRaw).map(function (d) { return d.name; }).concat(chOffList(r)), x = extraMin(r), pz = enPausa(r), md = mdDe(r) || mdDe(r, null, 'des'), mdp = md && mdPartes(md).filter(function (p) { return p.k === 'prote' || p.k === 'principal'; })[0], mdN = md ? chOffN(md) : 0;
     return '<div class="hoy-card mt12">' +
-      (md ? '<button class="hoy-btn' + (agotado(md) ? ' on' : '') + '" data-a="mdHoySheet">' + ic('utensils', 18) + '<span class="grow"><span class="b" style="display:block">Menú de hoy' + (agotado(md) ? ' · se acabó' : '') + '</span><span class="xs muted">' + esc(mdp ? mdChTxt(mdp.ch) : md.desc) + '</span></span>' + ic('right', 16) + '</button>' : '') +
+      (md ? '<button class="hoy-btn' + (agotado(md) ? ' on' : '') + '" data-a="mdHoySheet">' + ic('utensils', 18) + '<span class="grow"><span class="b" style="display:block">' + (mdDe(r) ? 'Menú de hoy' : 'Desayuno de hoy') + (agotado(md) ? ' · se acabó' : mdN ? ' · ' + mdN + (mdN > 1 ? ' opciones agotadas' : ' opción agotada') : '') + '</span><span class="xs muted">' + esc(mdp ? mdChTxt(mdp.ch) : md.desc) + ' · Hay / No hay</span></span>' + ic('right', 16) + '</button>' : '') +
       '<button class="hoy-btn' + (pz || x ? ' on' : '') + '" data-a="llenoSheet">' + ic('clock', 18) + '<span class="grow"><span class="b" style="display:block">' + (pz ? 'En pausa hasta las ' + hora(r.pausaHasta) : x ? '+' + x + ' min en tus tiempos' : 'Hora pico') + '</span><span class="xs muted">' + (pz || x ? 'Toca para cambiar' : 'Más tiempo o una pausa') + '</span></span>' + ic('right', 16) + '</button>' +
       '<button class="hoy-btn' + (off.length ? ' on' : '') + '" data-a="agotadoSheet">' + ic('utensils', 18) + '<span class="grow"><span class="b" style="display:block">' + (off.length ? off.length + (off.length > 1 ? ' agotados' : ' agotado') : 'Disponible / Agotado') + '</span><span class="xs muted">' + (off.length ? esc(off.join(', ')) : 'Apaga un plato o una opción (ej. una proteína)') + '</span></span>' + ic('right', 16) + '</button></div>';
   }
@@ -8085,11 +8103,11 @@
       var nuevos = [0, 1, 2, 3, 4, 5, 6].map(function (i) {
         var d = mdDish(i, c, c.d[i]), o = old.filter(function (x) { return x.id === d.id; })[0];
         if (o && o.agotado) d.agotado = o.agotado;
-        return d;
+        return mdKeepAg(d, o);
       }).filter(function (d) { return mdLleno({ p: d.md.p }) || d.md.off; });
       // El «solo hoy» se queda si es de hoy (con el precio y la hora nuevos).
       var h = old.filter(function (x) { return x.md.fecha === hoy; })[0];
-      if (h) { h = mdDish(h.md.dia, c, { p: h.md.p, img: c.d[h.md.dia].img }, hoy); var oh = old.filter(function (x) { return x.md.fecha === hoy; })[0]; if (oh.agotado) h.agotado = oh.agotado; nuevos.push(h); }
+      if (h) { h = mdDish(h.md.dia, c, { p: h.md.p, img: c.d[h.md.dia].img }, hoy); var oh = old.filter(function (x) { return x.md.fecha === hoy; })[0]; if (oh.agotado) h.agotado = oh.agotado; nuevos.push(mdKeepAg(h, oh)); }
       var dishes = r.dishes.filter(function (x) { return old.indexOf(x) < 0; }).concat(nuevos);
       r.dishes = dishes; ui.md = null; push(restUpdate({ dishes: dishes }));
       toast(c.on ? T.nom + ' guardado' : T.nom + ' apagado'); go('/rest/menu');
@@ -8106,24 +8124,32 @@
       r.dishes = dishes; ui.md = null; sheet(null); push(restUpdate({ dishes: dishes }));
       toast(T.nom + ' borrado'); go('/rest/menu');
     },
-    mdHoySheet: function () { ui.mdh = null; sheet(mdHoySheet()); },
+    mdHoySheet: function () { ui.mdh = null; ui.mdhT = null; sheet(mdHoySheet()); },
     mdAgotado: function () {
-      var r = R(S.restId), d = mdDe(r); if (!d) return;
+      var r = R(S.restId), d = mdDe(r, null, mdHoyTipo(r)); if (!d) return;
       var on = !agotado(d); push(restEstado({ agotado: d.id, on: on }));
-      sheetKeep(mdHoySheet()); toast(on ? 'Menú del día: se acabó por hoy' : 'Menú del día: otra vez disponible');
+      sheetKeep(mdHoySheet()); toast(mdT(d).nom + (on ? ': se acabó por hoy' : ': otra vez disponible'));
+    },
+    mdHoyT: function (el) { ui.mdhT = el.dataset.v; ui.mdh = null; sheetKeep(mdHoySheet()); },
+    mdChAg: function (el) {
+      var r = R(S.restId), d = r && dishById(r, el.dataset.d), g = +el.dataset.g, c = +el.dataset.c, ch = d && optsOf(d)[g] && optsOf(d)[g].ch[c]; if (!ch) return;
+      var on = !chOff(ch), inSheet = !!el.closest('.sheet');
+      push(restEstado({ agotado: d.id, g: g, c: c, on: on }));
+      if (inSheet) sheetKeep(mdHoySheet());
+      toast(ch.n + (on ? ': agotado por hoy' : ': otra vez hay') + (on && agotado(dishById(r, d.id)) ? '. No queda ninguna opción: sale como «se acabó».' : ''));
     },
     mdHoySave: function (el) {
-      var r = R(S.restId), d = mdDe(r); if (!r || !d || !ui.mdh) return;
-      var w = d.md.dia, cfg = { on: true, price: d.price, desde: d.md.desde, hasta: d.md.hasta, img: d.img || '', sinFoto: !!d.md.sinFoto }, hoy = hoyCo(), fd = d.md.fotoDia ? d.img : '';
+      var r = R(S.restId), d = mdDe(r, null, mdHoyTipo(r)); if (!r || !d || !ui.mdh) return;
+      var T = mdT(d), w = d.md.dia, cfg = { tipo: mdTk(d), on: true, price: d.price, desde: d.md.desde, hasta: d.md.hasta, img: d.img || '', sinFoto: !!d.md.sinFoto }, hoy = hoyCo(), fd = d.md.fotoDia ? d.img : '';
       if (!mdLleno({ p: ui.mdh.p })) { toast('Escribe por lo menos la proteína'); return; }
       var dishes;
       if (el.dataset.v === 'hoy') {
-        var nd = mdDish(w, cfg, { p: ui.mdh.p, img: fd }, hoy); if (agotado(d)) nd.agotado = d.agotado;
-        dishes = r.dishes.filter(function (x) { return x.id !== 'mdh'; }).concat([nd]);
+        var nd = mdKeepAg(mdDish(w, cfg, { p: ui.mdh.p, img: fd }, hoy), d); if (agRaw(d)) nd.agotado = d.agotado;
+        dishes = r.dishes.filter(function (x) { return x.id !== T.id + 'h'; }).concat([nd]);
       } else {
-        var base = r.dishes.filter(function (x) { return x.id === 'md' + w; })[0];
-        var nb = mdDish(w, cfg, { p: ui.mdh.p, off: false, img: fd }); if (agotado(d)) nb.agotado = d.agotado;
-        dishes = r.dishes.filter(function (x) { return x.id !== 'mdh' && x.id !== 'md' + w; }).concat([nb]);
+        var base = r.dishes.filter(function (x) { return x.id === T.id + w; })[0];
+        var nb = mdKeepAg(mdDish(w, cfg, { p: ui.mdh.p, off: false, img: fd }), d); if (agRaw(d)) nb.agotado = d.agotado;
+        dishes = r.dishes.filter(function (x) { return x.id !== T.id + 'h' && x.id !== T.id + w; }).concat([nb]);
         if (!base) dishes = dishes;
       }
       r.dishes = dishes; ui.mdh = null; ui.md = null; sheet(null); render(); push(restUpdate({ dishes: dishes }));
