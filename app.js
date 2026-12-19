@@ -2114,6 +2114,17 @@
     var st = Math.max(normal - used * 4, 0);
     return { every: 5, amount: 2000, min: 10000, stamps: st, ready: st >= 4 };
   }
+  // 068: descuento aceptado en un reclamo. Se descuenta solo en el siguiente pedido en ese negocio (el servidor hace lo mismo).
+  function bonoDe(restId) {
+    var bad = ['rechazado', 'cancelado', 'no_entregado', 'sin_respuesta'];
+    return S.orders.filter(function (o) {
+      if (!(o.mine && o.restId === restId && o.issueFin === 'acepto' && o.sol && o.sol.tipo === 'bono' && o.sol.monto > 0)) return false;
+      if (!o.bonoUsado) return true;
+      var u = S.orders.filter(function (x) { return (x.dbId || x.id) === o.bonoUsado; })[0];
+      return !!u && bad.indexOf(u.status) >= 0;
+    }).sort(function (a, b) { return (a.dbId || 0) - (b.dbId || 0); })[0] || null;
+  }
+  function cartBono(base) { if (!S.cart.restId || cartShop()) return 0; var b = bonoDe(S.cart.restId); return b ? Math.min(b.sol.monto, Math.max(base, 0)) : 0; }
   function cartDiscount() { var rw = reward(); return rw && rw.ready && !cartShop() && cartSubtotal() >= rw.min ? rw.amount : 0; }
   function stampCard(cls) {
     var rw = reward(); if (!rw) return '';
@@ -3751,7 +3762,7 @@
       return '<div class="screen">' + topbar('Tu carrito', '/inicio') + '<div class="empty"><div class="ic">' + ic('bag', 28) + '</div><div class="b" style="color:var(--text)">Tu carrito está vacío</div><div class="small mt4">Elige un restaurante y agrega algo rico.</div><a class="btn btn-primary mt16" href="#/inicio">Ver restaurantes</a></div></div>';
     }
     if (needDatos()) return scrDatos();
-    var r = R(S.cart.restId), sub = cartSubtotal(), fee = cartFee(), emp = cartEmp(), disc = cartDiscount(), prm = cartPromo(), total = Math.max(sub + fee + emp - disc - prm, 0), co = S.co, rw = reward();
+    var r = R(S.cart.restId), sub = cartSubtotal(), fee = cartFee(), emp = cartEmp(), disc = cartDiscount(), prm = cartPromo(), bono = cartBono(sub + fee + emp - disc - prm), total = Math.max(sub + fee + emp - disc - prm - bono, 0), co = S.co, rw = reward();
     var short = shop ? 0 : r.min - sub;
     if (co.cash !== 'exact' && co.cash !== 'bills') co.cash = 'exact';
     var cashVal = co.cash === 'bills' && billsSum() ? billsSum() : total;
@@ -3827,6 +3838,7 @@
       '<div class="row between small" style="padding:3px 0"><span class="' + (fee ? '' : 'green b') + '">' + (S.cart.mode === 'dom' ? 'Domicilio' : 'Recoges tú') + '</span><span class="' + (fee ? '' : 'green b') + '">' + (fee ? fmt(fee) : 'Gratis') + '</span></div>' + gastoRowsHtml(gastosLines(r, lines)) +
       (disc ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + 'Premio 5º pedido</span><span>−' + fmt(disc) + '</span></div>' : '') +
       (prm ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + esc(promoTxt(r, true)) + '</span><span>−' + fmt(prm) + '</span></div>' : '') +
+      (bono ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + 'Descuento por tu reclamo</span><span>−' + fmt(bono) + '</span></div>' : '') +
       (promoOn(r) && r.promo.codigo ? '<div class="row mt8" style="gap:8px"><input class="input grow" id="pcode" data-m="co.codigo" data-enter="codeOk" value="' + esc(co.codigo || '') + '" placeholder="Código de promoción" autocapitalize="characters" style="height:42px"><button class="btn btn-ghost btn-sm" data-a="codeOk">Usar</button></div>' +
         (co.codigo && !prm ? '<div class="xs mt4 ' + (String(co.codigo).trim().toUpperCase() === String(r.promo.codigo).toUpperCase() ? 'muted">El código vale en pedidos desde ' + fmt(r.promo.min || 0) : 'red-txt">Ese código no es de ' + esc(r.short)) + '</div>' : '') : '') +
       (promoOn(r) && !prm && !r.promo.codigo && r.promo.min && sub < r.promo.min ? '<div class="xs muted mt4">' + ic('gift', 12) + ' Te faltan ' + fmt(r.promo.min - sub) + ' para ' + esc(promoTxt(r, true).toLowerCase()) + '.</div>' : '') +
@@ -3986,13 +3998,18 @@
   }
   function scrReclamo(id, quien) {
     var o = reclOrden(id, quien), back = quien === 'cli' ? '/pedido/' + id : quien === 'neg' ? '/rest' : '/admin';
+    if (quien === 'pyi' && ONLINE) {
+      if (!ui.admin || !ui.admin.ses) { setTimeout(function () { go('/admin'); }, 0); return scrLoading('Reclamos'); }
+      if (!ui.admin.recl) { admReclCargar(); return scrLoading('Reclamos'); }
+    }
     if (!o || !o.issue) return '<div class="screen">' + topbar('Reclamo', back) + '<div class="empty">No encontramos este reclamo.</div></div>';
     var r = R(o.restId), e = reclEstado(o), chat = reclChat(o);
+    if (!r.id || !r.name) r = { id: o.restId, name: o.restName || 'Negocio', short: o.restShort || o.restName || 'el negocio' };
     if (quien !== 'pyi' && reclNuevos(o, quien)) { o.chatVisto = o.chatVisto || {}; o.chatVisto[quien] = now(); save(); if (ONLINE) push(CLOUD.reclVisto(o.dbId, quien)); }
     var sub = quien === 'cli' ? r.name : quien === 'neg' ? 'Cliente: ' + esc(o.customer.name) : esc(r.name) + ' · ' + esc(o.customer.name);
     var h = '<div class="screen flush recl"><div class="recl-head"><a class="icon-btn" href="#' + back + '" aria-label="Volver">' + ic('back', 22) + '</a><div class="grow"><div class="b">Reclamo del pedido #' + esc(o.id) + '</div><div class="xs muted">' + sub + '</div></div></div>' +
       '<div class="pad">' + reclBanner(o, r, quien) +
-      (quien === 'pyi' ? (function (s) { return '<div class="xs muted mt8">' + esc(r.name) + ': ' + s.n + ' reclamos' + (s.ped ? ' en ' + s.ped + ' pedidos' : '') + ' · ' + s.ok + ' resueltos · ' + s.mal + ' sin resolver</div>'; })(reclScore(r)) : '') +
+      (quien === 'pyi' ? (function (s) { return '<div class="xs muted mt8">' + esc(r.name) + ': ' + s.n + ' reclamos' + (s.ped ? ' en ' + s.ped + ' pedidos' : '') + ' · ' + s.ok + ' resueltos · ' + s.mal + ' sin resolver</div>'; })(ONLINE ? reclCuenta(((ui.admin && ui.admin.recl) || []).filter(function (x) { return x.restId === o.restId; })) : reclScore(r)) : '') +
       '<div class="recl-priv mt12">' + ic('lock', 13) + ' Chat privado de este pedido. ' + (quien === 'pyi' ? 'Cliente y negocio no ven sus números.' : 'No se comparten números y Pido y Ido puede leerlo.') + '</div>' +
       '<div class="recl-body">' +
       // Primer mensaje = el reclamo del cliente.
@@ -4042,7 +4059,7 @@
   function admReclamos(A2) {
     var l = ONLINE ? A2.recl : S.orders.filter(function (o) { return o.issue; });
     if (ONLINE && !l) {
-      if (!A2.reclLoading) { A2.reclLoading = true; CLOUD.adminReclamos(A2.key).then(function (x) { A2.reclLoading = false; A2.recl = x || []; render(); }, function (e) { A2.reclLoading = false; A2.recl = []; A2.reclErr = errTxt(e); render(); }); }
+      admReclCargar();
       return '<div class="empty">Cargando…</div>';
     }
     var f = A2.reclF || 'pyi', ord = { pyi: 0, espera: 1, propuesta: 1, resuelto: 2 };
@@ -4059,6 +4076,7 @@
       }).join('') + '</div>' +
       (vis.length ? vis.map(function (o) {
         var r = R(o.restId), e = reclEstado(o), ec = EC[e], last = reclChat(o).slice(-1)[0];
+        if (!r.name) r = { name: o.restName || '' };
         return '<a class="card mt12 recl-adm" href="#/admin/reclamo/' + esc(o.id) + '"><div class="row between" style="gap:8px"><div class="b">' + esc(r.name || o.restName || '') + '</div><span class="badge ' + ec[0] + '">' + ec[1] + '</span></div>' +
           '<div class="small mt4"><b>' + esc(o.issue) + '</b>' + (o.issueNote ? ' · ' + esc(o.issueNote) : '') + '</div>' +
           '<div class="xs muted mt4">Pedido #' + esc(o.id) + ' · ' + esc(o.customer.name) + ' · ' + new Date(o.issueAt).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' + (reclChat(o).length + 1) + ' mensajes</div>' +
@@ -4070,14 +4088,36 @@
     var A2 = ui.admin || (ui.admin = {});
     return '<div class="screen">' + topbar('Reclamos', '/', 'Pido y Ido · solo para ti') + '<div class="demo-bar mt8"><b>Modo demo</b>Así lo ves tú en #/admin, en la pestaña Reclamos.</div>' + admReclamos(A2) + '</div>';
   }
+  // Pido y Ido no usa la sincronización normal: después de escribir recarga su lista de reclamos.
+  function admReclCargar() {
+    var A2 = ui.admin; if (!ONLINE || !A2 || A2.reclLoading) return;
+    A2.reclLoading = true;
+    CLOUD.adminReclamos(A2.key).then(function (x) { A2.reclLoading = false; A2.recl = x || []; A2.reclErr = ''; A2.reclAt = now(); reclRender(); }, function (e) { A2.reclLoading = false; if (!A2.recl) A2.recl = []; A2.reclErr = errTxt(e); render(); });
+  }
+  if (ONLINE) setInterval(function () {
+    var p = parse().parts || [];
+    if (document.hidden || p[0] !== 'admin' || !ui.admin || !ui.admin.ses) return;
+    if (p[1] === 'reclamo' || (ui.admin.tab === 'rec' && !p[1])) admReclCargar();
+  }, 20000);
+  function reclPush(p, quien) {
+    if (quien !== 'pyi') return push(p);
+    if (p && p.then) p.then(admReclCargar, function (e) { toast(errTxt(e)); admReclCargar(); });
+  }
+  // Redibuja el chat aunque el cursor esté en la caja de texto (sin perder lo escrito).
+  function reclRender() {
+    var inp = document.getElementById('reclMsg'), foc = inp && document.activeElement === inp, val = inp ? inp.value : '';
+    if (document.querySelector('.sheet-bg')) { ui.pendingRender = true; return; }
+    render();
+    var n = document.getElementById('reclMsg'); if (n && val) n.value = val; if (n && foc) { n.focus(); try { n.setSelectionRange(val.length, val.length); } catch (e) {} }
+  }
   function reclAdd(o, m) {
     o.chat = (o.chat || []).concat([m]); o.chatVisto = o.chatVisto || {}; if (m.de !== 'sys') o.chatVisto[m.de] = now(); save(); render();
     setTimeout(function () { window.scrollTo(0, document.body.scrollHeight); }, 30);
   }
-  function reclSubirFoto(file, cb) {
+  function reclSubirFoto(file, cb, quien) {
     shrinkPhoto(file, 'list').then(function (x) {
       if (!ONLINE) { cb(x.dataUrl, ''); return; }
-      CLOUD.reclFotoUp(x.blob).then(function (up) { cb(up.url, up.path); }, function (e) { cb(null); toast(errTxt(e)); });
+      CLOUD.reclFotoUp(x.blob, quien).then(function (up) { cb(up.url, up.path); }, function (e) { cb(null); toast(errTxt(e)); });
     }, function () { cb(null); toast('No se pudo abrir la foto. Prueba con otra.'); });
   }
   function payDigits(ct) { var d = String(ct.nequi || '').replace(/\D/g, ''); return d.length === 12 && d.indexOf('57') === 0 ? d.slice(2) : d; }
@@ -4277,6 +4317,7 @@
           : '<div class="small muted mt4">' + (ct.loading ? 'Cargando el número…' : 'Paga al recibir o pregúntale al domiciliario.') + '</div>') + '</div>';
     }
     h += '<div class="card mt12 small">' + (o.discount ? '<div class="row between green b" style="padding:3px 0"><span>Premio 5º pedido (ya descontado)</span><span>−' + fmt(o.discount) + '</span></div>' : '') +
+      (o.bonoDesc ? '<div class="row between green b" style="padding:3px 0"><span>Descuento por tu reclamo (ya descontado)</span><span>−' + fmt(o.bonoDesc) + '</span></div>' : '') +
       (o.promoDesc ? '<div class="row between green b" style="padding:3px 0"><span>' + esc(o.promoTxt || 'Promoción') + ' (ya descontado)</span><span>−' + fmt(o.promoDesc) + '</span></div>' : '') + (unpriced(o) ? '<div class="row between" style="padding:3px 0"><span class="muted">Total</span><span class="b">Por confirmar</span></div>' : o.pay === 'ef' ? '<div class="row between" style="padding:3px 0"><span class="muted">Pagas en efectivo</span><span class="b">' + fmt(o.total) + '</span></div>' +
       (o.cashGiven > o.total ? '<div class="row between" style="padding:3px 0"><span class="muted">Ten listo</span><span class="b" style="text-align:right">' + (o.cashBills ? esc(o.cashBills) : fmt(o.cashGiven)) + ' · cambio ' + fmt(o.cashGiven - o.total) + '</span></div>' : '') : '<div class="row between" style="padding:3px 0"><span class="muted">Total</span><span class="b">' + fmt(o.total) + '</span></div>') +
       '<div class="row between" style="padding:3px 0"><span class="muted">' + (o.mode === 'rec' ? 'Recoges en' : 'Entrega') + '</span><span class="b" style="text-align:right;max-width:65%">' + esc(o.mode === 'rec' ? r.address : o.customer.address) + '</span></div>' +
@@ -8549,7 +8590,7 @@
       if (needLogin() && phone.length !== 10) { toast('Por ahora confirmamos solo celulares de Colombia'); return; }
       if (needLogin()) { ui.cuenta = { phone: phone.slice(-10), code: '', step: 1, msg: '' }; save(); go('/cuenta?next=/confirmar'); toast('Confirma tu número una vez y listo'); return; }
       if (lines.some(function (l) { return l.off; })) { toast('Quita lo que está agotado'); return; }
-      var sub = cartSubtotal(), fee = cartFee(), emp = cartEmp(), disc = cartDiscount(), prm = cartPromo(), total = Math.max(sub + fee + emp - disc - prm, 0);
+      var sub = cartSubtotal(), fee = cartFee(), emp = cartEmp(), disc = cartDiscount(), prm = cartPromo(), bonoO = bonoDe(S.cart.restId), bono = cartBono(sub + fee + emp - disc - prm), total = Math.max(sub + fee + emp - disc - prm - bono, 0);
       var bills = S.co.pay === 'ef' && S.co.cash === 'bills' ? billsSum() : 0;
       if (bills && !shop && bills < total) { toast('Con esos billetes te faltan ' + fmt(total - bills)); return; }
       var o = {
@@ -8558,7 +8599,7 @@
         items: lines.map(function (l) { var it = { id: l.dishId || l.id, name: l.name, price: l.price, qty: l.qty, o: l.sel || [] }, pl = prodLine(r, l); if (l.dto) it.dto = l.dto;
           // Gramos: una sola línea «Pechuga de pollo (750 g)» (igual que el servidor); q5 = cuántos de 5 g se mandan.
           if (pl && pl.g5) { it.name = pl.name + ' (' + pl.cant + ')'; it.price = l.price * l.qty; it.qty = 1; it.q5 = l.qty; } if ((l.x || []).length || l.n) { it.b = l.b; it.x = (l.x || []).map(function (x) { return { id: x.id, n: x.n, p: x.p }; }); it.n = l.n || ''; } return it; }),
-        subtotal: sub, fee: fee, empaque: emp, gastos: gastosLines(r, lines), total: total, discount: disc, promoDesc: prm, promoTxt: prm ? promoTxt(r, true) : '', zona: S.cart.mode === 'dom' && zonaFee(r) != null ? S.co.zona : '', mode: S.cart.mode, note: S.co.note, pay: S.co.pay,
+        subtotal: sub, fee: fee, empaque: emp, gastos: gastosLines(r, lines), total: total, discount: disc, bonoDesc: bono, promoDesc: prm, promoTxt: prm ? promoTxt(r, true) : '', zona: S.cart.mode === 'dom' && zonaFee(r) != null ? S.co.zona : '', mode: S.cart.mode, note: S.co.note, pay: S.co.pay,
         cashGiven: S.co.pay === 'ef' ? (bills || (shop ? 0 : total)) : 0, cashBills: bills ? billsTxt(S.co.bills) : '',
         pin: randPin(), status: 'recibido', createdAt: now(), geo: S.co.geo, scheduledFor: when,
         ref: S.ref && S.ref.restId === r.id ? { slug: S.ref.slug } : null
@@ -8566,6 +8607,7 @@
       if (shop) { o.wish = String(S.cart.wish || '').trim().slice(0, 1000) || '(Ver la foto)'; o.wishImg = S.cart.wishImg || ''; }
       var finish = function () {
         if (o.mode === 'dom' && o.customer.address) addrSave(o.customer.address, (addrList().filter(function (a) { return a.address === o.customer.address; })[0] || {}).label || (addrList().some(function (a) { return a.label === 'Casa'; }) ? 'Otra' : 'Casa'), o.geo);
+        if (bono && bonoO) bonoO.bonoUsado = o.dbId || o.id;
         S.orders.unshift(o); ui.again = null; S.co.codigo = '';
         S.cart = { restId: null, items: {}, mode: 'dom' }; S.co.note = ''; S.co.cash = 'exact'; S.co.bills = {}; S.co.later = false; S.co.when = null; S.co.day = 0; if (!ONLINE) S.co.geo = null;
         save(); go('/pedido/' + o.id); celebrate(o, 'placed'); custPush(true);
@@ -8575,7 +8617,7 @@
       ui.busy = true; render();
       CLOUD.placeOrder({ rest_id: r.id, items: o.items.map(function (i) { return { id: i.id, qty: i.q5 || i.qty, o: i.o, x: (i.x || []).map(function (x) { return x.id; }), n: i.n || '' }; }), codigo: S.co.codigo || undefined, zona: o.zona || undefined, mode: o.mode, note: o.note, pay: o.pay, cash_given: o.cashGiven,
         customer: o.customer, geo: o.geo, ref_slug: o.ref ? o.ref.slug : null, wish: shop ? o.wish : undefined, wish_img: shop ? o.wishImg : undefined, scheduled_for: when ? new Date(when).toISOString() : undefined })
-        .then(function (res) { ui.busy = false; o.dbId = res.id; o.id = String(res.id).padStart(4, '0'); o.pin = res.pin; if (res.total != null) { o.total = res.total + (res.empaque == null ? emp : 0); if (res.empaque != null) o.empaque = res.empaque; o.discount = res.discount || 0; o.promoDesc = res.promo || 0; if (res.fee != null) o.fee = res.fee; } else { o.total = sub + fee + emp; o.discount = 0; } finish(); sync(); CLOUD.avisarPush(res.id); },
+        .then(function (res) { ui.busy = false; o.dbId = res.id; o.id = String(res.id).padStart(4, '0'); o.pin = res.pin; if (res.total != null) { o.total = res.total + (res.empaque == null ? emp : 0); if (res.empaque != null) o.empaque = res.empaque; o.discount = res.discount || 0; o.promoDesc = res.promo || 0; if (res.fee != null) o.fee = res.fee; if (bono) o.total = Math.max(o.total - bono, 0); } else { o.total = sub + fee + emp; o.discount = 0; } finish(); sync(); CLOUD.avisarPush(res.id); },
           function (e) { ui.busy = false; render(); toast(errTxt(e)); sync(); });
     },
     // ---------- Agregar algo a un pedido en curso ----------
@@ -8905,7 +8947,7 @@
       var done = function () { o.issue = q.kind; o.issueNote = note; o.issueFoto = q.foto || ''; o.issueAt = now(); o.chat = []; o.chatVisto = { cli: now() }; ui.issue = null; save(); sheet(null); go('/reclamo/' + o.id); toast('Listo, le avisamos a ' + R(o.restId).short); };
       if (!ONLINE) { done(); return; }
       el.disabled = true;
-      CLOUD.reportIssue(o.dbId, q.kind, note, q.fotoPath || '').then(function (res) {
+      CLOUD.reportIssue(o.dbId, q.kind, note, q.foto || '').then(function (res) {
         if (res === 'ok' || res === 'ya') { done(); sync(); return; }
         el.disabled = false; document.getElementById('issueErr').textContent = res === 'tarde' ? 'Ya pasaron más de 24 horas. Escríbenos por el número de ayuda.' : 'No se pudo enviar.';
       }, function (err) { el.disabled = false; document.getElementById('issueErr').textContent = errTxt(err); });
@@ -8914,7 +8956,7 @@
       var id = el.dataset.id, quien = el.dataset.q, o = reclOrden(id, quien), inp = document.getElementById('reclMsg'); if (!o || !inp) return;
       var t = (inp.value || '').trim().slice(0, 500); if (!t) { inp.focus(); return; }
       reclAdd(o, { de: quien, t: t, at: now() });
-      if (ONLINE) push(quien === 'pyi' ? CLOUD.adminReclMsg(ui.admin.key, o.dbId, t, '') : CLOUD.reclMsg(o.dbId, quien, t, ''));
+      if (ONLINE) reclPush(quien === 'pyi' ? CLOUD.adminReclMsg(ui.admin.key, o.dbId, t, '') : CLOUD.reclMsg(o.dbId, quien, t, ''), quien);
     },
     reclVerFoto: function (el) { sheet('<img src="' + esc(el.dataset.v) + '" alt="Foto" style="width:100%;border-radius:14px"><button class="btn btn-ghost btn-block mt12" data-a="closeSheet">Cerrar</button>'); },
     reclSolAsk: function (el) { var o = order(el.dataset.id); if (!o) return; ui.sol = { id: o.id, tipo: null, medio: o.pay === 'davi' ? 'Daviplata' : o.pay === 'ef' ? 'Efectivo' : 'Nequi' }; A.reclSolSheet(); },
@@ -8983,7 +9025,7 @@
       o.issueFin = fin; o.issueDoneAt = now(); sheet(null);
       if (t) o.chat = (o.chat || []).concat([{ de: 'pyi', t: t, at: now() }]);
       reclAdd(o, { de: 'sys', t: 'Pido y Ido cerró el reclamo' + (fin === 'cliente' ? ' a favor del cliente.' : fin === 'negocio' ? ' a favor del negocio.' : ': se arreglaron.'), at: now() + 1 });
-      if (ONLINE) push(CLOUD.adminReclCerrar(ui.admin.key, o.dbId, fin, t));
+      if (ONLINE) reclPush(CLOUD.adminReclCerrar(ui.admin.key, o.dbId, fin, t), 'pyi');
     },
     reclLista: function () { var l = reclPend(S.orders.filter(function (o) { return o.restId === S.restId; })); sheet('<div class="t-h2">Reclamos por responder</div><div class="small muted mt4">Primero el que tiene menos tiempo.</div><div class="mt8">' + l.map(reclFila).join('') + '</div><button class="btn btn-ghost btn-block mt12" data-a="closeSheet">Cerrar</button>'); },
     admReclF: function (el) { ui.admin = ui.admin || {}; ui.admin.reclF = el.dataset.v; render(); },
@@ -9880,6 +9922,10 @@
   function errTxt(e) {
     var m = String((e && (e.message || e.error_description)) || e || '');
     if (/sesion_red|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Sin conexión por un momento. Seguimos intentando; tu sesión sigue abierta.';
+    if (/recl_cerrado/.test(m)) return 'Este reclamo ya está cerrado.';
+    if (/recl_pendiente/.test(m)) return 'Ya hay una propuesta esperando respuesta.';
+    if (/recl_monto/.test(m)) return 'Ese valor no sirve para este pedido.';
+    if (/recl_/.test(m)) return 'No se pudo enviar. Intenta otra vez.';
     if (/ya_salio/.test(m)) return 'Tu pedido ya salió o se cerró. Ya no se puede agregar.';
     if (/ya_pendiente/.test(m)) return 'Ya le preguntaste por algo que agregaste. Espera su respuesta.';
     if (/max_agregar/.test(m)) return 'Ya agregaste 3 veces a este pedido. Haz un pedido nuevo.';
@@ -10274,6 +10320,7 @@
   }
   function safeRender() {
     var a = document.activeElement;
+    if (a && a.id === 'reclMsg' && !document.querySelector('.sheet-bg')) { reclRender(); return; }
     if (document.querySelector('.sheet-bg') || (a && /INPUT|TEXTAREA/.test(a.tagName))) { ui.pendingRender = true; return; }
     render();
   }
@@ -11088,8 +11135,8 @@
   document.addEventListener('change', function (ev) {
     var t = ev.target;
     if (t.dataset.aChange === 'zona') { S.co.zona = t.value; save(); render(); return; }
-    if (t.dataset.file === 'issueFoto' && t.files && t.files[0] && ui.issue) { ui.upBusy = 'issue'; A.issueSheet(); reclSubirFoto(t.files[0], function (u, path) { ui.upBusy = null; if (ui.issue && u) { ui.issue.foto = u; ui.issue.fotoPath = path || ''; } A.issueSheet(); }); t.value = ''; return; }
-    if (t.dataset.file === 'reclFoto' && t.files && t.files[0]) { var rid = t.dataset.id, rq = t.dataset.q; toast('Subiendo foto…'); reclSubirFoto(t.files[0], function (u, path) { var ro = reclOrden(rid, rq); if (!u || !ro) return; reclAdd(ro, { de: rq, foto: u, at: now() }); if (ONLINE) push(rq === 'pyi' ? CLOUD.adminReclMsg(ui.admin.key, ro.dbId, '', path) : CLOUD.reclMsg(ro.dbId, rq, '', path)); }); t.value = ''; return; }
+    if (t.dataset.file === 'issueFoto' && t.files && t.files[0] && ui.issue) { ui.upBusy = 'issue'; A.issueSheet(); reclSubirFoto(t.files[0], function (u, path) { ui.upBusy = null; if (ui.issue && u) { ui.issue.foto = u; ui.issue.fotoPath = path || ''; } A.issueSheet(); }, 'cli'); t.value = ''; return; }
+    if (t.dataset.file === 'reclFoto' && t.files && t.files[0]) { var rid = t.dataset.id, rq = t.dataset.q; toast('Subiendo foto…'); reclSubirFoto(t.files[0], function (u, path) { var ro = reclOrden(rid, rq); if (!u || !ro) return; reclAdd(ro, { de: rq, foto: u, at: now() }); if (ONLINE) reclPush(rq === 'pyi' ? CLOUD.adminReclMsg(ui.admin.key, ro.dbId, '', u) : CLOUD.reclMsg(ro.dbId, rq, '', u), rq); }, rq); t.value = ''; return; }
     if (t.dataset.file === 'histVideo' && t.files && t.files[0]) { histPickVideo(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'histFoto' && t.files && t.files[0]) { histPickFoto(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'menuFoto' && t.files && t.files.length) { uploadMenuFotos(t.files); t.value = ''; return; }
