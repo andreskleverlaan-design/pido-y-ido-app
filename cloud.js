@@ -99,7 +99,7 @@
       phoneOk: !!o.phone_ok, readyAt: ms(o.ready_at), payOk: o.pay_ok == null ? null : !!o.pay_ok, flags: 0,
       issue: o.issue || '', issueNote: o.issue_note || '', issueAt: ms(o.issue_at), issueDoneAt: ms(o.issue_done_at),
       // 068-reclamo-chat.sql: chat del reclamo, propuesta del negocio y respuesta del cliente.
-      issueFoto: o.issue_foto || '', chat: Array.isArray(o.chat) ? o.chat : [], chatVisto: o.chat_visto || {}, sol: o.sol || null, solResp: o.sol_resp || null,
+      chatCd: Array.isArray(o.chat_cd) ? o.chat_cd : [], chatDv: o.chat_dv || {}, issueFoto: o.issue_foto || '', chat: Array.isArray(o.chat) ? o.chat : [], chatVisto: o.chat_visto || {}, sol: o.sol || null, solResp: o.sol_resp || null,
       issueEsc: ms(o.issue_esc), issueFin: o.issue_fin || '', bonoUsado: o.bono_usado || null, bonoDesc: o.bono_desc || 0,
       vistoAt: o.visto_at ? Date.parse(o.visto_at) : null,
       promoDesc: o.promo_desc || 0, promoTxt: o.promo_txt || '', zona: o.zona || '', review: o.review || '', reviewReply: o.review_reply || '',
@@ -444,6 +444,23 @@
   async function reclVisto(dbId, quien) { var c = quien === 'neg' ? rest : cust; if (quien !== 'neg') await ensureCust(); var r = await c.rpc('recl_visto', { p_id: dbId, p_quien: quien }); return r.error ? null : r.data; }
   async function reclSol(dbId, sol) { var r = check(await rest.rpc('recl_sol', { p_id: dbId, p_sol: sol })); if (r !== 'ok') throw new Error('recl_' + r); avisarRecl(rest, dbId); return r; }
   async function reclResp(dbId, ok, texto) { await ensureCust(); var r = check(await cust.rpc('recl_resp', { p_id: dbId, p_ok: !!ok, p_texto: texto || '' })); if (r !== 'ok') throw new Error('recl_' + r); avisarRecl(cust, dbId); return r; }
+  // ---------- chats del domiciliario (069-chat-domiciliario.sql) ----------
+  // canal 'cd' = cliente <-> domiciliario, 'nd' = negocio <-> domiciliario. quien = cli | dom | neg.
+  function avisarDom(c, body) { try { c.functions.invoke('avisos-dom', { body: body }).then(function () {}, function () {}); } catch (e) {} }
+  async function domPedidos() { await ensureCust(); return check(await cust.rpc('dom_pedidos')) || []; }
+  async function domMsg(dbId, canal, quien, texto, foto, key) {
+    var c = quien === 'neg' ? rest : cust; if (quien !== 'neg') await ensureCust();
+    var r = check(await c.rpc('dom_msg', { p_id: dbId, p_canal: canal, p_quien: quien, p_texto: texto || '', p_foto: foto || '', p_key: key || '' }));
+    if (r !== 'ok') throw new Error('dchat_' + r);
+    avisarDom(c, { domchat: dbId }); return r;
+  }
+  async function domVisto(dbId, canal, quien, key) { var c = quien === 'neg' ? rest : cust; if (quien !== 'neg') await ensureCust(); var r = await c.rpc('dom_visto', { p_id: dbId, p_canal: canal, p_quien: quien, p_key: key || '' }); return r.error ? null : r.data; }
+  async function domChatNd(dbId) { return check(await rest.rpc('dom_chat_nd', { p_id: dbId })) || []; }
+  async function domReclamar() { await ensureCust(); var r = await cust.rpc('dom_reclamar'); return r.error ? 0 : (r.data || 0); }
+  // El negocio eligió domiciliario (o cambió la hora): aviso a su celular.
+  function domAvisar(dbId) { avisarDom(rest, { domi: dbId }); }
+  // El domiciliario respondió, recogió o entregó: aviso al negocio.
+  function domResp(dbId) { avisarDom(cust, { domresp: dbId }); }
   async function reclFotoUp(blob, quien) {
     var c = cust, uid;
     if (quien === 'neg') { c = rest; uid = restUid; } else if (quien === 'pyi') { await ensureAdm(); c = adm; var ss = await adm.auth.getSession(); uid = ss.data && ss.data.session && ss.data.session.user.id; } else { await ensureCust(); uid = custUid; }
@@ -769,10 +786,11 @@
     seguir: seguir, seguirAvisos: seguirAvisos, seguirSync: seguirSync, pushCliSave: pushCliSave, avisarSeguidores: avisarSeguidores,
     histUpload: histUpload, histAdd: histAdd, histDel: histDel, histVisto: histVisto, adminEstados: adminEstados, adminEstadoOcultar: adminEstadoOcultar,
     restTerminos: restTerminos, restTerminosAcepto: restTerminosAcepto, adminTerminos: adminTerminos, vendCheck: vendCheck, vendLogin: vendLogin, vendSignup: vendSignup, vendLogout: vendLogout, vendEstado: vendEstado, vendRanking: vendRanking, vendBuscar: vendBuscar, vendEditar: vendEditar, vendInfo: vendInfo, vendAsignar: vendAsignar, adminVendedores: adminVendedores, adminVendSet: adminVendSet, restEmbajador: restEmbajador, restEmbajadorResponder: restEmbajadorResponder, vendUid: function () { return vendUid; },
+    domPedidos: domPedidos, domMsg: domMsg, domVisto: domVisto, domChatNd: domChatNd, domReclamar: domReclamar, domAvisar: domAvisar, domResp: domResp,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
   // Solo lectura: no tocan lo guardado. Todo lo demás (pedir, aceptar, guardar el menú, entrar, salir…) sí.
-  var LEEN = ['fetchAll', 'live', 'restUid', 'myRest', 'orderContact', 'orderForRider', 'domiUrls', 'listUrl', 'restMonth', 'factPagos', 'promoOrders', 'restReviews', 'restCifras', 'staffList', 'joinInfo', 'pushKey', 'riderHoy', 'bizCounts', 'prontoMeta', 'alcaldeRanking', 'bizExtra', 'prontoLink', 'logInvite', 'adminPronto', 'uploadPhoto', 'uploadList', 'uploadDomi', 'histUpload', 'leerCarta', 'adminLeerCarta',
+  var LEEN = ['fetchAll', 'live', 'restUid', 'myRest', 'orderContact', 'orderForRider', 'domiUrls', 'listUrl', 'restMonth', 'factPagos', 'promoOrders', 'restReviews', 'restCifras', 'staffList', 'joinInfo', 'pushKey', 'riderHoy', 'domPedidos', 'domChatNd', 'domAvisar', 'domResp', 'bizCounts', 'prontoMeta', 'alcaldeRanking', 'bizExtra', 'prontoLink', 'logInvite', 'adminPronto', 'uploadPhoto', 'uploadList', 'uploadDomi', 'histUpload', 'leerCarta', 'adminLeerCarta',
     'adminList', 'adminSettings', 'adminClientes', 'adminCliente', 'adminFacturas', 'adminOperacion', 'adminMenus', 'adminEstados', 'adminDomis', 'probarAviso', 'adminPushSave', 'avisarPush', 'avisarAgregar', 'avisarCliente', 'avisarSeguidores', 'histVisto', 'restVisto'];
   Object.keys(API).forEach(function (k) {
     var f = API[k];
