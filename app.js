@@ -10629,7 +10629,7 @@
   function sync(force) {
     if (!ONLINE) return Promise.resolve();
     if (syncing) { if (force) syncing.again = true; return syncing; }
-    syncing = CLOUD.fetchAll({ force: !!force, town: myTown(), need: needRests() }).then(function (d) {
+    syncing = CLOUD.fetchAll({ force: !!force, town: myTown(), need: needRests(), want: S.soporte ? S.soporte.restId : null }).then(function (d) {
       var sig = JSON.stringify(d);
       var first = !ui.synced;
       ui.synced = true; ui.offline = false;
