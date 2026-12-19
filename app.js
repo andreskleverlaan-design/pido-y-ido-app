@@ -2633,7 +2633,9 @@
     }
     if (!A2.list) return h + '<div class="empty">Cargando…</div></div>';
     if (ONLINE && A2.term === undefined) { A2.term = null; CLOUD.adminTerminos(A2.key).then(function (m) { A2.term = m || {}; render(); }, function () { A2.term = {}; }); }
-    var q = A2.q.toLowerCase(), list = A2.list.filter(function (r) { return !q || (r.name + ' ' + (r.town || '') + ' ' + (r.phone || '')).toLowerCase().indexOf(q) >= 0; });
+    var sinMenuN = A2.list.filter(admSinMenu).length;
+    if (A2.fSinMenu && !sinMenuN) A2.fSinMenu = false;
+    var q = A2.q.toLowerCase(), list = A2.list.filter(function (r) { return (!A2.fSinMenu || admSinMenu(r)) && (!q || (r.name + ' ' + (r.town || '') + ' ' + (r.phone || '')).toLowerCase().indexOf(q) >= 0); });
     var hid = A2.list.filter(function (r) { return !r.visible; }).length;
     h += (A2.auto == null ? '' : '<div class="card row" style="gap:12px"><div class="grow"><div class="b">Negocios nuevos</div><div class="xs muted mt4">' +
         (A2.auto ? 'Salen de una vez, sin verificación. Tú puedes ocultar uno después.' : 'Verificación a mano: esperan «En revisión» hasta que tú toques «Aprobar». El negocio lo ve en su panel.') + '</div></div>' +
@@ -2641,13 +2643,15 @@
         '<span class="tr" style="background:' + (A2.auto ? 'var(--green)' : '#C9C1B7') + ';--k:' + (A2.auto ? '19px' : '3px') + '"></span></button></div>') +
       '<div class="card mt12 row" style="gap:12px"><div class="grow"><div class="b">Periodo sin comisión</div><div class="xs muted mt4">Cada negocio: 3 meses desde que se registró. Puedes ampliarlo a uno o a todos.</div></div><button class="btn btn-outline btn-sm" data-a="adminGratis" data-v="">Ampliar a todos</button></div>' +
       '<div class="small muted mt12">' + A2.list.length + ' negocios' + (hid ? ' · ' + hid + ' sin mostrar' : '') + '</div>' +
+      (sinMenuN ? '<button class="note amber mt12 b" style="display:block;width:100%;text-align:left" data-a="adminSinMenu">' + ic('fire', 14) + ' ' + (sinMenuN === 1 ? '1 restaurante aún no tiene' : sinMenuN + ' restaurantes aún no tienen') + ' ' + MIN_DISHES + ' platos: los clientes no ' + (sinMenuN === 1 ? 'lo' : 'los') + ' ven. ' + (A2.fSinMenu ? 'Ver todos' : 'Ver solo ' + (sinMenuN === 1 ? 'ese' : 'esos')) + '</button>' : '') +
       '<input class="input mt12" data-m="ui.admin.q" data-enter="adminFind" value="' + esc(A2.q) + '" placeholder="Buscar por nombre, municipio o número">';
     h += list.map(function (r) {
       var k = KINDS.filter(function (x) { return x.id === r.kind; })[0] || KINDS[0];
       return '<div class="card mt12' + (r.visible ? '' : ' adm-off') + '"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="b"><button class="link b" style="font-size:inherit;color:inherit;text-align:left" data-a="adminName" data-t="neg" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + esc(r.name) + ' ' + ic('edit', 12) + '</button></div>' +
         '<div class="xs muted mt4"><button class="link xs b" data-a="adminKind" data-v="' + esc(r.id) + '">' + esc(k.t) + ' ' + ic('edit', 11) + '</button> · ' + esc(r.town || '') + ' · desde ' + new Date(r.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + '</div>' +
         (r.kind === 'drogueria' ? '<div class="xs mt4 ' + (r.licencia ? '' : 'amber-t ') + 'b">' + (r.licencia ? 'Inscripción Secretaría de Salud: ' + esc(r.licencia) : 'Sin inscripción de la Secretaría de Salud todavía') + '</div>' : '') +
-        '<div class="xs muted">' + r.dishes + ' platos · ' + r.pedidos + ' pedidos · ' + r.entregados + ' entregados' + (r.open ? ' · abierto' : '') + '</div>' +
+        '<div class="xs muted">' + (isShop(r) ? '' : admNPlatos(r) + ' platos · ') + r.pedidos + ' pedidos · ' + r.entregados + ' entregados' + (r.open ? ' · abierto' : '') + '</div>' +
+        (admSinMenu(r) ? '<div class="xs amber-t b mt4">' + (admNPlatos(r) ? 'Le faltan platos: tiene ' + admNPlatos(r) + ' de ' + MIN_DISHES : 'Todavía no ha subido platos') + '. Los clientes no lo ven hasta que tenga ' + MIN_DISHES + '.</div>' : '') +
         (A2.term ? (function (t) { return '<div class="xs mt4 ' + (t && t.version === TERM_NEG_V ? 'green' : 'amber-t') + '">' + (t ? 'Aceptó términos ' + esc(String(t.version).replace('negocios-', '')) + ' el ' + new Date(t.at).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + (t.version === TERM_NEG_V ? '' : ' (versión vieja)') : 'Todavía no aceptó los términos nuevos') + '</div>'; })(A2.term[r.id]) : '') +
         '<button class="link xs mt4" style="color:#C0392B" data-a="admBorrar" data-t="negocio" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '" data-p="' + (r.pedidos || 0) + '">' + ic('trash', 12) + ' Eliminar negocio</button>' +
         (r.gratis_hasta ? '<div class="xs mt4"><b class="' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'green' : 'orange') + '">' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'Sin comisión hasta el ' + fechaLarga(String(r.gratis_hasta).slice(0, 10)) + ' · ' + gratisDias({ gratisHasta: r.gratis_hasta }) + ' días' : 'Periodo sin comisión terminado') + '</b> · <button class="link xs b" data-a="adminGratis" data-v="' + esc(r.id) + '">Ampliar</button></div>' : '') + '</div>' +
@@ -2660,6 +2664,10 @@
     }).join('');
     return h + '</div>';
   }
+  // Platos que cuentan para salir en la app: n_platos de la base (cuenta opciones, 067); si falta, el número de platos.
+  function admNPlatos(r) { return r.n_platos != null ? r.n_platos : (r.dishes || 0); }
+  // Restaurante aprobado que no sale para los clientes porque no llega a MIN_DISHES platos.
+  function admSinMenu(r) { return !!r.visible && !isShop(r) && admNPlatos(r) < MIN_DISHES; }
   // Mensaje «ya estás activo» para el negocio, con lo que todavía le falta llenar (036-aviso-activo.sql trae r.falta).
   function activoTxt(r) {
     var f = r.falta, shop = isShop(r), k = KINDS.filter(function (x) { return x.id === r.kind; })[0] || KINDS[0];
@@ -8591,6 +8599,7 @@
       }, function (e) { toast(/not_allowed/.test(String(e && e.message)) ? 'Inicia sesión con tu negocio.' : errTxt(e)); });
     },
     adminFind: function () { render(); },
+    adminSinMenu: function () { var A2 = ui.admin || {}; A2.fSinMenu = !A2.fSinMenu; render(); },
     admCodigo: function () {
       var A2 = ui.admin; if (!A2 || ui.busy) return;
       var em = String(A2.em || '').trim().toLowerCase();
