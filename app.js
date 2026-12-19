@@ -420,7 +420,7 @@
   function mdT(d) { return MD_T[mdTk(d)]; }
   var RESTAURANTS = [
     { id: 'llanero', kind: 'asadero', name: 'Asadero El Llanero', short: 'El Llanero', img: IMG.asado, rating: 4.7, count: 86, recl: { n: 12, ok: 11, mal: 1, abiertos: 0, ped: 412 }, eta: '25–35 min', pickup: '15 min', min: 15000, fee: 0,
-      cats: ['Asados', 'Empanadas', 'Arepas', 'Jugos'], sub: 'Carne a la llanera · Pollo asado', address: 'Calle 10 # 8-24, El Centro', phone: '3100000001', nequi: '310 000 0001', davi: '311 000 0001', pagos: ['nequi', 'davi'], promo: { tipo: 'pct', valor: 10, min: 30000 },
+      cats: ['Asados', 'Empanadas', 'Arepas', 'Jugos'], sub: 'Carne a la llanera · Pollo asado', address: 'Calle 10 # 8-24, El Centro', phone: '3100000001', nequi: '310 000 0001', llave: '@asaderollanero', pagos: ['nequi', 'llave'], promo: { tipo: 'pct', valor: 10, min: 30000 },
       dishes: [
         { id: 'carne', name: 'Carne a la llanera', desc: '300 g a la brasa, yuca, papa y ají', price: 28000, img: IMG.carne, top: true, opts: [{ t: 'Término', ch: [{ n: 'Término medio', p: 0 }, { n: 'Tres cuartos', p: 0 }, { n: 'Bien asada', p: 0 }] }, { t: 'Acompañante', ch: [{ n: 'Yuca', p: 0 }, { n: 'Papa salada', p: 0 }, { n: 'Arroz', p: 0 }] }] },
         { id: 'pollo', name: 'Medio pollo asado', desc: 'Con arepa, papa salada y guacamole', price: 22000, img: IMG.pollo, dto: { pct: 20 } },
@@ -1565,7 +1565,7 @@
     return '<div class="hoja-wrap"><div class="hoja-bar no-print"><a class="icon-btn" href="javascript:history.back()" aria-label="Volver">' + ic('back', 22) + '</a><span class="grow b ellipsis">Hoja para ' + esc(p.name) + '</span><button class="btn btn-primary btn-sm" data-a="printHoja">' + ic('printer', 16) + ' Imprimir o PDF</button></div>' +
       '<div class="hoja"><div class="hd"><div class="k">Para: ' + esc(p.name) + '</div><h1>Tus clientes de ' + esc(p.town) + ' te quieren en Pido y Ido</h1></div>' +
       '<div class="big"><div class="n">' + n + '</div><div><div class="t">' + (n === 1 ? 'vecino ya pidió' : 'vecinos ya pidieron') + ' en la app que te unas</div><div class="s">Contados en Pido y Ido hasta el ' + hoy + '. Una vez por celular.</div></div></div>' +
-      '<div class="ben"><h2>¿Por qué unirte?</h2>' + ['<b>3 meses sin comisión.</b> Sin contrato.', 'Pedidos de todo el municipio, directo a tu celular.', 'Trabajas con <b>tus propios domiciliarios</b>.', 'Efectivo al recibir, o Nequi y Daviplata al pedir.', 'Te inscribes en 10 minutos.'].map(function (x) { return '<div><i>' + ic('check', 12, { sw: 3 }) + '</i><span>' + x + '</span></div>'; }).join('') + '</div>' +
+      '<div class="ben"><h2>¿Por qué unirte?</h2>' + ['<b>3 meses sin comisión.</b> Sin contrato.', 'Pedidos de todo el municipio, directo a tu celular.', 'Trabajas con <b>tus propios domiciliarios</b>.', 'Efectivo al recibir, o Nequi y Llave Bre-B al pedir.', 'Te inscribes en 10 minutos.'].map(function (x) { return '<div><i>' + ic('check', 12, { sw: 3 }) + '</i><span>' + x + '</span></div>'; }).join('') + '</div>' +
       '<div class="qr"><div id="hojaQr"></div><b>Inscríbete gratis</b><span>Escanea con la cámara</span></div>' +
       '<img class="masc" src="' + BASE + 'img/pido-y-ido-rug.svg" alt="">' +
       '<div class="ft"><b>pidoyido.co</b><span>Pido y Ido · domicilios de ' + esc(p.town) + '</span></div><div class="bar"></div></div></div>';
@@ -2096,9 +2096,9 @@
   }
   function unpriced(o) { return !!o.wish && o.status === 'recibido'; }
   function payTxt(o) {
-    if (unpriced(o)) return o.pay === 'ef' ? 'Efectivo' + (o.cashGiven ? ' · paga con billete de ' + fmt(o.cashGiven) : '') : (o.pay === 'nequi' ? 'Nequi' : 'Daviplata') + ' · transferencia';
+    if (unpriced(o)) return o.pay === 'ef' ? 'Efectivo' + (o.cashGiven ? ' · paga con billete de ' + fmt(o.cashGiven) : '') : payName(o.pay) + ' · transferencia';
     if (o.pay === 'ef') return 'Efectivo ' + fmt(o.total) + (o.cashGiven > o.total ? ' · paga con ' + fmt(o.cashGiven) + ' · cambio ' + fmt(o.cashGiven - o.total) : ' · exacto');
-    return (o.pay === 'nequi' ? 'Nequi ' : 'Daviplata ') + fmt(o.total) + ' · transferencia';
+    return payName(o.pay) + ' ' + fmt(o.total) + ' · transferencia';
   }
   // ---------- Premio: cada 5º pedido por la app, $2.000 menos (lo paga Pido y Ido) ----------
   // Online lo calcula el servidor (supabase/006-clientes-fieles.sql); sin ese paso, el premio no se muestra.
@@ -2204,13 +2204,15 @@
     CLOUD.seguirSync(ids).then(function (x) { S.segUid = x.uid || 1; S.segMudos = x.mudos; save(); }, function () { ui.segSynced = false; });
   }
   function waOn() { return !ONLINE || !!(window.PYI_CONFIG || {}).whatsappAvisos; }
-  // 035-daviplata.sql: medios por transferencia que acepta el negocio (sin dato = Nequi y Daviplata, mismo número, como antes).
-  function payOpts(r) { return Array.isArray(r.pagos) ? ['nequi', 'davi'].filter(function (m) { return r.pagos.indexOf(m) >= 0; }) : ['nequi', 'davi']; }
-  function payNum(r, m) { return m === 'davi' ? (Array.isArray(r.pagos) ? r.davi || r.nequi : r.nequi) : r.nequi; }
+  // Medios por transferencia que acepta el negocio: Nequi y llave Bre-B (069-llave-breb.sql). Daviplata ya no se ofrece
+  // (cualquier Daviplata paga a una llave Bre-B); 'davi' solo queda en pedidos viejos. Sin dato (negocio viejo) = solo Nequi.
+  function payOpts(r) { return Array.isArray(r.pagos) ? ['nequi', 'llave'].filter(function (m) { return r.pagos.indexOf(m) >= 0; }) : ['nequi']; }
+  function payNum(r, m) { return m === 'llave' ? r.llave || '' : m === 'davi' ? (Array.isArray(r.pagos) ? r.davi || r.nequi : r.nequi) : r.nequi; }
+  function payName(m) { return { ef: 'Efectivo', nequi: 'Nequi', davi: 'Daviplata', llave: 'Bre-B' }[m] || ''; }
   // Nequi del negocio para este pedido (online: solo después de que aceptan) y su teléfono si lo lleva el mismo negocio.
   function contactFor(o) {
     var r = R(o.restId);
-    if (!ONLINE) return { nequi: o.pay === 'davi' ? payNum(r, 'davi') : r.nequi, phone: r.phone };
+    if (!ONLINE) return { nequi: payNum(r, o.pay), phone: r.phone };
     ui.ct = ui.ct || {};
     var k = o.dbId + ':' + o.status + ':' + (o.riderId || '');
     if (!(k in ui.ct)) {
@@ -2220,7 +2222,7 @@
       } else ui.ct[k] = {};
     }
     var c = ui.ct[k] || {};
-    return { nequi: c.nequi || (o.pay === 'davi' ? payNum(r, 'davi') : r.nequi) || '', phone: c.phone || r.phone || '', loading: ui.ct[k] === null };
+    return { nequi: c.nequi || (ONLINE && o.pay === 'llave' ? '' : payNum(r, o.pay)) || '', phone: c.phone || r.phone || '', loading: ui.ct[k] === null };
   }
   function itemsTxt(o) { if (o.wish) return o.wish === '(Ver la foto)' ? 'Lista en foto' : String(o.wish).replace(/\s*\n+\s*/g, ', ') + (o.wishImg ? ' + foto' : ''); return o.items.map(function (i) { return i.qty + '× ' + i.name; }).join(', '); }
 
@@ -2435,7 +2437,7 @@
     if (o.status === 'preparando') { var a = vt(o.accepted_at) || c, lim = a + ((o.eta_min || 30) + 10) * 60000; if (t > lim) return 'Preparando ' + vMin(t - a) + ' (prometido ' + (o.eta_min || 30) + ' min)'; }
     if (o.status === 'listo' && o.mode === 'dom') { var r = vt(o.ready_at) || vt(o.accepted_at) || c; if (t - r >= 15 * 60000) return 'Listo y nadie lo recoge hace ' + vMin(t - r); }
     if (o.status === 'en_camino') { var s = vt(o.picked_at) || vt(o.sent_at) || c; if (t - s >= 45 * 60000) return 'En camino hace ' + vMin(t - s); }
-    if (o.pay_ok === false) return 'Pago ' + ({ nequi: 'Nequi', davi: 'Daviplata' }[o.pay] || '') + ' no llegó';
+    if (o.pay_ok === false) return 'Pago ' + ({ nequi: 'Nequi', davi: 'Daviplata', llave: 'Bre-B' }[o.pay] || '') + ' no llegó';
     if (o.issue && !o.issue_done) return 'Reclamo sin resolver: ' + o.issue;
     return '';
   }
@@ -2533,7 +2535,7 @@
     var r = NEG[o.rest_id] || {}, c = vt(o.created_at);
     return '<button class="card mt8" style="width:100%;text-align:left' + (warn ? ';box-shadow:inset 3px 0 0 #A1291B' : '') + '" data-a="admVivoPed" data-v="' + esc(o.id) + '">' +
       '<div class="row between" style="gap:8px"><div class="b ellipsis grow" style="min-width:0">#' + String(o.id).padStart(4, '0') + ' · ' + esc(r.name || o.rest_id) + '</div>' + statusBadge(o) + '</div>' +
-      '<div class="xs muted mt4">' + capi(cuandoCo(c)) + ' · ' + ago(c) + ' · ' + fmt(o.total) + ' · ' + ({ ef: 'Efectivo', nequi: 'Nequi', davi: 'Daviplata' }[o.pay] || esc(o.pay || '')) + ' · ' + (o.mode === 'rec' ? 'recoge' : 'domicilio') + (o.scheduled_for ? ' · programado ' + cuandoCo(vt(o.scheduled_for)) : '') + '</div>' +
+      '<div class="xs muted mt4">' + capi(cuandoCo(c)) + ' · ' + ago(c) + ' · ' + fmt(o.total) + ' · ' + ({ ef: 'Efectivo', nequi: 'Nequi', davi: 'Daviplata', llave: 'Bre-B' }[o.pay] || esc(o.pay || '')) + ' · ' + (o.mode === 'rec' ? 'recoge' : 'domicilio') + (o.scheduled_for ? ' · programado ' + cuandoCo(vt(o.scheduled_for)) : '') + '</div>' +
       (warn ? '<div class="small mt4" style="color:#A1291B"><b>' + esc(warn) + '</b></div>' : '') + '</button>';
   }
   function vSheetPedido(o) {
@@ -2543,7 +2545,7 @@
     sheet('<div class="t-h2">#' + String(o.id).padStart(4, '0') + ' · ' + esc(r.name || o.rest_id) + '</div><div class="mt8">' + statusBadge(o) + '</div>' +
       (vAtasco(o, now()) ? '<div class="note red mt12">' + esc(vAtasco(o, now())) + '</div>' : '') +
       '<div class="small mt12">' + esc(o.cliente || 'Cliente') + ' · ' + (o.wish ? 'lista de compras' : o.items + ' producto' + (o.items === 1 ? '' : 's')) + ' · ' + fmt(o.total) + (o.discount ? ' (descuento ' + fmt(o.discount) + ')' : '') + '</div>' +
-      '<div class="xs muted mt4">' + ({ ef: 'Efectivo', nequi: 'Nequi', davi: 'Daviplata' }[o.pay] || esc(o.pay || '')) + (o.pay_ok === true ? ' · pago confirmado' : o.pay_ok === false ? ' · pago NO llegó' : '') + ' · ' + (o.mode === 'rec' ? 'recoge en el local' : 'domicilio') + (o.zona ? ' · ' + esc(o.zona) : '') + (o.rider ? ' · lo lleva ' + esc(o.rider) : '') + '</div>' +
+      '<div class="xs muted mt4">' + ({ ef: 'Efectivo', nequi: 'Nequi', davi: 'Daviplata', llave: 'Bre-B' }[o.pay] || esc(o.pay || '')) + (o.pay_ok === true ? ' · pago confirmado' : o.pay_ok === false ? ' · pago NO llegó' : '') + ' · ' + (o.mode === 'rec' ? 'recoge en el local' : 'domicilio') + (o.zona ? ' · ' + esc(o.zona) : '') + (o.rider ? ' · lo lleva ' + esc(o.rider) : '') + '</div>' +
       (o.scheduled_for ? '<div class="xs mt4"><b>Programado</b> para ' + cuandoCo(vt(o.scheduled_for)) + '</div>' : '') +
       '<div class="t-h3 mt16">Paso a paso</div>' + pasos.map(function (x) { var m = Math.round((vt(x[1]) - c) / 60000); return '<div class="adm-row small"><div class="grow">' + x[0] + '</div><div class="muted">' + horaCo(vt(x[1])) + (m > 0 ? ' · +' + m + ' min' : '') + '</div></div>'; }).join('') +
       (o.reject_reason ? '<div class="xs muted mt8">Motivo: ' + esc(o.reject_reason) + '</div>' : '') +
@@ -2657,8 +2659,8 @@
     else if (!foto) { rec.push('Cambiar la foto de ejemplo por una foto tuya (Mi negocio › Fotos y logo).'); }
     if (!f.horario) rec.push('Poner tu horario de cada día (Mi negocio › Horarios).');
     if (!shop) { if (!f.loc) rec.push('Marcar tu negocio en el mapa y hasta dónde llevas (Mi negocio › Domicilios).'); }
-    var pg = f.pagos, nq = f.nequi && (!pg || pg.indexOf('nequi') >= 0), dv = f.davi && (!pg || pg.indexOf('davi') >= 0);
-    if (!nq && !dv) rec.push('Poner tu número de Nequi o Daviplata (Mi negocio › Datos). Sin número, solo te pagan en efectivo.');
+    var pg = f.pagos, nq = f.nequi && (!pg || pg.indexOf('nequi') >= 0), lv = f.llave && pg && pg.indexOf('llave') >= 0;
+    if (!nq && !lv) rec.push('Poner tu Nequi o tu llave Bre-B (Mi negocio › Datos). Sin eso, solo te pagan en efectivo.');
     if (!f.push) rec.push('Activar los avisos de pedidos en tu panel, así te suena el celular con cada pedido.');
     if (!f.riders) rec.push('Guardar a tu domiciliario (Domiciliarios), así le mandas cada pedido con un toque.');
     if (need.length) t += '*Para que los clientes te vean y te pidan, te falta:*\n' + need.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n') + '\n\n';
@@ -2752,7 +2754,7 @@
     h += '<div class="t-h3 mt16">Pedidos</div>' + ps.map(function (o) {
       var bad = o.status !== 'entregado' && o.status !== 'recibido' && o.status !== 'preparando' && o.status !== 'listo' && o.status !== 'en_camino';
       return '<div class="card mt8"><div class="row between"><div class="b">#' + String(o.id).padStart(4, '0') + ' · ' + esc(o.rest || '') + '</div><div class="b">' + fmt(o.total) + '</div></div>' +
-        '<div class="xs muted mt4">' + new Date(o.at).toLocaleString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' + ({ ef: 'Efectivo', nequi: 'Nequi', davi: 'Daviplata' }[o.pay] || o.pay) + (o.phone_ok ? ' · ✓ número' : '') + '</div>' +
+        '<div class="xs muted mt4">' + new Date(o.at).toLocaleString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + ' · ' + ({ ef: 'Efectivo', nequi: 'Nequi', davi: 'Daviplata', llave: 'Bre-B' }[o.pay] || o.pay) + (o.phone_ok ? ' · ✓ número' : '') + '</div>' +
         '<div class="small mt4" style="color:' + (bad || o.no_pago ? '#A1291B' : 'var(--green)') + '"><b>' + esc(STATUS_TXT[o.status] || o.status) + '</b>' + (o.no_pago ? ' · no pagó' : '') + (o.reason ? ' · ' + esc(o.reason) : '') + '</div>' +
         (o.issue ? '<div class="xs mt4"><b>Reclamo:</b> ' + esc(o.issue) + (o.issue_note ? ' · ' + esc(o.issue_note) : '') + '</div>' : '') +
         (o.rating ? '<div class="xs mt4" style="color:var(--orange)">' + '★★★★★'.slice(0, o.rating) + '</div>' : '') +
@@ -2789,7 +2791,7 @@
       '<div class="chips scroll mt4">' + tabsL.map(function (t) { return '<a class="chip' + (t[0] === which ? ' on' : '') + '" href="#/legal/' + t[0] + '">' + t[1] + '</a>'; }).join('') + '</div>';
     if (which === 'privacidad') {
       h += sec('Quién trata tus datos', 'Responsable: ' + quien + '. Contacto para todo lo relacionado con tus datos: ' + contacto + '. Esta política cumple la Ley 1581 de 2012 y el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015).') +
-        sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones, reseñas y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código por SMS vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, números de Nequi y Daviplata y sus domiciliarios (nombre y celular).<br><b>Domiciliarios:</b> lo que tú publicas (nombre, celular, barrio, vehículo, si trabajas tiempo completo o por horas, tu horario, tu foto y, si decides subirla, la foto de tus documentos: licencia y SOAT, o cédula), los negocios que te guardaron o que marcaron que vieron tus documentos, y los avisos a los que dijiste «Me interesa». Tu foto y tus documentos están en una carpeta privada: solo los ven los negocios, nunca otros domiciliarios ni clientes. Si borras tu perfil, borramos también las fotos.') +
+        sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones, reseñas y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código por SMS vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, número de Nequi, llave Bre-B (y Daviplata, si lo diste antes) y sus domiciliarios (nombre y celular).<br><b>Domiciliarios:</b> lo que tú publicas (nombre, celular, barrio, vehículo, si trabajas tiempo completo o por horas, tu horario, tu foto y, si decides subirla, la foto de tus documentos: licencia y SOAT, o cédula), los negocios que te guardaron o que marcaron que vieron tus documentos, y los avisos a los que dijiste «Me interesa». Tu foto y tus documentos están en una carpeta privada: solo los ven los negocios, nunca otros domiciliarios ni clientes. Si borras tu perfil, borramos también las fotos.') +
         sec('Para qué los usamos', 'Solo para: (1) que el negocio reciba, prepare y entregue tu pedido; (2) mostrarte el estado del pedido y tu historial; (3) el premio de cliente fiel, cuando esté activo; (4) atender reclamos; (5) calcular la comisión de los negocios, si la hay; (6) evitar fraudes y pedidos falsos: Pido y Ido revisa el historial de pedidos de cada número (entregados, cancelados, sin pagar y reclamos) y puede bloquear un número que abusa; (7) mandarte por SMS el código para confirmar tu número; (8) mandarte avisos del estado de tu pedido en la app. No vendemos tus datos ni te enviamos publicidad sin tu permiso.') +
         sec('Quién más los ve', 'El negocio al que le pides ve tu nombre, celular, dirección y pedido. Para cuidarse de pedidos falsos, el negocio también ve si tu número tiene pedidos sin pagar o sin recibir en Pido y Ido (solo cuántos, no en qué negocio). El domiciliario que el negocio elige ve tu nombre, dirección y el valor a cobrar. Tu reseña sale en la app con tu primer nombre. Solo los negocios ven el perfil de la bolsa; otros domiciliarios y los clientes no. Cada negocio responde por usar los datos que recibe solo para tu pedido.<br>Los datos se guardan con proveedores de tecnología (Supabase, servidores en la Unión Europea; Meta/WhatsApp, que recibe tu número para mandarte el código; Google Firebase, que entrega los avisos de la app de iPhone y Android; y GitHub para la página), que solo los guardan por encargo nuestro. Al aceptar, autorizas esa transmisión internacional.') +
         sec('En tu celular', 'La app guarda en tu celular tu carrito, tu sesión y tus preferencias, para que no tengas que escribirlas otra vez. No usamos cookies de publicidad ni de rastreo. Si nos das permiso de <b>ubicación</b>, la usamos solo para marcar tu dirección en el mapa. Si activas los <b>avisos</b>, guardamos un código de tu celular para mandarte avisos de tus pedidos; los apagas cuando quieras en la configuración del celular.') +
@@ -2801,7 +2803,7 @@
       h += sec('Qué es Pido y Ido', 'Pido y Ido es una herramienta tecnológica que conecta a clientes con negocios de su municipio. ' + quien + ' opera la app. <b>Pido y Ido no vende los productos, no fija precios y no contrata, no asigna ni le paga a domiciliarios.</b> Al usar la app aceptas estos términos y la política de datos. Debes ser mayor de 18 años y usar tu propio número.') +
         sec('El negocio responde por', 'Sus productos, precios, calidad, la garantía, la factura cuando aplique, los tiempos y la entrega. El negocio elige y paga a sus propios domiciliarios y responde por ellos. Si un producto sale malo o no es lo que pediste, el negocio debe responder según el Estatuto del Consumidor (Ley 1480 de 2011).') +
         sec('Precios, productos y tiempos', 'Antes de pedir ves el precio de cada producto, el domicilio y el total. Pido y Ido no le cobra nada al cliente: no hay tarifa de servicio. Si un producto se acabó o el precio tiene un error, el negocio te avisa antes de preparar y tú decides si sigues o cancelas, sin pagar nada. El tiempo de entrega es un cálculo del negocio.') +
-        sec('Pagos y devoluciones', 'Pagas directo al negocio: en efectivo al recibir, o por Nequi o Daviplata al pedir. Pido y Ido no recibe tu dinero. Revisa el total antes de pagar. Si hay que devolverte dinero (por ejemplo, pagaste y el pedido no llegó o el negocio lo canceló), te lo devuelve el negocio por el mismo medio, en máximo 15 días calendario.') +
+        sec('Pagos y devoluciones', 'Pagas directo al negocio: en efectivo al recibir, o por Nequi o llave Bre-B al pedir. Pido y Ido no recibe tu dinero. Revisa el total antes de pagar. Si hay que devolverte dinero (por ejemplo, pagaste y el pedido no llegó o el negocio lo canceló), te lo devuelve el negocio por el mismo medio, en máximo 15 días calendario.') +
         sec('Cancelaciones y retracto', 'Puedes cancelar mientras el negocio no haya aceptado el pedido. Las tiendas te muestran el precio antes de preparar y puedes cancelar si no estás de acuerdo. Si el negocio no responde en 15 minutos, el pedido se cierra solo. La comida y los productos que se dañan rápido no tienen derecho de retracto (artículo 47 de la Ley 1480). Para otros productos de tiendas puedes retractarte dentro de 5 días hábiles después de recibirlos, si los devuelves sin usar y como llegaron; el negocio te devuelve el dinero en máximo 15 días calendario.') +
         sec('Reclamos', 'Usa «¿Algo salió mal?» en tu pedido (hasta 24 horas después de la entrega). Tu reclamo queda guardado con fecha y hora, y el número de tu pedido es el número de tu reclamo: así lo puedes seguir en la app. El negocio te responde por WhatsApp. Si no te responde o pasaron más de 24 horas, escríbenos por ' + contacto + ' con el número del pedido y te respondemos en máximo 15 días hábiles. También puedes acudir a la Superintendencia de Industria y Comercio (SIC).') +
         sec('Alergias', 'Los ingredientes y alérgenos los escribe cada negocio; Pido y Ido no los revisa. Si tienes una alergia, confírmala con el negocio antes de pedir.') +
@@ -2817,7 +2819,7 @@
         sec('Menú, precios y fotos', 'Mantén al día tu menú, precios, horario y lo que tienes disponible. Si pones ingredientes o alérgenos, deben ser correctos. Usa fotos tuyas o que tengas permiso de usar; nos das permiso para mostrarlas en la app y en la publicidad de Pido y Ido mientras estés en la app. Licor y cigarrillos solo se venden a mayores de 18 años: pide la cédula si hay duda.') +
         sec('Pedidos y clientes', 'Acepta o rechaza cada pedido lo antes posible. Si algo se acabó o un precio cambió, avísale al cliente antes de preparar. Cobra solo el total que el cliente vio. Tú respondes ante el cliente por tus productos, la garantía, la factura cuando aplique, la entrega y los reclamos, según la Ley 1480 de 2011. Si hay que devolverle dinero a un cliente, devuélvelo por el mismo medio en máximo 15 días calendario. Contesta los reclamos de «¿Algo salió mal?» por WhatsApp.') +
         sec('Tus domiciliarios', '<b>Tú eliges, contratas y le pagas a tus propios domiciliarios, y respondes por ellos.</b> Pido y Ido no los asigna, no les paga, no los califica y no fija sus tarifas, horarios ni zonas. La bolsa de domiciliarios es solo un tablero de anuncios para que los encuentres; lo que acuerdes con cada uno (pago, horario, seguridad social) es entre ustedes y debe cumplir la ley.') +
-        sec('Pagos', 'El cliente te paga directo a ti: en efectivo, por Nequi o por Daviplata. Pido y Ido nunca recibe el dinero de tus ventas.') +
+        sec('Pagos', 'El cliente te paga directo a ti: en efectivo, por Nequi o a tu llave Bre-B. Pido y Ido nunca recibe el dinero de tus ventas.') +
         sec('Comisión', 'Los primeros 3 meses Pido y Ido no cobra comisión: recibes el 100 % de tus ventas. Desde el cuarto mes la comisión es del ' + PLAN_PCT_LUEGO + ' % por cada pedido entregado a través de la plataforma, sin mensualidades ni cuotas de afiliación. Te avisamos con al menos 30 días antes del primer cobro. La comisión nunca se cobra sobre el domicilio, se paga fuera de la app y lleva IVA cuando la ley lo pide; te mandamos la factura. Puedes ver tus cifras en la pestaña Facturación.') +
         sec('Datos de tus clientes', 'Recibes el nombre, el celular y la dirección de tus clientes solo para preparar y entregar sus pedidos y atender sus reclamos. No los uses para publicidad sin su permiso (Ley 1581 de 2012 y Ley 2300 de 2023), no los vendas ni se los pases a otros, y cuídalos. Tú respondes por el uso que les des.') +
         sec('Reseñas', 'Los clientes pueden calificar tus pedidos. Puedes contestar con respeto. No puedes borrar reseñas; si una es falsa u ofensiva, escríbenos y la revisamos.') +
@@ -2922,7 +2924,7 @@
       if (favs.length) h += '<div class="t-h2 mt20">Negocios que sigues</div><div class="chips scroll mt12">' + favs.map(function (r) { return '<a class="chip fav-chip" href="#/r/' + r.id + '">' + cover(r, 'fav-ph') + esc(r.short || r.name) + (abierto(r) ? '' : ' <span class="xs muted">· cerrado</span>') + '</a>'; }).join('') + '</div>';
     }
     var filt = tiendas ? ui.kind && kindOf({ kind: ui.kind }).t : fk && ui.cat ? (fk.pl || fk.t) + ' · ' + ui.cat : fk ? 'Todos los lugares' : ui.cat;
-    if (!filt && !fk) h += '<div class="pido-tip mt20"><span class="pt-ic">' + ic('wallet', 20) + '</span><div><div class="b">Pides directo a los negocios de ' + esc(myTown()) + '</div><div class="small">Efectivo al recibir, o Nequi y Daviplata al pedir.</div></div></div>';
+    if (!filt && !fk) h += '<div class="pido-tip mt20"><span class="pt-ic">' + ic('wallet', 20) + '</span><div><div class="b">Pides directo a los negocios de ' + esc(myTown()) + '</div><div class="small">Efectivo al recibir, o Nequi y Llave Bre-B al pedir.</div></div></div>';
     h += (fk && !ui.cat ? '<div class="mt8">' : '<div class="row between mt24"><div class="t-h2">' + (filt || (tiendas ? 'Tiendas cerca' : 'Sugerencias')) + '</div><div class="small muted">' + (filt && !(fk && !ui.cat) ? '<button class="link" data-a="' + (tiendas ? 'kindPick' : 'cat') + '" data-v="">Ver todos</button>' : openN + ' abiertos') + '</div></div><div class="mt12">') +
       (tiendas ? '<div class="note green row" style="gap:10px;margin-bottom:12px">' + ic('list', 18) + '<span>Escribe tu lista o mándale una foto. La tienda te confirma el precio.</span></div>' : nAll > 1 ? filtrosBar().replace('mt12', '') + '<div style="height:12px"></div>' : '') +
       (!list.length && nAll ? '<div class="empty">Ningún restaurante cumple esos filtros. <button class="link b" data-a="filtClear">Quitar filtros</button></div>' : '') +
@@ -3793,7 +3795,7 @@
     h += whenCard(r);
     if (co.pay !== 'ef' && payOpts(r).indexOf(co.pay) < 0) co.pay = 'ef';
     h += '<div class="card mt12"><div class="t-h3" style="margin-bottom:12px">¿Cómo pagas?</div>' +
-      [['ef', 'Efectivo', 'Pagas al recibir'], ['nequi', 'Nequi', 'Transfieres y nos avisas aquí'], ['davi', 'Daviplata', 'Transfieres y nos avisas aquí']].filter(function (p) { return p[0] === 'ef' || payOpts(r).indexOf(p[0]) >= 0; }).map(function (p) {
+      [['ef', 'Efectivo', 'Pagas al recibir'], ['nequi', 'Nequi', 'Transfieres y nos avisas aquí'], ['llave', 'Llave Bre-B', 'Desde cualquier banco o billetera']].filter(function (p) { return p[0] === 'ef' || payOpts(r).indexOf(p[0]) >= 0; }).map(function (p) {
         var on = co.pay === p[0];
         var subt = p[0] === 'ef' && on ? (co.cash === 'bills' && billsSum() ? 'Pagas con ' + billsTxt(co.bills) + (!shop && cashVal > total ? ' · cambio ' + fmt(cashVal - total) : '') : 'Pago exacto') : p[2];
         return '<button class="radio-row' + (on ? ' on' : '') + '" data-a="pay" data-v="' + p[0] + '"><span class="ring"></span><span class="grow"><span class="b" style="display:block">' + p[1] + '</span><span class="small muted">' + subt + '</span></span></button>';
@@ -3801,7 +3803,7 @@
     if (co.pay === 'ef') {
       h += cashBox(total, shop);
     } else {
-      h += '<div class="note grey mt12">' + (shop ? 'Cuando la tienda confirme el precio' : 'Después de hacer el pedido') + ' te mostramos el número de ' + (co.pay === 'nequi' ? 'Nequi' : 'Daviplata') + ' ' + (shop ? 'de la tienda' : 'del restaurante') + '.</div>';
+      h += '<div class="note grey mt12">' + (shop ? 'Cuando la tienda confirme el precio' : 'Después de hacer el pedido') + ' te mostramos ' + (co.pay === 'llave' ? 'la llave Bre-B' : 'el número de Nequi') + ' ' + (shop ? 'de la tienda' : 'del restaurante') + '.</div>';
     }
     if (waOn()) {
       h += '</div><div class="card mt12"><button class="radio-row check' + (S.user.waOk ? ' on' : '') + '" data-a="waOk" style="margin:0"><span class="ring">' + (S.user.waOk ? ic('check', 14, { sw: 3 }) : '') + '</span><span class="grow"><span class="b" style="display:block">Avísame por WhatsApp</span><span class="small muted">Te escribe Pido y Ido cuando acepten tu pedido y cuando salga.</span></span></button>';
@@ -3896,7 +3898,7 @@
   // Si el negocio no contesta en 24 h, o el cliente no está de acuerdo, el reclamo pasa a Pido y Ido (#/admin › Reclamos).
   var ISSUES = ['Faltó algo', 'Llegó frío', 'No era lo que pedí', 'Llegó tarde', 'Llegó en mal estado', 'Me cobraron mal', 'No me llegó', 'Otro problema'];
   var SOLS = [['reenviar', 'refresh', 'Te lo enviamos de nuevo', 'Sin costo para el cliente'], ['bono', 'gift', 'Descuento en tu próximo pedido', 'Se descuenta solo en su próximo pedido contigo'],
-    ['devolver', 'wallet', 'Te devolvemos el dinero', 'Por Nequi, Daviplata o en efectivo'], ['otro', 'msg', 'Otra solución', 'La escribes tú']];
+    ['devolver', 'wallet', 'Te devolvemos el dinero', 'Por Nequi, Bre-B o en efectivo'], ['otro', 'msg', 'Otra solución', 'La escribes tú']];
   var RECL_H = 24, RECL_MIN_PEDIDOS = 10;
   function solDe(t) { return SOLS.filter(function (s) { return s[0] === t; })[0] || SOLS[3]; }
   function reclChat(o) { return o.chat || []; }
@@ -4120,10 +4122,10 @@
       CLOUD.reclFotoUp(x.blob, quien).then(function (up) { cb(up.url, up.path); }, function (e) { cb(null); toast(errTxt(e)); });
     }, function () { cb(null); toast('No se pudo abrir la foto. Prueba con otra.'); });
   }
-  function payDigits(ct) { var d = String(ct.nequi || '').replace(/\D/g, ''); return d.length === 12 && d.indexOf('57') === 0 ? d.slice(2) : d; }
+  function payDigits(ct) { var v = String(ct.nequi || '').trim(); if (/[a-z@]/i.test(v)) return v; var d = v.replace(/\D/g, ''); return d.length === 12 && d.indexOf('57') === 0 ? d.slice(2) : d; }
   function payBox(o, r, ct, payApp) {
     return '<div class="pay-box mt12"><div class="row between"><span class="small muted">' + (o.pagoExtra > 0 ? 'Falta (lo que agregaste)' : 'Valor') + '</span><span class="num" style="font-size:22px">' + fmt(o.pagoExtra > 0 ? o.pagoExtra : o.total) + '</span></div>' +
-      '<div class="row between mt8"><span class="small muted">' + payApp + ' de ' + esc(r.short) + '</span><button class="pay-copy" data-a="copyPay" data-v="' + esc(payDigits(ct)) + '">' + esc(ct.nequi) + ' ' + ic('copy', 14) + '</button></div></div>';
+      '<div class="row between mt8"><span class="small muted">' + (o.pay === 'llave' ? 'Llave Bre-B' : payApp) + ' de ' + esc(r.short) + '</span><button class="pay-copy" data-a="copyPay" data-v="' + esc(payDigits(ct)) + '">' + esc(ct.nequi) + ' ' + ic('copy', 14) + '</button></div></div>';
   }
   // Colores del estado: rojo (esperando) → naranja (preparando) → amarillo (en camino / listo) → verde (entregado).
   function stageOf(o) { return { recibido: 'st-red', preparando: 'st-orange', listo: 'st-yellow', en_camino: 'st-yellow', entregado: 'st-green' }[o.status] || 'st-grey'; }
@@ -4217,7 +4219,7 @@
     var keep = o.pay === 'ef' && co.cash === 'exact' && o.cashGiven > o.total && o.cashGiven >= tot;
     if (keep) h += '<div class="small muted mt4">Pagas todo en efectivo al recibir: ' + fmt(tot) + '.</div><div class="note green mt12"><div class="row between"><span>Sigues pagando con</span><b>' + (o.cashBills ? esc(o.cashBills) : fmt(o.cashGiven)) + '</b></div><div class="row between b mt4"><span>Tu cambio ahora</span><span>' + fmt(o.cashGiven - tot) + '</span></div></div><button class="link small b mt8" data-a="cash" data-v="bills">Pagar con otros billetes</button>';
     else if (o.pay === 'ef') h += '<div class="small muted mt4">Pagas todo en efectivo al recibir: ' + fmt(tot) + '.' + (o.cashGiven > o.total && o.cashGiven < tot ? ' Con ' + fmt(o.cashGiven) + ' ya no alcanza: dinos con qué billetes pagas.' : '') + '</div>' + cashBox(tot, false);
-    else h += '<div class="small mt8">' + (paid ? 'Ya pagaste ' + fmt(o.total) + ' por ' + (o.pay === 'nequi' ? 'Nequi' : 'Daviplata') + '. Si ' + esc(r.short) + ' acepta, transfieres solo los <b>' + fmt(sub) + '</b> que faltan.' : 'Pagas el nuevo total de <b>' + fmt(tot) + '</b> por ' + (o.pay === 'nequi' ? 'Nequi' : 'Daviplata') + '.') + '</div>';
+    else h += '<div class="small mt8">' + (paid ? 'Ya pagaste ' + fmt(o.total) + ' por ' + payName(o.pay) + '. Si ' + esc(r.short) + ' acepta, transfieres solo los <b>' + fmt(sub) + '</b> que faltan.' : 'Pagas el nuevo total de <b>' + fmt(tot) + '</b> por ' + payName(o.pay) + '.') + '</div>';
     h += '</div><button class="btn btn-ghost btn-block mt8" data-a="addQuit">No agregar nada</button>';
     return h + '</div><div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="placeAdd"' + (ui.busy || lines.some(function (l) { return l.off; }) ? ' disabled' : '') + '>' + ic('plus', 18, { sw: 2.4 }) + ' Agregar al pedido · ' + fmt(sub) + '</button></div>';
   }
@@ -4264,7 +4266,7 @@
     var progHead = o.scheduledFor && (o.status === 'recibido' || (o.status === 'preparando' && o.scheduledFor - now() > 45 * 60000));
     h += '<div class="small mt12" style="opacity:.85">' + (progHead ? (o.mode === 'rec' ? 'Programado para recoger' : 'Programado para') : o.status === 'preparando' && o.mode === 'rec' && !o.scheduledFor ? esc(r.short) + ' lo tiene listo ' + (horaCo(o.acceptedAt + (o.etaMin || 30) * 60000).indexOf('1:') === 0 ? 'a la' : 'a las') : o.status === 'en_camino' || o.status === 'preparando' ? 'Llega en' : '') + '</div><div class="eta">' + e[0] + '</div><div style="opacity:.9">' + e[1] + '</div></div>';
     var priced = o.wish && ['preparando', 'listo', 'en_camino'].indexOf(o.status) >= 0;
-    // Nequi / Daviplata: un paso propio para el pago, aparte del estado del pedido (pay_ok de 015-cierre.sql).
+    // Nequi / Bre-B: un paso propio para el pago, aparte del estado del pedido (pay_ok de 015-cierre.sql).
     var cells = steps.map(function (s, i) {
       var cls = i < idx || o.status === 'entregado' ? 'done' : i === idx ? 'active' : '';
       return { t: s, cls: cls, on: i === idx, st: ['st-red', 'st-orange', 'st-yellow', 'st-green'][i] };
@@ -4300,21 +4302,21 @@
         (o.status === 'preparando' ? '<button class="btn btn-ghost btn-block mt8" data-a="cancelOrder" data-id="' + o.id + '">No estoy de acuerdo · cancelar</button>' : '') + '</div>';
     }
     if (o.pay !== 'ef' && o.status !== 'entregado' && !unpriced(o)) {
-      var payApp = o.pay === 'nequi' ? 'Nequi' : 'Daviplata', ct = o.status === 'recibido' ? {} : contactFor(o);
+      var payApp = payName(o.pay), lv = o.pay === 'llave', ct = o.status === 'recibido' ? {} : contactFor(o);
       // Título arriba: «Paga con Nequi», o la confirmación cuando ya pagó.
       var payT = o.status !== 'recibido' && ct.nequi && o.payOk === true ? '<div class="pay-title ok">' + ic('check', 18, { sw: 3 }) + esc(r.short) + ' confirmó tu pago</div>'
         : o.status !== 'recibido' && ct.nequi && o.paidClaimAt && o.payOk !== false ? '<div class="pay-title ok">' + ic('check', 18, { sw: 3 }) + 'Le avisamos a ' + esc(r.short) + ' que ya pagaste</div>'
         : '<div class="pay-title">' + ic('wallet', 18) + 'Paga con ' + payApp + '</div>';
       h += '<div class="card mt12">' + payT +
-        (o.status === 'recibido' ? '<div class="small muted mt4">Cuando ' + esc(r.short) + ' acepte tu pedido, aquí te mostramos el número para transferir.</div>'
+        (o.status === 'recibido' ? '<div class="small muted mt4">Cuando ' + esc(r.short) + ' acepte tu pedido, aquí te mostramos ' + (lv ? 'la llave Bre-B' : 'el número') + ' para transferir.</div>'
           : ct.nequi ? payBox(o, r, ct, payApp) +
             (o.payOk === true ? '<div class="xs muted mt8">Ya no tienes que hacer nada más con el pago.</div>'
               : o.payOk === false ? '<div class="note amber mt12">' + esc(r.short) + ' todavía no ve tu transferencia. Revisa que salió bien' + (o.paidClaimAt ? '' : ' y toca <b>Ya transferí</b>') + '.' + (o.paidClaimAt ? '' : '<button class="btn btn-green btn-sm btn-block mt8" data-a="markPaid" data-id="' + o.id + '">' + ic('check', 18) + ' Ya transferí</button>') + '</div>'
-              : o.paidClaimAt ? '<div class="xs muted mt8">' + esc(r.short) + ' lo revisa en su ' + payApp + ' y te confirma aquí.</div>'
+              : o.paidClaimAt ? '<div class="xs muted mt8">' + esc(r.short) + ' lo revisa en ' + (lv ? 'su cuenta' : 'su ' + payApp) + ' y te confirma aquí.</div>'
               : '<button class="btn btn-pay btn-block mt12" data-a="payApp" data-id="' + o.id + '">' + ic('wallet', 18) + ' Pagar con ' + payApp + '</button>' +
                 '<button class="btn btn-green btn-block mt8" data-a="markPaid" data-id="' + o.id + '">' + ic('check', 18) + ' Ya transferí</button>' +
-                '<div class="xs muted mt8 center">Copiamos el número, abrimos ' + payApp + ' y al volver aquí te preguntamos si ya pagaste.</div>')
-          : '<div class="small muted mt4">' + (ct.loading ? 'Cargando el número…' : 'Paga al recibir o pregúntale al domiciliario.') + '</div>') + '</div>';
+                '<div class="xs muted mt8 center">' + (lv ? 'Copiamos la llave. La pegas en tu banco o billetera y al volver aquí te preguntamos si ya pagaste.' : 'Copiamos el número, abrimos ' + payApp + ' y al volver aquí te preguntamos si ya pagaste.') + '</div>')
+          : '<div class="small muted mt4">' + (ct.loading ? (lv ? 'Cargando la llave…' : 'Cargando el número…') : 'Paga al recibir o pregúntale al domiciliario.') + '</div>') + '</div>';
     }
     h += '<div class="card mt12 small">' + (o.discount ? '<div class="row between green b" style="padding:3px 0"><span>Premio 5º pedido (ya descontado)</span><span>−' + fmt(o.discount) + '</span></div>' : '') +
       (o.bonoDesc ? '<div class="row between green b" style="padding:3px 0"><span>Descuento por tu reclamo (ya descontado)</span><span>−' + fmt(o.bonoDesc) + '</span></div>' : '') +
@@ -4829,13 +4831,13 @@
     return (o.discount ? '<div class="xs green b mt4">' + ic('gift', 12) + ' Premio Pido y Ido: el cliente paga ' + fmt(o.discount) + ' menos. Ese descuento lo paga Pido y Ido.</div>' : '') +
       (o.pay === 'ef' || ['preparando', 'listo', 'en_camino', 'entregado'].indexOf(o.status) < 0 ? '' : payCheckBox(o));
   }
-  // Nequi / Daviplata: el negocio confirma si la plata llegó (015-cierre.sql).
+  // Nequi / Bre-B: el negocio confirma si la plata llegó (015-cierre.sql).
   function payCheckBox(o) {
-    var app = o.pay === 'nequi' ? 'Nequi' : 'Daviplata';
+    var app = payName(o.pay);
     if (o.payOk === true) return '<div class="xs b mt4" style="color:var(--green)">' + ic('check', 12, { sw: 3 }) + ' Pago por ' + app + ' recibido</div>';
     if (o.payOk === false) return '<div class="xs b mt4" style="color:#A1291B">El pago por ' + app + ' no ha llegado. Si no llega, ciérralo con «No se entregó».</div>' +
       '<button class="btn btn-soft btn-xs mt4" data-a="payOk" data-id="' + o.id + '" data-v="1">' + ic('check', 14, { sw: 2.6 }) + 'Ya llegó</button>';
-    return '<div class="pay-check mt8"><div class="xs b">' + (o.pagoExtra > 0 ? (o.paidClaimAt ? 'El cliente dice que ya transfirió los ' + fmt(o.pagoExtra) + ' de lo que agregó.' : 'Ya pagó lo de antes. Falta que transfiera ' + fmt(o.pagoExtra) + ' de lo que agregó.') + ' Revisa tu ' + app + '.' : o.paidClaimAt ? 'El cliente dice que ya transfirió ' + fmt(o.total) + '. Revisa tu ' + app + '.' : 'Paga ' + fmt(o.total) + ' por ' + app + '. Revisa tu ' + app + '.') + '</div>' +
+    return '<div class="pay-check mt8"><div class="xs b">' + (o.pagoExtra > 0 ? (o.paidClaimAt ? 'El cliente dice que ya transfirió los ' + fmt(o.pagoExtra) + ' de lo que agregó.' : 'Ya pagó lo de antes. Falta que transfiera ' + fmt(o.pagoExtra) + ' de lo que agregó.') + ' Revisa tu ' + (o.pay === 'llave' ? 'cuenta' : app) + '.' : o.paidClaimAt ? 'El cliente dice que ya transfirió ' + fmt(o.total) + '. Revisa tu ' + (o.pay === 'llave' ? 'cuenta' : app) + '.' : 'Paga ' + fmt(o.total) + ' por ' + app + '. Revisa tu ' + (o.pay === 'llave' ? 'cuenta' : app) + '.') + '</div>' +
       '<div class="row mt8" style="gap:8px"><button class="btn btn-green btn-xs" style="flex:1" data-a="payOk" data-id="' + o.id + '" data-v="1">' + ic('check', 14, { sw: 2.6 }) + 'Pago recibido</button><button class="btn btn-outline btn-xs" style="flex:1" data-a="payOk" data-id="' + o.id + '" data-v="0">No ha llegado</button></div></div>';
   }
   // Cerrar un pedido que no se entregó + aviso de cierre automático.
@@ -5007,7 +5009,7 @@
   }
   function riderMsg(o) {
     var r = R(o.restId);
-    var cash = o.pay === 'ef' ? 'Cobrar ' + fmt(o.total) + ' en efectivo' + (o.cashGiven > o.total ? '. Paga con ' + fmt(o.cashGiven) + ', lleva ' + fmt(o.cashGiven - o.total) + ' de cambio' : '') : 'Ya pagó por ' + (o.pay === 'nequi' ? 'Nequi' : 'Daviplata') + ' (no cobrar)';
+    var cash = o.pay === 'ef' ? 'Cobrar ' + fmt(o.total) + ' en efectivo' + (o.cashGiven > o.total ? '. Paga con ' + fmt(o.cashGiven) + ', lleva ' + fmt(o.cashGiven - o.total) + ' de cambio' : '') : 'Ya pagó por ' + payName(o.pay) + ' (no cobrar)';
     var early = o.status === 'preparando' && o.readyAt;
     return '*Domicilio #' + o.id + '* · ' + r.name + '\n' +
       (early ? '*Recoger ' + aLasCo(o.readyAt) + '* (lo estamos preparando)\n' : '') +
@@ -5657,7 +5659,7 @@
     if (kind === 'dish') { var il = document.getElementById('dIlus'); if (il && ui.dish) ui.dish.ilus = il.checked; var w = document.getElementById('dishPh'); if (w) w.innerHTML = dishPick(); }
     else render();
   }
-  var RM_KEYS = ['name', 'sub', 'address', 'phone', 'nequi', 'davi', 'licencia', 'fee', 'min', 'eta', 'pickup', 'img', 'logo', 'cats', 'lat', 'lng', 'radius', 'kind', 'tipo', 'abre', 'cierra', 'hor'];
+  var RM_KEYS = ['name', 'sub', 'address', 'phone', 'nequi', 'davi', 'llave', 'licencia', 'fee', 'min', 'eta', 'pickup', 'img', 'logo', 'cats', 'lat', 'lng', 'radius', 'kind', 'tipo', 'abre', 'cierra', 'hor'];
   // Horario por día solo cuando la base de datos ya tiene el paso 012-horario.sql.
   function horOn() { return !ONLINE || RESTAURANTS.some(function (r) { return r.horOk; }); }
   function horDe(r) { return r.hor !== undefined ? r.hor : r.horario ? JSON.parse(JSON.stringify(r.horario)) : DIAS.map(function () { return [abreDe(r), cierraDe(r)]; }); }
@@ -5689,8 +5691,13 @@
       if (f.abre !== abreDe(R(S.restId)) || f.cierra !== cierraDe(R(S.restId))) { fields.abre = f.abre; fields.cierra = f.cierra; }
     }
     if (hasLoc(f)) { fields.lat = f.lat; fields.lng = f.lng; }
-    // 035-daviplata.sql: Daviplata aparte; el cliente solo ve los medios con número.
-    if (!ONLINE || R(S.restId).pagosOk) { fields.davi = String(f.davi || '').trim(); fields.pagos = [fields.nequi ? 'nequi' : '', fields.davi ? 'davi' : ''].filter(Boolean); }
+    // 069-llave-breb.sql: Nequi y/o llave Bre-B; el cliente solo ve los medios llenos. Daviplata ya no se ofrece.
+    if (!ONLINE || R(S.restId).llaveOk) {
+      var lv = String(f.llave || '').trim().slice(0, 80);
+      if (/^[\d\s+-]+$/.test(lv)) lv = lv.replace(/\D/g, '');
+      if (lv && !(/^\d{6,15}$/.test(lv) || /^@[\w.-]{3,40}$/.test(lv) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lv))) { fail('Revisa tu llave Bre-B: celular, cédula, correo o @llave'); return; }
+      fields.llave = lv; fields.pagos = [fields.nequi ? 'nequi' : '', lv ? 'llave' : ''].filter(Boolean);
+    } else if (R(S.restId).pagosOk) { fields.davi = String(f.davi || '').trim(); fields.pagos = [fields.nequi ? 'nequi' : '', fields.davi ? 'davi' : ''].filter(Boolean); }
     // 053: droguería = número de inscripción ante la Secretaría de Salud (lo revisa Pido y Ido al aprobar).
     if (f.kind === 'drogueria') { var lic = String(f.licencia || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (lic.length < 3) { fail('Escribe la inscripción de tu droguería ante la Secretaría de Salud'); return; } if (lic !== (R(S.restId).licencia || '')) fields.licencia = lic; }
     if ((f.kind || 'restaurante') !== (R(S.restId).kind || 'restaurante')) fields.kind = f.kind;
@@ -5898,7 +5905,7 @@
   }
   function scrRestMenu(part, sub) {
     var r = R(S.restId);
-    var f = ui.rm && ui.rm.id === r.id ? ui.rm : (ui.rm = { id: r.id, licencia: r.licencia || '', kind: r.kind || 'restaurante', tipo: r.tipo || '', name: r.name, sub: r.sub, address: r.address, phone: r.phone, nequi: r.nequi, davi: payNum(r, 'davi'), fee: r.fee, min: r.min, eta: r.eta, etaA: etaParts(r.eta)[0], etaB: etaParts(r.eta)[1], pkA: pkParts(r.pickup)[0], pkB: pkParts(r.pickup)[1], img: r.img, logo: r.logo || '', cats: r.cats.slice(), lat: r.lat, lng: r.lng, radius: r.radius || 3, abre: abreDe(r), cierra: cierraDe(r), hor: horOn() ? horDe(r) : undefined });
+    var f = ui.rm && ui.rm.id === r.id ? ui.rm : (ui.rm = { id: r.id, licencia: r.licencia || '', kind: r.kind || 'restaurante', tipo: r.tipo || '', name: r.name, sub: r.sub, address: r.address, phone: r.phone, nequi: r.nequi, davi: payNum(r, 'davi'), llave: r.llave || '', fee: r.fee, min: r.min, eta: r.eta, etaA: etaParts(r.eta)[0], etaB: etaParts(r.eta)[1], pkA: pkParts(r.pickup)[0], pkB: pkParts(r.pickup)[1], img: r.img, logo: r.logo || '', cats: r.cats.slice(), lat: r.lat, lng: r.lng, radius: r.radius || 3, abre: abreDe(r), cierra: cierraDe(r), hor: horOn() ? horDe(r) : undefined });
     var shop = isShop(f), cat = isCatalog(f), k = kindOf(f), word = shop || cat ? 'tienda' : 'restaurante';
     var dirty = rmDirty(r, f), made = madeRest(r);
     var cIntro = (made ? '' : '<div class="note green mt16 row" style="gap:10px;align-items:flex-start">' + ic('store', 18) + '<span>Llena los datos de tu ' + word + (shop ? '' : cat ? ', agrega tus productos' : ', agrega tu menú') + ' y al final toca <b>Crear mi negocio</b>. Puedes guardar en cualquier momento con el botón verde de abajo.</span></div>') +
@@ -5918,11 +5925,13 @@
       fieldIc('rm3', 'Dirección ' + (shop ? 'de la tienda' : 'del restaurante') + REQ, 'pin', '<input class="input" id="rm3" data-m="ui.rm.address" data-dirty="1" value="' + esc(f.address) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">', 'Con barrio. Los clientes la ven en tu página.') +
       '<button class="dashed-btn' + (hasLoc(f) ? ' done' : ' need') + '" style="margin-bottom:14px" data-a="rmLoc">' + ic(hasLoc(f) ? 'check' : 'map', 18) + (hasLoc(f) ? 'Ubicación confirmada · cambiar' : 'Marca y confirma tu ' + word + ' en el mapa' + REQ) + '</button>' +
       '<div class="row" style="gap:10px"><div class="grow field"><label class="label" for="rm4">WhatsApp' + REQ + '</label><input class="input" id="rm4" data-m="ui.rm.phone" data-dirty="1" inputmode="tel" value="' + esc(f.phone) + '"></div>' +
-      '</div>' + (ONLINE && !r.pagosOk ? '<div class="field"><label class="label" for="rm5">Nequi / Daviplata</label><input class="input" id="rm5" data-m="ui.rm.nequi" data-dirty="1" inputmode="tel" value="' + esc(f.nequi) + '"></div>'
+      '</div>' + (ONLINE && !r.pagosOk ? '<div class="field"><label class="label" for="rm5">Nequi / Bre-B</label><input class="input" id="rm5" data-m="ui.rm.nequi" data-dirty="1" inputmode="tel" value="' + esc(f.nequi) + '"></div>'
         : '<div class="row" style="gap:10px"><div class="grow field"><label class="label" for="rm5">Nequi</label><input class="input" id="rm5" data-m="ui.rm.nequi" data-dirty="1" inputmode="tel" value="' + esc(f.nequi) + '" placeholder="Vacío = no recibes Nequi"></div>' +
-        '<div class="grow field"><label class="label" for="rm5d">Daviplata</label><input class="input" id="rm5d" data-m="ui.rm.davi" data-dirty="1" inputmode="tel" value="' + esc(f.davi || '') + '" placeholder="Vacío = no recibes Daviplata"></div></div>' +
-        '<div class="xs muted" style="margin:-6px 0 8px">Si usas el mismo número en las dos, escríbelo en las dos. Deja vacía la que no usas: el cliente solo ve <b>Efectivo</b> y los medios que llenaste.</div>') +
-      '<div class="xs muted" style="margin:-2px 0 8px">' + ic('lock', 12) + ' Los clientes no ven tu WhatsApp. Tu Nequi y tu Daviplata solo los ve quien tiene un pedido aceptado contigo.</div>' +
+        (!ONLINE || r.llaveOk ? '</div><div class="field"><label class="label" for="rm5l">Llave Bre-B</label><input class="input" id="rm5l" data-m="ui.rm.llave" data-dirty="1" autocapitalize="off" autocomplete="off" value="' + esc(f.llave || '') + '" placeholder="Celular, cédula, correo o @llave · vacío = no recibes Bre-B"></div>' +
+          '<div class="xs muted" style="margin:-6px 0 8px">Tu llave Bre-B es la que registraste en tu banco o billetera: tu celular, tu cédula, tu correo o una @llave. Con ella te pagan desde cualquier banco, también desde Daviplata. Deja vacío lo que no usas: el cliente solo ve <b>Efectivo</b> y los medios que llenaste.</div>'
+          : '<div class="grow field"><label class="label" for="rm5d">Daviplata</label><input class="input" id="rm5d" data-m="ui.rm.davi" data-dirty="1" inputmode="tel" value="' + esc(f.davi || '') + '" placeholder="Vacío = no recibes Daviplata"></div></div>' +
+          '<div class="xs muted" style="margin:-6px 0 8px">Si usas el mismo número en las dos, escríbelo en las dos. Deja vacía la que no usas: el cliente solo ve <b>Efectivo</b> y los medios que llenaste.</div>')) +
+      '<div class="xs muted" style="margin:-2px 0 8px">' + ic('lock', 12) + ' Los clientes no ven tu WhatsApp. Tu Nequi y tu llave solo los ve quien tiene un pedido aceptado contigo.</div>' +
       (shop || cat ? '' : '<div class="label mt8">Categorías</div>' + (function () { var au = autoCats(r.dishes).filter(function (c) { return CAT_AUTO[c] || CAT_STYLE[c]; });
           return '<div class="xs muted">Según los platos de tu menú, los clientes te encuentran en:</div><div class="chips mt4">' + (au.length ? au.map(function (c) { return '<span class="chip sm auto-cat">' + ic('check', 12, { sw: 3 }) + esc(c) + '</span>'; }).join('') : '<span class="xs muted">Todavía nada: agrega platos a tu menú.</span>') + '</div>' +
           '<div class="xs muted mt8">Estilo de tu cocina (opcional):</div>'; })() + '<div class="chips mt4">' + Object.keys(CAT_STYLE).filter(function (c) { return autoCats(r.dishes).indexOf(c) < 0; }).map(function (c) { return '<button class="chip sm' + (f.cats.indexOf(c) >= 0 ? ' on' : '') + '" data-a="rmCat" data-v="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') +
@@ -5994,7 +6003,7 @@
     if (!i) return h + '<div class="skel" style="height:120px"></div><div class="skel mt12" style="height:150px"></div></div></div>';
     if (i.missing) return h + '<div class="card center"><div class="t-h3">No encontramos este pedido</div><div class="small muted mt4">' + (e.msg ? esc(e.msg) : 'Revisa el enlace que te mandó el restaurante, o pídele que te lo reenvíe.') + '</div></div>' + entVolver() + '</div></div>';
     var cg = +i.cash_given || 0;
-    var cobrar = i.pay === 'ef' ? '<b>Cobrar ' + fmt(i.total) + ' en efectivo</b>' + (cg > i.total ? '<br>Paga con ' + fmt(cg) + ' · lleva ' + fmt(cg - i.total) + ' de cambio' : cg === i.total ? '<br>Paga con el valor exacto: no necesita cambio' : '') : i.pay_ok === false ? 'El pago por ' + (i.pay === 'nequi' ? 'Nequi' : 'Daviplata') + ' no ha llegado. Habla con el restaurante antes de entregar.' : i.pay ? 'Ya pagó por ' + (i.pay === 'nequi' ? 'Nequi' : 'Daviplata') + ' · no cobrar' : '';
+    var cobrar = i.pay === 'ef' ? '<b>Cobrar ' + fmt(i.total) + ' en efectivo</b>' + (cg > i.total ? '<br>Paga con ' + fmt(cg) + ' · lleva ' + fmt(cg - i.total) + ' de cambio' : cg === i.total ? '<br>Paga con el valor exacto: no necesita cambio' : '') : i.pay_ok === false ? 'El pago por ' + payName(i.pay) + ' no ha llegado. Habla con el restaurante antes de entregar.' : i.pay ? 'Ya pagó por ' + payName(i.pay) + ' · no cobrar' : '';
     h += '<div class="card"><div class="row between"><span class="badge dark">Domicilio #' + String(i.id).padStart(4, '0') + '</span>' + (i.total ? '<span class="b">' + fmt(i.total) + '</span>' : '') + '</div>' +
       '<div class="route mt12"><div class="route-row"><span class="rdot from">' + ic('store', 14) + '</span><div><div class="xs muted">Recoger en</div><div class="b">' + esc(i.rest) + '</div></div></div>' +
       '<div class="route-row"><span class="rdot to">' + ic('pin', 14) + '</span><div><div class="xs muted">Entregar a ' + esc(i.name) + '</div><div class="b">' + esc(i.address) + '</div></div></div></div>' +
@@ -6425,7 +6434,7 @@
         x.fillStyle = O; x.beginPath(); x.arc(W / 2, H / 2, W / 2, 0, 7); x.fill();
         x.fillStyle = '#fff'; x.beginPath(); x.arc(W / 2, H / 2, 345, 0, 7); x.fill();
         x.textAlign = 'center'; font('700', 46); x.fillStyle = '#fff'; x.fillText('PIDA A DOMICILIO', W / 2, 98);
-        font('600', 30, 'i'); x.fillText('efectivo · Nequi · Daviplata', W / 2, H - 52);
+        font('600', 30, 'i'); x.fillText('efectivo · Nequi · Bre-B', W / 2, H - 52);
         font('700', 50); x.fillStyle = G; x.fillText('Escanee y pida', W / 2, 250);
         qr(restLink(r, 'sticker'), (W - 360) / 2, 290, 360);
         fit(r.name, '600', 40, 'p', 480); x.fillStyle = G; x.fillText(r.name, W / 2, 712);
@@ -6476,7 +6485,7 @@
   function kitKey(r, k) { return [k, r.id, r.name, r.img || '', String(r.logo || '').length + String(r.logo || '').slice(-24), kitPayTxt(r), r.kind].join('|'); }
   function kitLink(r, src) { return 'https://pidoyido.co/#/r/' + r.id + (src ? '?src=' + src : ''); }
   function kitPayTxt(r) {
-    var m = (Array.isArray(r.pagos) || r.nequi) ? payOpts(r) : [], n = m.map(function (k) { return k === 'davi' ? 'Daviplata' : 'Nequi'; });
+    var m = (Array.isArray(r.pagos) || r.nequi) ? payOpts(r) : [], n = m.map(function (k) { return k === 'llave' ? 'Llave Bre-B' : 'Nequi'; });
     return 'Efectivo al recibir' + (n.length ? ', o ' + n.join(' y ') + ' al pedir' : '');
   }
   function kitCaption(r) {
@@ -7856,8 +7865,8 @@
     codeOk: function () { var i = document.getElementById('pcode'); if (i) S.co.codigo = i.value.trim().toUpperCase(); save(); render(); var r = R(S.cart.restId); toast(cartPromo() ? '¡Código aplicado!' : r && r.promo && S.co.codigo === String(r.promo.codigo || '').toUpperCase() ? 'Vale en pedidos desde ' + fmt(r.promo.min || 0) : 'Ese código no vale aquí'); },
     filt: function (el) { var k = el.dataset.v, f = ui.filt = ui.filt || {}; f[k] = !f[k]; if (k === 'top' && f.top) f.rapido = false; if (k === 'rapido' && f.rapido) f.top = false; saveFiltros(); render(); },
     filtClear: function () { ui.filt = {}; saveFiltros(); render(); },
-    shareRest: function (el) { var r = R(el.dataset.r); shareIt(r.name, 'Mira ' + r.name + ' en Pido y Ido: pides a domicilio y pagas en efectivo, Nequi o Daviplata.', appUrl('/r/' + r.id)); },
-    invitarAmigo: function () { shareIt('Pido y Ido', 'Te recomiendo Pido y Ido: pides comida y lo que necesites de los negocios de ' + myTown() + ', y te lo llevan a la casa. Pagas en efectivo al recibir, o Nequi y Daviplata.', appUrl('')); },
+    shareRest: function (el) { var r = R(el.dataset.r); shareIt(r.name, 'Mira ' + r.name + ' en Pido y Ido: pides a domicilio y pagas en efectivo, Nequi o Bre-B.', appUrl('/r/' + r.id)); },
+    invitarAmigo: function () { shareIt('Pido y Ido', 'Te recomiendo Pido y Ido: pides comida y lo que necesites de los negocios de ' + myTown() + ', y te lo llevan a la casa. Pagas en efectivo al recibir, o Nequi y Bre-B.', appUrl('')); },
     recibo: function (el) { var o = order(el.dataset.id); if (o) sheet(reciboSheet(o)); },
     reciboShare: function (el) { var o = order(el.dataset.id); if (o) shareIt('Recibo #' + o.id, reciboTxt(o), ''); },
     reciboPrint: function (el) { var o = order(el.dataset.id); if (o) printTicket(o, false); },
@@ -8523,13 +8532,19 @@
       if (ONLINE) push(CLOUD.markPaid(o.dbId));
       celebrate(o, 'paid');
     },
-    copyPay: function (el) { copyTxt(el.dataset.v, 'Número copiado: ' + el.dataset.v); },
+    copyPay: function (el) { copyTxt(el.dataset.v, (/[a-z@]/i.test(el.dataset.v) ? 'Llave copiada: ' : 'Número copiado: ') + el.dataset.v); },
     // No existe un enlace público de Nequi/Daviplata que abra el pago con número y valor, ni que regrese solo a la app.
     // Copiamos el número, abrimos la app (Android) y al volver preguntamos si ya transfirió.
     payApp: function (el) {
       var o = order(el.dataset.id); if (!o) return;
       var ct = contactFor(o), num = payDigits(ct), nq = o.pay === 'nequi';
       S.payOut = { id: o.id, at: now() }; save();
+      // Llave Bre-B: no hay una app que abrir (sirve cualquier banco o billetera). Copiamos la llave y explicamos.
+      if (o.pay === 'llave') {
+        copyTxt(num, 'Llave copiada: ' + num);
+        sheet('<div class="t-h2">Paga con tu llave Bre-B</div><div class="muted mt8">Ya copiamos la llave <b>' + esc(num) + '</b>.</div><ol class="muted mt8" style="padding-left:20px;line-height:1.6"><li>Abre tu banco o billetera (Nequi, Daviplata, Bancolombia…).</li><li>Elige <b>Bre-B</b> o <b>Enviar con llave</b>.</li><li>Pega la llave, revisa que salga <b>' + esc(R(o.restId).name) + '</b> o su dueño, y transfiere <b>' + fmt(o.pagoExtra > 0 ? o.pagoExtra : o.total) + '</b>.</li></ol><div class="muted mt8">Cuando vuelvas aquí te preguntamos si ya pagaste.</div><button class="btn btn-primary btn-block mt16" data-a="closeSheet">Entendido</button>');
+        return;
+      }
       copyTxt(num, 'Número copiado. Pégalo en ' + (nq ? 'Nequi' : 'Daviplata') + ' y transfiere ' + fmt(o.total));
       var pkg = nq ? 'com.nequi.MobileApp' : 'com.davivienda.daviplataapp';
       if (/android/i.test(navigator.userAgent)) setTimeout(function () { location.href = 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=' + pkg + ';end'; }, 350);
@@ -8959,14 +8974,14 @@
       if (ONLINE) reclPush(quien === 'pyi' ? CLOUD.adminReclMsg(ui.admin.key, o.dbId, t, '') : CLOUD.reclMsg(o.dbId, quien, t, ''), quien);
     },
     reclVerFoto: function (el) { sheet('<img src="' + esc(el.dataset.v) + '" alt="Foto" style="width:100%;border-radius:14px"><button class="btn btn-ghost btn-block mt12" data-a="closeSheet">Cerrar</button>'); },
-    reclSolAsk: function (el) { var o = order(el.dataset.id); if (!o) return; ui.sol = { id: o.id, tipo: null, medio: o.pay === 'davi' ? 'Daviplata' : o.pay === 'ef' ? 'Efectivo' : 'Nequi' }; A.reclSolSheet(); },
+    reclSolAsk: function (el) { var o = order(el.dataset.id); if (!o) return; ui.sol = { id: o.id, tipo: null, medio: o.pay === 'davi' ? 'Daviplata' : o.pay === 'llave' ? 'Bre-B' : o.pay === 'ef' ? 'Efectivo' : 'Nequi' }; A.reclSolSheet(); },
     reclSolSheet: function () {
       var u = ui.sol, o = u && order(u.id); if (!o) return;
       ['solTxt', 'solMonto'].forEach(function (k) { var x = document.getElementById(k); if (x) u[k] = x.value; });
       var campos = u.tipo === 'reenviar' ? '<label class="label mt12" for="solTxt">¿Qué le envías?</label><input class="input" id="solTxt" maxlength="150" value="' + esc(u.solTxt || '') + '" placeholder="Ej.: el jugo de maracuyá que faltó">'
         : u.tipo === 'bono' || u.tipo === 'devolver' ? '<label class="label mt12" for="solMonto">' + (u.tipo === 'bono' ? '¿Cuánto descuento?' : '¿Cuánto le devuelves?') + '</label><input class="input" id="solMonto" inputmode="numeric" value="' + esc(u.solMonto || '') + '" placeholder="Ej.: 5000">' +
             '<div class="xs muted mt4">Valor del pedido: ' + fmt(o.total) + '</div>' +
-            (u.tipo === 'devolver' ? '<div class="label mt12">¿Por dónde?</div><div class="chips mt4">' + ['Nequi', 'Daviplata', 'Efectivo'].map(function (m) { return '<button class="chip' + (u.medio === m ? ' on' : '') + '" data-a="reclSolMedio" data-v="' + m + '">' + m + '</button>'; }).join('') + '</div>' : '') +
+            (u.tipo === 'devolver' ? '<div class="label mt12">¿Por dónde?</div><div class="chips mt4">' + ['Nequi', 'Bre-B', 'Efectivo'].map(function (m) { return '<button class="chip' + (u.medio === m ? ' on' : '') + '" data-a="reclSolMedio" data-v="' + m + '">' + m + '</button>'; }).join('') + '</div>' : '') +
             '<label class="label mt12" for="solTxt">Mensaje (opcional)</label><input class="input" id="solTxt" maxlength="150" value="' + esc(u.solTxt || '') + '" placeholder="Ej.: disculpa la demora">'
         : u.tipo === 'otro' ? '<label class="label mt12" for="solTxt">¿Qué le propones?</label><textarea class="input" id="solTxt" rows="2" maxlength="300" placeholder="Ej.: te regalamos una gaseosa en tu próximo pedido">' + esc(u.solTxt || '') + '</textarea>' : '';
       sheetKeep('<div class="t-h2">Proponer una solución</div><div class="small muted mt4">' + esc(first(o.customer.name)) + ' la ve en el chat y la acepta o no.</div><div class="mt12">' + SOLS.map(function (s) {
@@ -9993,7 +10008,7 @@
   // Demo: el negocio nuevo se guarda en este celular, «En revisión» y cerrado, como en la app real.
   function demoCrear(d) {
     var r = Object.assign({ kind: 'restaurante', tipo: '', logo: '', rating: 0, count: 0, eta: '30–40 min', pickup: '15 min', min: 0, fee: 0, radius: 3, lat: null, lng: null,
-      pagos: ['nequi'], davi: '', zonas: [], cerradoDias: [], promo: null, menuFotos: [] }, d, { demoNew: true, aprobado: false, open: false, createdAt: now() });
+      pagos: ['nequi'], davi: '', llave: '', zonas: [], cerradoDias: [], promo: null, menuFotos: [] }, d, { demoNew: true, aprobado: false, open: false, createdAt: now() });
     // Ejemplo para pasar rápido: ubicación en el centro, «qué vendes» y, si es de comida, unos platos (los puedes cambiar).
     var k = kindOf(r), pl = k.food ? (DEMO_PLATOS[r.kind] || DEMO_PLATOS.restaurante) : [];
     if (!hasLoc(r)) { r.lat = TOWN.lat + (Math.random() - 0.5) * 0.004; r.lng = TOWN.lng + (Math.random() - 0.5) * 0.004; }
@@ -11179,7 +11194,7 @@
     for (var i = 0; i < blocks.length; i++) if (blocks[i].getBoundingClientRect().top <= lim) k = i;
     if (k !== secMark.last) { secMark.last = k; secMark(k); }
   }, { passive: true });
-  // ---------- Celebración: confeti cuando el pedido quedó listo (efectivo) o pagado (Nequi / Daviplata), y la tarjeta de sellos en el 5º pedido ----------
+  // ---------- Celebración: confeti cuando el pedido quedó listo (efectivo) o pagado (Nequi / Bre-B), y la tarjeta de sellos en el 5º pedido ----------
   function confetti() {
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var c = document.createElement('canvas'), x = c.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
@@ -11216,7 +11231,7 @@
     var r = R(o.restId), fifth = kind === 'placed' && o.discount > 0, cash = o.pay === 'ef';
     var title = fifth ? '¡Es tu 5º pedido!' : kind === 'paid' ? '¡Pago avisado!' : o.scheduledFor ? '¡Pedido programado!' : '¡Pedido enviado!';
     var sub = fifth ? 'Llenaste tu tarjeta de sellos: este pedido tiene <b>' + fmt(o.discount) + ' de descuento</b>. Ya está restado del total.'
-      : kind === 'paid' ? 'Le avisamos a ' + esc(r.short) + ' que transferiste ' + fmt(o.total) + '. Ellos lo confirman en su ' + (o.pay === 'nequi' ? 'Nequi' : 'Daviplata') + '.'
+      : kind === 'paid' ? 'Le avisamos a ' + esc(r.short) + ' que transferiste ' + fmt(o.total) + '. Ellos lo confirman en su ' + payName(o.pay) + '.'
       : o.scheduledFor ? esc(r.short) + ' lo tiene para ' + cuandoCo(o.scheduledFor) + '.' + (cash ? ' Pagas en efectivo al recibir.' : '')
       : cash ? 'Le llegó a ' + esc(r.short) + '. Pagas ' + fmt(o.total) + ' en efectivo al recibir. ¡Todo listo!' : 'Le llegó a ' + esc(r.short) + '. Cuando lo acepte, aquí te mostramos el número para pagar.';
     var art = fifth ? '<div class="stamps big cel-stamps">' + [0, 1, 2, 3].map(function (i) { return '<i class="on" style="animation-delay:' + (i * 140) + 'ms">' + ic('check', 18, { sw: 3 }) + '</i>'; }).join('') + '<i class="gift on" style="animation-delay:640ms">' + ic('gift', 22) + '</i></div><div class="cel-save">−' + fmt(o.discount) + '</div>'
@@ -11234,7 +11249,7 @@
     function fallback() { var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) { toast(txt); } t.remove(); }
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, fallback); else fallback();
   }
-  // Al volver de Nequi / Daviplata: preguntar si ya transfirió.
+  // Al volver de Nequi / Bre-B: preguntar si ya transfirió.
   function payBack() {
     var po = S.payOut; if (!po || now() - po.at > 30 * 60000 || now() - po.at < 3000) return;
     var o = order(po.id); if (!o || o.paidClaimAt || o.payOk === true || ['preparando', 'listo', 'en_camino'].indexOf(o.status) < 0) { S.payOut = null; save(); return; }
