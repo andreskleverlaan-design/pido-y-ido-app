@@ -4611,7 +4611,7 @@
       '<div class="chips scroll mt12 rest-links"><a class="chip sm" href="#/rest/resenas">' + ic('star', 14) + ' Reseñas' + (restRating(r).count ? ' · ' + ratingTxt(r).split(' ')[0] : '') + '</a><a class="chip sm" href="#/rest/cifras">' + ic('chart', 14) + ' Tus cifras</a>' + (esStaff() ? '' : '<a class="chip sm" href="#/rest/equipo">' + ic('users', 14) + ' Tu equipo</a>') + '</div>' +
       (esStaff() ? '' : ayudaCard(r)) + hiddenCard(r) + (real(r) && !esStaff() ? setupCard(r) : '') + (esStaff() ? '' : recoveryCard()) + pausaAutoCard(r) + notifCard() + reclAviso(mine) + (S.open[r.id] ? hoyCard(r) : '') +
       (S.open[r.id] && r.horario && !enHorario(r, now()) ? '<div class="note grey mt12"><b style="color:var(--text)">Fuera de tu horario.</b> Los clientes ven: «' + estadoTxt(r) + '». Pueden programar pedidos para cuando abras. <a href="#/rest/menu" class="b orange">Cambiar horario</a></div>' : '') +
-      (S.open[r.id] || (ONLINE && !setupDone(r)) ? '' : '<div class="note amber mt12"><b>Estás cerrado.</b> ' + (ONLINE ? 'Cuando quieras recibir pedidos, toca <b>Abierto</b> arriba.' : 'Los clientes ven tu menú, pero no pueden pedir.') + '</div>') +
+      (S.open[r.id] || (ONLINE && !setupDone(r)) ? '' : '<div class="note amber mt12"><b>Estás cerrado.</b> ' + (ONLINE ? 'En tu próximo turno abres solo. Para recibir pedidos ya, toca <b>Abierto</b> arriba. ¿Varios días cerrado? Ponlo en tu horario (días cerrado).' : 'Los clientes ven tu menú, pero no pueden pedir.') + '</div>') +
       '<div class="chips scroll mt16">' + [['nuevos', 'Nuevos'], ['preparando', 'Preparando'], ['camino', 'En camino'], ['hechos', 'Terminados']].map(function (t) {
         var n = t[0] === 'hechos' ? groups.hechos.filter(function (o) { return o.issue && !o.issueDoneAt; }).length : groups[t[0]].length;
         return '<button class="chip' + (ui.rtab === t[0] ? ' on' : '') + '" data-a="rtab" data-v="' + t[0] + '">' + t[1] + (n ? ' <span class="cnt">' + n + '</span>' : '') + '</button>';
@@ -9195,9 +9195,9 @@
     toggleOpen: function () {
       if (real(R(S.restId)) && R(S.restId).aprobado === false) { toast('Podrás abrir cuando Pido y Ido verifique tu negocio'); return; }
       if (real(R(S.restId)) && !S.open[S.restId] && isShop(R(S.restId)) && !hasLoc(R(S.restId))) { toast('Primero marca tu tienda en el mapa'); go('/rest/menu'); return; }
-      if (real(R(S.restId)) && !S.open[S.restId] && !isShop(R(S.restId)) && R(S.restId).dishes.length < MIN_DISHES) { toast('Agrega mínimo ' + MIN_DISHES + ' platos para salir en la app'); go('/rest/menu'); return; }
+      if (real(R(S.restId)) && !S.open[S.restId] && !isShop(R(S.restId)) && nPlatos(R(S.restId)) < MIN_DISHES) { toast('Agrega mínimo ' + MIN_DISHES + ' platos para salir en la app'); go('/rest/menu'); return; }
       var nv = !S.open[S.restId];
-      if (ONLINE && R(S.restId).gemOk) { push(restEstado({ open: nv })); toast(nv ? 'Abierto: ya recibes pedidos' : 'Cerrado: no recibes pedidos'); return; }
+      if (ONLINE && R(S.restId).gemOk) { push(restEstado({ open: nv })); toast(nv ? 'Abierto: ya recibes pedidos' : 'Cerrado hasta tu próximo turno. Luego abres solo.'); return; }
       S.open[S.restId] = nv; R(S.restId).open = nv; R(S.restId).pausaHasta = null; save(); render(); toast(nv ? 'Abierto: ya recibes pedidos' : 'Cerrado: no recibes pedidos');
       if (ONLINE) push(CLOUD.updateRest({ open: nv })); else restUpdate({ open: nv, pausaHasta: null });
     },
