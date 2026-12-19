@@ -1322,7 +1322,7 @@
     return '<div class="screen has-cta">' + topbar('Sugerir un negocio', '/inicio', 'Restaurante o tienda que te gustaría ver aquí') +
       '<div class="card"><div class="field"><label class="label" for="sg1">Nombre del negocio</label><input class="input' + (err === 'name' ? ' err' : '') + '" id="sg1" data-m="ui.sug.name" value="' + esc(f.name) + '" maxlength="80" placeholder="Ej.: Asadero Los Compadres" autocomplete="off"></div>' +
       '<div class="label mt12">¿Qué es?</div>' + kindGroups(f.kind, 'sugKind', { tipo: { path: 'ui.sug.tipo', val: f.tipo, err: err === 'tipo' } }) +
-      '<div class="field mt12"><label class="label" for="sg2">Municipio</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns">' + towns.map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist></div>' +
+      '<div class="field mt12"><label class="label" for="sg2">Municipio</label><input class="input' + (err === 'town' ? ' err' : '') + '" id="sg2" data-m="ui.sug.town" value="' + esc(f.town) + '" maxlength="40" list="sgTowns" autocomplete="off"><datalist id="sgTowns" data-muni>' + muniOptions(towns) + '</datalist></div>' +
       '<div class="field"><label class="label" for="sg3">Algo más (opcional)</label><textarea class="input" id="sg3" data-m="ui.sug.note" rows="2" maxlength="300" placeholder="Dónde queda, qué venden…">' + esc(f.note) + '</textarea></div></div>' +
       '<div class="small muted mt12">No pongas teléfonos ni datos personales. Revisamos cada sugerencia antes de mostrarla.</div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="sugSend"' + (ui.sugBusy ? ' disabled' : '') + '>' + (ui.sugBusy ? 'Enviando…' : 'Enviar sugerencia') + '</button></div></div>';
@@ -1709,6 +1709,51 @@
     'Granada': [3.546, -73.707], 'Paz de Ariporo': [5.88, -71.892], 'Puerto López': [4.084, -72.957], 'Saravena': [6.953, -71.873], 'Tame': [6.461, -71.73], 'Tauramena': [5.017, -72.748] };
   var TOWN_DEP = { 'Villanueva': 'Casanare', 'Acacías': 'Meta', 'Aguazul': 'Casanare', 'Arauca': 'Arauca', 'Chiquinquirá': 'Boyacá', 'Granada': 'Meta', 'Paz de Ariporo': 'Casanare', 'Puerto López': 'Meta', 'Saravena': 'Arauca', 'Tame': 'Arauca', 'Tauramena': 'Casanare' };
   function hasTown() { myTown(); return !!ui.ptown; }
+  // Los 1.122 municipios de Colombia (municipios.js). Se cargan solo donde se escribe un municipio (needMunis).
+  var muniList = null, muniWait = null;
+  function muniKey(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function munis() {
+    if (muniList || !window.PYI_MUNIS) return muniList || [];
+    var M = window.PYI_MUNIS, cnt = {};
+    muniList = M.m.split('|').map(function (x) { var p = x.split('~'); cnt[p[0]] = (cnt[p[0]] || 0) + 1; return { n: p[0], d: M.d[+p[1]] }; });
+    muniList.forEach(function (m) { m.uno = cnt[m.n] === 1; m.l = m.d === 'Bogotá D.C.' ? 'Bogotá D.C.' : m.n + ', ' + m.d; m.k = muniKey(m.l); m.kn = muniKey(m.n); });
+    return muniList;
+  }
+  // «Aguazul, Casanare» o «aguazul» -> 'Aguazul' (así se guardan los municipios). Si el nombre existe en varios
+  // departamentos (San Martín, Granada…) queda «San Martín, Meta», salvo el que ya conocemos sin departamento (TOWN_DEP).
+  function muniFind(v) {
+    var t = normTown(v); if (t === 'Villanueva') return t;
+    var k = muniKey(t); if (!k) return null;
+    var m = munis().filter(function (x) { return x.k === k; })[0] || munis().filter(function (x) { return x.uno && x.kn === k; })[0];
+    if (!m) return null;
+    return m.uno || TOWN_DEP[m.n] === m.d ? m.n : m.l;
+  }
+  function muniNorm(v) { return muniFind(v) || normTown(v); }
+  // Opciones para un <datalist data-muni>: primero los municipios de la app, después todos los de Colombia.
+  function muniOptions(extra) {
+    var seen = {}, h = '', ms = munis();
+    var add = function (l) { var k = muniKey(l); if (!k || seen[k]) return; seen[k] = 1; h += '<option value="' + esc(l) + '">'; };
+    (extra || allTowns()).forEach(function (t) {
+      if (!t) return;
+      var k = muniKey(townDep(t)), kn = muniKey(t), m = ms.filter(function (x) { return x.k === k || (x.uno && x.kn === kn); })[0];
+      add(m ? m.l : townDep(t));
+    });
+    ms.forEach(function (m) { add(m.l); });
+    return h;
+  }
+  function needMunis(cb) {
+    if (window.PYI_MUNIS) { if (cb) cb(); return; }
+    if (muniWait) { if (cb) muniWait.push(cb); return; }
+    muniWait = cb ? [cb] : [];
+    var s = document.createElement('script'); s.src = BASE + 'municipios.js'; s.async = true;
+    s.onload = function () { var w = muniWait; muniWait = null; w.forEach(function (f) { try { f(); } catch (e) {} }); };
+    s.onerror = function () { muniWait = null; };
+    document.head.appendChild(s);
+  }
+  // Llena las listas que ya están en pantalla (sin volver a dibujar: no se pierde lo que se está escribiendo).
+  function fillMunis() {
+    needMunis(function () { Array.prototype.forEach.call(document.querySelectorAll('datalist[data-muni]'), function (dl) { if (dl.options.length < 500) dl.innerHTML = muniOptions(); }); });
+  }
   function setTown(t) { t = normTown(t); ui.ptown = t; ui.prontoAll = false; ui.cat = null; ui.kind = null; saveFiltros(); try { localStorage.setItem('pyi-town', t); } catch (e) {} if (ONLINE) setTimeout(function () { sync(); }, 0); }
   function allTowns() {
     var t = [];
@@ -2013,8 +2058,8 @@
     return '<div class="topbar">' + (back ? '<a class="icon-btn" href="#' + back + '" aria-label="Volver">' + ic('back', 22) + '</a>' : '') +
       '<div class="grow">' + (sub ? '<div class="small muted">' + sub + '</div>' : '') + '<h1 class="t-title">' + title + '</h1></div>' + (right || '') + '</div>';
   }
-  function tabs(kind, active) {
-    var T = {
+  function tabs(kind, active, lista) {
+    var T = lista || {
       cliente: [['inicio', 'home', 'Inicio', '/inicio'], ['buscar', 'search', 'Buscar', '/buscar'], ['pedidos', 'receipt', 'Pedidos', '/pedidos'], ['perfil', 'user', 'Perfil', '/perfil']],
       rest: esStaff() ? [['pedidos', 'receipt', 'Pedidos', '/rest'], ['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['cifras', 'chart', 'Cifras', '/rest/cifras']] : [['pedidos', 'receipt', 'Pedidos', '/rest']].concat(!madeRest(R(S.restId)) ? [['menu', 'store', isShop(R(S.restId)) ? 'Mi tienda' : isCatalog(R(S.restId)) ? 'Productos' : 'Menú', '/rest/menu']] : isShop(R(S.restId)) ? [['negocio', 'store', 'Mi tienda', '/rest/negocio']] : [['menu', isCatalog(R(S.restId)) ? 'basket' : 'utensils', isCatalog(R(S.restId)) ? 'Productos' : 'Menú', '/rest/menu'], ['negocio', 'store', isCatalog(R(S.restId)) ? 'Mi tienda' : 'Mi negocio', '/rest/negocio']], [['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['fact', 'wallet', 'Facturación', '/rest/facturacion']]),
       dom: [['msgs', 'msg', 'Mensajes', '/dom'], ['perfil', 'user', 'Mi perfil', '/dom/perfil'], ['salir', 'swap', 'Cambiar rol', '/']],
@@ -2337,7 +2382,7 @@
       '<div class="label mt16">' + (noCats ? '2' : '3') + '. Tus datos</div><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
       fieldIc('rg1', 'Nombre del negocio' + REQ, k.icon, '<input class="input' + (err.name ? ' err' : '') + '" id="rg1" enterkeyhint="next" data-m="ui.reg.name" value="' + esc(f.name) + '" placeholder="' + esc(k.ex) + '" autocomplete="organization">') +
       (logged ? '' : fieldIc('rg2', (f.ayuda ? 'WhatsApp del dueño del negocio' : 'WhatsApp del negocio') + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="rg2" enterkeyhint="next" data-m="ui.reg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', f.ayuda ? 'Con este número entra el dueño a su panel. Revísalo bien con él.' : 'Con este número entras a tu panel.', '+57')) +
-      fieldIc('rgT', 'Municipio' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns">' + allTowns().map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist>') +
+      fieldIc('rgT', 'Municipio' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="rgT" enterkeyhint="next" data-m="ui.reg.town" value="' + esc(f.town) + '" list="rgTowns" autocomplete="off"><datalist id="rgTowns" data-muni>' + muniOptions() + '</datalist>') +
       fieldIc('rg3', 'Dirección' + REQ, 'pin', '<input class="input' + (err.addr ? ' err' : '') + '" id="rg3" enterkeyhint="next" data-m="ui.reg.addr" value="' + esc(f.addr) + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">') +
       (logged ? '' : f.ayuda ? '<div class="field"><div class="label">Clave temporal</div><div class="row" style="gap:8px;align-items:center"><div class="num grow center" style="font-size:22px;letter-spacing:3px;padding:10px;border-radius:12px;background:var(--soft)">' + esc(f.pass) + '</div><button class="btn btn-ghost btn-sm" data-a="ayudaOtra">Otra</button></div><div class="xs muted mt4">Vale 7 días. El dueño entra con su WhatsApp y esta clave, y la app le pide crear la suya.</div></div>' : fieldIc('rg4', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="rg4" data-m="ui.reg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.regMsg ? '<div class="err-msg">' + esc(ui.regMsg) + '</div>' : '') +
@@ -3652,7 +3697,7 @@
       h += back + '<div class="card datos-card"><h2 class="datos-h">Escribe el código</h2>' +
         '<div class="small muted mt4">Te lo mandamos por ' + canalTxt() + ' al <b style="color:var(--text)">' + phoneFmt(f.phone) + '</b>.</div>' +
         '<div class="note green mt12 row" style="gap:8px;align-items:flex-start">' + ic('msg', 16) + '<span>' + (codCanal() === 'sms' ? '<b>Revisa tus mensajes de texto (SMS).</b> El código puede tardar un minuto en llegar.' : '<b>Revisa tu WhatsApp.</b> El mensaje de Pido y Ido puede llegar sin sonido.') + '</span></div>' +
-        '<label class="pin-wrap otp mt16"><input id="dCode" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="Código de 6 números" data-enter="datosCode" data-pin="1" data-full="datosCode" value="' + esc(f.code || '') + '">' +
+        '<label class="pin-wrap otp mt16"><input id="dCode" data-m="ui.datos.code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" aria-label="Código de 6 números" data-enter="datosCode" data-pin="1" data-full="datosCode" value="' + esc(f.code || '') + '">' +
         '<span class="pin-boxes" aria-hidden="true">' + [0, 1, 2, 3, 4, 5].map(function (k) { var c = (f.code || '')[k] || ''; return '<i' + (k === (f.code || '').length ? ' class="cur"' : '') + '>' + c + '</i>'; }).join('') + '</span></label>' +
         (f.msg ? '<div class="err-msg center">' + esc(f.msg) + '</div>' : '') +
         '<div class="row between mt12 small">' + (navigator.clipboard && navigator.clipboard.readText ? '<button class="link b" data-a="datosPegar">' + ic('copy', 14) + ' Pegar código</button>' : '<span></span>') +
@@ -3733,7 +3778,7 @@
         '<div class="divider dashed"></div><div class="row between small" style="padding:3px 0"><span>Productos</span><span class="b">La tienda confirma el precio</span></div>' +
         '<div class="row between small" style="padding:3px 0"><span class="' + (fee ? '' : 'green b') + '">' + (S.cart.mode === 'dom' ? 'Domicilio' : 'Recoges tú') + '</span><span class="' + (fee ? '' : 'green b') + '">' + (fee ? fmt(fee) : 'Gratis') + '</span></div>' +
         '<div class="note green mt12">Te avisamos aquí el precio total. Si no estás de acuerdo, puedes cancelar antes de que salga.</div>' +
-        '<button class="btn btn-ghost btn-block mt8" data-a="clearCart">Borrar mi pedido</button>' + orderLegal();
+        '<button class="btn btn-ghost btn-block mt8 red-txt" data-a="clearCartAsk">' + ic('trash', 16) + ' Borrar mi pedido</button>' + orderLegal();
       return h + '</div><div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="placeOrder"' + (ctaOff(r) || ui.busy || far ? ' disabled' : '') + '>' + ctaTxt(r, 'Enviar pedido a ' + esc(r.short)) + '</button></div>';
     }
     // Resumen editable: cambiar cantidades o quitar platos sin volver al menú.
@@ -3764,7 +3809,7 @@
       '<div class="divider dashed"></div><div class="row between"><span class="t-h3">Total</span><span class="num" style="font-size:18px">' + fmt(total) + '</span></div></div>' +
       (!disc && rw && rw.ready && sub < rw.min ? '<div class="note green mt12">Tienes un premio de ' + fmt(rw.amount) + '. Se usa en pedidos desde ' + fmt(rw.min) + '.</div>' : '') +
       (short > 0 ? '<div class="note amber mt12">El pedido mínimo es ' + fmt(r.min) + '. Te faltan <b>' + fmt(short) + '</b>. <a class="b" href="#/r/' + r.id + '" style="text-decoration:underline">Agregar más</a></div>' : '') +
-      '<button class="btn btn-ghost btn-block mt8" data-a="clearCart">Vaciar carrito</button>' + orderLegal();
+      '<button class="btn btn-ghost btn-block mt8 red-txt" data-a="clearCartAsk">' + ic('trash', 16) + ' Vaciar carrito</button>' + orderLegal();
     h += '</div><div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="placeOrder"' + (short > 0 || ctaOff(r) || ui.busy || far || lines.some(function (l) { return l.off; }) ? ' disabled' : '') + '>' + ctaTxt(r, 'Hacer pedido · ' + fmt(total)) + '</button></div>';
     return h;
   }
@@ -5970,6 +6015,7 @@
     flashUpd();
     if (!same && rt.parts[0] === 'r' && rt.query.cat && catRe(rt.query.cat)) jumpToCat(R(rt.parts[1]), rt.query.cat);
     if (document.getElementById('secTabs')) { secMark.last = -1; window.dispatchEvent(new Event('scroll')); }
+    if (!window.PYI_MUNIS && document.querySelector('datalist[data-muni]')) fillMunis();
     // qrcode.js llega después de abrir la app (needQr). Si esta pantalla lleva un QR y aún no está, se vuelve a dibujar al llegar.
     if (!window.qrcode && (rt.parts[0] === 'promo' || rt.parts[0] === 'kit' || rt.parts[0] === 'hoja' || (rt.parts[0] === 'rest' && rt.parts[1] === 'qr'))) needQr(function () { if (location.hash === key) render(); });
     else {
@@ -7906,17 +7952,19 @@
       var cur = townOf(r);
       sheet('<div class="t-h3">¿En qué municipio está tu negocio?</div><div class="small muted mt4">Los clientes de ese municipio ven tu negocio en la app.</div><div class="mt8">' +
         allTowns().map(function (t) { return '<button class="town-row' + (t === cur ? ' on' : '') + '" data-a="restTownSet" data-v="' + esc(t) + '"><span class="town-ic' + (t === cur ? ' live' : '') + '">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow b">' + esc(townDep(t)) + '</span>' + (t === cur ? ic('check', 18, { sw: 3 }) : '') + '</button>'; }).join('') +
-        '</div><div class="small b mt16">¿No está en la lista? Escríbelo</div><div class="row mt8" style="gap:8px"><input class="input grow" id="rtOtro" data-nofocus placeholder="Ej.: Aguazul, Casanare" autocomplete="off"><button class="btn btn-green" data-a="restTownSet">Guardar</button></div>' +
+        '</div><div class="small b mt16">¿No está en la lista? Escríbelo</div><div class="row mt8" style="gap:8px"><input class="input grow" id="rtOtro" data-nofocus placeholder="Ej.: Aguazul, Casanare" autocomplete="off" list="rtTowns"><datalist id="rtTowns" data-muni>' + muniOptions() + '</datalist><button class="btn btn-green" data-a="restTownSet">Guardar</button></div>' +
         '<button class="btn btn-ghost btn-block mt12" data-a="closeSheet">Cancelar</button>');
+      fillMunis();
     },
     restTownSet: function (el) {
       var r = R(S.restId); if (!r || esStaff()) return;
       var v = el && el.getAttribute('data-v');
       if (!v) { var inp = document.getElementById('rtOtro'); v = inp ? inp.value : ''; }
-      var tw = normTown(String(v || '').replace(/\s+/g, ' ').trim());
+      var tw = normTown(String(v || '').replace(/\s+/g, ' ').trim()), mf = muniFind(tw);
       if (tw.length < 3) { toast('Escribe el nombre del municipio'); return; }
+      if (mf) tw = mf;
       var base = tw.split(',')[0].trim().toLowerCase(), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase() || t.toLowerCase() === base; })[0];
-      tw = known || tw.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
+      tw = mf || known || tw.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
       if (tw === townOf(r)) { sheet(null); return; }
       var old = r.town;
       r.town = tw; sheet(null); render();
@@ -8104,7 +8152,7 @@
       if (String(f.code || '').length !== 6) { f.msg = 'El código tiene 6 números.'; render(); return; }
       f.msg = ''; ui.busy = true; render();
       CLOUD.verifyCode(f.phone, f.code).then(function () {
-        ui.busy = false; S.custPhone = f.phone; S.user.phone = f.phone; S.user.cc = '57'; f.step = 'name'; f.code = ''; save();
+        ui.busy = false; S.custPhone = f.phone; S.user.phone = f.phone; S.user.cc = '57'; f.step = 'name'; f.code = ''; save(); custPush(false);
         render(); setTimeout(function () { var n = document.getElementById('nm'); if (n && !n.value) n.focus(); }, 60);
         sync(true).then(render, function () {});
       }, function (e) { ui.busy = false; f.code = ''; f.msg = codeErr(e); render(); });
@@ -8140,7 +8188,7 @@
       var next = (el && el.dataset && el.dataset.next) || (parse().query.next) || '/perfil';
       f.msg = ''; ui.busy = true; render();
       CLOUD.verifyCode(f.phone, code).then(function (moved) {
-        ui.busy = false; S.custPhone = f.phone; S.user.phone = f.phone; ui.cuenta = null; save();
+        ui.busy = false; S.custPhone = f.phone; S.user.phone = f.phone; ui.cuenta = null; save(); custPush(false);
         return sync(true).then(function () { go(next); toast(moved ? '¡Listo! Tu número quedó confirmado y tus pedidos quedaron guardados.' : '¡Listo! Tu número quedó confirmado.'); });
       }, function (e) { ui.busy = false; f.msg = codeErr(e); render(); });
     },
@@ -8223,6 +8271,12 @@
     whenLater: function () { S.co.later = true; save(); render(); },
     whenDay: function (el) { S.co.day = +el.dataset.v; S.co.when = null; save(); render(); },
     whenPick: function (el) { S.co.when = +el.dataset.v; S.co.later = true; save(); render(); },
+    clearCartAsk: function () {
+      if (S.cart.addTo) return A.addQuit();
+      sheet('<div class="t-h2">¿Vaciar tu carrito?</div><div class="small muted mt8">Se borra todo lo que agregaste. Esto no se puede deshacer.</div>' +
+        '<div class="row mt16" style="gap:8px"><button class="btn btn-ghost grow" data-a="closeSheet">No, seguir</button><button class="btn grow" style="background:#C0392B;color:#fff" data-a="clearCartSi">Sí, vaciar</button></div>');
+    },
+    clearCartSi: function () { sheet(null); A.clearCart(); toast('Carrito vacío'); },
     clearCart: function () { if (S.cart.addTo) return A.addQuit(); ui.again = null; S.cart = { restId: null, items: {}, mode: 'dom' }; save(); go('/inicio'); },
     geo: function () {
       if (ONLINE) {
@@ -9368,7 +9422,7 @@
     sugAgain: function () { ui.sug = null; ui.sugDone = null; render(); },
     sugSend: function () {
       var f = ui.sug; if (!f || ui.sugBusy) return;
-      var name = String(f.name || '').replace(/\s+/g, ' ').trim(), town = normTown(f.town);
+      var name = String(f.name || '').replace(/\s+/g, ' ').trim(), town = muniNorm(f.town);
       if (name.length < 3 || /\d{6,}|https?:|www\./i.test(name)) { ui.sugErr = 'name'; render(); toast('Escribe el nombre del negocio, sin teléfonos ni enlaces.'); return; }
       if (town.length < 3) { ui.sugErr = 'town'; render(); toast('¿En qué municipio queda?'); return; }
       var tipo = needsTipo(f.kind) ? String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
@@ -9602,7 +9656,7 @@
     var slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) + '-' + Math.random().toString(36).slice(2, 6);
     var shop = isShop(f);
     var data = { id: slug, name: name, short: shortName(name), sub: '', img: '', cats: shop ? [] : (f.cats || []).slice(), address: f.addr.trim(), phone: ph, nequi: ph ? phoneFmt(ph) : '', dishes: [], open: false };
-    var tw = normTown(f.town), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase(); })[0];
+    var tw = muniNorm(f.town), known = allTowns().filter(function (t) { return t.toLowerCase() === tw.toLowerCase(); })[0];
     data.town = known || tw.replace(/(^|\s)(\S)/g, function (m, a, c) { return a + c.toUpperCase(); });
     if ((f.kind || 'restaurante') !== 'restaurante') data.kind = f.kind;
     if (needsTipo(f.kind)) data.tipo = String(f.tipo || '').replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -9955,6 +10009,12 @@
     });
   }
   function vdMe() { return ONLINE ? (ui.vd || {}).data : S.vendDemo ? vdDemo() : null; }
+  // Menú de abajo del embajador. Mientras la solicitud no está aprobada: solo lo que ya puede usar.
+  function vdTabs(active) {
+    var me = vdMe();
+    if (me && me.estado && me.estado !== 'aprobado') return tabs('vend', active, [['estado', 'users', 'Mi solicitud', '/embajadores'], ['como', 'info', 'Cómo funciona', '/embajadores/como-funciona'], ['reglas', 'list', 'Reglas', '/embajadores/reglas']]);
+    return tabs('vend', active);
+  }
   function vdLoad(force) {
     var V = ui.vd || (ui.vd = {});
     if (!ONLINE || V.loading || (!force && V.at && now() - V.at < 30000)) return;
@@ -10003,17 +10063,17 @@
       ['clock', 'Desde cuándo y por cuánto tiempo', 'Cada negocio tiene 3 meses gratis. Tu beneficio empieza en el <b>4.º mes de cada negocio</b> y dura <b>' + VD.meses + ' meses seguidos por cada negocio</b>. Embajador Oro: ' + VD.oro + ' meses.'],
       ['bank', 'Cómo te pagamos', 'A tu Nequi cuando tu saldo llega a <b>' + fmt(VD.minPago) + '</b>. Si no llega, se acumula para el mes siguiente: tu saldo nunca se pierde. Solo cuenta la comisión que los negocios ya le pagaron a Pido y Ido.'],
       ['check', 'Cómo empiezas', 'Envías tu solicitud, la revisamos y, al aprobarla, recibes tu código y tu enlace únicos.']];
-    return '<div class="screen' + (logged ? '' : ' has-cta') + '" style="padding-bottom:calc(150px + var(--safe-b))">' + topbar('Cómo funciona', '/embajadores', 'Programa de embajadores') +
+    return '<div class="screen' + (logged ? ' has-tabs' : ' has-cta') + '" style="padding-bottom:calc(150px + var(--safe-b))">' + topbar('Cómo funciona', logged ? '' : '/embajadores', 'Programa de embajadores') +
       cond.map(function (c) { return '<div class="card mt8 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic(c[0], 18) + '</span><div class="grow"><div class="b">' + c[1] + '</div><div class="small mt4" style="line-height:1.5">' + c[2] + '</div></div></div>'; }).join('') +
       vdCalcCard('¿Cuánto podrías ganar?') +
       '<a class="card mt12 row" href="#/embajadores/reglas" style="gap:12px;text-decoration:none;color:inherit"><span class="pi">' + ic('list', 18) + '</span><div class="grow"><div class="b">Todas las reglas</div><div class="xs muted mt4">Embajador Oro y Plata, un negocio por embajador, qué puedes prometer y más.</div></div>' + ic('right', 18) + '</a>' +
       (logged ? '' : '<div id="vdAc">' + legalCheck(on, 'vdAcepta', 'Leí y acepto las condiciones y las <a class="link" href="#/embajadores/reglas">reglas del programa de embajadores</a> (' + VD.version + '). Entiendo que es un programa de referidos, no un empleo.', ui.vaceptaErr) + '</div>') + '</div>' +
-      (logged ? '' : '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="vdAceptaGo">Solicitar mi código' + ic('right', 20) + '</button></div>');
+      (logged ? vdTabs('como') : '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="vdAceptaGo">Solicitar mi código' + ic('right', 20) + '</button></div>');
   }
   // --- Solicitud enviada / rechazada ---
   function vdEspera(me) {
     var no = me.estado === 'rechazado';
-    return '<div class="screen">' + topbar('Mis referidos', '/', 'Embajador de Pido y Ido') +
+    return '<div class="screen has-tabs">' + topbar('Mis referidos', '/', 'Embajador de Pido y Ido') +
       '<div class="card mt8 center" style="padding:28px 18px"><div class="vd-wait' + (no ? ' no' : '') + '">' + ic(no ? 'info' : 'clock', 30) + '</div>' +
       '<div class="t-h2 mt12">' + (no ? 'Tu solicitud no fue aprobada' : 'Recibimos tu solicitud') + '</div>' +
       '<div class="small muted mt8" style="line-height:1.5">' + (no ? 'Por ahora no podemos sumarte al programa. Si crees que es un error, escríbenos.' : 'Gracias, ' + esc(first(me.nombre)) + '. La estamos revisando. Cuando la aprobemos te escribimos por WhatsApp y aquí aparecen tu código y tu enlace.') + '</div>' +
@@ -10021,7 +10081,7 @@
       '<a class="card mt12 row" href="#/embajadores/reglas" style="gap:12px;text-decoration:none;color:inherit"><span class="pi">' + ic('list', 18) + '</span><div class="grow"><div class="b">Lee las reglas mientras tanto</div></div>' + ic('right', 18) + '</a>' +
       (supportWa() ? '<a class="card mt12 row" style="gap:12px;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola Pido y Ido, envié mi solicitud de embajador. Soy ' + me.nombre + '.') + '"><span class="pi">' + ic('msg', 18) + '</span><div class="grow"><div class="b">Escríbenos por WhatsApp</div></div></a>' : '') +
       (!ONLINE && !no ? '<button class="btn btn-outline btn-block mt16" data-a="vdDemoAprobar">Demo: simular que Pido y Ido aprueba</button>' : '') +
-      '<button class="btn btn-ghost btn-block mt8" data-a="vdLogout">Cerrar sesión</button></div>';
+      '<button class="btn btn-ghost btn-block mt8" data-a="vdLogout">Cerrar sesión</button></div>' + vdTabs('estado');
   }
   // Calculadora: N negocios × pedidos al día × valor del pedido → lo que gana el vendedor al mes y en todo el periodo.
   function vdCalcOut() {
@@ -10053,7 +10113,7 @@
       '<div class="auth-body"><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
       fieldIc('vr1', 'Nombre y apellido' + REQ, 'user', '<input class="input' + (err.nombre ? ' err' : '') + '" id="vr1" data-m="ui.vreg.nombre" value="' + esc(f.nombre) + '" placeholder="Ana Pérez" autocomplete="name">', 'En el ranking sale solo tu nombre y la inicial del apellido.') +
       (completar ? '' : fieldIc('vr2', 'Tu WhatsApp' + REQ, 'msg', '<input class="input' + (err.phone ? ' err' : '') + '" id="vr2" data-m="ui.vreg.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="310 000 0000" autocomplete="tel-national">', 'Con este número entras a tu panel.', '+57')) +
-      fieldIc('vr3', 'Municipio donde vendes' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="vr3" data-m="ui.vreg.town" value="' + esc(f.town) + '" list="vrTowns" autocomplete="off"><datalist id="vrTowns">' + allTowns().map(function (t) { return '<option value="' + esc(townLabel(t)) + '">'; }).join('') + '</datalist>') +
+      fieldIc('vr3', 'Municipio donde vendes' + REQ, 'map', '<input class="input' + (err.town ? ' err' : '') + '" id="vr3" data-m="ui.vreg.town" value="' + esc(f.town) + '" list="vrTowns" autocomplete="off"><datalist id="vrTowns" data-muni>' + muniOptions() + '</datalist>') +
       fieldIc('vr4', 'Nequi para pagarte', 'wallet', '<input class="input" id="vr4" data-m="ui.vreg.nequi" inputmode="tel" value="' + esc(f.nequi) + '" placeholder="Si es tu mismo WhatsApp, déjalo vacío">', 'Lo puedes cambiar después.') +
       (completar ? '' : fieldIc('vr5', 'Crea una clave' + REQ, 'lock', '<input class="input' + (err.pass ? ' err' : '') + '" id="vr5" data-m="ui.vreg.pass" type="password" autocomplete="new-password" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">')) +
       (ui.vregMsg ? '<div class="err-msg">' + esc(ui.vregMsg) + '</div>' : '') +
@@ -10139,18 +10199,18 @@
           (n.est !== 'revision' && !n.poster_ok ? '<div class="xs muted mt8">' + ic('camera', 13) + ' Pega el póster «¡Ya estamos en Pido y Ido!» y mándanos la foto.</div>' : '') + '</div>';
       }).join('') : '<div class="card mt8 center"><div class="small muted">Todavía no tienes negocios. Comparte tu enlace con el primero.</div></div>') +
       vdCalcCard('¿Y si traes más negocios?') +
-      '<div style="height:24px"></div></div>' + tabs('vend', 'estado');
+      '<div style="height:24px"></div></div>' + vdTabs('estado');
   }
   function vdCuenta() {
     var me = vdMe(), f = ui.vedit || (ui.vedit = { nequi: me.nequi || '', town: me.town || '' });
     return '<div class="screen has-tabs">' + topbar('Mi cuenta', '/embajadores', 'Embajador') +
       '<div class="card"><div class="b">' + esc(me.nombre) + '</div><div class="xs muted mt4">Entras con el WhatsApp ' + phoneFmt(me.phone) + ' · código ' + esc(me.codigo) + '</div></div>' +
       '<div class="card mt12">' + fieldIc('ve1', 'Nequi para pagarte', 'wallet', '<input class="input" id="ve1" data-m="ui.vedit.nequi" inputmode="tel" value="' + esc(f.nequi) + '" placeholder="' + esc(phoneFmt(me.phone)) + '">', 'Vacío = te pagamos al Nequi de tu WhatsApp.') +
-      fieldIc('ve2', 'Municipio donde vendes', 'map', '<input class="input" id="ve2" data-m="ui.vedit.town" value="' + esc(f.town) + '">') +
+      fieldIc('ve2', 'Municipio donde vendes', 'map', '<input class="input" id="ve2" data-m="ui.vedit.town" value="' + esc(f.town) + '" list="veTowns" autocomplete="off"><datalist id="veTowns" data-muni>' + muniOptions() + '</datalist>') +
       '<button class="btn btn-primary btn-block mt12" data-a="vdEditDo">Guardar</button></div>' +
       (supportWa() ? '<a class="card mt12 row" style="gap:12px;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="' + waLink(supportWa(), 'Hola Pido y Ido, soy embajador (código ' + me.codigo + ').') + '"><span class="pi">' + ic('msg', 18) + '</span><div class="grow"><div class="b">Escríbenos por WhatsApp</div><div class="xs muted">Dudas, un negocio que no aparece, la foto del póster</div></div></a>' : '') +
       '<button class="card mt12 row" style="gap:12px;width:100%;text-align:left" data-a="vdLogout"><span class="pi" style="background:#FDECEA;color:#A1291B">' + ic('logout', 18) + '</span><div class="grow"><div class="b">Cerrar sesión</div></div></button>' +
-      '</div>' + tabs('vend', 'estado');
+      '</div>' + vdTabs('estado');
   }
 
   // --- ¿Ya está? ---
@@ -10166,7 +10226,7 @@
       return '<div class="card mt8"><div class="row between" style="gap:10px"><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.name) + '</div><div class="xs muted mt4">' + esc(r.town || '') + '</div></div><span class="badge ' + b[0] + '">' + b[1] + '</span></div>' +
         '<div class="xs mt8">' + (r.mio ? 'Es tuyo: se registró con tu enlace.' : r.vendedor ? 'Ya lo trajo otro embajador.' : 'Ya se registró sin embajador. No cuenta como nuevo.') + '</div></div>';
     }).join('') + '<div class="xs muted mt12">¿Es otro negocio con nombre parecido? Revisa el municipio.</div>';
-    return h + '</div>' + tabs('vend', 'buscar');
+    return h + '</div>' + vdTabs('buscar');
   }
 
   // --- Ranking ---
@@ -10182,12 +10242,12 @@
     })();
     var h = '<div class="screen has-tabs">' + topbar('Ranking', '', 'Embajadores de Pido y Ido') +
       '<div class="small muted">Primero quien tiene más negocios activos (1 pedido al día o más). Después, más negocios en total.</div>';
-    if (!L) return h + '<div class="empty">Cargando…</div></div>' + tabs('vend', 'ranking');
+    if (!L) return h + '<div class="empty">Cargando…</div></div>' + vdTabs('ranking');
     h += '<div class="card mt12" style="padding:6px 0">' + L.map(function (r, i) {
       return '<div class="vd-rk' + (r.yo ? ' yo' : '') + '"><span class="vd-pos' + (i < 3 ? ' p' + (i + 1) : '') + '">' + (i + 1) + '</span><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(r.nombre) + (r.yo ? ' <span class="badge orange">Tú</span>' : '') + (r.oro ? ' <span class="vd-oro-s">' + ic('star', 12, { fill: true }) + ' Oro</span>' : r.activos >= VD.plata ? ' <span class="vd-plata-s">' + ic('star', 12, { fill: true }) + ' Plata</span>' : '') + '</div><div class="xs muted">' + esc(r.town || '') + (r.mes ? ' · +' + r.mes + ' este mes' : '') + '</div></div>' +
         '<div class="vd-rk-n"><b>' + r.activos + '</b><span>activos</span></div><div class="vd-rk-n"><b>' + r.negocios + '</b><span>negocios</span></div></div>';
     }).join('') + (L.length ? '' : '<div class="empty">Todavía no hay embajadores.</div>') + '</div>';
-    return h + '</div>' + tabs('vend', 'ranking');
+    return h + '</div>' + vdTabs('ranking');
   }
 
   // --- Reglas ---
@@ -10209,7 +10269,7 @@
     return '<div class="screen' + (logged ? ' has-tabs' : '') + '">' + topbar('Reglas del programa', logged ? '' : '/embajadores/como-funciona', 'Embajadores de Pido y Ido') +
       '<div class="xs muted">Versión ' + VD.version + '.</div>' +
       VD_REGLAS.map(function (r, i) { return '<div class="card mt12"><div class="row" style="gap:10px"><span class="pi">' + ic(r[0], 18) + '</span><div class="t-h3 grow">' + (i + 1) + '. ' + r[1] + '</div></div><div class="small mt8" style="line-height:1.55">' + r[2] + '</div></div>'; }).join('') +
-      (logged ? '' : '<a class="btn btn-primary btn-block mt16" href="#/embajadores/como-funciona">Quiero ser embajador</a>') + '<div style="height:24px"></div></div>' + (logged ? tabs('vend', 'reglas') : '');
+      (logged ? '' : '<a class="btn btn-primary btn-block mt16" href="#/embajadores/como-funciona">Quiero ser embajador</a>') + '<div style="height:24px"></div></div>' + (logged ? vdTabs('reglas') : '');
   }
 
   // --- Registro del negocio: «Te ayudó …» (enlace pidoyido.co/?v=<código>) ---
@@ -10294,7 +10354,7 @@
       ui.vregErr = err;
       ui.vregMsg = err.nombre ? 'Escribe tu nombre y apellido.' : err.phone ? 'El WhatsApp debe tener 10 números.' : err.town ? 'Escribe tu municipio.' : err.pass ? 'La clave debe tener mínimo 6 letras o números.' : err.legal ? 'Autoriza el uso de tus datos para seguir.' : '';
       if (ui.vregMsg || ui.busy) return render();
-      var d = { nombre: f.nombre.trim().replace(/\s+/g, ' '), phone: ph, town: normTown(f.town), nequi: String(f.nequi || '').replace(/\D/g, '') };
+      var d = { nombre: f.nombre.trim().replace(/\s+/g, ' '), phone: ph, town: muniNorm(f.town), nequi: String(f.nequi || '').replace(/\D/g, '') };
       if (!ONLINE) { S.vendDemo = { nombre: d.nombre, phone: ph, town: d.town, nequi: d.nequi, codigo: (first(d.nombre).toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').slice(0, 8) || 'emb') + '27', activo: true, estado: 'pendiente', acepta_version: VD.version, acepta_at: new Date().toISOString() }; save(); ui.vreg = null; go('/embajadores'); toast('¡Solicitud enviada!'); return; }
       ui.busy = true; render();
       CLOUD.vendSignup(ph, f.pass, Object.assign(d, { version: VD.version })).then(function () {
@@ -10317,8 +10377,8 @@
     },
     vdEditDo: function () {
       var f = ui.vedit || {};
-      if (!ONLINE) { S.vendDemo.nequi = String(f.nequi || '').replace(/\D/g, ''); S.vendDemo.town = f.town || S.vendDemo.town; save(); toast('Guardado'); return go('/embajadores'); }
-      CLOUD.vendEditar(f.nequi || '', f.town || '').then(function () { ui.vedit = null; vdLoad(true); toast('Guardado'); go('/embajadores'); }, function (e) { toast(errTxt(e)); });
+      if (!ONLINE) { S.vendDemo.nequi = String(f.nequi || '').replace(/\D/g, ''); S.vendDemo.town = muniNorm(f.town) || S.vendDemo.town; save(); toast('Guardado'); return go('/embajadores'); }
+      CLOUD.vendEditar(f.nequi || '', muniNorm(f.town)).then(function () { ui.vedit = null; vdLoad(true); toast('Guardado'); go('/embajadores'); }, function (e) { toast(errTxt(e)); });
     },
     vdCopy: function () { var me = vdMe(); if (me) copyTxt(vdLink(me.codigo), 'Enlace copiado'); },
     vdQr: function () {
@@ -10771,7 +10831,7 @@
     if (p === 'denied' || (p !== 'granted' && !ask)) return;
     (p === 'granted' ? Promise.resolve(p) : Notification.requestPermission()).then(function (q) {
       if (q !== 'granted') return;
-      return NATIVE.getToken().then(function (t) { if (t && S.custPushTok !== t) return CLOUD.pushNative(t, NATIVE.platform, false).then(function () { S.custPushTok = t; save(); }); });
+      return NATIVE.getToken().then(function (t) { var k = t + '|' + (S.custPhone || ''); if (t && S.custPushTok !== k) return CLOUD.pushNative(t, NATIVE.platform, false).then(function () { S.custPushTok = k; save(); }); });
     }).catch(function () {});
   }
   if (NATIVE) {
