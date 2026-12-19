@@ -1,6 +1,8 @@
 /* Vertalingen voor beheer.js (de code is in het Nederlands geschreven). Ontbreekt een zin, dan blijft het Nederlands. */
 window.I18N = {
 "en": {
+"Je sessie is verlopen (maximaal 12 uur). Log opnieuw in met een code.": "Your session expired (max. 12 hours). Log in again with a code.",
+"Je was 30 minuten niet actief. Log opnieuw in met een code.": "You were inactive for 30 minutes. Log in again with a code.",
 "Log in met je e-mail. Je krijgt een code van 6 cijfers in je mail. Alleen de e-mails van Pido y Ido hebben toegang.": "Log in with your email. You get a 6-digit code in your mail. Only Pido y Ido emails have access.",
 "Code sturen": "Send code",
 "Kijk in je mail (ook in Spam of Promoties) en typ de code.": "Check your mail (also Spam or Promotions) and type the code.",
@@ -390,6 +392,8 @@ window.I18N = {
 "“Abrir en el computador”": "“Abrir en el computador”"
 },
 "es": {
+"Je sessie is verlopen (maximaal 12 uur). Log opnieuw in met een code.": "Tu sesión terminó (máximo 12 horas). Entra otra vez con un código.",
+"Je was 30 minuten niet actief. Log opnieuw in met een code.": "Estuviste 30 minutos sin actividad. Entra otra vez con un código.",
 "Log in met je e-mail. Je krijgt een code van 6 cijfers in je mail. Alleen de e-mails van Pido y Ido hebben toegang.": "Entra con tu correo. Te llega un código de 6 dígitos. Solo los correos de Pido y Ido tienen acceso.",
 "Code sturen": "Mandar código",
 "Kijk in je mail (ook in Spam of Promoties) en typ de code.": "Revisa tu correo (también Spam o Promociones) y escribe el código.",

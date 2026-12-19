@@ -349,11 +349,28 @@
   // Administración (#/admin y beheer/): sesión propia con correo + código de un solo uso (037-admin-correo.sql).
   // Solo los correos de pyi_admin_emails entran; la base de datos lo revisa en cada función admin_* (admin_ok).
   // Sin sesión de correo se usa una sesión anónima: así la clave vieja del enlace sigue sirviendo hasta 037b.
+  // 072: la sesión de administración se cierra tras 30 min sin usar (en este aparato) y la base de datos
+  // la corta a las 12 h del código. El tiempo se guarda en pyi-admin-act (compartido con beheer/).
+  var ADM_IDLE = 30 * 60000, ADM_ACT = 'pyi-admin-act';
+  function admAct() { try { return +localStorage.getItem(ADM_ACT) || 0; } catch (e) { return 0; } }
+  function admTocar() { try { localStorage.setItem(ADM_ACT, String(Date.now())); } catch (e) {} }
+  function admIdle() { return Date.now() - admAct() > ADM_IDLE; }
+  // Solo cuenta lo que la persona hace en #/admin (o en modo soporte), y no revive una sesión ya vencida.
+  ['pointerdown', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (!admIdle() && (/^#\/admin/.test(location.hash) || document.querySelector('.soporte-bar'))) admTocar(); }, true);
+  });
+  async function admVencer() {
+    var s = (await adm.auth.getSession()).data.session;
+    if (s && s.user && !s.user.is_anonymous && admIdle()) { try { await adm.auth.signOut({ scope: 'local' }); } catch (e) {} return true; }
+    return false;
+  }
   async function ensureAdm() {
+    await admVencer();
     var s = (await adm.auth.getSession()).data.session;
     if (!s) check(await adm.auth.signInAnonymously());
   }
   async function adminSesion() {
+    await admVencer();
     var s = (await adm.auth.getSession()).data.session;
     return s && s.user && !s.user.is_anonymous ? (s.user.email || '') : '';
   }
@@ -367,6 +384,7 @@
   async function adminConCodigo(email, code) {
     var r = await adm.auth.verifyOtp({ email: String(email || '').trim().toLowerCase(), token: String(code).replace(/\D/g, ''), type: 'email' });
     check(r);
+    admTocar();
     return r.data.user && r.data.user.email;
   }
   async function adminSalir() { try { await adm.auth.signOut({ scope: 'local' }); } catch (e) {} }
@@ -803,7 +821,7 @@
     deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
     restLogin: restLogin, factClaveEstado: factClaveEstado, factClaveCrear: factClaveCrear, factClaveOk: factClaveOk, factClaveCambiar: factClaveCambiar, factClaveOlvido: factClaveOlvido, adminFactClaveBorrar: adminFactClaveBorrar, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone, reclMsg: reclMsg, reclVisto: reclVisto, reclSol: reclSol, reclResp: reclResp, reclFotoUp: reclFotoUp, adminReclamos: adminReclamos, adminReclMsg: adminReclMsg, adminReclCerrar: adminReclCerrar,
     addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
-    restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminSinAvisos: adminSinAvisos, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminEntrar: adminEntrar, adminSesion: adminSesion, adminCodigo: adminCodigo, adminConCodigo: adminConCodigo, adminSalir: adminSalir, soporteSalir: soporteSalir, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
+    restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminSinAvisos: adminSinAvisos, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminEntrar: adminEntrar, adminSesion: adminSesion, adminCodigo: adminCodigo, adminConCodigo: adminConCodigo, adminSalir: adminSalir, admIdle: admIdle, admVencer: admVencer, soporteSalir: soporteSalir, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
     newRecoveryCode: newRecoveryCode, vendAyudaMarcar: vendAyudaMarcar, vendAprobado: vendAprobado, claveEstado: claveEstado, clavePropia: clavePropia, adminClaveTemporal: adminClaveTemporal, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSetKind: adminSetKind, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,

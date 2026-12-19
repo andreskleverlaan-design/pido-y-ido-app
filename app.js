@@ -2585,7 +2585,16 @@
   }
   // Página de Pido y Ido (#/admin): ver todos los negocios y ocultar uno falso. 018-sin-revision.sql.
   // Se entra con correo + código (solo 2 correos, 037). La clave vieja (#/admin/<clave>) sirve solo hasta 037b y no se guarda.
+  // 072: cierra la sesión de administración y vuelve al inicio con correo + código.
+  function admCerrar(msg) {
+    CLOUD.adminSalir().then(function () { ui.admin = { key: '', list: null, q: '', err: '', ses: '', em: admEmGuardado(), msg0: msg }; render(); });
+  }
   function scrAdmin(urlKey) {
+    // Cada 30 s: si la administración lleva 30 min sin usarse, se cierra sola (072).
+    if (!scrAdmin.reloj) scrAdmin.reloj = setInterval(function () {
+      if (!ONLINE || !CLOUD || !CLOUD.admIdle || !ui.admin || !ui.admin.ses || ui.admin.ses === 'clave') return;
+      if (CLOUD.admIdle()) admCerrar('Cerramos tu sesión porque no la usaste en 30 minutos. Entra otra vez con un código.');
+    }, 30000);
     // La clave vieja ya no sirve (037b, 18 dic): un enlace viejo #/admin/<clave> lleva directo a entrar con correo.
     if (urlKey) { ui.admin = { key: '', list: null, q: '', err: '', em: admEmGuardado(), msg0: 'Ese enlace viejo ya no sirve. Entra con tu correo y el código que te llega.' }; try { history.replaceState(null, '', '#/admin'); } catch (e) {} }
     var A2 = ui.admin || (ui.admin = { key: '', list: null, q: '', err: '', em: admEmGuardado() }), key = A2.key || '';
@@ -2598,7 +2607,11 @@
       A2.loading = true;
       CLOUD.adminSettings(key).then(function (st) { st = st || {}; A2.auto = !!st.auto_visible; if ('need_phone' in st) { A2.need = !!st.need_phone; A2.wa = !!st.whatsapp_listo; A2.cods = st.codigos_30d; A2.codsBad = st.codigos_fallidos_30d; } render(); }, function () {});
       CLOUD.adminList(key).then(function (l) { A2.loading = false; A2.list = l || []; render(); },
-        function (e) { A2.loading = false; A2.err = /not_admin/.test(String(e && e.message)) ? (A2.ses === 'clave' ? 'Este enlace ya no sirve. Entra con tu correo.' : 'El correo ' + A2.ses + ' no tiene acceso a esta página.') : errTxt(e); render(); });
+        function (e) {
+          A2.loading = false;
+          // 072: con un correo permitido, not_admin quiere decir que el código ya tiene más de 12 horas.
+          if (/not_admin/.test(String(e && e.message)) && A2.ses && A2.ses !== 'clave') { admCerrar('Tu sesión terminó (dura máximo 12 horas). Entra otra vez con un código.'); return; }
+          A2.err = /not_admin/.test(String(e && e.message)) ? 'Este enlace ya no sirve. Entra con tu correo.' : errTxt(e); render(); });
     }
     var tab = A2.tab || 'vivo';
     var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'rec' ? 'Reclamos' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : tab === 'dom' ? 'Domiciliarios' : tab === 'ven' ? 'Embajadores' : 'Negocios', '/', 'Pido y Ido · solo para ti');
