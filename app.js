@@ -2064,7 +2064,7 @@
     var T = lista || {
       cliente: [['inicio', 'home', 'Inicio', '/inicio'], ['buscar', 'search', 'Buscar', '/buscar'], ['pedidos', 'receipt', 'Pedidos', '/pedidos'], ['perfil', 'user', 'Perfil', '/perfil']],
       rest: esStaff() ? [['pedidos', 'receipt', 'Pedidos', '/rest'], ['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['cifras', 'chart', 'Cifras', '/rest/cifras']] : [['pedidos', 'receipt', 'Pedidos', '/rest']].concat(!madeRest(R(S.restId)) ? [['menu', 'store', isShop(R(S.restId)) ? 'Mi tienda' : isCatalog(R(S.restId)) ? 'Productos' : 'Menú', '/rest/menu']] : isShop(R(S.restId)) ? [['negocio', 'store', 'Mi tienda', '/rest/negocio']] : [['menu', isCatalog(R(S.restId)) ? 'basket' : 'utensils', isCatalog(R(S.restId)) ? 'Productos' : 'Menú', '/rest/menu'], ['negocio', 'store', isCatalog(R(S.restId)) ? 'Mi tienda' : 'Mi negocio', '/rest/negocio']], [['riders', 'bike', 'Domiciliarios', '/rest/domiciliarios'], ['fact', 'wallet', 'Facturación', '/rest/facturacion']]),
-      dom: [['msgs', 'msg', 'Mensajes', '/dom'], ['perfil', 'user', 'Mi perfil', '/dom/perfil'], ['salir', 'swap', 'Cambiar rol', '/']],
+      dom: [['msgs', 'bike', 'Entregas', '/dom'], ['perfil', 'user', 'Mi perfil', '/dom/perfil'], ['salir', 'swap', 'Cambiar rol', '/']],
       vend: [['estado', 'users', 'Mis referidos', '/embajadores'], ['buscar', 'search', '¿Ya está?', '/embajadores/buscar'], ['ranking', 'star', 'Ranking', '/embajadores/ranking'], ['reglas', 'list', 'Reglas', '/embajadores/reglas']],
       promo: [['enlace', 'qr', 'Mi enlace', '/promo'], ['ganancias', 'chart', 'Ganancias', '/promo/ganancias'], ['salir', 'swap', 'Cambiar rol', '/']]
     }[kind];
@@ -4281,7 +4281,7 @@
     if (o.status === 'en_camino' && rd) {
       var c = avColor(rd.id);
       h += '<div class="divider"></div><div class="row"><div class="avatar" style="background:' + c[0] + ';color:' + c[1] + '">' + initials(rd.name) + '</div><div class="grow"><div class="b">' + esc(rd.name) + '</div><div class="small muted">' + (o.pickedAt ? 'Recogió tu pedido a las ' + hora(o.pickedAt) : 'Domiciliario del restaurante · ' + esc((rd.vehicle || 'Moto').toLowerCase())) + '</div></div>' +
-        '<a class="icon-btn green" href="' + waLink(rd.phone, 'Hola ' + first(rd.name) + ', soy ' + S.user.name + ' (pedido #' + o.id + ').') + '" target="_blank" rel="noopener" aria-label="WhatsApp">' + ic('msg', 20) + '</a><a class="icon-btn green" href="tel:' + rd.phone + '" aria-label="Llamar">' + ic('phone', 20) + '</a><button class="icon-btn" data-a="copyPay" data-v="' + esc(String(rd.phone).replace(/\D/g, '')) + '" aria-label="Copiar número">' + ic('copy', 18) + '</button></div>';
+        '<a class="btn btn-green btn-sm" href="#/pedido/' + o.id + '/chat">' + ic('msg', 16) + ' Escribirle' + dchDot(dchNuevos(o.chatDv, 'cd', 'cli')) + '</a></div><div class="xs muted mt8">Chat privado: no ves su número ni ' + esc(first(rd.name)) + ' el tuyo.</div>';
     } else if (o.status === 'en_camino' && o.riderId === 'yo') {
       h += '<div class="divider"></div><div class="row"><div class="avatar">' + ic('store', 22) + '</div><div class="grow"><div class="b">Lo lleva el restaurante</div><div class="small muted">' + r.name + '</div></div>' + (contactFor(o).phone ? '<a class="icon-btn green" href="tel:' + contactFor(o).phone + '" aria-label="Llamar">' + ic('phone', 20) + '</a><button class="icon-btn" data-a="copyPay" data-v="' + esc(String(contactFor(o).phone).replace(/\D/g, '')) + '" aria-label="Copiar número">' + ic('copy', 18) + '</button>' : '') + '</div>';
     }
@@ -4979,8 +4979,8 @@
     return '<div class="screen has-cta">' + topbar('¿Quién lo lleva?', '/rest', 'Pedido #' + o.id + (early ? ' en preparación' : ' listo')) +
       '<div class="card row">' + cover(r, 'thumb s44') + '<div class="grow"><div class="b">' + esc(o.customer.name) + ' · ' + fmt(o.total) + ' ' + (o.pay === 'ef' ? 'efectivo' : o.pay) + '</div><div class="small muted ellipsis">' + esc(o.customer.address) + '</div></div></div>' +
       '<div class="row between mt20"><div class="t-h2">Mis domiciliarios</div><a class="link" href="#/rest/bolsa">Buscar más</a></div><div class="mt8">' + rowsH + '</div>' +
-      '<button class="dashed-btn mt12" data-a="addRiderForm">' + ic('plus', 18) + ' Guardar un domiciliario</button>' + (ONLINE ? buscaMini(ids.length) : '') + timeH +
-      '<div class="note grey mt16 center">' + (ONLINE ? 'Se abre tu WhatsApp con el pedido listo' : 'Le enviamos el pedido por WhatsApp') + (early ? ' con la hora para recogerlo' : '') + '. El pago lo acuerdan ustedes.</div></div>' +
+      '<button class="dashed-btn mt12" data-a="addRiderForm">' + ic('plus', 18) + ' Alguien nuevo lo lleva hoy</button>' + (ONLINE ? buscaMini(ids.length) : '') + timeH +
+      '<div class="note grey mt16 center">Le llega un aviso en su app de Pido y Ido' + (early ? ' con la hora para recogerlo' : '') + '. El pago lo acuerdan ustedes.</div></div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="sendRider" data-id="' + id + '">' + (rd ? (early ? 'Avisar a ' + esc(rd.name) + ' · ' + horaCo(ui.choose['t' + id]) : 'Enviar a ' + esc(rd.name)) : 'Lo llevo yo') + '</button></div>';
   }
   // Horas para recoger: cuando la comida debería estar lista (programado: 15 min antes; si no: el tiempo prometido menos ~15 min de camino).
@@ -5003,7 +5003,20 @@
     var rd = riderOf(o);
     if (!rd) return '<div class="small mt8">' + ic('store', 14) + ' Lo lleva alguien del restaurante' + (o.readyAt ? ' · sale ' + aLasCo(o.readyAt) : '') + '</div>';
     return '<div class="small mt8 row" style="gap:6px">' + ic('bike', 14) + '<span class="grow"><b>' + esc(rd.name) + '</b>' + riderAnsTxt(o) + (o.pickedAt ? ' · lo recogió a las ' + hora(o.pickedAt) : o.readyAt ? ' · recoge ' + aLasCo(o.readyAt) : '') + '</span>' +
-      (o.status === 'preparando' && ONLINE ? '<a class="link xs" target="_blank" rel="noopener" href="' + waLink(rd.phone, riderMsg(o)) + '">Reenviar</a>' : '') + '</div>' + riderOtro(o);
+      (o.status === 'preparando' && ONLINE && domTieneApp(rd) ? '<button class="link xs" data-a="domReavisar" data-id="' + o.id + '">Avisar de nuevo</button>' : '') + '</div>' + riderChatBtns(o, rd) + riderOtro(o);
+  }
+  function riderChatBtns(o, rd) {
+    var dv = o.chatDv || {}, hayCd = (o.chatCd || []).length > 0;
+    if (!dchAbierto(o, 'nd') && !hayCd && !dv.nd_dom_u && !dv.nd_neg_u) return '';
+    return (domTieneApp(rd) ? '' : '<div class="note amber mt8 small">' + esc(first(rd.name)) + ' todavía no ha entrado a la app: no ve este pedido. <button class="link" data-a="domInvitar" data-v="' + esc(rd.id) + '">Enviarle la invitación</button></div>') +
+      '<div class="row mt8" style="gap:8px"><a class="btn btn-soft btn-sm grow" href="#/rest/chat/' + o.id + '/nd">' + ic('msg', 16) + ' Chat con ' + esc(first(riderNm(rd) || rd.name)) + dchDot(dchNuevos(dv, 'nd', 'neg')) + '</a>' +
+      (hayCd ? '<a class="btn btn-outline btn-sm" href="#/rest/chat/' + o.id + '/cd">' + ic('eye', 16) + ' Con el cliente' + dchDot(dchNuevos(dv, 'cd', 'neg')) + '</a>' : '') + '</div>';
+  }
+  function domInvSheet(rd, o) {
+    var r = R(S.restId);
+    sheet('<div class="t-h2">' + esc(first(rd.name)) + ' todavía no ha entrado a la app</div><div class="small muted mt4">' + (o ? 'El pedido #' + esc(o.id) + ' ya quedó a su nombre. ' : '') + 'Para verlo tiene que abrir Pido y Ido y entrar como domiciliario con su celular (' + phoneFmt(rd.phone) + '). Mándale la invitación una sola vez; después todo le llega por la app.</div>' +
+      '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" href="' + waLink(rd.phone, vincTxt(rd, r.name)) + '">' + ic('msg', 18) + ' Enviarle la invitación</a>' +
+      (o ? '<a class="btn btn-outline btn-block mt8" href="#/rest/enviar/' + o.id + '">Elegir a otra persona</a>' : '') + '<a class="btn btn-ghost btn-block mt8" href="#/rest">Volver al panel</a>');
   }
   function riderMsg(o) {
     var r = R(o.restId);
@@ -5027,7 +5040,7 @@
     var iso = function (t) { return t ? new Date(t).toISOString() : null; };
     return { id: +o.id, status: o.status, rest: R(o.restId).name, kind: R(o.restId).kind || 'restaurante', address: o.customer.address, name: first(o.customer.name), total: o.total, pay: o.pay, pay_ok: o.pay === 'ef' ? null : o.payOk === false ? false : null,
       cash_given: o.cashGiven || 0, ready_at: iso(o.readyAt), picked_at: iso(o.pickedAt), delivered_at: iso(o.deliveredAt), delivered_by: o.deliveredBy || null,
-      rider_ok: o.riderOkRider === o.riderId ? (o.riderOk || null) : null };
+      rider_ok: o.riderOkRider === o.riderId ? (o.riderOk || null) : null, chat_dv: o.chatDv || {} };
   }
   var DEMO_RIDER = {
     orderForRider: function (id) { return Promise.resolve(demoRiderInfo(id)); },
@@ -5290,7 +5303,7 @@
     if (!j.info) return top + '<h1 class="mt12" style="font-size:24px">Este enlace ya no sirve</h1></div><div class="pad mt16"><div class="small muted">Puede que ya lo hayas usado. Si ya tienes perfil, ábrelo aquí.</div><a class="btn btn-primary btn-block mt16" href="#/dom/perfil">Mi perfil</a></div></div>';
     var i = j.info;
     return top + '<h1 class="mt12" style="font-size:26px;line-height:1.2;letter-spacing:-.4px">' + esc(i.rest_name || 'Un negocio') + ' te agregó a su grupo de domiciliarios</h1></div>' +
-      '<div class="pad mt16"><div class="t-h3">Hola ' + esc(first(i.name)) + ', completa tu registro</div><div class="small muted mt4">Agrega tu foto y tu horario (tus documentos, si quieres). El negocio te escribe por WhatsApp cuando tenga un pedido para ti.</div>' +
+      '<div class="pad mt16"><div class="t-h3">Hola ' + esc(first(i.name)) + ', completa tu registro</div><div class="small muted mt4">Agrega tu foto y tu horario (tus documentos, si quieres). Cuando el negocio tenga un pedido para ti, te llega un aviso aquí en la app.</div>' +
       '<div class="note grey mt16"><b style="color:var(--text)">Pido y Ido no es tu empleador ni te asigna pedidos.</b> El pago y el horario los acuerdas con cada negocio.</div>' +
       '<button class="btn btn-primary btn-xl btn-block mt16" data-a="joinGo">Completar mi registro</button></div></div>';
   }
@@ -5306,18 +5319,11 @@
   // ---------- Rider ----------
   function scrDom() {
     var prof = S.myProfile && S.riders[S.myProfile];
-    var assigned = ONLINE ? [] : S.orders.filter(function (o) { return o.riderId && o.riderId !== 'yo' && ['preparando', 'listo', 'en_camino', 'entregado'].indexOf(o.status) >= 0 && S.chats[o.id]; });
-    assigned.sort(function (a, b) { return (b.sentAt || 0) - (a.sentAt || 0); });
-    var h = '<div class="screen has-tabs">' + topbar('Mensajes', null, 'Domiciliario') +
-      '<div class="small muted" style="margin-top:-8px">' + (ONLINE ? 'Los pedidos te llegan por WhatsApp desde el restaurante, con un enlace. Al entregar, abres el enlace y escribes el código de 4 números que te da el cliente.' : 'Los pedidos te llegan por WhatsApp desde el restaurante, con un enlace. Ábrelo para tocar <b>Acepto</b>, <b>Ya lo recogí</b> y <b>Entregado</b> con el código de 4 números del cliente.') + '</div>';
-    if (assigned.length) {
-      h += '<div class="card mt16" style="padding:4px 14px">' + assigned.map(function (o) {
-        var r = R(o.restId), rd = riderOf(o);
-        return '<a class="list-row" href="#/wa/' + o.id + '">' + logo(44, 'icon') + '<div class="grow"><div class="row between"><span class="b">' + r.name + '</span>' + statusBadge(o) + '</div><div class="small muted ellipsis">Para ' + esc(rd ? rd.name : '') + ' · Domicilio #' + o.id + '</div></div></a>';
-      }).join('') + '</div>';
-    } else if (!ONLINE) {
-      h += '<div class="empty mt16"><div class="ic">' + ic('msg', 26) + '</div>Todavía no hay pedidos enviados a domiciliarios.<br>Desde el panel del restaurante, marca un pedido como listo y envíaselo a alguien.</div><a class="btn btn-outline btn-block" href="#/rest">Abrir panel del restaurante</a>';
-    }
+    var h = '<div class="screen has-tabs">' + topbar('Entregas', null, 'Domiciliario') +
+      '<div class="small muted" style="margin-top:-8px">Los pedidos te llegan aquí, con un aviso en tu celular. Toca <b>Acepto</b>, <b>Ya lo recogí</b> y <b>Entregado</b> con el código de 4 números del cliente.</div>';
+    h += domEntregas();
+    if (ONLINE && prof && !custAvisosOn() && (NATIVE || pushOk())) h += '<div class="seg-ask mt12"><div class="row" style="gap:10px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Activa los avisos</div><div class="xs muted mt4">Así te enteras al instante cuando un negocio te elige o te escribe.</div></div></div><button class="btn btn-primary btn-block mt12" data-a="domAvisos">' + ic('bell', 16) + ' Activar avisos</button></div>';
+    if (!ONLINE && !S.orders.some(function (o) { return o.riderId && o.riderId !== 'yo' && S.chats[o.id]; })) h += '<a class="btn btn-outline btn-block mt8" href="#/rest">Abrir panel del restaurante</a>';
     h += riderRestsCard(prof);
     if (prof) { var nb = buscas().length; h += '<a class="card mt16 row" style="gap:10px" href="#/dom/negocios"><span class="pi">' + ic('store', 18) + '</span><div class="grow"><div class="t-h3">Negocios que buscan domiciliarios' + (nb ? ' <span class="badge orange">' + nb + '</span>' : '') + '</div><div class="small muted">' + (prof.board ? 'Marca «Me interesa» y el negocio ve tu perfil.' : 'Completa tu perfil para verlos.') + '</div></div>' + ic('right', 18) + '</a>'; }
     if (prof) h += riderHoyCard();
@@ -5350,9 +5356,9 @@
   // Mensaje al agregar a alguien a «Mis domiciliarios» (12 dic): ya es parte del grupo + enlace para completar el registro.
   function joinLink(rd) { return webBase() + '#/dom/unirse/' + (ONLINE ? rd.joinToken : rd.id); }
   function vincTxt(rd, name) {
-    if (rd.board) return 'Hola ' + first(rd.name) + ', te escribo de ' + name + '. Te agregamos a nuestro grupo de domiciliarios en Pido y Ido. Cuando tengamos un pedido para ti te escribimos por aquí, con un enlace para marcar Recogido y Entregado. También lo ves en la app: ' + webBase() + '#/dom';
-    return 'Hola ' + first(rd.name) + ', ' + name + ' te agregó a su grupo de domiciliarios en Pido y Ido. Cuando tengamos un pedido para ti te escribimos por aquí, con un enlace para marcar Recogido y Entregado.' +
-      ((ONLINE ? rd.joinToken : true) ? ' Completa tu registro (foto y horario) en este enlace: ' + joinLink(rd) : '');
+    if (rd.board) return 'Hola ' + first(rd.name) + ', te escribo de ' + name + '. Te agregamos a nuestro grupo de domiciliarios en Pido y Ido. Cuando tengamos un pedido para ti te llega un aviso en la app, y ahí mismo marcas Recogido y Entregado: ' + webBase() + '#/dom';
+    return 'Hola ' + first(rd.name) + ', ' + name + ' te registró como domiciliario en Pido y Ido. Los pedidos te llegan en la app (no por WhatsApp), y ahí marcas Recogido y Entregado.' +
+      ((ONLINE ? rd.joinToken : true) ? ' Entra aquí y completa tu registro: ' + joinLink(rd) : ' Entra aquí: ' + webBase() + '#/dom');
   }
   function verifBtn(id) {
     var on = !!rmeta(id).verificado;
@@ -5992,13 +5998,13 @@
     var i = e.info;
     var h = '<div class="screen flush has-cta auth">' + authHero('Pido y Ido · domiciliario', 'Tu domicilio', ONLINE ? null : '/wa/' + String(e.id).padStart(4, '0')).replace('auth-tag">Restaurantes', 'auth-tag">Domicilios').replace(IMG_ESC_ASADO, IMG_ESC_MOTO) + '<div class="auth-body">';
     if (!i) return h + '<div class="skel" style="height:120px"></div><div class="skel mt12" style="height:150px"></div></div></div>';
-    if (i.missing) return h + '<div class="card center"><div class="t-h3">No encontramos este pedido</div><div class="small muted mt4">' + (e.msg ? esc(e.msg) : 'Revisa el enlace que te mandó el restaurante, o pídele que te lo reenvíe.') + '</div></div>' + entVolver() + '</div></div>';
+    if (i.missing) return h + '<div class="card center"><div class="t-h3">No encontramos este pedido</div><div class="small muted mt4">' + (e.msg ? esc(e.msg) : 'Ábrelo desde «Entregas» en la app, con la cuenta del celular que registró el negocio.') + '</div></div>' + entVolver() + '</div></div>';
     var cg = +i.cash_given || 0;
     var cobrar = i.pay === 'ef' ? '<b>Cobrar ' + fmt(i.total) + ' en efectivo</b>' + (cg > i.total ? '<br>Paga con ' + fmt(cg) + ' · lleva ' + fmt(cg - i.total) + ' de cambio' : cg === i.total ? '<br>Paga con el valor exacto: no necesita cambio' : '') : i.pay_ok === false ? 'El pago por ' + (i.pay === 'nequi' ? 'Nequi' : 'Daviplata') + ' no ha llegado. Habla con el restaurante antes de entregar.' : i.pay ? 'Ya pagó por ' + (i.pay === 'nequi' ? 'Nequi' : 'Daviplata') + ' · no cobrar' : '';
     h += '<div class="card"><div class="row between"><span class="badge dark">Domicilio #' + String(i.id).padStart(4, '0') + '</span>' + (i.total ? '<span class="b">' + fmt(i.total) + '</span>' : '') + '</div>' +
       '<div class="route mt12"><div class="route-row"><span class="rdot from">' + ic('store', 14) + '</span><div><div class="xs muted">Recoger en</div><div class="b">' + esc(i.rest) + '</div></div></div>' +
       '<div class="route-row"><span class="rdot to">' + ic('pin', 14) + '</span><div><div class="xs muted">Entregar a ' + esc(i.name) + '</div><div class="b">' + esc(i.address) + '</div></div></div></div>' +
-      (cobrar ? '<div class="note ' + (i.pay === 'ef' || i.pay_ok === false ? 'amber' : 'green') + ' mt12">' + cobrar + '</div>' : '') + '</div>';
+      (cobrar ? '<div class="note ' + (i.pay === 'ef' || i.pay_ok === false ? 'amber' : 'green') + ' mt12">' + cobrar + '</div>' : '') + '</div>' + entChats(ref, e);
     if (e.done || i.status === 'entregado') {
       var por = e.done ? '' : i.delivered_by === 'cliente' ? 'El cliente confirmó que lo recibió.' : i.delivered_by === 'negocio' ? 'El restaurante lo confirmó.' : i.delivered_by === 'auto' ? 'Se cerró solo después de ' + AUTO_H + ' horas.' : '';
       return h + '<div class="card mt12 center"><div class="big-check pop">' + ic('check', 44, { sw: 2.6 }) + '</div><div class="t-h2 mt12">¡Pedido entregado!</div><div class="small muted mt4">' + (por ? por + ' ' : '') + 'Gracias. El restaurante ya lo ve como entregado.</div></div>' + entVolver() + '</div></div>';
@@ -6028,6 +6034,157 @@
       '<div class="err-msg center">' + esc(e.msg || '') + '</div><div class="xs muted mt8">¿El cliente no tiene el código a mano? Puede tocar <b>Ya lo recibí</b> en su app.</div></div></div></div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="entregaDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Revisando…' : ic('check', 20) + 'Entregado') + '</button></div>';
   }
+
+  // ---------- Chats del domiciliario (069-chat-domiciliario.sql) ----------
+  // 'cd' = cliente <-> domiciliario (desde que recoge hasta 30 min después de entregar; el negocio lo puede leer).
+  // 'nd' = negocio <-> domiciliario (desde que el negocio lo elige). Nadie ve el número del otro.
+  var DQ = {
+    cd: { cli: ['Ya salgo', 'Toca el timbre', 'Estoy en la portería', 'Llámame por favor'], dom: ['Voy en camino', 'Estoy afuera', 'No encuentro la dirección', 'No contestan'] },
+    nd: { dom: ['Llego en 5 min', '¿Ya está listo?', 'El cliente no sale', 'No encuentro la dirección', 'Falta algo'], neg: ['Ya está listo', 'Dame 5 min', 'Vuelve por favor', 'Gracias'] }
+  };
+  function dchAbierto(o, canal) {
+    if (!o || !o.riderId || o.riderId === 'yo') return false;
+    if (['preparando', 'listo', 'en_camino'].indexOf(o.status) >= 0) return canal === 'nd' || !!o.pickedAt || o.status === 'en_camino';
+    if (o.status === 'entregado' || o.status === 'no_entregado') return (canal === 'nd' || !!o.pickedAt || !!o.sentAt) && now() - (o.deliveredAt || o.closedAt || now()) < 30 * 60000;
+    return false;
+  }
+  // ¿Alguien del otro lado escribió después de lo último que leí?
+  function dchNuevos(dv, canal, quien) {
+    dv = dv || {};
+    var otros = canal === 'cd' ? ['cli', 'dom'].filter(function (x) { return x !== quien; }) : [quien === 'neg' ? 'dom' : 'neg'], v = dv[canal + '_' + quien] || 0;
+    return otros.some(function (x) { return (dv[canal + '_' + x + '_u'] || 0) > v; });
+  }
+  function dchDot(si) { return si ? '<span class="dch-dot" aria-label="Mensaje nuevo"></span>' : ''; }
+  function domTieneApp(rd) { return !ONLINE || !!(rd && rd.owner && rd.owner !== CLOUD.restUid()); }
+  // Dónde vive el chat: en el pedido de este celular (cliente, negocio, demo) o en lo que devuelve order_for_rider (domiciliario).
+  function dchH(quien, id) {
+    if (quien === 'dom' && ONLINE) {
+      var i = ui.ent && ui.ent.info; if (!i || i.missing) return null;
+      i.chat_dv = i.chat_dv || {};
+      return { dbId: ui.ent.id, key: ui.ent.key, dv: i.chat_dv, get: function (c) { return c === 'cd' ? (i.chat_cd || (i.chat_cd = [])) : (i.chat_nd || (i.chat_nd = [])); }, abierto: function (c) { return !!i[c + '_abierto']; }, guardar: function () {} };
+    }
+    var o = quien === 'dom' ? demoRiderOrder(id) : order(id); if (!o) return null;
+    o.chatDv = o.chatDv || {};
+    return { o: o, dbId: o.dbId, key: '', dv: o.chatDv, abierto: function (c) { return dchAbierto(o, c); }, guardar: save,
+      get: function (c) { if (c === 'cd') return o.chatCd || (o.chatCd = []); if (ONLINE) { ui.nd = ui.nd || {}; return ui.nd[o.id] || (ui.nd[o.id] = []); } return o.chatNd || (o.chatNd = []); } };
+  }
+  function dchAdd(quien, id, canal, m) {
+    var H = dchH(quien, id); if (!H) return;
+    if (!H.abierto(canal)) { toast('Este chat ya está cerrado.'); return; }
+    H.get(canal).push(m); H.dv[canal + '_' + quien] = m.at; H.dv[canal + '_' + quien + '_u'] = m.at; H.guardar(); render();
+    setTimeout(function () { window.scrollTo(0, document.body.scrollHeight); }, 30);
+    if (ONLINE) CLOUD.domMsg(H.dbId, canal, quien, m.t || '', m.foto || '', H.key).then(function () { if (quien !== 'dom') sync(); }, function (e) { toast(errTxt(e)); });
+  }
+  // Pantalla de chat. c = { quien, id, canal, titulo, sub, back, nombres, nota, vacio, cerrado, tabs, demo, leer, lado }
+  function dchScr(c) {
+    var H = dchH(c.quien, c.id);
+    if (!H) return '<div class="screen">' + topbar('Chat', c.back) + '<div class="empty">No encontramos este pedido.</div></div>';
+    var msgs = H.get(c.canal), lado = c.lado || c.quien;
+    if (dchNuevos(H.dv, c.canal, c.quien)) { H.dv[c.canal + '_' + c.quien] = now(); H.guardar(); if (ONLINE) CLOUD.domVisto(H.dbId, c.canal, c.quien, H.key).then(null, function () {}); }
+    var h = '<div class="screen flush recl dch"><div class="recl-head"><a class="icon-btn" href="#' + c.back + '" aria-label="Volver">' + ic('back', 22) + '</a><div class="grow"><div class="b">' + c.titulo + '</div><div class="xs muted">' + c.sub + '</div></div></div>' +
+      '<div class="pad">' + (c.tabs || '') + '<div class="recl-priv mt12">' + ic('lock', 13) + ' ' + c.nota + '</div><div class="recl-body">' +
+      (msgs.length ? msgs.map(function (m) {
+        var mio = m.de === lado;
+        return '<div class="recl-b ' + (mio ? 'out' : 'in') + '">' + (mio && !c.leer ? '' : '<div class="xs b recl-who">' + esc(c.nombres[m.de] || '') + '</div>') + (m.foto ? reclFoto(m.foto) : '') + (m.t ? '<div>' + esc(m.t).replace(/\n/g, '<br>') + '</div>' : '') + '<div class="time">' + hora(m.at) + '</div></div>';
+      }).join('') : '<div class="empty" style="padding:28px 0">' + c.vacio + '</div>') + '</div>' + (c.demo || '') + '</div>';
+    if (c.leer) return h + '<div class="recl-closed">' + ic('lock', 14) + ' Solo lectura: lo que hablan tu domiciliario y el cliente.</div></div>';
+    if (!H.abierto(c.canal)) return h + '<div class="recl-closed">' + ic('lock', 14) + ' ' + c.cerrado + '</div></div>';
+    var d = ' data-id="' + esc(c.id) + '" data-q="' + c.quien + '" data-c="' + c.canal + '"';
+    return h + '<div class="dch-q">' + DQ[c.canal][c.quien].map(function (t) { return '<button data-a="dchQuick"' + d + ' data-v="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>' +
+      '<div class="recl-input"><label class="recl-cam" aria-label="Mandar foto">' + ic('camera', 20) + '<input type="file" accept="image/*" data-file="dchFoto"' + d + ' hidden></label>' +
+      '<input id="reclMsg" maxlength="500" placeholder="Escribe un mensaje…" data-enter="dchSend"' + d + '><button data-a="dchSend"' + d + ' aria-label="Enviar">' + ic('send', 20) + '</button></div></div>';
+  }
+  function dchDemo(links) { return ONLINE ? '' : '<div class="demo-bar mt16"><b>Modo demo</b>En la vida real cada uno lo ve en su celular. Aquí puedes cambiar:<div class="row mt8" style="gap:8px">' + links.map(function (l) { return '<a class="btn btn-outline btn-sm grow" href="#' + l[0] + '">' + l[1] + '</a>'; }).join('') + '</div></div>'; }
+  // Cliente: chat con quien trae su pedido.
+  function scrDchCli(id) {
+    var o = order(id), rd = o && riderOf(o);
+    if (!o || !rd) return '<div class="screen">' + topbar('Chat', '/pedido/' + id) + '<div class="empty">Este pedido no tiene domiciliario todavía.</div></div>';
+    var r = R(o.restId), n = esc(first(rd.name));
+    return dchScr({ quien: 'cli', id: o.id, canal: 'cd', titulo: n + ' · domiciliario', sub: 'Pedido #' + esc(o.id) + ' · ' + esc(r.short || r.name || ''), back: '/pedido/' + o.id,
+      nombres: { dom: first(rd.name) }, nota: 'Chat solo mientras llega tu pedido. No se comparten números y ' + esc(r.short || 'el negocio') + ' puede leerlo.',
+      vacio: 'Escríbele a ' + n + ' si necesita ayuda para encontrarte.', cerrado: o.pickedAt || o.status === 'en_camino' || o.status === 'entregado' ? 'Este chat ya cerró. Si algo salió mal, cuéntalo desde tu pedido.' : 'El chat se abre cuando ' + n + ' recoja tu pedido.',
+      demo: dchDemo([['/entrega/' + (+o.id) + '/chat/cd', 'Ver como domiciliario'], ['/rest/chat/' + o.id + '/cd', 'Ver como negocio']]) });
+  }
+  // Negocio: chat con su domiciliario ('nd') y, solo para leer, el del domiciliario con el cliente ('cd').
+  function scrDchNeg(id, canal) {
+    var o = order(id), rd = o && riderOf(o);
+    if (!o || !rd) return '<div class="screen">' + topbar('Chat', '/rest') + '<div class="empty">Este pedido no tiene domiciliario.</div></div>';
+    var n = esc(first(riderNm(rd) || rd.name)), cn = esc(first(o.customer.name)), dv = o.chatDv || {};
+    if (ONLINE && canal === 'nd') {
+      ui.ndSig = ui.ndSig || {};
+      var sig = (dv.nd_dom_u || 0) + '|' + (dv.nd_neg_u || 0);
+      if (ui.ndSig[o.id] !== sig) { ui.ndSig[o.id] = sig; var oid = o.id; CLOUD.domChatNd(o.dbId).then(function (l) { ui.nd = ui.nd || {}; ui.nd[oid] = l || []; reclRender(); }, function () { delete ui.ndSig[oid]; }); }
+    }
+    var tabs = '<div class="dch-tabs"><a class="' + (canal === 'nd' ? 'on' : '') + '" href="#/rest/chat/' + o.id + '/nd">Con ' + n + dchDot(canal !== 'nd' && dchNuevos(dv, 'nd', 'neg')) + '</a><a class="' + (canal === 'cd' ? 'on' : '') + '" href="#/rest/chat/' + o.id + '/cd">' + n + ' y ' + cn + dchDot(canal !== 'cd' && dchNuevos(dv, 'cd', 'neg')) + '</a></div>';
+    return dchScr({ quien: 'neg', id: o.id, canal: canal, leer: canal === 'cd', lado: canal === 'cd' ? 'dom' : 'neg', tabs: tabs, titulo: 'Pedido #' + esc(o.id), sub: n + ' lo lleva · ' + cn, back: '/rest',
+      nombres: { dom: first(riderNm(rd) || rd.name), cli: first(o.customer.name) }, nota: canal === 'nd' ? 'Chat interno con tu domiciliario. El cliente no lo ve.' : 'Ellos no ven el número del otro. Tú puedes leerlo.',
+      vacio: canal === 'nd' ? 'Escríbele a ' + n + ' sobre este pedido.' : 'Todavía no se han escrito.', cerrado: 'Este chat cerró 30 minutos después de la entrega.',
+      demo: dchDemo([['/entrega/' + (+o.id) + '/chat/' + canal, 'Ver como domiciliario'], ['/pedido/' + o.id + '/chat', 'Ver como cliente']]) });
+  }
+  // Domiciliario: dos pestañas, cliente y negocio.
+  function scrDchDom(ref, canal) {
+    canal = canal === 'cd' ? 'cd' : 'nd';
+    if (!ui.ent || ui.ent.ref !== ref) scrEntrega(ref);
+    var e = ui.ent, i = ONLINE ? e.info : (e.info = demoRiderInfo(e.id) || { missing: true });
+    if (!i) return scrLoading('Chat');
+    if (i.missing) return '<div class="screen">' + topbar('Chat', '/entrega/' + esc(ref)) + '<div class="empty">No encontramos este pedido.</div></div>';
+    var H = dchH('dom', e.id), dv = (H && H.dv) || {}, base = '#/entrega/' + esc(ref) + '/chat/';
+    var tabs = '<div class="dch-tabs"><a class="' + (canal === 'nd' ? 'on' : '') + '" href="' + base + 'nd">Negocio' + dchDot(canal !== 'nd' && dchNuevos(dv, 'nd', 'dom')) + '</a><a class="' + (canal === 'cd' ? 'on' : '') + '" href="' + base + 'cd">Cliente' + dchDot(canal !== 'cd' && dchNuevos(dv, 'cd', 'dom')) + '</a></div>';
+    var num = String(i.id).padStart(4, '0');
+    return dchScr({ quien: 'dom', id: e.id, canal: canal, tabs: tabs, titulo: 'Domicilio #' + num, sub: esc(i.rest) + ' · ' + esc(i.name), back: '/entrega/' + esc(ref),
+      nombres: { cli: i.name, neg: i.rest }, nota: canal === 'cd' ? 'El cliente no ve tu número ni tú el suyo. El negocio puede leer este chat.' : 'Chat con el negocio. El cliente no lo ve.',
+      vacio: canal === 'cd' ? 'Avísale a ' + esc(i.name) + ' cuando estés cerca.' : 'Escríbele a ' + esc(i.rest) + ' sobre este pedido.',
+      cerrado: canal === 'cd' && !i.picked_at && i.status !== 'entregado' ? 'Se abre cuando recojas el pedido.' : 'Este chat ya cerró.',
+      demo: dchDemo(canal === 'cd' ? [['/pedido/' + num + '/chat', 'Ver como cliente'], ['/rest/chat/' + num + '/cd', 'Ver como negocio']] : [['/rest/chat/' + num + '/nd', 'Ver como negocio']]) });
+  }
+  // Botones de chat en la pantalla del domicilio.
+  function entChats(ref, e) {
+    var H = dchH('dom', e.id); if (!H) return '';
+    return '<div class="row mt12" style="gap:8px"><a class="btn btn-outline grow" href="#/entrega/' + esc(ref) + '/chat/nd">' + ic('msg', 18) + ' Negocio' + dchDot(dchNuevos(H.dv, 'nd', 'dom')) + '</a>' +
+      '<a class="btn btn-outline grow" href="#/entrega/' + esc(ref) + '/chat/cd">' + ic('msg', 18) + ' Cliente' + dchDot(dchNuevos(H.dv, 'cd', 'dom')) + '</a></div>';
+  }
+  // Los pedidos del domiciliario dentro de la app (ya no llegan por WhatsApp).
+  function domCargar(force) {
+    if (!ONLINE || ui.domBusy || (!force && ui.domAt && now() - ui.domAt < 6000)) return;
+    ui.domBusy = true;
+    CLOUD.domPedidos().then(function (l) {
+      ui.domBusy = false; ui.domAt = now();
+      var a = JSON.stringify(ui.domPed || null); ui.domPed = l || [];
+      var p = parse().parts; if (a !== JSON.stringify(ui.domPed) && p[0] === 'dom' && !p[1]) safeRender();
+    }, function () { ui.domBusy = false; ui.domAt = now(); });
+  }
+  function domEntregas() {
+    var l;
+    if (ONLINE) {
+      if (!S.myProfile) return '';
+      domCargar();
+      // Un negocio lo registró con su celular: al entrar con ese número, el registro pasa a su cuenta.
+      if (!ui.domRecl) { ui.domRecl = true; CLOUD.domReclamar().then(function (n) { if (n) { sync(true); domCargar(true); } }, function () {}); }
+      l = (ui.domPed || []).map(function (x) { return { ref: x.id + (x.key ? '-' + x.key : ''), id: x.id, rest: x.rest, name: x.name, address: x.address, status: x.status, picked: x.picked_at, ok: x.rider_ok, ready: x.ready_at ? Date.parse(x.ready_at) : 0, dv: x.chat_dv || {} }; });
+    } else {
+      l = S.orders.filter(function (o) { return o.riderId && o.riderId !== 'yo' && ['preparando', 'listo', 'en_camino', 'entregado'].indexOf(o.status) >= 0 && S.chats[o.id]; })
+        .sort(function (a, b) { return (b.sentAt || 0) - (a.sentAt || 0); })
+        .map(function (o) { return { ref: String(+o.id), id: +o.id, rest: R(o.restId).short || R(o.restId).name, name: first(o.customer.name), address: o.customer.address, status: o.status, picked: o.pickedAt, ok: o.riderOkRider === o.riderId ? o.riderOk : '', ready: o.readyAt || 0, dv: o.chatDv || {} }; });
+    }
+    return '<div class="t-h2 mt16">Tus entregas</div>' + (l.length ? '<div class="card mt8" style="padding:4px 14px">' + l.map(function (x) {
+      var st = x.status === 'entregado' ? ['green', 'Entregado'] : x.picked ? ['orange', 'En camino'] : x.ok === 'si' ? ['blue', 'Aceptado'] : x.ok === 'no' ? ['grey', 'Dijiste que no'] : ['orange', '¿Puedes?'];
+      return '<a class="list-row" href="#/entrega/' + esc(x.ref) + '"><div class="grow" style="min-width:0"><div class="row between"><span class="b">#' + String(x.id).padStart(4, '0') + ' · ' + esc(x.rest) + dchDot(dchNuevos(x.dv, 'cd', 'dom') || dchNuevos(x.dv, 'nd', 'dom')) + '</span><span class="badge ' + st[0] + '">' + st[1] + '</span></div>' +
+        '<div class="small muted ellipsis">' + esc(x.name) + ' · ' + esc(x.address || '') + (x.ready && !x.picked && x.status !== 'entregado' ? ' · recoger ' + aLasCo(x.ready) : '') + '</div></div></a>';
+    }).join('') + '</div>' : '<div class="empty mt8"><div class="ic">' + ic('bike', 26) + '</div>Cuando un negocio te elija para un pedido, aparece aquí y te llega un aviso al celular.</div>');
+  }
+  // El domiciliario ve lo nuevo sin recargar (él no recibe los cambios en vivo como el cliente y el negocio).
+  setInterval(function () {
+    if (!ONLINE || document.hidden) return;
+    var p = parse().parts;
+    if (p[0] === 'entrega' && ui.ent && ui.ent.info && !ui.ent.info.missing && !ui.busy) {
+      var ref = ui.ent.ref;
+      CLOUD.orderForRider(ui.ent.id, ui.ent.key).then(function (i) {
+        if (!i || !ui.ent || ui.ent.ref !== ref || ui.busy) return;
+        var a = JSON.stringify(ui.ent.info); ui.ent.info = i;
+        if (JSON.stringify(i) !== a && !document.getElementById('entPin')) reclRender();
+      }, function () {});
+    } else if (p[0] === 'dom' && !p[1] && S.myProfile) domCargar(true);
+  }, 7000);
 
   // ---------- Promoter ----------
   function promoLink(restId) {
@@ -6128,10 +6285,10 @@
       case 'kit': return scrKit(p[1]);
       case 'pueblo': return scrPueblo(false);
       case 'confirmar': return scrConfirmar();
-      case 'pedido': return scrPedido(p[1]);
+      case 'pedido': return p[2] === 'chat' ? scrDchCli(p[1]) : scrPedido(p[1]);
       case 'calificar': return scrCalificar(p[1]);
       case 'reclamo': return scrReclamo(p[1], 'cli');
-      case 'entrega': return scrEntrega(p[1]);
+      case 'entrega': return p[2] === 'chat' ? scrDchDom(p[1], p[3]) : scrEntrega(p[1]);
       case 'rest':
         if (p[1] === 'registro') { if (rt.query.v) vdRefSet(rt.query.v); if (rt.query.n && !(ui.reg && ui.reg.pslug === rt.query.n)) { var pq = prontoById(rt.query.n); ui.reg = pq ? { kind: pq.kind, name: pq.name, phone: '', addr: '', pass: '', town: pq.town, pslug: pq.id } : Object.assign(ui.reg || { name: '', phone: '', addr: '', pass: '' }, { pslug: rt.query.n }); } return scrRestRegistro(); }
         if (ONLINE && p[1] === 'clave') return scrRestClave();
@@ -6147,6 +6304,7 @@
         if (p[1] === 'menu' && (p[2] === 'dia' || p[2] === 'desayuno')) { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } return scrMenuDia(p[2] === 'desayuno' ? 'des' : 'alm'); }
         if (p[1] === 'menu' || p[1] === 'negocio') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } if (p[1] === 'menu' && isShop(R(S.restId)) && madeRest(R(S.restId))) { try { history.replaceState(null, '', '#/rest/negocio'); } catch (e) {} return scrRestMenu('negocio'); } return scrRestMenu(p[1], p[2]); }
         if (p[1] === 'reclamo') return scrReclamo(p[2], 'neg');
+        if (p[1] === 'chat') return scrDchNeg(p[2], p[3] === 'cd' ? 'cd' : 'nd');
         if (p[1] === 'resenas') return scrRestResenas();
         if (p[1] === 'cifras') return scrRestCifras(rt.query);
         if (p[1] === 'equipo') return scrRestEquipo();
@@ -8958,6 +9116,15 @@
       reclAdd(o, { de: quien, t: t, at: now() });
       if (ONLINE) reclPush(quien === 'pyi' ? CLOUD.adminReclMsg(ui.admin.key, o.dbId, t, '') : CLOUD.reclMsg(o.dbId, quien, t, ''), quien);
     },
+    dchSend: function (el) {
+      var inp = document.getElementById('reclMsg'); if (!inp) return;
+      var t = (inp.value || '').trim().slice(0, 500); if (!t) { inp.focus(); return; }
+      inp.value = ''; dchAdd(el.dataset.q, el.dataset.id, el.dataset.c, { de: el.dataset.q, t: t, at: now() });
+    },
+    dchQuick: function (el) { dchAdd(el.dataset.q, el.dataset.id, el.dataset.c, { de: el.dataset.q, t: el.dataset.v, at: now() }); },
+    domReavisar: function (el) { var o = order(el.dataset.id); if (!o) return; if (ONLINE) CLOUD.domAvisar(o.dbId); toast('Le avisamos otra vez'); },
+    domInvitar: function (el) { var rd = S.riders[el.dataset.v]; if (rd) domInvSheet(rd, null); },
+    domAvisos: function () { custWebPush().then(function () { toast('Avisos activados'); render(); }, function (e) { toast(/denied/.test(String(e && e.message)) ? 'Tu celular tiene los avisos bloqueados para Pido y Ido. Actívalos en Ajustes.' : 'No se pudieron activar los avisos en este celular.'); }); },
     reclVerFoto: function (el) { sheet('<img src="' + esc(el.dataset.v) + '" alt="Foto" style="width:100%;border-radius:14px"><button class="btn btn-ghost btn-block mt12" data-a="closeSheet">Cerrar</button>'); },
     reclSolAsk: function (el) { var o = order(el.dataset.id); if (!o) return; ui.sol = { id: o.id, tipo: null, medio: o.pay === 'davi' ? 'Daviplata' : o.pay === 'ef' ? 'Efectivo' : 'Nequi' }; A.reclSolSheet(); },
     reclSolSheet: function () {
@@ -9053,28 +9220,28 @@
       var sel = ui.choose['r' + o.id] || 'yo';
       var snap = sel === 'yo' ? null : S.riders[sel];
       var riderRow = snap ? { name: snap.name, phone: snap.phone, vehicle: snap.vehicle || 'Moto' } : null;
-      var early = o.status === 'preparando';
+      var early = o.status === 'preparando', up = null;
       o.riderId = sel; o.rider = riderRow;
       if (early) {
         // Avisar mientras se cocina: sigue en "Preparando", con la hora para recoger.
         o.readyAt = ui.choose['t' + o.id] || now();
-        if (ONLINE) push(CLOUD.updateOrder(o.dbId, { rider_id: sel, rider: riderRow, ready_at: new Date(o.readyAt).toISOString() }));
+        if (ONLINE) push(up = CLOUD.updateOrder(o.dbId, { rider_id: sel, rider: riderRow, ready_at: new Date(o.readyAt).toISOString() }));
         if (sel === 'yo') { save(); ui.rtab = 'preparando'; go('/rest'); toast('Listo. Cuando esté, toca «Listo, sale ya».'); return; }
       } else {
         o.status = 'en_camino'; o.sentAt = now();
-        if (ONLINE) push(CLOUD.updateOrder(o.dbId, { status: 'en_camino', rider_id: sel, rider: riderRow, sent_at: new Date().toISOString() }));
+        if (ONLINE) push(up = CLOUD.updateOrder(o.dbId, { status: 'en_camino', rider_id: sel, rider: riderRow, sent_at: new Date().toISOString() }));
         if (sel === 'yo') { save(); ui.rtab = 'camino'; go('/rest'); var oid = o.id; setTimeout(function () { sheet(pinSheet(oid, true)); }, 120); return; }
       }
       var rd = S.riders[sel];
       S.chats[o.id] = S.chats[o.id] || [];
       save(); ui.rtab = early ? 'preparando' : 'camino';
-      var msg = riderMsg(o);
-      sheet('<div class="t-h2">' + (early ? 'Avisa a ' + esc(rd.name) + ': recoge ' + aLasCo(o.readyAt) : 'Pedido listo para ' + esc(rd.name)) + '</div><div class="small muted mt4">Así le llega por WhatsApp:</div>' +
-        '<div class="note grey mt12" style="white-space:pre-line;color:var(--text);font-size:13px">' + esc(msg) + '</div>' +
-        '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" href="' + waLink(rd.phone, msg) + '">' + ic('msg', 18) + ' Enviar por WhatsApp</a>' +
-        (ONLINE ? '' : '<a class="btn btn-outline btn-block mt8" href="#/wa/' + o.id + '">Ver como domiciliario (demo)</a>') +
-        '<a class="btn btn-ghost btn-block mt8" href="#/rest">Volver al panel</a>' +
-        '<div class="xs muted center mt8">' + (ONLINE ? 'Se abre tu WhatsApp con el mensaje listo; solo toca enviar.' : 'Cuando la app esté en marcha, este mensaje se envía solo desde el número de Pido y Ido.') + '</div>');
+      if (up) { var dbId = o.dbId; up.then(function () { CLOUD.domAvisar(dbId); }, function () {}); }
+      if (!domTieneApp(rd)) { domInvSheet(rd, o); return; }
+      var n = esc(first(rd.name));
+      sheet('<div class="center"><div class="big-check pop">' + ic('check', 44, { sw: 2.6 }) + '</div><div class="t-h2 mt12">Le avisamos a ' + n + '</div><div class="small muted mt4">Le llega un aviso en su app de Pido y Ido' + (early ? ': recoge ' + aLasCo(o.readyAt) : '') + '. Ahí toca Acepto, Ya lo recogí y Entregado.</div></div>' +
+        '<a class="btn btn-primary btn-block mt16" href="#/rest/chat/' + o.id + '/nd">' + ic('msg', 18) + ' Chat con ' + n + '</a>' +
+        (ONLINE ? '' : '<a class="btn btn-outline btn-block mt8" href="#/entrega/' + (+o.id) + '">Ver como domiciliario (demo)</a>') +
+        '<a class="btn btn-ghost btn-block mt8" href="#/rest">Volver al panel</a>');
     },
     pinAsk: function (el) { sheet(pinSheet(el.dataset.id)); },
     pinCheck: function (el) {
@@ -9147,9 +9314,9 @@
       sheet(null); render(); toast('Guardado');
     },
     addRiderForm: function () {
-      sheet('<div class="t-h2">Guardar un domiciliario</div><div class="small muted mt4">Alguien de confianza que te hace domicilios. Solo tú ves esta lista.</div>' +
+      sheet('<div class="t-h2">Registrar a un domiciliario</div><div class="small muted mt4">Alguien de confianza que te hace domicilios, aunque sea solo por hoy. Entra a la app con este celular y ahí ve el pedido.</div>' +
         '<label class="label mt12" for="rn">Nombre</label><input class="input" id="rn" placeholder="Don Jairo" autocomplete="off">' +
-        '<label class="label mt12" for="rp">WhatsApp</label><input class="input" id="rp" inputmode="tel" placeholder="312 000 0000">' +
+        '<label class="label mt12" for="rp">Celular</label><input class="input" id="rp" inputmode="tel" placeholder="312 000 0000">' +
         '<div class="label mt12">Vehículo</div><div class="chips"><button class="chip on" data-a="rv" data-v="Moto">Moto</button><button class="chip" data-a="rv" data-v="Bicicleta">Bicicleta</button><button class="chip" data-a="rv" data-v="A pie">A pie</button></div>' +
         '<div id="rErr" class="err-msg"></div><button class="btn btn-primary btn-block mt16" data-a="addRider">Guardar</button>');
       ui.rv = 'Moto';
@@ -9736,7 +9903,7 @@
       ui.busy = true; render();
       riderApi().riderAnswer(e.id, e.key, ok).then(function (res) {
         ui.busy = false;
-        if (res === 'ok' && e.info) { e.info.rider_ok = ok ? 'si' : 'no'; e.msg = ''; toast(ok ? 'Listo, el restaurante ya sabe que vas' : 'Gracias, le avisamos al restaurante'); }
+        if (res === 'ok' && e.info) { e.info.rider_ok = ok ? 'si' : 'no'; e.msg = ''; if (ONLINE) CLOUD.domResp(e.id); toast(ok ? 'Listo, el restaurante ya sabe que vas' : 'Gracias, le avisamos al restaurante'); }
         else e.msg = PIN_TXT[res] || 'No se pudo guardar.';
         render();
       }, function (err) { ui.busy = false; e.msg = errTxt(err); render(); });
@@ -9747,7 +9914,7 @@
       ui.busy = true; render();
       riderApi().riderPicked(e.id, e.key).then(function (res) {
         ui.busy = false;
-        if (res === 'ok' && e.info) { e.info.picked_at = new Date().toISOString(); e.info.status = 'en_camino'; e.msg = ''; toast('Listo. Buen viaje.'); }
+        if (res === 'ok' && e.info) { e.info.picked_at = new Date().toISOString(); e.info.status = 'en_camino'; e.info.cd_abierto = true; e.msg = ''; if (ONLINE) CLOUD.domResp(e.id); toast('Listo. Buen viaje.'); }
         else e.msg = PIN_TXT[res] || 'No se pudo guardar.';
         render();
       }, function (err) { ui.busy = false; e.msg = /rider_picked|function/i.test(String(err && err.message)) ? 'Falta un paso en la base de datos (014-entrega.sql).' : errTxt(err); render(); });
@@ -9922,6 +10089,8 @@
   function errTxt(e) {
     var m = String((e && (e.message || e.error_description)) || e || '');
     if (/sesion_red|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Sin conexión por un momento. Seguimos intentando; tu sesión sigue abierta.';
+    if (/dchat_cerrado/.test(m)) return 'Este chat ya está cerrado.';
+    if (/dchat_/.test(m)) return 'No se pudo enviar el mensaje. Intenta de nuevo.';
     if (/recl_cerrado/.test(m)) return 'Este reclamo ya está cerrado.';
     if (/recl_pendiente/.test(m)) return 'Ya hay una propuesta esperando respuesta.';
     if (/recl_monto/.test(m)) return 'Ese valor no sirve para este pedido.';
@@ -11136,6 +11305,7 @@
     var t = ev.target;
     if (t.dataset.aChange === 'zona') { S.co.zona = t.value; save(); render(); return; }
     if (t.dataset.file === 'issueFoto' && t.files && t.files[0] && ui.issue) { ui.upBusy = 'issue'; A.issueSheet(); reclSubirFoto(t.files[0], function (u, path) { ui.upBusy = null; if (ui.issue && u) { ui.issue.foto = u; ui.issue.fotoPath = path || ''; } A.issueSheet(); }, 'cli'); t.value = ''; return; }
+    if (t.dataset.file === 'dchFoto' && t.files && t.files[0]) { var dq = t.dataset.q, did = t.dataset.id, dc = t.dataset.c; toast('Subiendo foto…'); reclSubirFoto(t.files[0], function (u) { if (u) dchAdd(dq, did, dc, { de: dq, foto: u, at: now() }); }, dq === 'neg' ? 'neg' : 'cli'); return; }
     if (t.dataset.file === 'reclFoto' && t.files && t.files[0]) { var rid = t.dataset.id, rq = t.dataset.q; toast('Subiendo foto…'); reclSubirFoto(t.files[0], function (u, path) { var ro = reclOrden(rid, rq); if (!u || !ro) return; reclAdd(ro, { de: rq, foto: u, at: now() }); if (ONLINE) reclPush(rq === 'pyi' ? CLOUD.adminReclMsg(ui.admin.key, ro.dbId, '', u) : CLOUD.reclMsg(ro.dbId, rq, '', u), rq); }, rq); t.value = ''; return; }
     if (t.dataset.file === 'histVideo' && t.files && t.files[0]) { histPickVideo(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'histFoto' && t.files && t.files[0]) { histPickFoto(t.files[0]); t.value = ''; return; }
