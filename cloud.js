@@ -65,6 +65,7 @@
     }
     restFails = 0;
     restUid = s && !s.user.is_anonymous ? s.user.id : null;
+    liveSync();
     return restUid;
   }
 
@@ -490,7 +491,7 @@
   async function adminBlock(key, phone, on, reason) { await ensureAdm(); return check(await adm.rpc('admin_block', { p_key: key, p_phone: phone, p_on: !!on, p_reason: reason || '' })); }
   async function adminSetNeedPhone(key, on) { await ensureAdm(); return check(await adm.rpc('admin_set_need_phone', { p_key: key, p_on: !!on })); }
   // Cerrar sesión SOLO en este celular (17-12: antes cerraba en todos, y el celular de la caja dejaba de recibir pedidos).
-  async function restLogout() { try { await rest.auth.signOut({ scope: 'local' }); } catch (e) {} restUid = null; myRest = null; }
+  async function restLogout() { try { await rest.auth.signOut({ scope: 'local' }); } catch (e) {} restUid = null; myRest = null; liveSync(); }
   async function updateRest(fields) { return check(await rest.from('restaurants').update(fields).eq('id', myRest)); }
   // El negocio vio el pedido (033-negocio.sql): el cliente ve «El restaurante ya vio tu pedido».
   async function restVisto(dbId) {
@@ -696,19 +697,34 @@
   async function adminVendSet(key, accion, restId, codigo) { await ensureAdm(); return check(await adm.rpc('admin_vend_set', { p_key: key, p_accion: accion, p_rest: restId || '', p_codigo: codigo || '' })); }
 
   // ---------- live updates ----------
+  // Eén live-verbinding per celular (belastingtest 19-12-2026: Supabase cuenta cada conexión; antes abríamos 2 por celular).
+  // Con sesión de negocio: solo la del negocio (ve sus pedidos). Sin ella: solo la del cliente / domiciliario.
+  // Los pedidos propios como cliente en un celular de negocio se siguen viendo con el sync de cada 10 s.
+  var liveCb = null, liveOn = null, liveCh = null;
+  function liveSync() {
+    if (!liveCb) return;
+    var want = restUid ? 'rest' : 'cust';
+    if (liveOn === want && liveCh) return;
+    var poke = liveCb;
+    if (liveCh) { try { (liveOn === 'rest' ? rest : cust).removeChannel(liveCh); } catch (e) {} liveCh = null; }
+    liveOn = want;
+    var c = want === 'rest' ? rest : cust;
+    try {
+      liveCh = c.channel('pyi-' + want)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, poke)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurants' }, function () { restDirty = true; poke(); })
+        .subscribe();
+    } catch (e) { liveCh = null; }
+  }
   function live(onChange) {
     var t = null;
-    var poke = function () { clearTimeout(t); t = setTimeout(onChange, 300); };
-    [cust, rest].forEach(function (c, i) {
-      try {
-        c.channel('pyi-' + i)
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, poke)
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurants' }, function () { restDirty = true; poke(); })
-          .subscribe();
-      } catch (e) {}
-    });
+    liveCb = function () { clearTimeout(t); t = setTimeout(onChange, 300); };
+    liveSync();
     // the restaurant client must use its own login for live updates
-    rest.auth.onAuthStateChange(function (ev, s) { if (s && s.access_token) try { rest.realtime.setAuth(s.access_token); } catch (e) {} });
+    rest.auth.onAuthStateChange(function (ev, s) {
+      if (s && s.access_token) try { rest.realtime.setAuth(s.access_token); } catch (e) {}
+      setTimeout(liveSync, 0);
+    });
   }
 
   var API = {
