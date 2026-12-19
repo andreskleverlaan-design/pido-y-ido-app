@@ -2356,9 +2356,12 @@
       '<div class="label mt16">1. ¿Qué tipo de negocio tienes?' + REQ + '</div>' + kindGroups(k.id, 'regKind', { tipo: { path: 'ui.reg.tipo', val: f.tipo, err: err.tipo } }) +
       // Restaurantes y pollerías: qué tipo de comida (los clientes filtran por esto).
       (noCats ? '' : '<div id="rgCats" class="mt16' + (err.cats ? ' cats-err' : '') + '"><div class="label">2. ¿Tu cocina es de algún estilo? <span class="muted" style="font-weight:500">(opcional)</span></div><div class="xs muted mt4">Empanadas, pizza, pollo, jugos y lo demás salen solos de los platos de tu menú.</div><div class="chips mt8">' +
-        Object.keys(CAT_STYLE).map(function (c) { return [c]; }).map(function (c) { var on = (f.cats || []).indexOf(c[0]) >= 0; return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="regCat" data-v="' + esc(c[0]) + '">' + (on ? ic('check', 12, { sw: 3 }) : '') + esc(c[0]) + '</button>'; }).join('') + '</div>' +
+        Object.keys(CAT_STYLE).map(function (c) { return [c]; }).map(function (c) { var on = (f.cats || []).indexOf(c[0]) >= 0; return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="regCat" data-v="' + esc(c[0]) + '">' + (on ? ic('check', 12, { sw: 3 }) : '') + esc(c[0]) + '</button>'; }).join('') +
         ownCats(f).map(function (c) { return '<button class="chip sm on" data-a="regCat" data-v="' + esc(c) + '" aria-label="Quitar ' + esc(c) + '">' + esc(c) + ' ' + ic('x', 12) + '</button>'; }).join('') + '</div>' +
         '<div class="label mt12" style="font-size:13px">¿No está el tuyo? Escríbelo</div><div class="row mt4" style="gap:8px"><input class="input grow" id="rgCatNew" data-m="ui.reg.catNew" data-enter="regCatAdd" maxlength="20" value="' + esc(f.catNew || '') + '" placeholder="Ej.: Mariscos, Sushi"><button class="btn btn-ghost btn-sm" data-a="regCatAdd">Agregar</button></div></div>') +
+      // Menú del día (feedback 18-12: «no vi esa opción cuando estaba creando el negocio»).
+      (noCats ? '' : '<div class="label mt16">¿Das almuerzo o menú del día? <span class="muted" style="font-weight:500">(opcional)</span></div><div class="xs muted mt4">Sopa, seco y jugo a un precio fijo, distinto cada día. Si dices que sí, lo armas justo después de crear la cuenta.</div>' +
+        '<div class="chips mt8">' + [['1', 'Sí, doy almuerzo'], ['0', 'No']].map(function (o) { var on = f.almuerzo === (o[0] === '1'); return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="regAlm" data-v="' + o[0] + '">' + (on ? ic('check', 12, { sw: 3 }) : '') + o[1] + '</button>'; }).join('') + '</div>') +
       (logged ? '' : '<div class="perks mt16">' + perks.map(function (p) { return '<div class="perk"><span class="pi">' + ic(p[0], 18) + '</span>' + p[1] + '</div>'; }).join('') + '</div>') +
       '<div class="label mt16">' + (noCats ? '2' : '3') + '. Tus datos</div><div class="xs muted">Los campos con <span class="req">*</span> son obligatorios.</div><div class="card mt8">' +
       fieldIc('rg1', 'Nombre del negocio' + REQ, k.icon, '<input class="input' + (err.name ? ' err' : '') + '" id="rg1" enterkeyhint="next" data-m="ui.reg.name" value="' + esc(f.name) + '" placeholder="' + esc(k.ex) + '" autocomplete="organization">') +
@@ -2520,6 +2523,8 @@
       '<button class="btn btn-ghost btn-block mt16" data-a="closeSheet">Cerrar</button>');
   }
   // Entrar a la administración: correo de la lista → código de 6 dígitos al correo → adentro (037-admin-correo.sql).
+  // El correo de soporte se recuerda en este celular (solo el correo, nunca el código).
+  function admEmGuardado() { try { return localStorage.getItem('pyi-adm-em') || ''; } catch (e) { return ''; } }
   function admLogin(A2) {
     var paso2 = !!A2.enviado;
     return '<div class="screen has-cta">' + topbar('Administración', '/', 'Pido y Ido · solo para ti') +
@@ -2536,7 +2541,7 @@
   // Se entra con correo + código (solo 2 correos, 037). La clave vieja (#/admin/<clave>) sirve solo hasta 037b y no se guarda.
   function scrAdmin(urlKey) {
     if (urlKey) { ui.admin = { key: urlKey, list: null, q: '', err: '', ses: 'clave' }; try { history.replaceState(null, '', '#/admin'); } catch (e) {} }
-    var A2 = ui.admin || (ui.admin = { key: '', list: null, q: '', err: '' }), key = A2.key;
+    var A2 = ui.admin || (ui.admin = { key: '', list: null, q: '', err: '', em: admEmGuardado() }), key = A2.key;
     if (A2.ses == null) {
       if (!A2.sesLoading) { A2.sesLoading = true; CLOUD.adminSesion().then(function (em) { A2.sesLoading = false; A2.ses = em || ''; render(); }, function () { A2.sesLoading = false; A2.ses = ''; render(); }); }
       return '<div class="screen">' + topbar('Administración', '/') + '<div class="empty">Cargando…</div></div>';
@@ -2579,6 +2584,7 @@
       return h + (A2.cli ? admCliente(A2, A2.cli) : admClientes(A2)) + '</div>';
     }
     if (!A2.list) return h + '<div class="empty">Cargando…</div></div>';
+    if (ONLINE && A2.term === undefined) { A2.term = null; CLOUD.adminTerminos(A2.key).then(function (m) { A2.term = m || {}; render(); }, function () { A2.term = {}; }); }
     var q = A2.q.toLowerCase(), list = A2.list.filter(function (r) { return !q || (r.name + ' ' + (r.town || '') + ' ' + (r.phone || '')).toLowerCase().indexOf(q) >= 0; });
     var hid = A2.list.filter(function (r) { return !r.visible; }).length;
     h += (A2.auto == null ? '' : '<div class="card row" style="gap:12px"><div class="grow"><div class="b">Negocios nuevos</div><div class="xs muted mt4">' +
@@ -2594,6 +2600,7 @@
         '<div class="xs muted mt4"><button class="link xs b" data-a="adminKind" data-v="' + esc(r.id) + '">' + esc(k.t) + ' ' + ic('edit', 11) + '</button> · ' + esc(r.town || '') + ' · desde ' + new Date(r.created_at).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + '</div>' +
         (r.kind === 'drogueria' ? '<div class="xs mt4 ' + (r.licencia ? '' : 'amber-t ') + 'b">' + (r.licencia ? 'Inscripción Secretaría de Salud: ' + esc(r.licencia) : 'Sin inscripción de la Secretaría de Salud todavía') + '</div>' : '') +
         '<div class="xs muted">' + r.dishes + ' platos · ' + r.pedidos + ' pedidos · ' + r.entregados + ' entregados' + (r.open ? ' · abierto' : '') + '</div>' +
+        (A2.term ? (function (t) { return '<div class="xs mt4 ' + (t && t.version === TERM_NEG_V ? 'green' : 'amber-t') + '">' + (t ? 'Aceptó términos ' + esc(String(t.version).replace('negocios-', '')) + ' el ' + new Date(t.at).toLocaleString('es-CO', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + (t.version === TERM_NEG_V ? '' : ' (versión vieja)') : 'Todavía no aceptó los términos nuevos') + '</div>'; })(A2.term[r.id]) : '') +
         '<button class="link xs mt4" style="color:#C0392B" data-a="admBorrar" data-t="negocio" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '" data-p="' + (r.pedidos || 0) + '">' + ic('trash', 12) + ' Eliminar negocio</button>' +
         (r.gratis_hasta ? '<div class="xs mt4"><b class="' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'green' : 'orange') + '">' + (gratisDias({ gratisHasta: r.gratis_hasta }) ? 'Sin comisión hasta el ' + fechaLarga(String(r.gratis_hasta).slice(0, 10)) + ' · ' + gratisDias({ gratisHasta: r.gratis_hasta }) + ' días' : 'Periodo sin comisión terminado') + '</b> · <button class="link xs b" data-a="adminGratis" data-v="' + esc(r.id) + '">Ampliar</button></div>' : '') + '</div>' +
         '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Aprobar') + '</button></div>' +
@@ -2772,8 +2779,8 @@
         sec('Reseñas y fotos', 'Puedes calificar y escribir una reseña de un pedido que recibiste. Escribe la verdad, con respeto: sin groserías, sin datos de otras personas y sin publicidad. El negocio puede contestar. Pido y Ido puede ocultar una reseña que no cumpla estas reglas. Tu reseña sale en la app con tu primer nombre.') +
         sec('Premio de cliente fiel', 'Cuando está activo, cada 5.º pedido entregado por la app te sale $2.000 más barato; ese descuento lo paga Pido y Ido. No se cambia por dinero, es solo para tu número y no cuenta en pedidos falsos o cancelados. Ahora está en pausa. Si lo cambiamos o lo terminamos, lo avisamos antes en la app.') +
         sec('Uso correcto', 'No hagas pedidos falsos ni dejes de pagar pedidos entregados. Para evitar abusos hay un límite de pedidos abiertos por persona, y los negocios ven si un número tuvo pedidos sin pagar o sin recibir. Te podemos pedir que confirmes tu celular con un código por SMS. Tu cuenta es tu número: no compartas el código con nadie. Podemos bloquear el número de quien abuse.') +
-        sec('Si la app falla', 'Hacemos todo lo posible para que la app funcione siempre, pero puede fallar o estar en mantenimiento. Pido y Ido responde por el buen funcionamiento de la app; por los productos y la entrega responde el negocio.') +
-        cierre + vigente('12 de diciembre de 2026');
+        sec('Si la app falla', 'Hacemos todo lo posible para que la app funcione siempre, pero puede fallar, ir lenta o estar en mantenimiento, también por causas de otros proveedores (internet, servidores, Google, Apple, WhatsApp). Si tu pedido no se pudo hacer, no se te cobra nada. Por los productos y la entrega responde el negocio.') +
+        cierre + vigente('19 de diciembre de 2026');
     } else if (which === 'negocios') {
       h += sec('Qué es Pido y Ido para tu negocio', 'Pido y Ido es una herramienta tecnológica para que los clientes de tu municipio te hagan pedidos. ' + quien + ' opera la app. Tu negocio es el vendedor: tú pones los productos y los precios, preparas, entregas y cobras. Al registrarte aceptas estos términos.') +
         sec('Tu cuenta', 'Registrarse es gratis. Usa datos reales: nombre, WhatsApp, dirección y tipo de negocio. Cuida tu clave y tu código de recuperación; respondes por lo que se haga con tu cuenta, también por tu personal. Pido y Ido puede revisar los negocios nuevos antes de mostrarlos. Para ayudarte, el equipo de soporte de Pido y Ido puede entrar a tu panel sin conocer ni cambiar tu clave; cada entrada queda registrada.') +
@@ -2785,8 +2792,8 @@
         sec('Datos de tus clientes', 'Recibes el nombre, el celular y la dirección de tus clientes solo para preparar y entregar sus pedidos y atender sus reclamos. No los uses para publicidad sin su permiso (Ley 1581 de 2012 y Ley 2300 de 2023), no los vendas ni se los pases a otros, y cuídalos. Tú respondes por el uso que les des.') +
         sec('Reseñas', 'Los clientes pueden calificar tus pedidos. Puedes contestar con respeto. No puedes borrar reseñas; si una es falsa u ofensiva, escríbenos y la revisamos.') +
         sec('Salir o pausar', 'Puedes pausar tu negocio en la app cuando quieras, o sacarlo de Pido y Ido tú mismo en el menú de la cuenta &gt; <b>Eliminar mi cuenta</b>. Pido y Ido puede ocultar un negocio con datos falsos, quejas repetidas, fraude o que no cumpla estos términos; salvo en casos graves, te avisamos antes y te escuchamos.') +
-        sec('Responsabilidad', 'Hacemos todo lo posible para que la app funcione bien, pero no garantizamos un número de pedidos ni que nunca falle. Si un cliente o una autoridad le reclama a Pido y Ido por tus productos o tu servicio, tú respondes por ello.') +
-        cierre + vigente('12 de diciembre de 2026');
+        sec('Responsabilidad y fallas de la app', 'La app se ofrece tal como está. Hacemos todo lo posible para que funcione bien, pero puede tener fallas, demoras o estar en mantenimiento, también por causas de otros proveedores (internet, servidores, Google, Apple, WhatsApp). No garantizamos un número de pedidos ni que nunca falle. <b>Pido y Ido no responde por ventas, pedidos o ganancias que dejes de recibir, ni por otros perjuicios indirectos, cuando la app no funcione o funcione mal.</b> Si en algún caso tuviéramos que responder, el máximo es lo que nos pagaste en comisión en los últimos 3 meses. Esto no aplica si hubo dolo o culpa grave de nuestra parte. Ten siempre otra forma de recibir pedidos, por ejemplo tu WhatsApp. Si un cliente o una autoridad le reclama a Pido y Ido por tus productos o tu servicio, tú respondes por ello.') +
+        cierre + vigente('19 de diciembre de 2026');
     } else {
       h += sec('Qué es la bolsa', 'La bolsa de domiciliarios es un tablero de anuncios gratis: publicas tu perfil y los negocios de tu municipio te escriben por WhatsApp. ' + quien + ' opera la app. <b>Pido y Ido no es tu empleador ni tu contratante: no te asigna pedidos, no te paga, no te califica y no fija tus tarifas, horarios ni zonas.</b> Al publicar tu perfil aceptas estos términos.') +
         sec('Tu acuerdo con cada negocio', 'El pago, el horario y la forma de trabajar los acuerdas directamente con cada negocio. Lo que pide la ley (por ejemplo, seguridad social) también es entre tú y el negocio. Puedes trabajar con los negocios que quieras, también fuera de Pido y Ido.') +
@@ -2956,9 +2963,10 @@
   // Fotos de ejemplo (18 dic, solo demo por ahora: config fotosEjemplo para la app real). Una foto fija por gerecht-tipo,
   // igual para todos los negocios, siempre con «Foto de ejemplo». Fotos de Pexels (licencia libre, uso comercial).
   var EJ = [
-    ['hamb_doble', 'Hamburguesa doble', 6697455, /hamburguesa doble|doble carne|burger doble/], ['hamburguesa', 'Hamburguesa', 36007382, /hamburguesa|burger/], ['perro', 'Perro caliente', 4113501, /perro|hot ?dog/],
+    ['choriperro', 'Choriperro', 4637726, /chori ?perro|choripan/], ['hamb_papas', 'Hamburguesa con papas', 3219483, /(hamburguesa|burger|burguer).* con papas/], ['perro_papas', 'Perro con papas', 24870639, /(perro|hot ?dog).* con papas/],
+    ['hamb_doble', 'Hamburguesa doble', 6697455, /hamburguesa doble|doble carne|burger doble/], ['hamburguesa', 'Hamburguesa', 36007382, /hamburguesa|burger|burguer/], ['perro', 'Perro caliente', 4113501, /perro|hot ?dog/],
     ['gallina', 'Gallina criolla', 34130779, /bandeja de gallina|gallina criolla|gallina (sudada|asada|frita)/],
-    ['bandeja', 'Bandeja paisa', 37024910, /bandeja/], ['almuerzo', 'Almuerzo / corrientazo', 38788370, /almuerzo|corrientazo|ejecutivo|menu del dia|casero/],
+    ['bandeja', 'Bandeja paisa', 37024910, /bandeja/], ['almuerzo', 'Almuerzo / corrientazo', 38788370, /almuerzo|corrientazo|ejecutivo|menu del dia/],
     ['frijoles', 'Fríjoles', 38431288, /frijol|frisol/], ['lentejas', 'Lentejas', 35763746, /lenteja/],
     ['sancocho', 'Sancocho', 5268849, /sancocho/], ['ajiaco', 'Ajiaco', 29538429, /ajiaco/], ['caldo', 'Caldo de costilla', 9394514, /caldo|consome/], ['sopa', 'Sopa', 32795462, /sopa|crema de|mondongo|cuchuco|mute\b/],
     ['mamona', 'Carne a la llanera / mamona', 36734939, /mamona|llanera|ternera/],
@@ -2973,7 +2981,7 @@
     ['arroz_pollo', 'Arroz con pollo', 21821579, /arroz con pollo/], ['arroz_chino', 'Arroz chino / frito', 34683317, /arroz chino|arroz frito|arroz especial|chaufa/],
     ['arroz_verduras', 'Arroz con verduras', 19969203, /arroz (con|de) verduras|arroz vegetariano|arroz primavera/],
     ['pescado_sudado', 'Pescado sudado / en salsa', 19068958, /pescado sudado|sudado de pescado|pescado en salsa|viudo de/], ['salmon', 'Salmón', 7627415, /salmon/],
-    ['pescado', 'Pescado frito / mojarra', 37090675, /pescado|mojarra|bagre|cachama|tilapia|trucha|amarillo (frito|asado|dorado)/], ['ceviche', 'Ceviche / cóctel', 29188618, /ceviche|coctel de/], ['cazuela', 'Cazuela de mariscos', 16357831, /cazuela de mariscos|cazuela marinera|mariscos/],
+    ['pescado', 'Pescado frito / mojarra', 5041495, /pescado|mojarra|bagre|cachama|tilapia|trucha|amarillo (frito|asado|dorado)/], ['ceviche', 'Ceviche / cóctel', 29188618, /ceviche|coctel de/], ['cazuela', 'Cazuela de mariscos', 16357831, /cazuela de mariscos|cazuela marinera|mariscos/],
     ['camarones', 'Camarones', 36942418, /camaron/],
     ['guisada', 'Carne guisada / sobrebarriga', 34636462, /carne guisada|carne sudada|sobrebarriga|carne en salsa|estofado|goulash/], ['lengua', 'Lengua en salsa', 17942032, /lengua/], ['higado', 'Hígado encebollado', 8878358, /higado/], ['saltado', 'Lomo saltado', 28503593, /lomo salt|saltado de|carne salteada|res salteada/],
     ['salchipapa', 'Salchipapa', 31533630, /salchipapa/], ['aros_cebolla', 'Aros de cebolla', 40646651, /aros de cebolla|aritos|onion rings/], ['papa_cheddar', 'Papas con queso cheddar', 12946720, /cheddar|papas? (con|en) queso|papas? gratinadas?/], ['papa_espiral', 'Papa en espiral', 8250332, /espiral|papa tornado/], ['mazorcada', 'Mazorcada', 33661250, /mazorcada|desgranado|mazorca|esquite|elote/],
@@ -2984,7 +2992,7 @@
     ['arepa_queso', 'Arepa con queso', 37025263, /arepa (con|de) queso|arepa de choclo|arepa sola/], ['arepa', 'Arepa rellena', 29465175, /arepa/], ['empanadas', 'Empanadas', 37025258, /empanada/],
     ['papa_rellena', 'Papa rellena', 14734398, /papa rellena|papas rellenas|croqueta/], ['deditos', 'Deditos de queso', 33649030, /dedito|dedos de queso|palito de queso|tequeno|mozzarella sticks/],
     ['patacon', 'Patacón', 32655071, /patacon|canastilla/], ['maduro', 'Plátano maduro con queso', 19781591, /platano|^ maduros? | maduros? (con|asado|frito)/], ['desmechada', 'Carne desmechada', 29450678, /desmechada|ropa vieja|pabellon/], ['quesadilla', 'Quesadilla', 4955213, /quesadilla/], ['sushi', 'Sushi', 3147493, /sushi|maki/],
-    ['tamal', 'Tamal', 10949543, /tamal/], ['huevos', 'Huevos pericos', 6109498, /huevo|perico|omelet/], ['desayuno', 'Desayuno con chocolate', 37025259, /desayuno|calentado/],
+    ['tamal', 'Tamal', 14179987, /tamal/], ['huevo_frito', 'Huevo frito', 722223, /huevos? (frito|estrellado)/], ['huevos', 'Huevos pericos', 6109498, /huevo|perico|omelet/], ['desayuno', 'Desayuno con chocolate', 37025259, /desayuno|calentado/],
     ['aromatica', 'Aromática / aguapanela', 28989042, /aromatica|infusion|agua ?de ?panela|aguapanela|\bte\b(?! helado| frio)/], ['yogurt', 'Yogur / kumis / avena', 7646663, /yogur|kumis|parfait|avena/], ['michelada', 'Michelada', 7377026, /michelada|chelada/],
     ['jugo_botella', 'Jugo en botella / caja', 26791662, /jugo hit|\bhit\b|jugo (de|en) caja|jugo en botella|del valle|tutifruti/],
     ['jugo', 'Jugo natural', 37214597, /jugo|zumo/], ['limonada', 'Limonada', 27551844, /limonada/], ['batido', 'Batido / smoothie', 12119029, /batido|smoothie/], ['malteada', 'Malteada', 6463660, /malteada|milkshake/],
@@ -2998,12 +3006,19 @@
     ['waffles', 'Waffles', 19664626, /waffle|wafle/], ['crepes', 'Crepes', 35487016, /crepe|crep\b/], ['galletas', 'Galletas', 28786988, /galleta|cookie/],
     ['donas', 'Donas', 590771, /dona|donut/],
     ['pandebono', 'Pandebono / pan de queso', 37778433, /pandebono|pan de queso|almojabana|pan de bono/], ['bunuelo', 'Buñuelos', 37178844, /bunuelo/], ['croissant', 'Croissant', 27969785, /croissant|cruasan/], ['pan', 'Pan', 209206, /\bpan\b|pan (aliñado|frances|tajado)/],
+    ['tocineta', 'Tocineta', 14133033, / tocinetas? | bacon /],
     ['carne', 'Carne asada', 28292008, /carne asada|bistec|filete|lomo de res|punta de anca|sobrebarriga|carne/]
   ];
   function ejOn() { return !ONLINE || !!(window.PYI_CONFIG || {}).fotosEjemplo; }
-  function ejUrl(k) { var e = EJ.filter(function (x) { return x[0] === k; })[0]; return e ? PX(e[2], 900) : ''; }
-  function ejMatch(name) { var n = ' ' + normTxt(name).replace(/\s+/g, ' ') + ' '; if (n.trim().length < 3) return null; return EJ.filter(function (x) { return x[3].test(n); })[0] || null; }
-  function ejDe(d) { return !!(d && d.ej && d.img && d.img === ejUrl(d.ej)); }
+  // Fotos de ejemplo con el texto «Foto de ejemplo» dentro de la imagen (img/ejemplo/<clave>.jpg), así se ve también en apps viejas.
+  var EJ_BASE = 'https://pidoyido.co/img/ejemplo/';
+  function ejUrl(k) { return EJ.some(function (x) { return x[0] === k; }) ? EJ_BASE + k + '.jpg' : ''; }
+  function ejPx(k) { var e = EJ.filter(function (x) { return x[0] === k; })[0]; return e ? PX(e[2], 900) : ''; }
+  // Foto de ejemplo antigua (Pexels sin texto): la etiqueta se pone encima con HTML.
+  function ejLbl(d) { return !!(d && d.ej && d.img && d.img === ejPx(d.ej)); }
+  function ejMatch(name) { var n = ' ' + normTxt(name).replace(/\s+/g, ' ') + ' '; if (n.trim().length < 3) return null; // «casero/casera» solo da la foto de almuerzo si el nombre no dice otro plato (Pollo casero = pollo).
+    return EJ.filter(function (x) { return x[3].test(n); })[0] || (/ caser[oa]s? /.test(n) ? EJ.filter(function (x) { return x[0] === (/ pollo /.test(n) ? 'sudado_pollo' : 'almuerzo'); })[0] : null); }
+  function ejDe(d) { return !!(d && d.ej && d.img && (d.img === ejUrl(d.ej) || d.img === ejPx(d.ej))); }
   function ejSugInner(name) {
     var e = ejMatch(name), tile = 'padding:0;border-radius:14px;overflow:hidden;width:64px;height:64px;flex:none;';
     return e ? '<div class="ej-sug row" style="gap:12px"><span style="' + tile + '">' + photo(PX(e[2], 200), '', 'width:100%;height:100%', 200) + '</span><div class="grow"><div class="b small">¿No tienes foto? Usa la de ejemplo</div><div class="xs muted mt4">' + esc(e[1]) + '. Los clientes la ven con «Foto de ejemplo».</div><button type="button" class="btn btn-soft btn-sm mt8" data-a="ejUse" data-v="' + e[0] + '">Usar foto de ejemplo</button></div></div>'
@@ -3011,7 +3026,7 @@
   }
   function ejBlock() {
     if (!ejOn() || !ui.dish) return '';
-    if (ui.dish.img && ui.dish.ej && ui.dish.img === ejUrl(ui.dish.ej)) return '<div class="note amber mt8 small">Foto de ejemplo. Los clientes ven «Foto de ejemplo» encima. Cuando puedas, cámbiala por una foto tuya: vende más.</div>';
+    if (ejDe(ui.dish)) return '<div class="note amber mt8 small">Foto de ejemplo. Los clientes ven «Foto de ejemplo» en la foto. Cuando puedas, cámbiala por una foto tuya: vende más.</div>';
     if (ui.dish.img) return '';
     var nm = (document.getElementById('dn') || {}).value || ui.dish.name || '';
     return '<div class="card mt8" style="padding:12px"><div id="ejSug">' + ejSugInner(nm) + '</div>' +
@@ -3061,7 +3076,7 @@
   }
   function dishRow(r, d) {
     return '<div class="dish' + (algHit(d).length ? ' alg-hit' : '') + (agotado(d) ? ' dish-off' : '') + '" id="dish-' + esc(d.id) + '"><button class="grow dish-txt" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="b" style="font-size:15px">' + esc(d.name) + '</div><div class="small muted mt4">' + esc(d.desc || '') + '</div><div class="b mt8">' + priceDto(d, d.price) + (optsOf(d).length ? ' <span class="xs muted" style="font-weight:500">· eliges ' + esc(optsOf(d).map(function (g) { return g.t.toLowerCase(); }).join(' y ')) + '</span>' : '') + (agotado(d) ? ' <span class="badge grey">' + agTxt(d) + '</span>' : '') + '</div>' + dishAlgLine(d) + '</button>' +
-      '<div class="ph" style="width:96px;height:96px"><button class="imgwrap" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" aria-label="Ver foto de ' + esc(d.name) + '">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' :dishTile(d)) + (ejDe(d) ? '<span class="ilus-mini ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-mini">Ilustrativa</span>' : '') + dtoTag(d, 'on-ph') + '</button>' +
+      '<div class="ph" style="width:96px;height:96px"><button class="imgwrap" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" aria-label="Ver foto de ' + esc(d.name) + '">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' :dishTile(d)) + (ejLbl(d) ? '<span class="ilus-mini ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-mini">Ilustrativa</span>' : '') + dtoTag(d, 'on-ph') + '</button>' +
       qtyCtl(r, d) + '</div></div>';
   }
   // Hoja con la foto grande del plato.
@@ -3129,9 +3144,10 @@
   }
   function dishSheet(r, d) {
     var q = dishQty(r, d);
+    if (isMd(d) && !d.img && mdImg(d)) d = Object.assign({}, d, { img: mdImg(d) });
     var fts = d.img ? [d.img].concat(Array.isArray(d.fotos) ? d.fotos : []).slice(0, 5) : [];
     return '<div class="dish-big">' + (fts.length > 1 ? '<div class="dish-gal" onscroll="var i=Math.round(this.scrollLeft/this.clientWidth),p=this.parentNode.querySelectorAll(\'.dg-dots i\');for(var k=0;k<p.length;k++)p[k].className=k===i?\'on\':\'\'">' + fts.map(function (u, i) { return '<img src="' + esc(imgSrc(u, 900)) + '" alt="' + esc(d.name) + ' ' + (i + 1) + '" decoding="async"' + (i ? ' loading="lazy"' : '') + ' onerror="this.classList.add(\'broken\')">'; }).join('') + '</div><div class="dg-dots">' + fts.map(function (u, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>'
-      : d.img ? '<img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" onerror="this.classList.add(\'broken\')">' : dishTile(d, true)) + (ejDe(d) ? '<span class="ilus-tag ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
+      : d.img ? '<img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" onerror="this.classList.add(\'broken\')">' : dishTile(d, true)) + (ejLbl(d) ? '<span class="ilus-tag ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
       '<div class="mt16">' + (d.top ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') + '<div class="t-h2">' + esc(d.name) + '</div>' + (d.desc ? '<div class="muted mt4">' + esc(d.desc) + '</div>' : '') + '<div class="num mt8" style="font-size:20px">' + priceDto(d, d.price) + ' ' + dtoTag(d) + '</div>' + (dtoOf(d) && d.dto.hasta ? '<div class="xs orange b mt4">Descuento hasta el ' + dtoHastaTxt(d.dto.hasta) + '</div>' : '') + (isMd(d) ? '<div class="xs muted mt4">' + ic('clock', 12) + ' Almuerzo de hoy · se pide de ' + esc(mdHoras(d)) + '</div>' : '') + (gastosDishTxt(r, d) ? '<div class="xs muted mt4">' + gastosDishTxt(r, d) + '</div>' : '') + '</div>' + dishInfo(d) +
       (agotado(d) ? '<div class="note amber mt12">' + agNota(d) + '</div>' : '') +
       (q && !(ui.opt && ui.opt.edit && ui.opt.d === d.id) ? '<div class="note green mt12 row between"><span>Ya tienes <b>' + q + '</b> en tu carrito' + (cfgOn(r, d) && extrasOf(r, d).length ? '. Este va aparte, con lo que elijas aquí.' : '') + '</span>' + (cfgOn(r, d) ? '<a class="link b" href="#/confirmar">Ver carrito</a>' : '<button class="link b" data-a="dishSheetDec" data-r="' + r.id + '" data-d="' + d.id + '">Quitar 1</button>') + '</div>' : '') +
@@ -3328,7 +3344,7 @@
   function prodSheet(r, d) {
     var ch = prodChoices(d), s = pqOf(d), c = ch[s.c], pr = prodPrecio(d), inCart = dishQty(r, d), off = agotado(d), pv = pvOf(d) || {};
     var total = (c ? c.p : dpr(d, d.price)) * s.q;
-    return '<div class="dish-big">' + (d.img ? '<span class="pc-emo big">' + (PROD_EMO[d.sec] || '🛒') + '</span><img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" style="position:relative" onerror="this.classList.add(\'broken\')">' : '<span class="pc-emo big">' + (PROD_EMO[d.sec] || '🛒') + '</span>') + (ejDe(d) ? '<span class="ilus-tag ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
+    return '<div class="dish-big">' + (d.img ? '<span class="pc-emo big">' + (PROD_EMO[d.sec] || '🛒') + '</span><img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" style="position:relative" onerror="this.classList.add(\'broken\')">' : '<span class="pc-emo big">' + (PROD_EMO[d.sec] || '🛒') + '</span>') + (ejLbl(d) ? '<span class="ilus-tag ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
       '<div class="mt16"><div class="t-h2">' + esc(d.name) + '</div>' + (d.desc ? '<div class="muted mt4">' + esc(d.desc) + '</div>' : '') +
       '<div class="p-big mt8"><b' + (dtoOf(d) ? ' class="p-new"' : '') + '>' + fmt(pr.big[0]) + '</b>' + (pr.big[1] ? ' / ' + pr.big[1] : '') + (dtoOf(d) ? ' <s class="p-old">' + fmt(pr.big[2]) + '</s> ' + dtoTag(d) : '') + '</div>' + (dtoOf(d) && d.dto.hasta ? '<div class="xs orange b mt4">Descuento hasta el ' + dtoHastaTxt(d.dto.hasta) + '</div>' : '') + (pr.small ? '<div class="muted">' + pr.small + '</div>' : '') +
       (pv.und && pv.ul ? '<div class="xs muted mt4">1 unidad = ' + esc(pv.ul) + '</div>' : '') + '</div>' +
@@ -3704,6 +3720,9 @@
     if (ag) h += '<div class="note green row mb12" style="gap:10px;align-items:flex-start">' + ic('refresh', 18, { sw: 2.4 }) + '<span><b>Repetimos tu pedido.</b> Con la misma dirección y forma de pago. Revisa y toca el botón naranja.' +
       (ag.gone && ag.gone.length ? '<br><b>Ya no está en el menú:</b> ' + esc(ag.gone.join(', ')) + '.' : '') + (ag.changed ? '<br>Algunos precios cambiaron desde la última vez.' : '') + '</span></div>';
     if (datosOn()) h += datosResumen();
+    // Domicilio o recoger también aquí: muchos buscan «Lo recojo yo» al final, no arriba en la página del negocio.
+    if (!S.cart.addTo) { var feeDom = zonaFee(r); feeDom = feeDom == null ? r.fee : feeDom;
+      h += '<div class="card mb12"><div class="t-h3">¿Cómo lo quieres?</div><div class="seg mt12 co-mode"><button class="' + (S.cart.mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">' + ic('bike', 18) + '<span class="co-m-t">Te lo llevamos</span><span class="co-m-s">Domicilio ' + (feeDom ? fmt(feeDom) : 'gratis') + '</span></button><button class="' + (S.cart.mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">' + ic('store', 18) + '<span class="co-m-t">Lo recojo yo</span><span class="co-m-s">Listo en ' + esc(pickupDe(r)) + ' · gratis</span></button></div></div>'; }
     if (S.cart.mode === 'dom') {
       h += '<div class="card"><div class="row b" style="gap:8px"><span class="orange">' + ic('pin', 18) + '</span>¿Dónde te lo llevamos?</div>' +
         '<textarea class="input mt12" id="addr" data-m="user.address" rows="2" placeholder="Barrio, calle y cómo llegar (ej.: dos casas después de la iglesia, puerta azul)">' + esc(S.user.address) + '</textarea>' +
@@ -4126,11 +4145,12 @@
     ];
     return [
       { ok: true, t: 'Cuenta creada', s: '' },
-      { ok: r.dishes.length >= 3, t: 'Agrega tu menú', s: r.dishes.length ? r.dishes.length + ' de 3 platos o más' : 'Con precio y foto', href: '#/rest/menu' },
+      { ok: r.dishes.length >= 3, t: 'Agrega tu menú', s: r.dishes.length ? r.dishes.length + ' de 3 platos o más' : 'Con precio y foto', href: '#/rest/menu' }].concat(S.mdQuiere && S.mdQuiere[r.id] ? [
+      { ok: r.dishes.some(isMd), t: 'Arma tu menú del día', s: 'Precio, hora, foto y el almuerzo de cada día', href: '#/rest/menu/dia' }] : []).concat([
       { ok: !!r.img, t: 'Pon una foto de portada', s: own ? '' : 'Mejor una foto real de tu comida', href: '#/rest/menu' },
       { ok: hasLoc(r), t: 'Marca tu local en el mapa', s: 'Y hasta dónde entregas', href: '#/rest/menu' },
       { ok: !!S.open[r.id], t: 'Abre para recibir pedidos', s: 'Toca Abierto arriba', a: 'toggleOpen' }
-    ];
+    ]);
   }
   // 018-sin-revision.sql: los negocios salen de una vez; Pido y Ido puede ocultar uno desde #/admin.
   // Verificación (033, feedback 12-12): negocio nuevo = «En revisión» hasta que Pido y Ido lo aprueba; después «Activo».
@@ -4213,7 +4233,7 @@
     var base = ONLINE ? [0, 0] : { llanero: [14, 412000], plaza: [9, 318000], rosa: [11, 276000] }[r.id] || [0, 0];
     var doneT = today.filter(function (o) { return o.deliveredAt && o.createdAt; });
     var avgMin = ONLINE ? (doneT.length ? Math.round(doneT.reduce(function (a, o) { return a + (o.deliveredAt - o.createdAt); }, 0) / doneT.length / 60000) : '—') : 24;
-    var h = '<div class="screen has-tabs">' + restHeader(r) + townBar(r) + vdRestCard() +
+    var h = '<div class="screen has-tabs">' + restHeader(r) + townBar(r) + termCard() + vdRestCard() +
       '<div class="stats mt16"><div class="stat"><div class="xs muted">Hoy</div><div class="v">' + (base[0] + today.length) + '</div><div class="xs muted">pedidos</div></div>' +
       '<div class="stat"><div class="xs muted">Ventas</div><div class="v">$' + Math.round((base[1] + today.reduce(function (a, o) { return a + o.total; }, 0)) / 1000) + 'k</div><div class="xs muted">COP</div></div>' +
       '<div class="stat"><div class="xs muted">Promedio</div><div class="v">' + avgMin + '</div><div class="xs muted">min</div></div></div>' +
@@ -5187,7 +5207,7 @@
   var FOTOS_MAS = 4;
   function dishPick() {
     var f = ui.dish.fotos || [];
-    var ejSel = ui.dish.img && ui.dish.ej && ui.dish.img === ejUrl(ui.dish.ej);
+    var ejSel = ejDe(ui.dish);
     return photoPick(ui.dish.img, 'dishImg', 'dish', true) + ejBlock() + (ui.dish.img ? '<button class="btn btn-ghost btn-sm mt8" data-a="dishImg" data-v="">' + ic('x', 14) + 'Quitar foto</button>' +
       (ejSel ? '' : '<label class="row mt8 small" style="gap:8px"><input type="checkbox" id="dIlus"' + (ui.dish.ilus ? ' checked' : '') + ' style="width:18px;height:18px"><span>No es foto real de mi plato. Mostrar «Imagen ilustrativa».</span></label>') : '') +
       (ui.dish.img && !ejSel ? '<div class="label mt12" style="font-size:13px">Más fotos (opcional, hasta ' + FOTOS_MAS + ')</div><div class="pick-row mt4">' +
@@ -5312,6 +5332,46 @@
       ui.upBusy = false; refreshPick(kind);
       toast(/bucket|not found|no_upload|row-level|policy/i.test(String(e && e.message)) ? 'Subir tus propias fotos se activa muy pronto. Por ahora elige una de la lista.' : fotoErr(e));
     });
+  }
+  // Foto del menú del día -> la IA (leer-carta, modo menu_dia) llena las partes de ese día o de toda la semana.
+  function mdLeerFoto(files, semana) {
+    var c = ui.md; if (!c || upOcupado()) return;
+    var dia0 = c.dia; ui.upBusy = 'mdia'; ui.mdIaDudas = ''; render();
+    if (semana) sheet('<div class="center" style="padding:24px 8px"><div class="t-h2">Leyendo tu menú…</div><div class="small muted mt8">Tarda unos segundos. Después revisas antes de guardar: nada se publica solo.</div></div>');
+    var job = ONLINE ? subirFotosCarta(files).then(function (urls) { return conTiempo(CLOUD.leerCarta({ fotos: urls, modo: 'menu_dia' }), 120000); })
+      : new Promise(function (ok) { setTimeout(function () { ok({ precio: 15000, dudas: '', dias: [{ dia: -1, sopa: ['Sopa de arroz', 'Consomé'], principio: ['Frijoles'], prote: [{ n: 'Pollo guisado', p: 0 }, { n: 'Sobrebarriga', p: 3000 }, { n: 'Hígado encebollado', p: 0 }], acomp: ['Arroz, yuca y ensalada'], bebida: ['Jugo de maracuyá'], postre: ['Gelatina'] }] }); }, 1500); });
+    job.then(function (res) {
+      ui.upBusy = null; if (semana) sheet(null);
+      var ds = (res && res.dias) || [], hechos = [];
+      var llena = function (k, x) {
+        var dd = c.d[k];
+        MD_PARTES.forEach(function (q) {
+          var v = x[q[0]] || [];
+          if (!v.length) return;
+          dd.p[q[0]] = v.map(function (o) { return typeof o === 'string' ? { n: o, p: '' } : { n: o.n, p: o.p ? String(o.p) : '' }; });
+        });
+        dd.off = false; dd.ia = true; hechos.push(k);
+      };
+      var tieneAlgo = function (x) { return MD_PARTES.some(function (q) { return (x[q[0]] || []).length; }); };
+      ds = ds.filter(tieneAlgo);
+      if (semana && ds.some(function (x) { return x.dia >= 0; })) ds.forEach(function (x) { llena(x.dia >= 0 ? x.dia : dia0, x); });
+      else if (ds.length) llena(dia0, ds.filter(function (x) { return x.dia === dia0; })[0] || ds.filter(function (x) { return x.dia < 0; })[0] || ds[0]);
+      if (!hechos.length) { render(); sheet(iaFallo('ia_no')); return; }
+      ui.mdIaDudas = res.dudas || '';
+      var pr = +res.precio || 0, msg = hechos.length > 1 ? 'Listo: llenamos ' + hechos.length + ' días. Revisa cada uno.' : 'Listo: revisa lo amarillo.';
+      if (pr && !+String(c.price || '').replace(/\D/g, '')) c.price = String(pr);
+      else if (pr && pr !== +String(c.price || '').replace(/\D/g, '')) msg += ' En la foto dice ' + fmt(pr) + '; tu precio es ' + fmt(+String(c.price).replace(/\D/g, '')) + '.';
+      if (hechos.indexOf(dia0) < 0) c.dia = hechos[0];
+      render(); toast(msg);
+    }, function (e) { ui.upBusy = null; if (semana) sheet(null); render(); sheet(iaFallo(String(e && e.message || ''))); });
+  }
+  function uploadMdFoto(file, dia) {
+    if (!ui.md || upOcupado()) return;
+    var c = ui.md, k = c.dia; ui.upBusy = 'md'; if (document.querySelector('#sheet-root .sheet')) sheetKeep(mdFotoSheet(dia ? 'dia' : 'all')); else render();
+    shrinkPhoto(file, 'dish').then(function (x) { return ONLINE ? subirFoto(x.blob) : x.dataUrl; }).then(function (src) {
+      ui.upBusy = false; if (dia) c.d[k].img = src; else { c.img = src; c.sinFoto = false; }
+      sheet(null); render(); toast('Foto lista. Falta «Guardar menú del día»');
+    }).catch(function (e) { ui.upBusy = false; sheet(null); render(); toast(fotoErr(e)); });
   }
   function uploadDishMas(files) {
     if (!ui.dish || upOcupado()) return;
@@ -6611,6 +6671,10 @@
     return 'ok';
   }
   function mdOff(r, d) { return agotado(d) || (isMd(d) && mdEstado(r, d) !== 'ok'); }
+  // Foto del menú del día: la suya; sin foto (y sin «Sin foto» elegido) sale la foto de ejemplo de almuerzo.
+  var MD_EJ = ['almuerzo', 'bandeja', 'sopa', 'sancocho', 'sudado_pollo', 'pollo_asado', 'carne', 'pescado', 'gallina', 'frijoles', 'chuleta', 'guisada'];
+  function mdImg(d) { return d && d.img ? d.img : d && d.md && !d.md.sinFoto ? ejUrl('almuerzo') : ''; }
+  function esEj(u) { return String(u || '').indexOf(EJ_BASE) === 0; }
   function mdHoras(d) { return horaCorta(d.md.desde) + ' a ' + horaCorta(d.md.hasta); }
   function mdOpc(c) { return c.n + (+c.p ? ' (+' + fmt(c.p) + ')' : ''); }
   function mdChTxt(ch, conPrecio) { var a = ch.map(function (c, i) { var t = conPrecio ? mdOpc(c) : c.n; return i ? t.charAt(0).toLowerCase() + t.slice(1) : t; }); return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' o ' + a[a.length - 1]; }
@@ -6624,7 +6688,10 @@
     if (fecha) d.md.fecha = fecha;
     if (dd.off) d.md.off = true;
     if (!cfg.on) d.md.apagado = true;
-    if (cfg.img) d.img = cfg.img;
+    var img = dd.img || (cfg.sinFoto ? '' : cfg.img);
+    if (img) d.img = img;
+    if (dd.img) d.md.fotoDia = 1;
+    if (cfg.sinFoto) d.md.sinFoto = 1;
     d.desc = MD_PARTES.filter(function (k) { return p[k[0]].length; }).map(function (k) { return mdChTxt(p[k[0]]); }).join(' · ');
     var opts = MD_PARTES.filter(function (k) { return p[k[0]].length > 1; }).map(function (k) { return { t: MD_PREG[k[0]], ch: p[k[0]].map(function (c) { return { n: c.n, p: c.p }; }) }; });
     if (opts.length) d.opts = opts;
@@ -6645,9 +6712,10 @@
     if (st === 'despues') return '<div class="md-card md-past mt12">' + ic('utensils', 16) + '<span class="grow small"><b>Menú del día</b> · hoy fue hasta las ' + esc(horaCorta(d.md.hasta)) + '. Mañana vuelve.</span></div>';
     var foot = st === 'ok' ? '<button class="btn btn-primary md-btn" data-a="dishView" data-r="' + r.id + '" data-d="' + esc(d.id) + '">' + ic('plus', 17) + 'Pedir almuerzo</button>'
       : '<button class="btn md-btn" disabled>' + (st === 'agotado' ? 'Se acabó por hoy' : st === 'antes' ? 'Desde las ' + esc(horaCorta(d.md.desde)) : 'Cerrado ahora') + '</button>';
-    return '<div class="md-card mt12' + (st === 'ok' ? '' : ' md-wait') + '" id="mdCard">' +
+    var mi = mdImg(d);
+    return '<div class="md-card mt12' + (st === 'ok' ? '' : ' md-wait') + (mi ? ' md-conft' : '') + '" id="mdCard">' + (mi ? '<div class="md-big">' + photo(mi, '', 'width:100%;height:100%', 900) + '</div>' : '') +
       '<div class="md-top"><span class="md-kick">' + ic('utensils', 14, { sw: 2.4 }) + 'Menú del día</span><span class="md-hr">' + ic('clock', 12) + esc(mdHoras(d)) + '</span></div>' +
-      '<div class="row mt12" style="gap:12px">' + (d.img ? '<div class="md-ph">' + photo(d.img, '', 'width:100%;height:100%', 300) + '</div>' : '') + '<div class="grow" style="min-width:0"><div class="md-title">' + (prev ? 'Almuerzo del ' + MD_DIAS[d.md.dia] : 'Almuerzo de hoy') + '</div>' +
+      '<div class="row mt12" style="gap:12px"><div class="grow" style="min-width:0"><div class="md-title">' + (prev ? 'Almuerzo del ' + MD_DIAS[d.md.dia] : 'Almuerzo de hoy') + '</div>' +
       '<div class="small muted mt4">' + (prev ? 'Así sale arriba en tu página' : capi(MD_DIAS[dowCo(now())]) + ' · sopa, seco y bebida') + '</div></div></div>' +
       '<div class="md-list">' + ps.map(function (p) { return '<div class="md-li"><span class="md-lt">' + esc(p.t) + (p.ch.length > 1 ? '<span class="md-elige">eliges 1</span>' : '') + '</span><span class="md-lv">' + esc(mdChTxt(p.ch, true)) + '</span></div>'; }).join('') + '</div>' +
       '<div class="md-foot"><div><div class="md-price">' + fmt(d.price) + '</div><div class="xs muted mt4">precio fijo</div></div>' + foot + '</div></div>';
@@ -6658,7 +6726,7 @@
     if (!xs.length) return '';
     return '<div class="row between mt20" style="align-items:baseline"><div class="t-h2">Almuerzo de hoy</div><div class="small muted">Menú del día</div></div><div class="md-row mt12">' + xs.map(function (x) {
       var st = mdEstado(x.r, x.d), pr = mdPartes(x.d).filter(function (p) { return p.k === 'prote'; })[0];
-      return '<a class="md-mini" href="#/r/' + x.r.id + '">' + photo(x.d.img || x.r.img, 'md-mini-ph', '', 400) + '<div class="md-mini-b"><div class="b ellipsis">' + esc(x.r.short || x.r.name) + '</div><div class="xs muted md-2l">' + esc(pr ? mdChTxt(pr.ch) : x.d.desc) + '</div>' +
+      return '<a class="md-mini" href="#/r/' + x.r.id + '">' + photo(mdImg(x.d) || x.r.img, 'md-mini-ph', '', 600) + '<div class="md-mini-b"><div class="b ellipsis">' + esc(x.r.short || x.r.name) + '</div><div class="xs muted md-2l">' + esc(pr ? mdChTxt(pr.ch) : x.d.desc) + '</div>' +
         '<div class="row between mt8"><b>' + fmt(x.d.price) + '</b><span class="xs ' + (st === 'ok' ? 'md-ok' : 'muted') + '">' + (st === 'ok' ? 'Hasta ' + esc(horaCorta(x.d.md.hasta)) : st === 'antes' ? 'Desde ' + esc(horaCorta(x.d.md.desde)) : 'Cerrado') + '</span></div></div></a>';
     }).join('') + '</div>';
   }
@@ -6669,10 +6737,11 @@
   function mdCfg(r) {
     if (ui.md && ui.md.rid === r.id) return ui.md;
     var l = (r.dishes || []).filter(function (d) { return isMd(d) && !d.md.fecha; }), any = l[0];
-    var c = { rid: r.id, on: any ? !any.md.apagado : true, price: any ? String(any.price) : '', desde: any ? any.md.desde : '11:30', hasta: any ? any.md.hasta : '14:30', img: any ? any.img || '' : '', dia: dowCo(now()), d: {}, nuevo: !any };
+    var comun = l.filter(function (d) { return !d.md.fotoDia && d.img; })[0], sinF = !!(any && any.md.sinFoto);
+    var c = { rid: r.id, on: any ? !any.md.apagado : true, price: any ? String(any.price) : '', desde: any ? any.md.desde : '11:30', hasta: any ? any.md.hasta : '14:30', img: comun ? comun.img : sinF ? '' : ejUrl('almuerzo'), sinFoto: sinF, dia: dowCo(now()), d: {}, nuevo: !any };
     for (var i = 0; i < 7; i++) {
       var x = l.filter(function (d) { return d.md.dia === i; })[0];
-      c.d[i] = { off: x ? !!x.md.off : i === 0, p: {} };
+      c.d[i] = { off: x ? !!x.md.off : i === 0, p: {}, img: x && x.md.fotoDia ? x.img || '' : '' };
       MD_PARTES.forEach(function (k) { var ch = (x && x.md.p && x.md.p[k[0]]) || []; c.d[i].p[k[0]] = ch.length ? ch.map(function (o) { return { n: o.n, p: o.p ? String(o.p) : '' }; }) : [{ n: '', p: '' }]; });
     }
     return (ui.md = c);
@@ -6699,7 +6768,6 @@
   function scrMenuDia() {
     var r = R(S.restId); if (!r || isShop(r) || isCatalog(r)) return scrRestMenu('menu');
     var c = mdCfg(r), i = c.dia, dd = c.d[i];
-    var fotos = []; sinMd(r.dishes).forEach(function (d) { if (d.img && fotos.indexOf(d.img) < 0) fotos.push(d.img); });
     var h = '<div class="screen has-tabs has-cta">' + topbar('Menú del día', '/rest/menu', esc(r.name)) +
       (c.nuevo ? '<div class="note green mt12 row" style="gap:10px;align-items:flex-start">' + ic('utensils', 18) + '<span>El almuerzo de cada día, a un precio fijo. Tus clientes ven <b>solo el de hoy</b>, arriba en tu página. Llénalo una vez: se repite cada semana y solo cambias lo que quieras.</span></div>' : '') +
       '<div class="card mt12"><div class="row between"><div><div class="b">Ofrecer menú del día</div><div class="xs muted">' + (c.on ? 'Tus clientes lo ven en los días que tienen menú' : 'Apagado: nadie lo ve') + '</div></div>' +
@@ -6708,18 +6776,42 @@
       '<div class="chips mt8">' + [12000, 14000, 15000, 18000].map(function (v) { return '<button class="chip sm' + (+c.price === v ? ' on' : '') + '" data-a="mdPrecio" data-v="' + v + '">' + fmt(v) + '</button>'; }).join('') + '</div><div class="xs muted mt4">El mismo precio todos los días. Si una proteína cuesta más, le pones +$ abajo.</div></div>' +
       '<div class="field" style="margin-bottom:0"><div class="label">Se puede pedir</div><div class="row" style="gap:8px;align-items:center"><div class="grow">' + hourSelect('mdDe', 'ui.md.desde', c.desde, 9 * 60, 15 * 60) + '</div><span class="muted">a</span><div class="grow">' + hourSelect('mdHa', 'ui.md.hasta', c.hasta, 11 * 60, 17 * 60) + '</div></div>' +
       '<div class="chips mt8">' + [['11:30', '14:30'], ['12:00', '15:00'], ['11:00', '14:00']].map(function (v) { return '<button class="chip sm' + (c.desde === v[0] && c.hasta === v[1] ? ' on' : '') + '" data-a="mdHoras" data-v="' + v[0] + '-' + v[1] + '">' + horaCorta(v[0]) + ' a ' + horaCorta(v[1]) + '</button>'; }).join('') + '</div><div class="xs muted mt4">Fuera de esta hora el cliente ve tu menú del día, pero no lo puede pedir.</div></div>' +
-      (fotos.length ? '<div class="label mt16">Foto (opcional)</div><div class="md-fotos">' + '<button class="md-foto none' + (c.img ? '' : ' on') + '" data-a="mdImg" data-v="">Sin foto</button>' + fotos.slice(0, 8).map(function (u) { return '<button class="md-foto' + (c.img === u ? ' on' : '') + '" data-a="mdImg" data-v="' + esc(u) + '">' + photo(u, '', 'width:100%;height:100%', 160) + '</button>'; }).join('') + '</div>' : '') + '</div>' +
+      '</div><div class="card mt12"><div class="b">Foto del almuerzo</div>' +
+      '<div class="md-fbig mt8">' + (c.img ? photo(c.img, '', 'width:100%;height:100%', 900) : '<span class="md-fnone">' + ic('camera', 26) + '<span class="small muted">Sin foto</span></span>') + '</div>' +
+      '<div class="row mt8" style="gap:8px"><label class="btn btn-primary btn-sm grow" style="position:relative;overflow:hidden">' + ic(ui.upBusy === 'md' ? 'refresh' : 'camera', 15) + (ui.upBusy === 'md' ? ' Subiendo…' : ' Tomar o subir') + '<input type="file" accept="image/*" data-file="mdImg" style="position:absolute;inset:0;opacity:0"></label>' +
+      '<button class="btn btn-soft btn-sm grow" data-a="mdFoto" data-v="all">' + ic('image', 15) + ' Elegir otra</button></div>' +
+      (esEj(c.img) ? '<div class="note amber mt8 small">Foto de ejemplo: los clientes ven «Foto de ejemplo» en la foto. Toma una foto de tu almuerzo: vende más.</div>' : '') +
+      '<div class="xs muted mt8">Esta foto sale todos los días. En cada día puedes poner otra.</div></div>' +
       '<h2 class="t-h2 mt24">Tu semana</h2><div class="xs muted mt4">Toca un día para llenarlo. Verde = listo.</div>' +
       '<div class="md-days mt12">' + [1, 2, 3, 4, 5, 6, 0].map(function (k) { var x = c.d[k]; return '<button class="md-day' + (k === i ? ' on' : '') + (x.off ? ' off' : '') + '" data-a="mdDia" data-v="' + k + '"><span>' + capi(MD_DIAS[k]).slice(0, 3) + '</span><i class="' + (x.off ? 'no' : mdLleno(x) ? 'ok' : 'falta') + '"></i></button>'; }).join('') + '</div>' +
       '<div class="card mt12"><div class="row between"><div class="t-h3">' + capi(MD_DIAS[i]) + (i === dowCo(now()) ? ' <span class="badge orange" style="vertical-align:2px">Hoy</span>' : '') + '</div>' +
       '<button class="toggle sm" data-a="mdOffDia" style="background:' + (dd.off ? 'var(--track)' : 'var(--gtint)') + ';color:' + (dd.off ? 'var(--muted)' : 'var(--green)') + '">' + (dd.off ? 'No hay menú' : 'Hay menú') + '<span class="tr" style="background:' + (dd.off ? '#C9C1B7' : 'var(--green)') + ';--k:' + (dd.off ? '3px' : '19px') + '"></span></button></div>' +
       (dd.off ? '<div class="empty" style="padding:18px 8px">Los ' + MD_DIAS[i] + (i === 6 || i === 0 ? 's' : '') + ' no das menú del día. Tu menú normal sigue igual.</div>'
-        : MD_PARTES.map(function (k) { return mdParteEd('ui.md.d.' + i + '.p', dd.p, k); }).join('') +
+        : (dd.ia ? '<div class="note amber mt12 small">' + ic('check', 14) + ' <b>Leído de tu foto.</b> Revisa lo amarillo y corrige si algo quedó mal.' + (ui.mdIaDudas ? ' <span class="muted">' + esc(ui.mdIaDudas) + '</span>' : '') + '</div>'
+            : '<label class="md-ia mt12"><span class="md-ia-ic">' + ic(ui.upBusy === 'mdia' ? 'refresh' : 'camera', 22) + '</span><span class="grow"><b>' + (ui.upBusy === 'mdia' ? 'Leyendo tu menú…' : 'Subir foto del menú') + '</b><span class="xs" style="display:block">Tómale foto al tablero o al papel. La IA llena el ' + MD_DIAS[i] + ' por ti.</span></span><input type="file" accept="image/*" data-file="mdIA" style="position:absolute;inset:0;opacity:0"' + (ui.upBusy ? ' disabled' : '') + '></label>') +
+          '<div class="label mt12">Foto del ' + MD_DIAS[i] + '</div><div class="md-fdia">' + ((dd.img || c.img) ? photo(dd.img || c.img, '', 'width:64px;height:48px;border-radius:10px;flex:none;object-fit:cover', 200) : '<span class="md-fdia-none">' + ic('camera', 16) + '</span>') +
+          '<div class="grow" style="min-width:0"><div class="b small">' + (dd.img ? 'Foto solo del ' + MD_DIAS[i] : 'La misma de todos los días') + '</div><div class="xs muted">' + (esEj(dd.img || c.img) ? 'Foto de ejemplo' : (dd.img || c.img) ? 'Tu foto' : 'Sin foto') + '</div></div>' +
+          '<button class="btn btn-soft btn-sm" data-a="mdFoto" data-v="dia">Cambiar</button></div>' +
+          '<div' + (dd.ia ? ' class="md-iaon"' : '') + '>' + MD_PARTES.map(function (k) { return mdParteEd('ui.md.d.' + i + '.p', dd.p, k); }).join('') + '</div>' +
+          '<label class="md-wkia mt12">' + ic('list', 16) + '<span class="grow">¿Tienes el menú de <b>toda la semana</b> en una hoja? <b class="orange">Súbela y llenamos todos los días</b></span><input type="file" accept="image/*" multiple data-file="mdIAsem" style="position:absolute;inset:0;opacity:0"' + (ui.upBusy ? ' disabled' : '') + '></label>' +
           '<button class="btn btn-ghost btn-sm mt16" data-a="mdCopiar">' + ic('copy', 15) + 'Copiar el ' + MD_DIAS[i] + ' a otros días</button>') + '</div>' +
       (dd.off || !mdLleno(dd) ? '' : '<div class="label mt24">Así lo ve el cliente el ' + MD_DIAS[i] + '</div><div id="mdPrev">' + mdCard(r, mdDish(i, c, dd), true) + '</div>') +
       '<div style="height:16px"></div></div>' +
       '<div class="cta-wrap above-tabs save-bar show"><button class="btn btn-green btn-block" data-a="mdSave"' + (ui.busy ? ' disabled' : '') + '>' + ic('check', 18) + 'Guardar menú del día</button></div>' + tabs('rest', 'menu');
     return h;
+  }
+  // Elegir foto: tomar/subir, de un plato propio o una foto de ejemplo (con el texto dentro). t = 'all' | 'dia'.
+  function mdFotoSheet(t) {
+    var r = R(S.restId), c = ui.md, dia = t === 'dia', cur = dia ? c.d[c.dia].img : c.img, own = [];
+    sinMd(r.dishes).forEach(function (d) { if (d.img && !esEj(d.img) && own.indexOf(d.img) < 0) own.push(d.img); });
+    var tile = function (u, txt) { return '<button class="md-ft' + (cur === u ? ' on' : '') + '" data-a="mdFotoSet" data-t="' + t + '" data-v="' + esc(u) + '"><span class="md-ft-i">' + photo(u, '', 'width:100%;height:100%', 300) + '</span>' + (txt ? '<span class="xs b md-ft-t">' + esc(txt) + '</span>' : '') + '</button>'; };
+    return '<div class="t-h2">' + (dia ? 'Foto del ' + MD_DIAS[c.dia] : 'Foto del almuerzo') + '</div><div class="small muted mt4">La que más se parece a tu plato.</div>' +
+      '<label class="md-fup mt12">' + ic(ui.upBusy ? 'refresh' : 'camera', 20) + '<span><b>' + (ui.upBusy ? 'Subiendo foto…' : 'Tomar foto o subir de la galería') + '</b><span class="xs" style="display:block">Tu propia foto vende más</span></span><input type="file" accept="image/*" data-file="' + (dia ? 'mdImgDia' : 'mdImg') + '" style="position:absolute;inset:0;opacity:0"></label>' +
+      (own.length ? '<div class="label mt16">De tu menú</div><div class="md-fg">' + own.slice(0, 9).map(function (u) { return tile(u); }).join('') + '</div>' : '') +
+      '<div class="label mt16">Fotos de ejemplo <span style="font-weight:500">· llevan «Foto de ejemplo»</span></div><div class="md-fg">' +
+      MD_EJ.filter(function (k) { return ejUrl(k); }).map(function (k) { var e = EJ.filter(function (x) { return x[0] === k; })[0]; return tile(ejUrl(k), e[1].split(' / ')[0]); }).join('') + '</div>' +
+      (dia ? (cur ? '<button class="btn btn-ghost btn-block mt16" data-a="mdFotoSet" data-t="dia" data-v="">Usar la de todos los días</button>' : '')
+        : '<button class="btn btn-ghost btn-block mt16" data-a="mdFotoSet" data-t="all" data-v="">Sin foto</button>');
   }
   function mdPrevRefresh() {
     var el = document.getElementById('mdPrev'), r = R(S.restId), c = ui.md; if (!el || !r || !c) return;
@@ -7482,6 +7574,12 @@
     mdPrecio: function (el) { ui.md.price = el.dataset.v; render(); },
     mdHoras: function (el) { var v = el.dataset.v.split('-'); ui.md.desde = v[0]; ui.md.hasta = v[1]; render(); },
     mdImg: function (el) { ui.md.img = el.dataset.v; render(); },
+    mdFoto: function (el) { if (!ui.md) return; ui.mdFt = el.dataset.v; sheet(mdFotoSheet(el.dataset.v)); },
+    mdFotoSet: function (el) {
+      var c = ui.md; if (!c) return; var v = el.dataset.v;
+      if (el.dataset.t === 'dia') c.d[c.dia].img = v; else { c.img = v; c.sinFoto = !v; }
+      sheet(null); render(); toast(v ? 'Foto lista. Falta «Guardar menú del día»' : el.dataset.t === 'dia' ? 'Ese día usa la foto de todos los días' : 'Sin foto');
+    },
     mdDia: function (el) { ui.md.dia = +el.dataset.v; render(); },
     mdOffDia: function () { var x = ui.md.d[ui.md.dia]; x.off = !x.off; render(); },
     mdChAdd: function (el) {
@@ -7517,7 +7615,7 @@
       }).filter(function (d) { return mdLleno({ p: d.md.p }) || d.md.off; });
       // El «solo hoy» se queda si es de hoy (con el precio y la hora nuevos).
       var h = old.filter(function (x) { return x.md.fecha === hoy; })[0];
-      if (h) { h = mdDish(h.md.dia, c, { p: h.md.p }, hoy); var oh = old.filter(function (x) { return x.md.fecha === hoy; })[0]; if (oh.agotado) h.agotado = oh.agotado; nuevos.push(h); }
+      if (h) { h = mdDish(h.md.dia, c, { p: h.md.p, img: c.d[h.md.dia].img }, hoy); var oh = old.filter(function (x) { return x.md.fecha === hoy; })[0]; if (oh.agotado) h.agotado = oh.agotado; nuevos.push(h); }
       var dishes = sinMd(r.dishes).concat(nuevos);
       r.dishes = dishes; ui.md = null; push(restUpdate({ dishes: dishes }));
       toast(c.on ? 'Menú del día guardado' : 'Menú del día apagado'); go('/rest/menu');
@@ -7530,15 +7628,15 @@
     },
     mdHoySave: function (el) {
       var r = R(S.restId), d = mdDe(r); if (!r || !d || !ui.mdh) return;
-      var w = d.md.dia, cfg = { on: true, price: d.price, desde: d.md.desde, hasta: d.md.hasta, img: d.img || '' }, hoy = hoyCo();
+      var w = d.md.dia, cfg = { on: true, price: d.price, desde: d.md.desde, hasta: d.md.hasta, img: d.img || '', sinFoto: !!d.md.sinFoto }, hoy = hoyCo(), fd = d.md.fotoDia ? d.img : '';
       if (!mdLleno({ p: ui.mdh.p })) { toast('Escribe por lo menos la proteína'); return; }
       var dishes;
       if (el.dataset.v === 'hoy') {
-        var nd = mdDish(w, cfg, { p: ui.mdh.p }, hoy); if (agotado(d)) nd.agotado = d.agotado;
+        var nd = mdDish(w, cfg, { p: ui.mdh.p, img: fd }, hoy); if (agotado(d)) nd.agotado = d.agotado;
         dishes = r.dishes.filter(function (x) { return x.id !== 'mdh'; }).concat([nd]);
       } else {
         var base = r.dishes.filter(function (x) { return x.id === 'md' + w; })[0];
-        var nb = mdDish(w, cfg, { p: ui.mdh.p, off: false }); if (agotado(d)) nb.agotado = d.agotado;
+        var nb = mdDish(w, cfg, { p: ui.mdh.p, off: false, img: fd }); if (agotado(d)) nb.agotado = d.agotado;
         dishes = r.dishes.filter(function (x) { return x.id !== 'mdh' && x.id !== 'md' + w; }).concat([nb]);
         if (!base) dishes = dishes;
       }
@@ -7935,7 +8033,7 @@
       var em = String(A2.em || '').trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { A2.msg = 'Escribe tu correo completo.'; render(); return; }
       ui.busy = true; A2.msg = ''; render();
-      CLOUD.adminCodigo(em).then(function () { ui.busy = false; A2.em = em; A2.enviado = true; A2.cod = ''; render(); toast('Código enviado a ' + em); },
+      CLOUD.adminCodigo(em).then(function () { ui.busy = false; A2.em = em; try { localStorage.setItem('pyi-adm-em', em); } catch (e) {} A2.enviado = true; A2.cod = ''; render(); toast('Código enviado a ' + em); },
         function (e) { ui.busy = false; var m = String(e && e.message);
           A2.msg = /admin_no/.test(m) ? 'Este correo no tiene acceso.' : /rate|seconds|security purposes/i.test(m) ? 'Espera un minuto antes de pedir otro código.' : /not authorized|smtp|sending|confirmation/i.test(m) ? 'No pudimos mandar el correo. Revisa la configuración de correo en Supabase.' : errTxt(e); render(); });
     },
@@ -7948,7 +8046,7 @@
         function (e) { ui.busy = false; A2.msg = /expired|invalid|token/i.test(String(e && e.message)) ? 'Ese código no sirve o ya venció. Pide otro.' : errTxt(e); render(); });
     },
     admOtro: function () { if (ui.admin) { ui.admin.enviado = false; ui.admin.cod = ''; ui.admin.msg = ''; } render(); },
-    admSalir: function () { CLOUD.adminSalir().then(function () { ui.admin = { key: '', list: null, q: '', err: '', ses: '' }; render(); }); },
+    admSalir: function () { CLOUD.adminSalir().then(function () { ui.admin = { key: '', list: null, q: '', err: '', ses: '', em: admEmGuardado() }; render(); }); },
     admVivoPer: function (el) { if (ui.admin) ui.admin.opPer = el.dataset.v; render(); },
     admVivoAct: function () { if (ui.admin) ui.admin.opAt = 0; render(); },
     admVivoTip: function (el) { toast(el.dataset.v); },
@@ -8345,6 +8443,7 @@
       A.startGo(el);
     },
     regDo: function () { return regLive(); },
+    regAlm: function (el) { if (!ui.reg) return; var v = el.dataset.v === '1'; ui.reg.almuerzo = ui.reg.almuerzo === v ? undefined : v; render(); },
     install: function () {
       var e = ui.installEvt; if (!e) return render();
       ui.installEvt = null;
@@ -9136,7 +9235,7 @@
       var fts = ui.dish.img ? (ui.dish.fotos || []).filter(Boolean).slice(0, FOTOS_MAS) : [];
       if (fts.length) nd.fotos = fts; else delete nd.fotos;
       if (ui.dish.img && ui.dish.ilus) nd.ilus = true; else delete nd.ilus;
-      if (ui.dish.ej && ui.dish.img === ejUrl(ui.dish.ej)) { nd.ej = ui.dish.ej; delete nd.ilus; delete nd.fotos; } else delete nd.ej;
+      if (ejDe(ui.dish)) { nd.ej = ui.dish.ej; delete nd.ilus; delete nd.fotos; } else delete nd.ej;
       var dishes = old ? r.dishes.map(function (x) { return x.id === old.id ? nd : x; }) : r.dishes.concat([nd]);
       el.disabled = true;
       restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; ui.prod = null; sheet(null); render(); toast(n + (old ? ' guardado' : ' agregado')); sync(); },
@@ -9153,7 +9252,7 @@
       var fts = ui.dish.img ? (ui.dish.fotos || []).filter(Boolean).slice(0, FOTOS_MAS) : [];
       if (fts.length) nd.fotos = fts; else delete nd.fotos;
       if (ui.dish.img && ui.dish.ilus) nd.ilus = true; else delete nd.ilus;
-      if (ui.dish.ej && ui.dish.img === ejUrl(ui.dish.ej)) { nd.ej = ui.dish.ej; delete nd.ilus; delete nd.fotos; } else delete nd.ej;
+      if (ejDe(ui.dish)) { nd.ej = ui.dish.ej; delete nd.ilus; delete nd.fotos; } else delete nd.ej;
       // Opcional: ingredientes y alérgenos. Lo que se deja en blanco no se guarda.
       var ing = ((document.getElementById('di') || {}).value || '').trim().slice(0, 300);
       if (ing) nd.ing = ing; else delete nd.ing;
@@ -9534,10 +9633,12 @@
       if (!ayuda || (r && r.existing)) return r;
       var guarda = function (e) { S.ayudante = S.ayudante || {}; S.ayudante[r] = { clave: f.pass, phone: ph, expira: e || null, name: name }; save(); return r; };
       return CLOUD.vendAyudaMarcar(r).then(guarda, function () { guarda(null); toast('Ojo: la clave no quedó como temporal. Pídele a Pido y Ido una clave temporal para este negocio.'); return r; });
-    }).then(function (r) { res = r; if (ONLINE && pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); if (vcode && !(r && r.existing)) return CLOUD.vendAsignar(vcode).then(function () { try { localStorage.removeItem('pyi-vref'); } catch (e) {} }, function () {}).then(function () { return sync(true); }); return sync(true); }).then(function () {
+    }).then(function (r) { res = r; if (ONLINE && !ayuda && !(r && r.existing)) CLOUD.restTerminosAcepto(TERM_NEG_V).catch(function () {}); if (ONLINE && pslug && !(r && r.existing)) CLOUD.prontoLink(pslug).catch(function () {}); if (vcode && !(r && r.existing)) return CLOUD.vendAsignar(vcode).then(function () { try { localStorage.removeItem('pyi-vref'); } catch (e) {} }, function () {}).then(function () { return sync(true); }); return sync(true); }).then(function () {
       ui.busy = false; ui.reg = null; ui.regErr = null; ui.regExists = false; ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; S.role = 'rest'; if (String(f.phone || '').replace(/\D/g, '').length >= 10) S.lastRestPhone = String(f.phone).replace(/\D/g, '').slice(-10); S.seen = S.seen || {}; S.seen.rest = true; save();
       // Ya tenía cuenta y negocio con ese número: entra directo a su panel.
       if (res && res.existing) { go('/rest'); toast('Ya tenías cuenta con este número. Entraste a tu negocio.'); return; }
+      if (f.almuerzo && !shop && S.restId) { S.mdQuiere = S.mdQuiere || {}; S.mdQuiere[S.restId] = 1; save(); }
+      if (f.almuerzo && !shop && ONLINE && R(S.restId)) { go('/rest/menu/dia'); toast('¡Bienvenido! Arma tu menú del día. Después agregas tus otros platos.'); if (!logged && !ayuda) setTimeout(function () { A.recoveryNew(); }, 600); return; }
       go('/rest/menu'); toast(!ONLINE ? '¡Listo! Llenamos un ejemplo. Baja y toca «Crear mi negocio».' : ayuda ? 'Cuenta creada con clave temporal. Llena el negocio con el dueño y luego entrégasela.' : shop ? '¡Bienvenido! Ahora marca tu tienda en el mapa.' : '¡Bienvenido! Ahora agrega tus primeros ' + MIN_DISHES + ' platos.');
       if (!logged && ONLINE && !ayuda) setTimeout(function () { A.recoveryNew(); }, 600);
     }, function (e) { ui.busy = false; ui.regExists = /exists_wrong_pass/.test(String(e && e.message)); ui.regMsg = /kind/.test(String(e && e.message)) ? 'Las tiendas se activan muy pronto. Escríbele a Pido y Ido.' : errTxt(e); render(); });
@@ -10133,6 +10234,18 @@
     return '<div class="field mt16"><label class="label" for="rgV">¿Te ayudó un embajador de Pido y Ido? <span class="muted" style="font-weight:500">(opcional)</span></label><input class="input" id="rgV" data-m="ui.reg.vend" value="' + esc(c || '') + '" placeholder="Su código, ej.: ana57" autocapitalize="off" autocomplete="off">' + (c && inf === false ? '<div class="xs red-txt mt4">Ese código no existe. Revísalo con tu embajador.</div>' : '') + '</div>';
   }
 
+  // --- Términos para negocios (066): versión vigente; el dueño la acepta al registrarse o con esta tarjeta. ---
+  var TERM_NEG_V = 'negocios-2026-12-19';
+  function termCard() {
+    if (!ONLINE || !S.restId || esStaff() || S.soporte || ayudaMio() || S.claveTemp) return '';
+    if (ui.termFor !== S.restId) { ui.termFor = S.restId; ui.term = undefined; }
+    if (ui.term === undefined) { ui.term = null; CLOUD.restTerminos().then(function (d) { ui.term = d || false; if (!d || d.version !== TERM_NEG_V) safeRender(); }, function () { ui.term = null; }); }
+    if (ui.term === null || (ui.term && ui.term.version === TERM_NEG_V)) return '';
+    return '<div class="card mt12 term-card"><div class="row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('info', 18) + '</span><div class="grow"><div class="b">Actualizamos los términos para negocios</div>' +
+      '<div class="xs muted mt4">Dejamos más claro qué pasa si la app falla: Pido y Ido no responde por ventas que dejes de recibir. Léelos y acéptalos para seguir usando Pido y Ido.</div>' +
+      '<a class="link xs b mt4" style="display:inline-block" href="#/legal/negocios">Leer los términos ' + ic('right', 11) + '</a></div></div>' +
+      '<button class="btn btn-green btn-sm btn-block mt12" data-a="termAcepto"' + (ui.busy ? ' disabled' : '') + '>' + ic('check', 15) + ' Acepto los términos</button></div>';
+  }
   // --- Panel del negocio: «Te ayudó X. ¿Es correcto?» (045). Hasta que diga sí (o Pido y Ido lo confirme llamando), el embajador no gana por él. ---
   function vdRestCard() {
     if (!ONLINE || !S.restId || esStaff()) return '';
@@ -10172,6 +10285,7 @@
   }
 
   Object.assign(A, {
+    termAcepto: function () { ui.busy = true; render(); CLOUD.restTerminosAcepto(TERM_NEG_V).then(function () { ui.busy = false; ui.term = { version: TERM_NEG_V, at: new Date().toISOString() }; render(); toast('¡Gracias! Quedó guardado que aceptaste los términos.'); }, function (e) { ui.busy = false; render(); toast(errTxt(e)); }); },
     vdResp: function (el) {
       var ok = el.dataset.v === '1';
       CLOUD.restEmbajadorResponder(ok).then(function () { if (ui.remb) ui.remb.confirmado = ok ? 'dueno' : 'rechazado'; render(); toast(ok ? '¡Gracias por confirmar!' : 'Gracias. Lo revisamos.'); }, function (e) { toast(errTxt(e)); });
@@ -10608,6 +10722,8 @@
     if (t.dataset.aChange === 'cc') { S.user.cc = t.value; save(); render(); var pi = document.getElementById('ph'); if (pi) pi.focus(); return; }
     if (t.dataset.file === 'wish' && t.files && t.files[0]) { uploadWish(t.files[0], t.dataset.r); t.value = ''; return; }
     if (t.dataset.file === 'dishMas' && t.files && t.files.length) { uploadDishMas(Array.prototype.slice.call(t.files)); t.value = ''; return; }
+    if ((t.dataset.file === 'mdIA' || t.dataset.file === 'mdIAsem') && t.files && t.files.length) { mdLeerFoto(t.files, t.dataset.file === 'mdIAsem'); t.value = ''; return; }
+    if ((t.dataset.file === 'mdImg' || t.dataset.file === 'mdImgDia') && t.files && t.files[0]) { uploadMdFoto(t.files[0], t.dataset.file === 'mdImgDia'); t.value = ''; return; }
     if ((t.dataset.file === 'restImg' || t.dataset.file === 'dishImg' || t.dataset.file === 'logoImg') && t.files && t.files[0]) { uploadOwnPhoto(t.files[0], t.dataset.file === 'dishImg' ? 'dish' : t.dataset.file === 'logoImg' ? 'logo' : 'rest'); t.value = ''; return; }
     if ((t.dataset.file === 'dfoto' || t.dataset.file === 'ddoc') && t.files && t.files[0]) { uploadDomiFile(t.files[0], t.dataset.file === 'dfoto' ? 'foto' : t.dataset.k); t.value = ''; return; }
     if (t.dataset.file && t.files && t.files[0]) { (t.dataset.file === 'menu' ? ui.reg : ui.signup)[t.dataset.file] = true; render(); toast('Foto agregada'); }

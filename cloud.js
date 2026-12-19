@@ -687,6 +687,10 @@
   async function vendInfo(code) { await ensureCust(); return check(await cust.rpc('vend_info', { p_codigo: code })); }
   async function vendAsignar(code) { if (!restUid) return 'no_rest'; return check(await rest.rpc('vend_asignar', { p_codigo: code })); }
   async function restEmbajador() { if (!restUid) return null; return check(await rest.rpc('rest_embajador')); }
+  // 066-terminos-negocio.sql: versión de los términos para negocios que aceptó el dueño.
+  async function restTerminos() { if (!restUid) return null; return check(await rest.rpc('rest_terminos')); }
+  async function restTerminosAcepto(v) { return check(await rest.rpc('rest_terminos_acepto', { p_version: String(v || '') })); }
+  async function adminTerminos(key) { await ensureAdm(); return check(await adm.rpc('admin_terminos', { p_key: key })) || {}; }
   async function restEmbajadorResponder(ok) { return check(await rest.rpc('rest_embajador_responder', { p_ok: !!ok })); }
   async function adminVendedores(key) { await ensureAdm(); return check(await adm.rpc('admin_vendedores', { p_key: key })) || []; }
   async function adminVendSet(key, accion, restId, codigo) { await ensureAdm(); return check(await adm.rpc('admin_vend_set', { p_key: key, p_accion: accion, p_rest: restId || '', p_codigo: codigo || '' })); }
@@ -720,7 +724,7 @@
     addToOrder: addToOrder, addCancel: addCancel, restAgregar: restAgregar, avisarAgregar: avisarAgregar,
     seguir: seguir, seguirAvisos: seguirAvisos, seguirSync: seguirSync, pushCliSave: pushCliSave, avisarSeguidores: avisarSeguidores,
     histUpload: histUpload, histAdd: histAdd, histDel: histDel, histVisto: histVisto, adminEstados: adminEstados, adminEstadoOcultar: adminEstadoOcultar,
-    vendCheck: vendCheck, vendLogin: vendLogin, vendSignup: vendSignup, vendLogout: vendLogout, vendEstado: vendEstado, vendRanking: vendRanking, vendBuscar: vendBuscar, vendEditar: vendEditar, vendInfo: vendInfo, vendAsignar: vendAsignar, adminVendedores: adminVendedores, adminVendSet: adminVendSet, restEmbajador: restEmbajador, restEmbajadorResponder: restEmbajadorResponder, vendUid: function () { return vendUid; },
+    restTerminos: restTerminos, restTerminosAcepto: restTerminosAcepto, adminTerminos: adminTerminos, vendCheck: vendCheck, vendLogin: vendLogin, vendSignup: vendSignup, vendLogout: vendLogout, vendEstado: vendEstado, vendRanking: vendRanking, vendBuscar: vendBuscar, vendEditar: vendEditar, vendInfo: vendInfo, vendAsignar: vendAsignar, adminVendedores: adminVendedores, adminVendSet: adminVendSet, restEmbajador: restEmbajador, restEmbajadorResponder: restEmbajadorResponder, vendUid: function () { return vendUid; },
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
   // Solo lectura: no tocan lo guardado. Todo lo demás (pedir, aceptar, guardar el menú, entrar, salir…) sí.
