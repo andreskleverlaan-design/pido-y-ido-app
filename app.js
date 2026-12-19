@@ -1945,7 +1945,7 @@
   function cartLines() {
     if (!S.cart.restId || cartShop()) return [];
     var r = R(S.cart.restId);
-    return Object.keys(S.cart.items).filter(function (k) { return S.cart.items[k] > 0; }).map(function (k) { var l = lineOf(r, k); return l && { id: k, dishId: l.id, dto: l.dto, pl: l.pl, sel: l.sel, b: l.b, x: l.x, n: l.n, name: l.name, price: l.price, qty: S.cart.items[k], img: l.d.img, off: agotado(l.d) || l.off }; }).filter(Boolean);
+    return Object.keys(S.cart.items).filter(function (k) { return S.cart.items[k] > 0; }).map(function (k) { var l = lineOf(r, k); return l && { id: k, dishId: l.id, dto: l.dto, pl: l.pl, sel: l.sel, b: l.b, x: l.x, n: l.n, name: l.name, price: l.price, qty: S.cart.items[k], img: l.d.img, off: agotado(l.d) || l.off, offTxt: l.offTxt }; }).filter(Boolean);
   }
   function cartCount() { if (cartShop()) return wishHas() ? 1 : 0; var r = R(S.cart.restId); return cartLines().reduce(function (a, l) { return a + (g5Key(r, l.id) ? 1 : l.qty); }, 0); }
   function cartSubtotal() { return cartLines().reduce(function (a, l) { return a + l.qty * l.price; }, 0); }
@@ -2448,6 +2448,20 @@
     if (!r.open) return ['grey', 'Cerrado'];
     return enHorario(rr, t) ? ['green', 'Abierto'] : ['grey', 'Fuera de horario'];
   }
+  // Negocios aprobados que no tienen avisos en ningún celular: se les pasan los pedidos (controle 19-12, 070).
+  function admSinAvisos(A2) {
+    if (CLOUD && CLOUD.adminSinAvisos && !A2.sa && !A2.saLoading && Date.now() - (A2.saAt || 0) > 300000) {
+      A2.saLoading = true;
+      CLOUD.adminSinAvisos(A2.key).then(function (d) { A2.saLoading = false; A2.sa = d || []; A2.saAt = Date.now(); safeRender(); },
+        function () { A2.saLoading = false; A2.saAt = Date.now(); });
+    }
+    var L = A2.sa || [];
+    if (!L.length) return '';
+    var txt = 'Hola, te escribo de Pido y Ido. Vimos que en tu celular no están activos los avisos de pedidos: así se te pueden pasar pedidos. Abre Pido y Ido > Pedidos y toca «Activar avisos». ¿Te ayudo?';
+    return '<div class="note red mt12"><b>' + L.length + (L.length === 1 ? ' negocio no tiene' : ' negocios no tienen') + ' avisos activos</b><div class="xs mt4">No les suena cuando entra un pedido. Escríbeles para que los activen.</div>' +
+      L.map(function (r) { return '<div class="row between mt8" style="gap:8px"><span class="small b">' + esc(r.name || '') + (r.open ? '' : ' <span class="xs muted">· cerrado</span>') + '</span>' +
+        (r.phone ? '<span class="row" style="gap:6px"><a class="btn btn-ghost btn-sm" href="tel:' + esc(String(r.phone).replace(/[^\d+]/g, '')) + '">Llamar</a><a class="btn btn-green btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(r.phone, txt)) + '">WhatsApp</a></span>' : '') + '</div>'; }).join('') + '</div>';
+  }
   function admVivo(A2) {
     var t = now();
     if ((!A2.op || t - (A2.opAt || 0) > 30000) && !A2.opLoading) {
@@ -2469,7 +2483,7 @@
     var h = '<div class="row between mt12" style="gap:8px;flex-wrap:nowrap"><div class="chips" style="flex-wrap:nowrap">' + [['hoy', 'Hoy'], ['7', '7 días'], ['30', '30 días']].map(function (x) {
       return '<button class="chip' + (per === x[0] ? ' on' : '') + '" data-a="admVivoPer" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<button class="link xs" style="white-space:nowrap" data-a="admVivoAct">' + (A2.opLoading ? 'Actualizando…' : horaCo(A2.opAt || t)) + ' ↻</button></div>';
-    h += avisoAdm;
+    h += avisoAdm + admSinAvisos(A2);
     // Versión grande para el computador (beheer/): misma clave, más detalle (13-12).
     h += '<a class="btn btn-outline btn-sm btn-block mt12" target="_blank" rel="noopener" href="' + (location.pathname.indexOf('/live/') >= 0 ? '../' : '') + 'beheer/' + (A2.key ? '#k=' + encodeURIComponent(A2.key) : '') + '">' + ic('right', 15) + ' Abrir en el computador (versión completa)</a>';
     // Números grandes
@@ -3018,7 +3032,7 @@
     ['guisada', 'Carne guisada / sobrebarriga', 34636462, /carne guisada|carne sudada|sobrebarriga|carne en salsa|estofado|goulash/], ['lengua', 'Lengua en salsa', 17942032, /lengua/], ['higado', 'Hígado encebollado', 8878358, /higado/], ['saltado', 'Lomo saltado', 28503593, /lomo salt|saltado de|carne salteada|res salteada/],
     ['salchipapa', 'Salchipapa', 31533630, /salchipapa/], ['aros_cebolla', 'Aros de cebolla', 40646651, /aros de cebolla|aritos|onion rings/], ['papa_cheddar', 'Papas con queso cheddar', 12946720, /cheddar|papas? (con|en) queso|papas? gratinadas?/], ['papa_espiral', 'Papa en espiral', 8250332, /espiral|papa tornado/], ['mazorcada', 'Mazorcada', 33661250, /mazorcada|desgranado|mazorca|esquite|elote/],
     ['papas', 'Papas a la francesa', 29150162, /papas?( a la)? francesa|papas fritas|porcion de papa|^ combo/],
-    ['pizza_hawaiana', 'Pizza hawaiana', 27582703, /hawaian/], ['pizza', 'Pizza', 12557605, /pizza|calzone/], ['sandwich', 'Sándwich', 19202829, /sandwich|sanduche|sub\b/],
+    ['pizza_hawaiana', 'Pizza hawaiana', 27582703, /hawaian/], ['pizza_pollo_champinon', 'Pizza pollo y champiñón', 2762942, /pizza.*champi/], ['pizza_mazorca', 'Pizza pollo mazorca', 367915, /pizza.*(mazorca|pollo.*ma[ií]z)/], ['pizza_carnes', 'Pizza carnes frías', 825661, /pizza.*(carnes|peperoni|pepperoni|salami)/], ['pizza_colombiana', 'Pizza colombiana', 2619967, /pizza.*colombian/], ['pizza_criolla', 'Pizza criolla', 803290, /pizza.*criolla/], ['pizza_mexicana', 'Pizza mexicana', 1566837, /pizza.*mexican/], ['pizza_bolonesa', 'Pizza boloñesa', 4773767, /pizza.*bolo[ñn]esa/], ['pizza_vegetariana', 'Pizza vegetariana', 1260968, /pizza.*vegetarian/], ['pizza_granja', 'Pizza de la granja', 315755, /pizza.*(granja|ranchera)/], ['pizza', 'Pizza', 12557605, /pizza|calzone/], ['sandwich', 'Sándwich', 19202829, /sandwich|sanduche|sub\b/],
     ['wrap', 'Wrap', 5175625, /wrap|shawarma/], ['burrito', 'Burrito', 27603260, /burrito/], ['tacos', 'Tacos', 5837196, /\btaco/], ['nachos', 'Nachos', 12557546, /nacho/],
     ['espaguetis', 'Espaguetis / pasta', 26207761, /espagueti|spaghetti|pasta|fetuccini|macarron/], ['lasana', 'Lasaña', 5724557, /lasana/], ['ensalada', 'Ensalada', 842545, /ensalada(?! de frutas)/],
     ['arepa_queso', 'Arepa con queso', 37025263, /arepa (con|de) queso|arepa de choclo|arepa sola/], ['arepa', 'Arepa rellena', 29465175, /arepa/], ['empanadas', 'Empanadas', 37025258, /empanada/],
@@ -3111,6 +3125,25 @@
       '<div class="ph" style="width:96px;height:96px"><button class="imgwrap" data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" aria-label="Ver foto de ' + esc(d.name) + '">' + (d.img ? '<img src="' + esc(imgSrc(d.img, 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' :dishTile(d)) + (ejLbl(d) ? '<span class="ilus-mini ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-mini">Ilustrativa</span>' : '') + dtoTag(d, 'on-ph') + '</button>' +
       qtyCtl(r, d) + '</div></div>';
   }
+  // Sabores como platos (2026-12-19): una pizza con pregunta «Sabor» se muestra en el menú como una tarjeta por sabor (foto + ingredientes).
+  // Al tocarla se abre la misma pizza con ese sabor ya elegido. Para el negocio sigue siendo un solo plato.
+  function esPizza(d) { return /pizza/i.test((d && d.name || '') + ' ' + secOf(d)); }
+  function saborIdx(d) { if (!esPizza(d)) return -1; var g = optsOf(d); for (var i = 0; i < g.length; i++) if (!g[i].mitad && /sabor/i.test(g[i].t || '') && (g[i].ch || []).length >= 3) return i; return -1; }
+  function pzEj(n) { n = normTxt(n || ''); var m = [[/hawai/, 'pizza_hawaiana'], [/champi/, 'pizza_pollo_champinon'], [/mazorca|maiz/, 'pizza_mazorca'], [/carnes|peperoni|pepperoni|salami/, 'pizza_carnes'], [/colombian/, 'pizza_colombiana'], [/criolla/, 'pizza_criolla'], [/mexican/, 'pizza_mexicana'], [/bolo[nñ]esa/, 'pizza_bolonesa'], [/vegetarian|vegana/, 'pizza_vegetariana'], [/granja|ranchera/, 'pizza_granja']].filter(function (x) { return x[0].test(n); })[0]; return m ? m[1] : 'pizza'; }
+  function saborImg(d, ch) { return ch.img || ejUrl(pzEj(ch.n)) || d.img; }
+  function saborNom(d, ch) { return (/pizza/i.test(d.name) ? d.name : 'Pizza') + ' ' + ch.n; }
+  function saborRows(r, d) {
+    var si = saborIdx(d), g = optsOf(d), extra = g.some(function (x, i) { return i !== si && !x.mitad && x.ch.some(function (c) { return +c.p > 0; }); });
+    var otras = g.filter(function (x, i) { return i !== si && !x.mitad; }).map(function (x) { return x.t.toLowerCase(); });
+    return g[si].ch.map(function (ch, j) {
+      var off = agotado(d) || chOff(ch), at = ' data-a="dishView" data-r="' + r.id + '" data-d="' + d.id + '" data-sab="' + j + '"', ing = String(ch.ing || '').trim();
+      return '<div class="dish' + (off ? ' dish-off' : '') + '" id="dish-' + esc(d.id) + '-' + j + '"><button class="grow dish-txt"' + at + '>' + (d.top && j === 0 ? '<span class="badge orange" style="margin-bottom:6px">Más pedido</span>' : '') +
+        '<div class="b" style="font-size:15px">' + esc(saborNom(d, ch)) + '</div><div class="small muted mt4">' + esc(ing ? ing.charAt(0).toUpperCase() + ing.slice(1) : d.desc || '') + '</div>' +
+        '<div class="b mt8">' + (extra ? '<span class="xs muted" style="font-weight:500">Desde</span> ' : '') + priceDto(d, +d.price + (+ch.p || 0)) + (otras.length ? ' <span class="xs muted" style="font-weight:500">· eliges ' + esc(otras.join(' y ')) + (mitadDe(d) >= 0 ? ' · mitad y mitad' : '') + '</span>' : '') + (off ? ' <span class="badge grey">' + (chOff(ch) ? 'Agotado' : agTxt(d)) + '</span>' : '') + '</div></button>' +
+        '<div class="ph" style="width:96px;height:96px"><button class="imgwrap"' + at + ' aria-label="Ver ' + esc(saborNom(d, ch)) + '"><img src="' + esc(imgSrc(saborImg(d, ch), 240)) + '" alt="" loading="lazy" decoding="async" onerror="this.classList.add(\'broken\')" style="width:100%;height:100%;object-fit:cover">' + dtoTag(d, 'on-ph') + '</button>' +
+        '<div class="qty"><button' + at + ' aria-label="Elegir ' + esc(saborNom(d, ch)) + '"' + (off ? ' disabled' : '') + '>' + ic('plus', 20) + '</button></div></div></div>';
+    }).join('');
+  }
   // Hoja con la foto grande del plato.
   // «¿Le agregas algo?»: los Adicionales del restaurante (queso extra, salsas…) salen al abrir cada plato.
   // Desde 2026-12-15 van DENTRO del plato que estás armando: 3 perros = 3 líneas, cada una con sus adicionales y su nota.
@@ -3133,7 +3166,7 @@
   // Por cada opción elegida que trae ingredientes: { t: 'Hawaiana', xs: [...] }. Con «Igual al anterior» no se repite. Media y media = 2 grupos.
   function ingDe(d, sel) { var out = []; optsOf(d).forEach(function (g, i) { var c = sel[i] >= 0 ? g.ch[sel[i]] : null; if (c && c.ing && !out.some(function (o) { return o.t === c.n; })) out.push({ t: c.n, xs: ingList(c.ing) }); }); return out; }
   // Lo que va a la cocina: «Sin cebolla, sin piña» (con el sabor si es media y media) + la nota del cliente. u.sin guarda «Sabor|ingrediente».
-  function unitNota(u, multi) { var sin = (u.sin || []).map(function (k) { var a = k.split('|'); return 'sin ' + a[1].toLowerCase() + (multi ? ' (' + a[0] + ')' : ''); }).join(', '); sin = sin ? sin.charAt(0).toUpperCase() + sin.slice(1) : ''; return (sin && u.n ? sin + '. ' + u.n : sin || u.n || '').slice(0, 120); }
+  function unitNota(u, multi) { var sin = (u.sin || []).map(function (k) { var a = k.split('|'); return 'sin ' + a[1].toLowerCase() + (multi ? ' (' + a[0] + ')' : ''); }).join(', '); sin = sin ? sin.charAt(0).toUpperCase() + sin.slice(1) : ''; return (sin && u.n ? sin + '. ' + u.n : sin || u.n || '').slice(0, 200); }
   function notaDe(d, c, u) { return unitNota(u, ingDe(d, c.sel).length > 1); }
   function cfgOf(d) {
     if (!ui.opt || ui.opt.d !== d.id) ui.opt = { d: d.id, sel: optsOf(d).map(function () { return -1; }), qty: 1, u: [] };
@@ -3179,7 +3212,7 @@
         }).join('') + '</div>';
       }
     }
-    h += (many ? '' : '<div class="t-h3 mt16">¿Algo especial?</div>') + '<input class="input mt8" maxlength="120" data-nofocus="1" data-m="ui.opt.u.' + i + '.n" value="' + esc(u.n) + '" placeholder="' + (many ? 'Nota para el #' + (i + 1) + ' (opcional): sin cebolla…' : 'Opcional. Ej.: sin cebolla, la salsa aparte') + '">';
+    h += (many ? '' : '<div class="t-h3 mt16">¿Algo especial?</div>') + '<input class="input mt8" maxlength="200" data-nofocus="1" data-m="ui.opt.u.' + i + '.n" value="' + esc(u.n) + '" placeholder="' + (many ? 'Nota para el #' + (i + 1) + ' (opcional): sin cebolla…' : 'Opcional. Ej.: sin cebolla, la salsa aparte') + '">';
     return many ? '<div class="unit-box">' + h + '</div>' : h;
   }
   // Lo que el restaurante contó del plato: ingredientes y alérgenos.
@@ -3198,6 +3231,7 @@
   function dishSheet(r, d) {
     var q = dishQty(r, d);
     if (isMd(d) && !d.img && mdImg(d)) d = Object.assign({}, d, { img: mdImg(d) });
+    var si = saborIdx(d); if (si >= 0 && cfgOn(r, d)) { var sv = cfgOf(d).sel[si], sch = sv >= 0 ? optsOf(d)[si].ch[sv] : null; if (sch) d = Object.assign({}, d, { img: saborImg(d, sch), fotos: [], ej: '', name: saborNom(d, sch), desc: sch.ing ? 'Lleva ' + sch.ing + '.' : d.desc }); }
     var fts = d.img ? [d.img].concat(Array.isArray(d.fotos) ? d.fotos : []).slice(0, 5) : [];
     return '<div class="dish-big">' + (fts.length > 1 ? '<div class="dish-gal" onscroll="var i=Math.round(this.scrollLeft/this.clientWidth),p=this.parentNode.querySelectorAll(\'.dg-dots i\');for(var k=0;k<p.length;k++)p[k].className=k===i?\'on\':\'\'">' + fts.map(function (u, i) { return '<img src="' + esc(imgSrc(u, 900)) + '" alt="' + esc(d.name) + ' ' + (i + 1) + '" decoding="async"' + (i ? ' loading="lazy"' : '') + ' onerror="this.classList.add(\'broken\')">'; }).join('') + '</div><div class="dg-dots">' + fts.map(function (u, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>'
       : d.img ? '<img src="' + esc(imgSrc(d.img, 900)) + '" alt="' + esc(d.name) + '" decoding="async" onerror="this.classList.add(\'broken\')">' : dishTile(d, true)) + (ejLbl(d) ? '<span class="ilus-tag ej-lbl">Foto de ejemplo</span>' : d.img && d.ilus ? '<span class="ilus-tag">Imagen ilustrativa</span>' : '') + '<button class="icon-btn dish-x" data-a="closeSheet" aria-label="Cerrar">' + ic('x', 20) + '</button></div>' +
@@ -3234,10 +3268,10 @@
     if (av.length || r.dishes.some(algKnown)) h += '<div class="pad"><button class="alg-btn mt12' + (av.length ? ' on' : '') + '" data-a="avoidForm">' + ic('alert', 16) + '<span class="grow">' + (av.length ? 'Tus alergias: <b>' + esc(listTxt(av.map(algName)).toLowerCase()) + '</b>' : '¿Tienes alguna alergia? Márcala y te avisamos') + '</span>' + ic('right', 16) + '</button></div>';
     // Bebidas siempre a la vista (2026-12-12): botón fijo a la izquierda, aunque la sección quede al final de la fila.
     var bevK = -1; secs.forEach(function (x, k) { if (x.t === secTxt('Bebidas')) bevK = k; });
-    if (secs.length > 1) h += '<div class="sec-tabs row" id="secTabs" style="gap:8px">' + (bevK > 0 ? '<button class="bev-pin" data-a="secGo" data-v="' + bevK + '">' + ic('cup', 16, { sw: 2.2 }) + 'Bebidas</button>' : '') + '<div class="chips scroll grow" style="min-width:0">' + secs.map(function (x, k) { return k === bevK && bevK > 0 ? '' : '<button class="chip sm' + (k === 0 ? ' on' : '') + '" data-a="secGo" data-v="' + k + '">' + esc(x.t) + ' <span class="sec-n">' + x.list.length + '</span></button>'; }).join('') + '</div></div>';
+    if (secs.length > 1) h += '<div class="sec-tabs row" id="secTabs" style="gap:8px">' + (bevK > 0 ? '<button class="bev-pin" data-a="secGo" data-v="' + bevK + '">' + ic('cup', 16, { sw: 2.2 }) + 'Bebidas</button>' : '') + '<div class="chips scroll grow" style="min-width:0">' + secs.map(function (x, k) { return k === bevK && bevK > 0 ? '' : '<button class="chip sm' + (k === 0 ? ' on' : '') + '" data-a="secGo" data-v="' + k + '">' + esc(x.t) + ' <span class="sec-n">' + x.list.reduce(function (n, d) { var si = saborIdx(d); return n + (si >= 0 ? optsOf(d)[si].ch.length : 1); }, 0) + '</span></button>'; }).join('') + '</div></div>';
     h += '<div class="pad">';
     h += secs.map(function (x, k) {
-      return '<div class="sec-block" id="sec' + k + '"><div class="t-h2 mt20">' + (secs.length > 1 ? esc(x.t) : (conDia ? 'Platos a la carta' : 'Menú')) + '</div><div class="mt12">' + x.list.map(function (d) { return dishRow(r, d); }).join('') + '</div></div>';
+      return '<div class="sec-block" id="sec' + k + '"><div class="t-h2 mt20">' + (secs.length > 1 ? esc(x.t) : (conDia ? 'Platos a la carta' : 'Menú')) + '</div><div class="mt12">' + x.list.map(function (d) { return saborIdx(d) >= 0 ? saborRows(r, d) : dishRow(r, d); }).join('') + '</div></div>';
     }).join('');
     h += '<div>';
     if (!r.dishes.length) h += '<div class="empty">Este restaurante aún no tiene menú.</div>';
@@ -3828,11 +3862,11 @@
       if (l.unit) return '<div class="sum-line"><div class="grow"><div class="b" style="font-size:14px">' + unitPill(nums[k]) + esc(l.b || l.name) + dtoPill(l.dto) + '</div>' + lineXtra(l) +
         ((l.x || []).length || l.n ? '' : '<div class="xs muted mt4">Sin adicionales</div>') +
         '<div class="row" style="gap:14px"><button class="link small b mt4" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap" data-a="cfgEdit" data-d="' + esc(l.id) + '">' + ic('edit', 13) + ((l.x || []).length || l.n ? ' Cambiar adicionales' : ' Elegir adicionales') + '</button><button class="link small b mt4" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap" data-a="coAdd" data-d="' + esc(l.id) + '">' + ic('refresh', 13) + ' Repetir</button></div>' +
-        (l.off ? '<div class="xs red-txt b">Agotado · quítalo</div>' : '') + '</div>' +
+        (l.off ? '<div class="xs red-txt b">' + (l.offTxt || 'Agotado · quítalo') + '</div>' : '') + '</div>' +
         '<div class="mini-qty"><button data-a="coDec" data-d="' + esc(l.id) + '" aria-label="Quitar este">' + ic('x', 15) + '</button><span>1</span><button data-a="dishView" data-r="' + r.id + '" data-d="' + esc(l.dishId) + '" aria-label="Agregar otro">' + ic('plus', 15) + '</button></div>' +
         '<div class="b" style="min-width:74px;text-align:right;font-size:14px">' + fmt(l.price) + '</div></div>';
       var pl = prodLine(r, l);
-      return '<div class="sum-line"><div class="grow"><div class="b" style="font-size:14px">' + unitPill(nums[k]) + (pl ? esc(pl.name) + ' <span class="orange">· ' + esc(pl.cant) + '</span>' : esc(l.b || l.name)) + dtoPill(l.dto) + '</div>' + lineXtra(l) + '<div class="xs ' + (l.off ? 'red-txt b">Agotado hoy · quítalo' : 'muted">' + (pl ? pl.unit : fmt(l.price) + ' c/u' + (l.dto && l.pl > l.price ? ' <s>' + fmt(l.pl) + '</s>' : ''))) + '</div></div>' +
+      return '<div class="sum-line"><div class="grow"><div class="b" style="font-size:14px">' + unitPill(nums[k]) + (pl ? esc(pl.name) + ' <span class="orange">· ' + esc(pl.cant) + '</span>' : esc(l.b || l.name)) + dtoPill(l.dto) + '</div>' + lineXtra(l) + '<div class="xs ' + (l.off ? 'red-txt b">' + (l.offTxt || 'Agotado hoy · quítalo') : 'muted">' + (pl ? pl.unit : fmt(l.price) + ' c/u' + (l.dto && l.pl > l.price ? ' <s>' + fmt(l.pl) + '</s>' : ''))) + '</div></div>' +
         (pl && pl.g5 ? '<div class="mini-qty"><button data-a="coDel" data-d="' + esc(l.id) + '" aria-label="Quitar ' + esc(pl.name) + '">' + ic('x', 15) + '</button><button data-a="dishView" data-r="' + r.id + '" data-d="' + esc(l.dishId) + '" aria-label="Agregar más">' + ic('plus', 15) + '</button></div>' :
         '<div class="mini-qty"><button data-a="coDec" data-d="' + esc(l.id) + '" aria-label="' + (l.qty > 1 ? 'Uno menos' : 'Quitar ' + esc(l.name)) + '">' + ic(l.qty > 1 ? 'minus' : 'x', 15) + '</button><span>' + l.qty + '</span><button data-a="coAdd" data-d="' + esc(l.id) + '" aria-label="Uno más">' + ic('plus', 15) + '</button></div>') +
         '<div class="b" style="min-width:74px;text-align:right;font-size:14px">' + fmt(l.qty * l.price) + '</div></div>';
@@ -3944,7 +3978,10 @@
     return '<div class="recl-box mt12 ' + cls + '"><span class="recl-num">' + s.n + '</span><div class="grow"><div class="b">' + (s.n === 1 ? 'reclamo' : 'reclamos') + ' en ' + ped + ' pedidos' + (pt ? ' (' + pt + ')' : '') + '</div>' +
       '<div class="xs">' + (s.n ? (s.mal ? '<b>' + s.mal + ' sin resolver</b> · ' : '') + s.ok + ' resuelto' + (s.ok === 1 ? '' : 's') + ' con el cliente' + (s.abiertos ? ' · ' + s.abiertos + ' en curso' : '') : 'Ningún cliente ha tenido problemas') + '</div></div></div>';
   }
-  function issueOpen(o) { return o.status === 'entregado' && !o.issue && now() - (o.deliveredAt || o.createdAt || 0) < 24 * 3600000; }
+  // 070: también un pedido «no entregado» (ej. ya transfirió y no le llegó nada).
+  function issueOpen(o) { return (o.status === 'entregado' || o.status === 'no_entregado') && !o.issue && now() - ((o.status === 'entregado' ? o.deliveredAt : o.closedAt) || o.createdAt || 0) < 24 * 3600000; }
+  // Ayuda de Pido y Ido con el número del pedido (070): el cliente nunca se queda sin a quién escribir.
+  function ayudaBtn(o, r) { var sup = supportWa(); return sup ? '<a class="btn btn-ghost btn-block mt8" target="_blank" rel="noopener" href="' + esc(waLink(sup, 'Hola Pido y Ido, necesito ayuda con mi pedido #' + o.id + ' de ' + ((r && r.name) || '') + '.')) + '">' + ic('msg', 16) + ' ¿Necesitas ayuda? Escríbenos</a>' : ''; }
   function issueCard(o, r) {
     if (o.issue) {
       var e = reclEstado(o), nv = reclNuevos(o, 'cli');
@@ -4254,13 +4291,15 @@
     var others = myActive();
     var sw = others.length > 1 && others.indexOf(o) >= 0 ? '<div class="ord-switch">' + others.map(function (x) { return '<a class="' + (x === o ? 'on' : '') + '" href="#/pedido/' + x.id + '">' + stageDot(x) + esc(R(x.restId).short) + '</a>'; }).join('') + '</div>' : '';
     var h = '<div class="screen flush has-tabs"><div class="status-head ' + stageOf(o) + '">' + sw + '<div class="row between"><div class="small" style="opacity:.85">Pedido #' + o.id + ' · ' + r.name + '</div><a href="#/pedidos" class="small b" style="opacity:.9">Mis pedidos</a></div>';
-    if (o.status === 'rechazado' || o.status === 'sin_respuesta' || o.status === 'no_entregado') {
-      var ttl = o.status === 'rechazado' ? 'No pudieron aceptar tu pedido' : o.status === 'sin_respuesta' ? r.short + ' no respondió a tiempo' : 'Pedido cerrado sin entregar';
+    if (o.status === 'rechazado' || o.status === 'sin_respuesta' || o.status === 'no_entregado' || o.status === 'cancelado') {
+      var pagoHecho = o.pay !== 'ef' && o.paidClaimAt;
+      var ttl = o.status === 'rechazado' ? 'No pudieron aceptar tu pedido' : o.status === 'sin_respuesta' ? r.short + ' no respondió a tiempo' : o.status === 'cancelado' ? 'Cancelaste este pedido' : 'Pedido cerrado sin entregar';
       var why = o.status === 'rechazado' ? esc(o.rejectReason || 'El restaurante está muy lleno ahora.') + ' No se cobró nada.'
         : o.status === 'sin_respuesta' ? 'Nadie aceptó tu pedido en ' + NO_RESP_MIN + ' minutos, así que lo cerramos. No se cobró nada.'
-        : esc(r.short) + ' cerró el pedido: ' + esc(o.rejectReason || 'No se entregó.') + (o.pay !== 'ef' && o.paidClaimAt ? ' Si ya transferiste, escríbeles para que te devuelvan el dinero.' : ' Si crees que es un error, habla con ' + esc(r.short) + '.');
+        : o.status === 'cancelado' ? (pagoHecho ? 'Si ya transferiste, escríbenos y te ayudamos con la devolución.' : 'No se cobró nada.')
+        : esc(r.short) + ' cerró el pedido: ' + esc(o.rejectReason || 'No se entregó.') + (pagoHecho ? ' Si ya transferiste, repórtalo aquí abajo y lo resolvemos contigo.' : ' Si crees que es un error, repórtalo aquí abajo.');
       h += '<h1 class="mt12" style="font-size:28px">' + esc(ttl) + '</h1><div class="small mt8" style="opacity:.85">' + why + '</div></div>' +
-        '<div class="pad" style="margin-top:-40px"><div class="card raised"><a class="btn btn-primary btn-block" href="#/inicio">' + (isShop(r) ? 'Ver otras tiendas' : 'Pedir en otro restaurante') + '</a></div></div></div>' + tabs('cliente', 'pedidos');
+        '<div class="pad" style="margin-top:-40px"><div class="card raised"><a class="btn btn-primary btn-block" href="#/inicio">' + (isShop(r) ? 'Ver otras tiendas' : 'Pedir en otro restaurante') + '</a>' + (o.status === 'no_entregado' ? issueCard(o, r) : '') + ayudaBtn(o, r) + '</div></div></div>' + tabs('cliente', 'pedidos');
       return h;
     }
     var progHead = o.scheduledFor && (o.status === 'recibido' || (o.status === 'preparando' && o.scheduledFor - now() > 45 * 60000));
@@ -4295,7 +4334,7 @@
         '<div class="pin">' + String(o.pin || '····').split('').map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div><div class="small" style="color:var(--soft-t)">Así sabemos que el pedido llegó a la persona correcta.</div></div>';
     }
     if (o.status === 'en_camino' || o.status === 'listo') {
-      h += '<div class="card mt12 row" style="gap:12px"><div class="grow"><div class="b">¿Ya te llegó?</div><div class="small muted">Si nadie te pidió el código, confírmalo tú.</div></div><button class="btn btn-green btn-sm" data-a="gotIt" data-id="' + o.id + '">' + ic('check', 16, { sw: 2.6 }) + ' Ya lo recibí</button></div>';
+      h += '<div class="card mt12 row" style="gap:12px"><div class="grow"><div class="b">' + (o.mode === 'rec' ? '¿Ya lo recogiste?' : '¿Ya te llegó?') + '</div><div class="small muted">Si nadie te pidió el código, confírmalo tú.</div></div><button class="btn btn-green btn-sm" data-a="gotIt" data-id="' + o.id + '">' + ic('check', 16, { sw: 2.6 }) + ' Ya lo recibí</button></div>';
     }
     if (priced) {
       h += '<div class="card mt12" style="box-shadow:inset 0 0 0 2px var(--green)"><div class="row" style="gap:10px"><span class="pi">' + ic('check', 18, { sw: 2.6 }) + '</span><div class="grow"><div class="b">' + esc(r.short) + ' confirmó el precio</div><div class="small muted">Productos ' + fmt(o.subtotal) + (o.fee ? ' + domicilio ' + fmt(o.fee) : '') + '</div></div><div class="num" style="font-size:20px">' + fmt(o.total) + '</div></div>' +
@@ -4341,6 +4380,7 @@
       else if (o.status === 'recibido') h += (o.vistoAt ? '<div class="note green mt16 center">' + ic('check', 14, { sw: 3 }) + ' <b>' + esc(r.short) + ' recibió tu pedido</b> y lo está revisando.</div>' : '') + '<div class="note grey mt16 center">' + (o.vistoAt ? '' : 'Le avisamos a ' + esc(r.short) + '.') + (o.wish ? ' Aquí ves el precio cuando lo confirme.' : '') + ' Si no responde ' + (o.scheduledFor ? aLasCo(noRespAt(o)).replace(/^a la/, 'antes de la') : 'en ' + NO_RESP_MIN + ' minutos') + ', se cancela solo y no pagas nada.</div>';
       if (o.status === 'recibido') h += '<button class="btn btn-ghost btn-block mt8" data-a="cancelOrder" data-id="' + o.id + '">Cancelar pedido</button>';
     }
+    if (o.status !== 'entregado' || !issueOpen(o)) h += ayudaBtn(o, r);
     h += '</div></div>' + tabs('cliente', 'pedidos');
     return h;
   }
@@ -4476,8 +4516,11 @@
     if (!S.soporte && pushOk() && Notification.permission === 'granted' && S.pushOn !== S.restId) return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos con la app cerrada</div><div class="xs muted mt4">Te suena el celular con cada pedido nuevo, aunque Pido y Ido esté cerrado.' + (/iPhone|iPad/.test(navigator.userAgent) && !NATIVE ? ' En iPhone funciona si agregaste Pido y Ido a tu pantalla de inicio.' : '') + '</div><button class="btn btn-green btn-sm mt8" data-a="pushOn">Activar</button></div></div>';
     if (ONLINE && !NATIVE && /iPhone|iPad/.test(navigator.userAgent) && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone) && S.notifIosOk !== 1)
       return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisos de pedidos en iPhone</div><div class="xs muted mt4">En iPhone los avisos solo funcionan si agregas Pido y Ido a tu pantalla de inicio (o con la app de la App Store).</div><div class="row mt8" style="gap:8px"><button class="btn btn-green btn-sm" data-a="pushHow">Ver cómo</button><button class="btn btn-ghost btn-sm" data-a="notifIosOk">Ahora no</button></div></div></div>';
+    if (ONLINE && !S.soporte && 'Notification' in window && Notification.permission === 'denied')
+      return '<div class="note red mt12"><b>Activa tus avisos: están bloqueados en este celular.</b> Sin avisos no te suena cuando entra un pedido y el cliente se queda esperando.' +
+        '<div class="row mt8" style="gap:8px"><button class="btn btn-green btn-sm" data-a="pushBloq">Ver cómo activarlos</button></div></div>';
     if (!ONLINE || !('Notification' in window) || Notification.permission !== 'default') return '';
-    return '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Activa los avisos de pedidos</div>' +
+    return '<div class="note red mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Activa tus avisos de pedidos</div>' +
       '<div class="xs muted mt4">' + (pushOk() ? 'Te suena el celular con cada pedido nuevo, aunque Pido y Ido esté cerrado.' : 'Así te sale un aviso con sonido aunque estés en otra app. Deja Pido y Ido abierto en el celular o la tablet del negocio.') + '</div>' +
       '<button class="btn btn-green btn-sm mt8" data-a="notifOn">Activar avisos</button></div></div>';
   }
@@ -4933,7 +4976,7 @@
     }
     if (o.status === 'en_camino') {
       var rd = riderOf(o);
-      return '<div class="order-card"><div class="ob">' + head + '<div class="small mt8">' + ic('bike', 14) + ' ' + (rd ? esc(rd.name) + (o.pickedAt ? ' · lo recogió a las ' + hora(o.pickedAt) : riderAns(o) === 'si' ? riderAnsTxt(o) + ', aún no marca recogido' : riderAns(o) === 'no' ? riderAnsTxt(o) : ' · enviado ' + ago(o.sentAt) + (ONLINE ? ', aún no responde' : ', aún no marca recogido')) : 'Lo lleva alguien del restaurante') + '</div>' + (rd ? riderOtro(o) : '') + cust +
+      return '<div class="order-card"><div class="ob">' + head + '<div class="small mt8">' + ic('bike', 14) + ' ' + (rd ? esc(rd.name) + (o.pickedAt ? ' · lo recogió a las ' + hora(o.pickedAt) : riderAns(o) === 'si' ? riderAnsTxt(o) + ', aún no marca recogido' : riderAns(o) === 'no' ? riderAnsTxt(o) : ' · enviado ' + ago(o.sentAt) + (ONLINE ? ', aún no responde' : ', aún no marca recogido')) : 'Lo lleva alguien del restaurante') + '</div>' + (rd ? riderOtro(o) + riderCambiar(o) : '') + cust +
         (rd ? riderChatBtns(o, rd) + '<div class="row mt12" style="gap:8px">' + (ONLINE && domTieneApp(rd) && !o.pickedAt ? '<button class="btn btn-outline btn-sm" style="flex:1" data-a="domReavisar" data-id="' + o.id + '">Avisar de nuevo</button>' : '') + '<button class="btn btn-green btn-sm" style="flex:1" data-a="pinAsk" data-id="' + o.id + '">Entregar · código</button></div>' : '') +
         (rd ? '' : '<div class="next-step mt12">' + ic('store', 18) + '<span><b>Lo llevas tú.</b> Al entregar, pídele al cliente su código de 4 números.</span></div><button class="btn btn-green btn-block mt8" data-a="pinAsk" data-id="' + o.id + '">' + ic('check', 18) + ' Entregar · código del cliente</button>') + closeBits(o) + '</div></div>';
     }
@@ -4999,13 +5042,15 @@
   // Respuesta del domiciliario elegido ahora («Acepto» / «No puedo», 023-acepto.sql). '' = aún no responde.
   function riderAns(o) { return o && o.riderOk && o.riderOkRider === o.riderId && !o.pickedAt ? o.riderOk : ''; }
   function riderAnsTxt(o) { var a = riderAns(o); return a === 'si' ? ' · <span style="color:var(--green);font-weight:700">aceptó</span>' : a === 'no' ? ' · <span style="color:#A1291B;font-weight:700">no puede</span>' : ''; }
+  // 070: cambiar de domiciliario (o llevarlo yo) mientras no lo haya recogido, aunque no responda.
+  function riderCambiar(o) { return o && o.riderId && o.riderId !== 'yo' && !o.pickedAt && riderAns(o) !== 'no' && ['preparando', 'listo', 'en_camino'].indexOf(o.status) >= 0 ? '<a class="link xs mt8" style="display:inline-block" href="#/rest/enviar/' + o.id + '">' + ic('refresh', 12) + ' Cambiar domiciliario o llevarlo yo</a>' : ''; }
   function riderOtro(o) { return riderAns(o) === 'no' ? '<a class="btn btn-primary btn-sm btn-block mt8" href="#/rest/enviar/' + o.id + '">' + ic('bike', 16) + ' Elegir otro domiciliario</a>' : ''; }
   function riderLine(o) {
     if (o.mode !== 'dom' || !o.riderId) return '';
     var rd = riderOf(o);
     if (!rd) return '<div class="small mt8">' + ic('store', 14) + ' Lo lleva alguien del restaurante' + (o.readyAt ? ' · sale ' + aLasCo(o.readyAt) : '') + '</div>';
     return '<div class="small mt8 row" style="gap:6px">' + ic('bike', 14) + '<span class="grow"><b>' + esc(rd.name) + '</b>' + riderAnsTxt(o) + (o.pickedAt ? ' · lo recogió a las ' + hora(o.pickedAt) : o.readyAt ? ' · recoge ' + aLasCo(o.readyAt) : '') + '</span>' +
-      (o.status === 'preparando' && ONLINE && domTieneApp(rd) ? '<button class="link xs" data-a="domReavisar" data-id="' + o.id + '">Avisar de nuevo</button>' : '') + '</div>' + riderChatBtns(o, rd) + riderOtro(o);
+      (o.status === 'preparando' && ONLINE && domTieneApp(rd) ? '<button class="link xs" data-a="domReavisar" data-id="' + o.id + '">Avisar de nuevo</button>' : '') + '</div>' + riderChatBtns(o, rd) + riderOtro(o) + riderCambiar(o);
   }
   function riderChatBtns(o, rd) {
     var dv = o.chatDv || {}, hayCd = (o.chatCd || []).length > 0;
@@ -6990,7 +7035,7 @@
   // Clave: 'idPlato~opciones~adicionales~nota' (2026-12-15). Cada plato armado es su propia línea, con sus adicionales y su nota;
   // así el negocio sabe qué va en cada perro. Claves viejas ('id' o 'id~0.1') siguen sirviendo.
   function lineKey(id, sel, xs, n) {
-    n = String(n || '').replace(/~/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120);
+    n = String(n || '').replace(/~/g, '-').replace(/\s+/g, ' ').trim().slice(0, 200);
     var k = [id, (sel || []).join('.'), (xs || []).slice().sort().join('.'), n ? encodeURIComponent(n) : ''];
     while (k.length > 1 && !k[k.length - 1]) k.pop();
     return k.join('~');
@@ -7011,7 +7056,8 @@
     }
     try { n = k[3] ? decodeURIComponent(k[3]) : ''; } catch (er) { n = ''; }
     var b = d.name + (names.length ? ' (' + names.join(', ') + ')' : '');
-    return { key: key, id: d.id, d: d, dto: dtoOf(d), pl: pl, sel: sel, b: b, x: xs, n: n, name: b + xs.map(function (x) { return ' + ' + x.n; }).join('') + (n ? ' · ' + n : ''), price: price, off: chO || xs.some(function (x) { return x.off; }) };
+    var mdF = mdCartOff(r, d);
+    return { key: key, id: d.id, d: d, dto: dtoOf(d), pl: pl, sel: sel, b: b, x: xs, n: n, name: b + xs.map(function (x) { return ' + ' + x.n; }).join('') + (n ? ' · ' + n : ''), price: price, off: chO || mdF || xs.some(function (x) { return x.off; }), offTxt: mdF ? 'Ya no está disponible · quítalo' : '' };
   }
   // «¿Le sumas una bebida?» en la hoja de un plato principal: la bebida grande del mismo restaurante (1,5 L primero). Se agrega con un toque.
   function bebidaSug(r, d) {
@@ -7133,6 +7179,8 @@
     return 'ok';
   }
   function mdOff(r, d) { return agotado(d) || (isMd(d) && mdEstado(r, d) !== 'ok'); }
+  // En el carrito (070): el menú del día / desayuno ya pasó su hora o no es el de hoy. Programado: lo revisa el servidor con la hora elegida.
+  function mdCartOff(r, d) { if (!isMd(d) || wantsLater(r)) return false; var st = mdEstado(r, d); return mdDe(r, null, mdTk(d)) !== d || st === 'despues' || st === 'antes'; }
   // Foto del menú del día: la suya; sin foto (y sin «Sin foto» elegido) sale la foto de ejemplo de almuerzo.
   var MD_EJ = ['almuerzo', 'bandeja', 'sopa', 'sancocho', 'sudado_pollo', 'pollo_asado', 'carne', 'pescado', 'gallina', 'frijoles', 'chuleta', 'guisada'];
   function mdImg(d) { return d && d.img ? d.img : d && d.md && !d.md.sinFoto ? ejUrl(mdT(d).ej) : ''; }
@@ -8294,6 +8342,7 @@
     },
     pushOn: function () { pushSubscribe(false).then(render); },
     pushHow: function () { pushFail(new Error('ios')); },
+    pushBloq: function () { pushFail(new Error('denied')); },
     pushTest: function () {
       if (!ONLINE) return;
       if (!pushOk() || Notification.permission !== 'granted' || S.pushOn !== S.restId) { pushSubscribe(false).then(function (ok) { render(); if (ok) toast('Avisos activos. Toca otra vez para probar.'); }); return; }
@@ -8329,7 +8378,7 @@
       ui.opt = { d: l.id, sel: l.sel.slice(), qty: 1, u: [{ x: l.x.map(function (x) { return x.id; }), n: l.n || '', none: !l.x.length }], edit: l.key };
       sheet(dishSheet(r, l.d));
     },
-    dishView: function (el) { if (ui.opt && ui.opt.edit) ui.opt = null; var r = R(el.dataset.r), d = r && r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0]; if (d && isCatalog(r) && prodChoices(d).length) { ui.pq = null; ui.pqR = r.id; sheet(prodSheet(r, d)); } else if (d) sheet(dishSheet(r, d)); },
+    dishView: function (el) { if (ui.opt && ui.opt.edit) ui.opt = null; var r = R(el.dataset.r), d = r && r.dishes.filter(function (x) { return x.id === el.dataset.d; })[0]; if (d && el.dataset.sab != null && saborIdx(d) >= 0) { ui.opt = null; cfgOf(d).sel[saborIdx(d)] = +el.dataset.sab; } if (d && isCatalog(r) && prodChoices(d).length) { ui.pq = null; ui.pqR = r.id; sheet(prodSheet(r, d)); } else if (d) sheet(dishSheet(r, d)); },
     pqPick: function (el) { var r = R(el.dataset.r), d = dishById(r, el.dataset.d); if (!d) return; var s = pqOf(d); if (s.c !== +el.dataset.v) { s.c = +el.dataset.v; s.q = (prodChoices(d)[s.c] || {}).k === '5' ? 40 : 1; } pqOf(d); sheetKeep(prodSheet(r, d)); },
     pqQty: function (el) { var r = R(el.dataset.r), d = dishById(r, el.dataset.d); if (!d) return; var s = pqOf(d), v = +el.dataset.v; s.q = Math.abs(v) === 10 ? (v > 0 ? Math.floor(s.q / 10) * 10 + 10 : Math.ceil(s.q / 10) * 10 - 10) : s.q + v; pqOf(d); sheetKeep(prodSheet(r, d)); },
     pqG: function (el) { var r = R(el.dataset.r), d = dishById(r, el.dataset.d); if (!d) return; pqOf(d).q = +el.dataset.v / 5; pqOf(d); sheetKeep(prodSheet(r, d)); },
@@ -8853,7 +8902,15 @@
       save(); render(); toast('Le avisamos al cliente');
       if (ONLINE) push(CLOUD.restAgregar(o.dbId, false, el.dataset.v));
     },
-    cancelOrder: function (el) { var o = order(el.dataset.id); if (o && (o.status === 'recibido' || (o.wish && o.status === 'preparando'))) { o.status = 'cancelado'; save(); go('/pedidos'); toast('Pedido cancelado'); if (ONLINE) push(CLOUD.cancelOrder(o.dbId)); } },
+    cancelOrder: function (el) {
+      var o = order(el.dataset.id); if (!o || !(o.status === 'recibido' || (o.wish && o.status === 'preparando'))) return;
+      var prev = o.status; o.status = 'cancelado'; save(); go('/pedidos'); toast('Pedido cancelado');
+      // 070: si el negocio ya lo aceptó, el servidor dice «no»: se avisa claro y se vuelve al pedido.
+      if (ONLINE) CLOUD.cancelOrder(o.dbId).then(function (res) {
+        if (res !== 'ok') { o.status = prev; save(); var rr = R(o.restId); bigAlert('Ya no se pudo cancelar', (rr ? rr.short : 'El negocio') + ' ya aceptó tu pedido y lo está preparando. Si necesitas algo, escríbenos.', 'no'); go('/pedido/' + o.id); }
+        sync(true);
+      }, function (e) { o.status = prev; save(); toast(errTxt(e)); sync(true); });
+    },
     reorder: function (el) {
       var o = order(el.dataset.id); if (!o) return;
       var r = R(o.restId), c = againCheck(o);
@@ -10100,7 +10157,7 @@
   }
 
   // ---------- Online sync ----------
-  var PIN_TXT = { incorrecto: 'Código incorrecto. Revisa con el cliente.', bloqueado: 'Demasiados intentos. El restaurante debe llamar al cliente.', cerrado: 'Este pedido ya no está en camino.', no_existe: 'No encontramos este pedido.' };
+  var PIN_TXT = { incorrecto: 'Código incorrecto. Revisa con el cliente.', bloqueado: 'Demasiados intentos con el código. Llama al cliente y pídele que toque «Ya lo recibí» en su pedido.', cerrado: 'Este pedido ya no está en camino.', no_existe: 'No encontramos este pedido.' };
   function errTxt(e) {
     var m = String((e && (e.message || e.error_description)) || e || '');
     if (/sesion_red|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Sin conexión por un momento. Seguimos intentando; tu sesión sigue abierta.';
@@ -10119,6 +10176,8 @@
     if (/\bzona\b/.test(m)) return 'Ese barrio ya no está en la lista del restaurante. Elige otro.';
     if (/staff_codigo/.test(m)) return 'Ese código no sirve o ya venció. Pídele uno nuevo al dueño del negocio.';
     if (/staff_es_dueno/.test(m)) return 'Ese número ya es dueño de un negocio. Usa otro número para entrar como empleado.';
+    if (/order_closed/.test(m)) return 'Este pedido ya está cerrado y no se puede cambiar.';
+    if (/md_fuera/.test(m)) return 'El menú del día o el desayuno de tu carrito ya no está disponible a esa hora. Quítalo del carrito.';
     if (/closed/.test(m)) return 'El restaurante acaba de cerrar. Intenta más tarde.';
     if (/below_min/.test(m)) return 'No alcanza el pedido mínimo.';
     if (/too_soon|too_late|out_of_hours/.test(m)) return 'Esa hora ya no se puede programar. Elige otra.';
