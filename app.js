@@ -7765,7 +7765,7 @@
           '<label class="btn btn-primary btn-sm mt8" style="position:relative;overflow:hidden">' + ic('camera', 15) + ' Subir foto de la carta' + fin + '</label>' +
           '<label class="btn btn-outline btn-sm mt8" style="position:relative;overflow:hidden">' + ic('list', 15) + ' Subir PDF o Excel' + docIn + '</label>' +
           '<button class="btn btn-outline btn-sm mt8" data-a="pegarOpen">' + ic('list', 15) + ' Pegar lista de platos</button>' +
-          '<div class="xs muted mt8">Puedes subir hasta 6 fotos a la vez (una por página), o tu carta en PDF o Excel. Con «Pegar lista» pegas el texto de tu carta y sale al instante.</div>') + '</div></div>';
+          '<div class="xs muted mt8">Puedes subir hasta 6 fotos a la vez (una por página), o tu carta en PDF o Excel. Con «Pegar lista» pegas el texto de tu carta y sale al instante. En computador también puedes pegar una captura de la carta aquí (Ctrl+V).</div>') + '</div></div>';
     if (busy) return ia;
     var wl = (window.PYI_CONFIG || {}).soporteMenuLink || 'https://wa.me/message/GBW3YSWHVORYB1';
     var wa = '<a class="btn btn-outline btn-block mt12" href="' + esc(wl) + '" target="_blank" rel="noopener">' + ic('msg', 18) + ' Envíanos la foto de tu menú</a>' +
@@ -11539,6 +11539,15 @@
     if (t.dataset.m && /^ui\.rm\.hor\./.test(t.dataset.m) && t.tagName === 'SELECT') setTimeout(safeRender, 0);
     if (t.dataset.dirty) { var sb = document.getElementById('saveBar'), rd0 = R(S.restId), dz = !!(ui.rm && rd0 && rmDirty(rd0, ui.rm)); if (sb && !ui.busy) sb.innerHTML = saveBtn(dz); if (dz) autoSave(); else clearTimeout(autoSave.t); }
     if (t.dataset.live === 'q') { ui.q = t.value; var res = document.getElementById('results'); if (res) res.innerHTML = searchResults(); }
+  });
+  // Pegar una foto o captura de la carta (Ctrl+V / Cmd+V o «Pegar» en el celular) estando en Menú: se lee igual que «Subir foto de la carta».
+  // Pegar texto en el cuadro de «Pegar lista de platos» sigue funcionando normal.
+  document.addEventListener('paste', function (ev) {
+    if (!/^#\/rest\/menu/.test(location.hash) || !S.restId) return;
+    var items = (ev.clipboardData && ev.clipboardData.files) || [], imgs = [];
+    for (var i = 0; i < items.length; i++) if (/^image\//.test(items[i].type)) imgs.push(items[i]);
+    if (!imgs.length) return;
+    ev.preventDefault(); sheet(null); cartaIA(imgs.slice(0, 6));
   });
   document.addEventListener('change', function (ev) {
     var t = ev.target;
