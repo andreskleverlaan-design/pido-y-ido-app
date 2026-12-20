@@ -2675,7 +2675,7 @@
         '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Aprobar') + '</button></div>' +
         (r.visible ? '' : '<div class="xs amber-t b mt4">En revisión: los clientes no lo ven.</div>') +
         (r.phone ? '<a class="link small mt8" style="display:inline-block" target="_blank" rel="noopener" href="' + waLink(r.phone) + '">' + ic('msg', 14) + ' ' + phoneFmt(r.phone) + '</a>' : '') +
-        (/\(\s*gracias\s*\)\s*$/i.test(r.name || '') ? '<button class="btn btn-green btn-sm btn-block mt8" data-a="adminEntregar" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('users', 15) + ' Entregar al dueño</button>' : '<button class="link xs mt8" style="display:inline-block" data-a="adminClaveTemp" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('lock', 12) + ' Clave temporal (si el dueño la perdió)</button>') +
+        (/\(\s*gracias\s*\)\s*$/i.test(r.name || '') ? '<button class="btn btn-green btn-sm btn-block mt8" data-a="adminEntregar" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('users', 15) + ' Entregar al dueño</button>' : !r.clave_temp ? '' : '<button class="link xs mt8" style="display:inline-block" data-a="adminClaveTemp" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('lock', 12) + ' Clave temporal (si el dueño la perdió)</button>') +
         '<button class="btn btn-outline btn-sm btn-block mt8" data-a="adminEntrar" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('store', 15) + ' Entrar como este negocio</button>' +
         (r.phone && r.visible && A2.recien && A2.recien[r.id] ? '<a class="btn btn-green btn-sm btn-block mt8" target="_blank" rel="noopener" href="' + waLink(r.phone, activoTxt(r)) + '">' + ic('msg', 15) + ' Avisarle por WhatsApp que ya está activo</a>' : '') +
         (r.visible ? '<a class="link xs mt8" style="display:inline-block;margin-left:12px" href="#/kit/' + esc(r.id) + '">' + ic('megaphone', 13) + ' Kit para redes</a>' : '') + '</div>';
@@ -8633,7 +8633,7 @@
       CLOUD.adminEntregar(A2.key, f.id, ph).then(function (d) {
         ui.busy = false; ui.entregar = null; d = d || {};
         var r = A2.list && A2.list.filter(function (x) { return x.id === f.id; })[0];
-        if (r) { r.name = d.name || r.name; r.phone = d.phone || ph; if (d.gratis_hasta) r.gratis_hasta = d.gratis_hasta; }
+        if (r) { r.name = d.name || r.name; r.phone = d.phone || ph; r.clave_temp = true; if (d.gratis_hasta) r.gratis_hasta = d.gratis_hasta; }
         render();
         sheet('<div class="t-h3">Listo: ' + esc(d.name || f.n) + ' ya es del dueño</div>' +
           '<div class="card flat mt12"><div class="xs muted">WhatsApp (es su usuario)</div><div class="b">' + esc(phoneFmt(d.phone || ph)) + '</div><div class="xs muted mt8">Clave temporal</div><div class="num" style="font-size:26px;letter-spacing:3px">' + esc(d.clave || '') + '</div><div class="xs muted mt4">Vence el ' + esc(claveFecha(d.expira)) + '</div></div>' +
@@ -8656,7 +8656,7 @@
     },
     adminClaveTemp: function (el) {
       var id = el.dataset.v, n = el.dataset.n || '';
-      sheet('<div class="t-h3">Clave temporal para ' + esc(n) + '</div><div class="small muted mt8">Creamos una clave nueva que vale 7 días. La clave que tiene ahora deja de funcionar y se cierra su sesión en todos los celulares. Al entrar, el dueño crea su propia clave.</div>' +
+      sheet('<div class="t-h3">Clave temporal para ' + esc(n) + '</div><div class="small muted mt8">El dueño todavía no ha creado su propia clave. Le creamos otra clave temporal de 6 números que vale 7 días; la anterior deja de funcionar. Al entrar, el dueño crea su propia clave.</div>' +
         '<button class="btn btn-primary btn-block mt16" data-a="adminClaveTempGo" data-v="' + esc(id) + '" data-n="' + esc(n) + '">Crear clave temporal</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>');
     },
     adminClaveTempGo: function (el) {
@@ -8669,7 +8669,7 @@
           '<div class="xs muted mt8">Solo la ves ahora. Si la pierdes, crea otra.</div>' +
           (d.phone ? '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" href="' + waLink(d.phone, claveTxt(n, d.phone, d.clave, d.expira)) + '">' + ic('msg', 18) + ' Enviársela por WhatsApp</a>' : '') +
           '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cerrar</button>');
-      }, function (e) { ui.busy = false; toast(/function|schema cache/i.test(String(e && e.message)) ? 'Falta el paso 058-clave-temporal.sql en la base de datos.' : errTxt(e)); });
+      }, function (e) { ui.busy = false; toast(/tiene_clave/.test(String(e && e.message)) ? 'El dueño ya creó su propia clave. Si la olvidó, la recupera con su código de recuperación.' : /function|schema cache/i.test(String(e && e.message)) ? 'Falta el paso 058-clave-temporal.sql en la base de datos.' : errTxt(e)); });
     },
     recoveryNew: function () {
       if (!ONLINE || ui.busy) return;
