@@ -2675,6 +2675,7 @@
         '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Aprobar') + '</button></div>' +
         (r.visible ? '' : '<div class="xs amber-t b mt4">En revisión: los clientes no lo ven.</div>') +
         (r.phone ? '<a class="link small mt8" style="display:inline-block" target="_blank" rel="noopener" href="' + waLink(r.phone) + '">' + ic('msg', 14) + ' ' + phoneFmt(r.phone) + '</a>' : '') +
+        (/\(\s*gracias\s*\)\s*$/i.test(r.name || '') ? '<button class="btn btn-green btn-sm btn-block mt8" data-a="adminEntregar" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('users', 15) + ' Entregar al dueño</button>' : '') +
         '<button class="btn btn-outline btn-sm btn-block mt8" data-a="adminEntrar" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('store', 15) + ' Entrar como este negocio</button>' +
         (r.phone && r.visible && A2.recien && A2.recien[r.id] ? '<a class="btn btn-green btn-sm btn-block mt8" target="_blank" rel="noopener" href="' + waLink(r.phone, activoTxt(r)) + '">' + ic('msg', 15) + ' Avisarle por WhatsApp que ya está activo</a>' : '') +
         (r.visible ? '<a class="link xs mt8" style="display:inline-block;margin-left:12px" href="#/kit/' + esc(r.id) + '">' + ic('megaphone', 13) + ' Kit para redes</a>' : '') + '</div>';
@@ -8614,6 +8615,36 @@
         ui.busy = false; S.soporte = { restId: id, name: n, back: location.hash, at: Date.now() }; S.role = 'rest'; S.claveTemp = null; S.restId = null; ui.rm = null; ui.fact = null; ui.mes = null; save();
         return sync(true).then(function () { go('/rest'); toast('Estás en el panel de ' + n + '. La clave del dueño no cambió.'); });
       }, function (e) { ui.busy = false; var m = String(e && e.message); toast(m === 'not_admin' ? 'Solo para la administración de Pido y Ido.' : /Failed to send|not found|404/i.test(m) ? 'Falta la función admin-entrar en Supabase.' : 'No se pudo entrar (' + m + ').'); });
+    },
+    // «Entregar al dueño»: negocios preparados con «(Gracias)». Paso 1: el WhatsApp del dueño. Paso 2: su clave temporal para mandarle.
+    adminEntregar: function (el) {
+      var id = el.dataset.v, n = el.dataset.n || '';
+      ui.entregar = { id: id, n: n, phone: '' };
+      sheet('<div class="t-h3">Entregar ' + esc(n) + ' al dueño</div><div class="small muted mt8">Escribe el WhatsApp del dueño. Le creamos su cuenta con una clave temporal (vale 7 días), el negocio pasa a su nombre, quitamos «(Gracias)» y sus 3 meses sin comisión empiezan hoy.</div>' +
+        '<input class="input mt12" type="tel" inputmode="numeric" maxlength="13" placeholder="WhatsApp del dueño, ej. 310 123 4567" data-m="ui.entregar.phone" data-enter="adminEntregarGo">' +
+        '<div class="xs muted mt8">Solo con el permiso del dueño. El negocio sigue oculto hasta que toques «Aprobar».</div>' +
+        '<button class="btn btn-primary btn-block mt16" data-a="adminEntregarGo">Crear su cuenta</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>');
+    },
+    adminEntregarGo: function () {
+      var A2 = ui.admin, f = ui.entregar || {}, ph = String(f.phone || '').replace(/\D/g, '').replace(/^57(?=3\d{9}$)/, '');
+      if (!A2 || ui.busy || !f.id) return;
+      if (!/^3\d{9}$/.test(ph)) { toast('Escribe el WhatsApp del dueño: 10 números que empiezan por 3.'); return; }
+      ui.busy = true; toast('Creando la cuenta…');
+      CLOUD.adminEntregar(A2.key, f.id, ph).then(function (d) {
+        ui.busy = false; ui.entregar = null; d = d || {};
+        var r = A2.list && A2.list.filter(function (x) { return x.id === f.id; })[0];
+        if (r) { r.name = d.name || r.name; r.phone = d.phone || ph; if (d.gratis_hasta) r.gratis_hasta = d.gratis_hasta; }
+        render();
+        sheet('<div class="t-h3">Listo: ' + esc(d.name || f.n) + ' ya es del dueño</div>' +
+          '<div class="card flat mt12"><div class="xs muted">WhatsApp (es su usuario)</div><div class="b">' + esc(phoneFmt(d.phone || ph)) + '</div><div class="xs muted mt8">Clave temporal</div><div class="num" style="font-size:26px;letter-spacing:3px">' + esc(d.clave || '') + '</div><div class="xs muted mt4">Vence el ' + esc(claveFecha(d.expira)) + '</div></div>' +
+          '<div class="xs muted mt8">Solo la ves ahora. Si la pierdes, usa «Clave temporal» otra vez desde el negocio. Cuando el dueño revise su menú, toca «Aprobar».</div>' +
+          '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" href="' + waLink(d.phone || ph, claveTxt(d.name || f.n, d.phone || ph, d.clave, d.expira)) + '">' + ic('msg', 18) + ' Enviársela por WhatsApp</a>' +
+          '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cerrar</button>');
+      }, function (e) {
+        ui.busy = false; var m = String(e && e.message);
+        toast(m === 'not_admin' ? 'Solo para la administración de Pido y Ido.' : m === 'telefono' ? 'Ese WhatsApp no es válido.' : m === 'numero_ocupado' ? 'Ese WhatsApp ya tiene un negocio en Pido y Ido.' : m === 'ya_tiene_dueno' ? 'Este negocio ya tiene dueño.' :
+          /Failed to send|not found|404/i.test(m) ? 'Falta la función admin-entregar en Supabase.' : 'No se pudo crear la cuenta (' + m + ').');
+      });
     },
     soporteSalir: function () {
       factHasta = 0; ui.fclave = null;
