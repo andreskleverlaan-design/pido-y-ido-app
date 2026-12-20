@@ -17,9 +17,9 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { sta
 const H = { apikey: SRK, Authorization: "Bearer " + SRK, "Content-Type": "application/json" };
 const GRACIAS = /\s*\(\s*gracias\s*\)\s*$/i;
 
+// Clave temporal de 6 números (fácil de dictar y escribir). Vale 7 días y el dueño la cambia al entrar.
 function claveNueva(): string {
-  const L = "ABCDEFGHJKMNPQRSTUVWXYZ", b = crypto.getRandomValues(new Uint8Array(4)), n = crypto.getRandomValues(new Uint32Array(1))[0] % 10000;
-  return Array.from(b, (x) => L[x % L.length]).join("") + "-" + String(n).padStart(4, "0");
+  return String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
 }
 
 Deno.serve(async (req) => {
