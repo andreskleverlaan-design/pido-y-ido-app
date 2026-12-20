@@ -2614,10 +2614,10 @@
           A2.err = /not_admin/.test(String(e && e.message)) ? 'Este enlace ya no sirve. Entra con tu correo.' : errTxt(e); render(); });
     }
     var tab = A2.tab || 'vivo';
-    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'rec' ? 'Reclamos' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : tab === 'dom' ? 'Domiciliarios' : tab === 'ven' ? 'Embajadores' : 'Negocios', '/', 'Pido y Ido · solo para ti');
+    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'rec' ? 'Reclamos' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : tab === 'dom' ? 'Domiciliarios' : tab === 'ven' ? 'Embajadores' : tab === 'gra' ? 'Gracias (preparados)' : 'Negocios', '/', 'Pido y Ido · solo para ti');
     if (A2.err) return h + '<div class="empty">' + esc(A2.err) + '</div><div class="center mt16"><button class="btn btn-outline btn-sm" data-a="admSalir">' + (A2.ses === 'clave' ? 'Entrar con mi correo' : 'Salir y entrar con otro correo') + '</button></div></div>';
     h += '<div class="xs muted mt4">' + (A2.ses === 'clave' ? 'Entraste con el enlace viejo · <button class="link xs b" data-a="admSalir">Entrar con mi correo</button>' : 'Entraste como <b>' + esc(A2.ses) + '</b> · <button class="link xs b" data-a="admSalir">Salir</button>') + '</div>';
-    h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'rec' ? ' on' : '') + '" data-a="adminTab" data-v="rec">Reclamos' + (A2.reclN ? ' <span class="cnt">' + A2.reclN + '</span>' : '') + '</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button><button class="chip' + (tab === 'est' ? ' on' : '') + '" data-a="adminTab" data-v="est">Estados</button><button class="chip' + (tab === 'dom' ? ' on' : '') + '" data-a="adminTab" data-v="dom">Domiciliarios</button><button class="chip' + (tab === 'ven' ? ' on' : '') + '" data-a="adminTab" data-v="ven">Embajadores</button></div>';
+    h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'rec' ? ' on' : '') + '" data-a="adminTab" data-v="rec">Reclamos' + (A2.reclN ? ' <span class="cnt">' + A2.reclN + '</span>' : '') + '</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'gra' ? ' on' : '') + '" data-a="adminTab" data-v="gra">Gracias' + (A2.list && A2.list.some(admGracias) ? ' <span class="cnt">' + A2.list.filter(admGracias).length + '</span>' : '') + '</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button><button class="chip' + (tab === 'est' ? ' on' : '') + '" data-a="adminTab" data-v="est">Estados</button><button class="chip' + (tab === 'dom' ? ' on' : '') + '" data-a="adminTab" data-v="dom">Domiciliarios</button><button class="chip' + (tab === 'ven' ? ' on' : '') + '" data-a="adminTab" data-v="ven">Embajadores</button></div>';
     if (tab === 'rec') return h + admReclamos(A2) + '</div>';
     if (tab === 'vivo') return h + admVivo(A2) + '</div>';
     if (tab === 'men') return h + admMenus(A2) + '</div>';
@@ -2646,21 +2646,24 @@
     }
     if (!A2.list) return h + '<div class="empty">Cargando…</div></div>';
     if (ONLINE && A2.term === undefined) { A2.term = null; CLOUD.adminTerminos(A2.key).then(function (m) { A2.term = m || {}; render(); }, function () { A2.term = {}; }); }
-    var sinMenuN = A2.list.filter(admSinMenu).length;
+    // Pestaña «Gracias»: los negocios preparados con «(Gracias)» (Dalí Domi) van aparte de «Negocios».
+    var gra = tab === 'gra', base = A2.list.filter(function (r) { return admGracias(r) === gra; });
+    var sinMenuN = base.filter(admSinMenu).length;
     var fF = A2.fFalta || '';
-    var q = A2.q.toLowerCase(), list = A2.list.filter(function (r) { return (!fF || admFalta(r).indexOf(fF) >= 0) && (!q || (r.name + ' ' + (r.town || '') + ' ' + (r.phone || '')).toLowerCase().indexOf(q) >= 0); });
-    var hid = A2.list.filter(function (r) { return !r.visible; }).length;
-    h += (A2.auto == null ? '' : '<div class="card row" style="gap:12px"><div class="grow"><div class="b">Negocios nuevos</div><div class="xs muted mt4">' +
+    var q = A2.q.toLowerCase(), list = base.filter(function (r) { return (!fF || admFalta(r).indexOf(fF) >= 0) && (!q || (r.name + ' ' + (r.town || '') + ' ' + (r.phone || '')).toLowerCase().indexOf(q) >= 0); });
+    var hid = base.filter(function (r) { return !r.visible; }).length;
+    h += (gra ? '<div class="small muted mt12">Negocios que preparamos con «(Gracias)». Los clientes no los ven. Cuando el dueño acepte, toca «Entregar al dueño» y después «Aprobar».</div>' : '') + (A2.auto == null || gra ? '' : '<div class="card row" style="gap:12px"><div class="grow"><div class="b">Negocios nuevos</div><div class="xs muted mt4">' +
         (A2.auto ? 'Salen de una vez, sin verificación. Tú puedes ocultar uno después.' : 'Verificación a mano: esperan «En revisión» hasta que tú toques «Aprobar». El negocio lo ve en su panel.') + '</div></div>' +
         '<button class="toggle" data-a="adminAuto" style="background:' + (A2.auto ? 'var(--gtint)' : 'var(--track)') + ';color:' + (A2.auto ? 'var(--green)' : 'var(--muted)') + '">' + (A2.auto ? 'Automático' : 'A mano') +
         '<span class="tr" style="background:' + (A2.auto ? 'var(--green)' : '#C9C1B7') + ';--k:' + (A2.auto ? '19px' : '3px') + '"></span></button></div>') +
-      '<div class="card mt12 row" style="gap:12px"><div class="grow"><div class="b">Periodo sin comisión</div><div class="xs muted mt4">Cada negocio: 3 meses desde que se registró. Puedes ampliarlo a uno o a todos.</div></div><button class="btn btn-outline btn-sm" data-a="adminGratis" data-v="">Ampliar a todos</button></div>' +
-      '<div class="small muted mt12">' + A2.list.length + ' negocios' + (hid ? ' · ' + hid + ' sin mostrar' : '') + '</div>' +
+      (gra ? '' : '<div class="card mt12 row" style="gap:12px"><div class="grow"><div class="b">Periodo sin comisión</div><div class="xs muted mt4">Cada negocio: 3 meses desde que se registró. Puedes ampliarlo a uno o a todos.</div></div><button class="btn btn-outline btn-sm" data-a="adminGratis" data-v="">Ampliar a todos</button></div>') +
+      '<div class="small muted mt12">' + base.length + ' negocios' + (hid ? ' · ' + hid + ' sin mostrar' : '') + '</div>' +
       (sinMenuN ? '<button class="note amber mt12 b" style="display:block;width:100%;text-align:left" data-a="adminSinMenu">' + ic('fire', 14) + ' ' + (sinMenuN === 1 ? '1 restaurante aún no tiene' : sinMenuN + ' restaurantes aún no tienen') + ' ' + MIN_DISHES + ' platos: los clientes no ' + (sinMenuN === 1 ? 'lo' : 'los') + ' ven. ' + (fF === 'menu' ? 'Ver todos' : 'Ver solo ' + (sinMenuN === 1 ? 'ese' : 'esos')) + '</button>' : '') +
       '<input class="input mt12" data-m="ui.admin.q" data-enter="adminFind" value="' + esc(A2.q) + '" placeholder="Buscar por nombre, municipio o número">' +
       '<div class="xs muted b mt12">Le falta:</div><div class="chips mt4"><button class="chip sm' + (fF ? '' : ' on') + '" data-a="adminFalta" data-v="">Todos</button>' +
-      ADM_FALTA.map(function (x) { var n = A2.list.filter(function (r) { return admFalta(r).indexOf(x[0]) >= 0; }).length; return n || fF === x[0] ? '<button class="chip sm' + (fF === x[0] ? ' on' : '') + '" data-a="adminFalta" data-v="' + x[0] + '">' + x[1] + ' <span class="cnt">' + n + '</span></button>' : ''; }).join('') + '</div>' +
+      ADM_FALTA.map(function (x) { var n = base.filter(function (r) { return admFalta(r).indexOf(x[0]) >= 0; }).length; return n || fF === x[0] ? '<button class="chip sm' + (fF === x[0] ? ' on' : '') + '" data-a="adminFalta" data-v="' + x[0] + '">' + x[1] + ' <span class="cnt">' + n + '</span></button>' : ''; }).join('') + '</div>' +
       (fF ? '<div class="small muted mt8">' + list.length + (list.length === 1 ? ' negocio' : ' negocios') + ' sin ' + (ADM_FALTA.filter(function (x) { return x[0] === fF; })[0] || ['', ''])[1] + '</div>' : '');
+    if (gra && !base.length) h += '<div class="empty">No hay negocios «(Gracias)» por entregar.</div>';
     h += list.map(function (r) {
       var k = KINDS.filter(function (x) { return x.id === r.kind; })[0] || KINDS[0];
       return '<div class="card mt12' + (r.visible ? '' : ' adm-off') + '"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><div class="b"><button class="link b" style="font-size:inherit;color:inherit;text-align:left" data-a="adminName" data-t="neg" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + esc(r.name) + ' ' + ic('edit', 12) + '</button></div>' +
@@ -2682,6 +2685,8 @@
     }).join('');
     return h + '</div>';
   }
+  // Negocio preparado por nosotros con «(Gracias)» al final del nombre, todavía sin dueño.
+  function admGracias(r) { return /\(\s*gracias\s*\)\s*$/i.test(r.name || ''); }
   // Platos que cuentan para salir en la app: n_platos de la base (cuenta opciones, 067); si falta, el número de platos.
   function admNPlatos(r) { return r.n_platos != null ? r.n_platos : (r.dishes || 0); }
   // Restaurante aprobado que no sale para los clientes porque no llega a MIN_DISHES platos.
