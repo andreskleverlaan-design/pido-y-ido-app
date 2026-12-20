@@ -7764,7 +7764,8 @@
         : '<div class="b">Sube tu carta: foto, PDF o Excel</div><div class="xs muted mt4">La IA lee los platos y precios en un minuto. Tú revisas todo antes de que salga en tu menú.</div>' +
           '<label class="btn btn-primary btn-sm mt8" style="position:relative;overflow:hidden">' + ic('camera', 15) + ' Subir foto de la carta' + fin + '</label>' +
           '<label class="btn btn-outline btn-sm mt8" style="position:relative;overflow:hidden">' + ic('list', 15) + ' Subir PDF o Excel' + docIn + '</label>' +
-          '<div class="xs muted mt8">Puedes subir hasta 6 fotos a la vez (una por página), o tu carta en PDF o Excel.</div>') + '</div></div>';
+          '<button class="btn btn-outline btn-sm mt8" data-a="pegarOpen">' + ic('list', 15) + ' Pegar lista de platos</button>' +
+          '<div class="xs muted mt8">Puedes subir hasta 6 fotos a la vez (una por página), o tu carta en PDF o Excel. Con «Pegar lista» pegas el texto de tu carta y sale al instante.</div>') + '</div></div>';
     if (busy) return ia;
     var wl = (window.PYI_CONFIG || {}).soporteMenuLink || 'https://wa.me/message/GBW3YSWHVORYB1';
     var wa = '<a class="btn btn-outline btn-block mt12" href="' + esc(wl) + '" target="_blank" rel="noopener">' + ic('msg', 18) + ' Envíanos la foto de tu menú</a>' +
@@ -7943,7 +7944,7 @@
   }
   function iaSheet() {
     var ia = ui.ia, on = ia.platos.filter(function (p) { return p.on; }).length;
-    return '<h2 class="t-h2">La IA leyó ' + ia.platos.length + ' platos</h2><p class="small muted mt4">Revisa nombres y precios. Quita la marca de lo que no quieras agregar. Después puedes poner fotos y opciones a cada plato.</p>' +
+    return '<h2 class="t-h2">' + (ia.src === 'txt' ? 'Encontramos ' : 'La IA leyó ') + ia.platos.length + (ia.platos.length === 1 ? ' plato' : ' platos') + '</h2><p class="small muted mt4">Revisa nombres y precios. Quita la marca de lo que no quieras agregar. Después puedes poner fotos y opciones a cada plato.</p>' +
       (ia.dudas ? '<div class="note amber mt8 small">' + esc(ia.dudas) + '</div>' : '') +
       '<div class="ia-list mt12">' + ia.platos.map(function (p, i) {
         return '<div class="ia-row' + (p.on ? '' : ' off') + '"><label class="ia-chk"><input type="checkbox" data-ia="' + i + '"' + (p.on ? ' checked' : '') + ' aria-label="Agregar ' + esc(p.nombre) + '"></label>' +
@@ -7954,6 +7955,39 @@
       }).join('') + '</div>' +
       '<div class="note red mt8 small" id="iaErr" style="display:none"></div>' +
       '<button class="btn btn-primary btn-xl btn-block mt16" data-a="iaAdd" id="iaGo"' + (on ? '' : ' disabled') + '>Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú</button>' +
+      '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>';
+  }
+  // Pegar lista de platos: texto libre (WhatsApp, Excel, la vraagbaak), sin IA, al instante.
+  // Una línea por plato con el precio; una línea sin precio = nombre de sección. También «Nombre | precio | descripción | sección».
+  function pegarParse(txt) {
+    var sec = 'Platos', out = [], dudas = [];
+    String(txt || '').split(/\r?\n/).forEach(function (raw) {
+      var l = raw.replace(/\t+/g, ' | ').replace(/\s+/g, ' ').trim(); if (!l) return;
+      if (l.indexOf('|') >= 0) {
+        var p = l.split('|').map(function (x) { return x.trim(); }), pr = +String(p[1] || '').replace(/\D/g, '');
+        if (p[0] && pr >= 500) { out.push({ on: true, nombre: p[0].slice(0, 60), precio: pr, descripcion: (p[2] || '').slice(0, 140), seccion: iaSec(p[3] || sec) }); return; }
+        if (p[0] && !p.slice(1).join('')) { sec = iaSec(p[0].replace(/[:\-–]+$/, '')); return; }
+        dudas.push(l.slice(0, 40)); return;
+      }
+      var re = /\$?\s?(\d{1,3}(?:[.,]\d{3})+|\d{3,7}|\d{1,3}(?=\s?(?:mil|k)\b))(\s?(?:mil|k)\b)?/gi, m, last = null;
+      while ((m = re.exec(l))) last = m;
+      if (!last) {
+        if (l.length <= 40 && !/\d/.test(l)) { var hs = l.replace(/[:\-–*#]+/g, '').trim(); if (hs === hs.toUpperCase()) hs = hs.charAt(0) + hs.slice(1).toLowerCase(); sec = iaSec(hs); } else dudas.push(l.slice(0, 40));
+        return;
+      }
+      var pr2 = +last[1].replace(/\D/g, ''); if (last[2]) pr2 *= 1000;
+      var nom = l.slice(0, last.index).replace(/[\s.:\-–=…*•·]+$/, '').replace(/^[\s\-–*•·\d.)]+(?=[A-Za-zÁÉÍÓÚÑáéíóúñ¿])/, '').trim();
+      var desc = l.slice(last.index + last[0].length).replace(/^[\s.:\-–,()]+/, '').trim();
+      if (!nom || pr2 < 500) { dudas.push(l.slice(0, 40)); return; }
+      out.push({ on: true, nombre: nom.slice(0, 60), precio: pr2, descripcion: desc.slice(0, 140), seccion: sec });
+    });
+    return { platos: out, dudas: dudas };
+  }
+  function pegarHtml(err) {
+    return '<h2 class="t-h2">Pegar lista de platos</h2><p class="small muted mt4">Pega el texto de la carta: una línea por plato con su precio. Una línea sin precio (por ejemplo «Bebidas») es el nombre de la sección. Después revisas todo antes de agregarlo.</p>' +
+      '<textarea class="input mt12" id="pgTxt" rows="10" placeholder="Hamburguesas&#10;Hamburguesa sencilla 15.000&#10;Hamburguesa doble - $22.000 con papas&#10;Bebidas&#10;Limonada 4000">' + esc(ui.pegar || '') + '</textarea>' +
+      (err ? '<div class="note red mt8 small">' + esc(err) + '</div>' : '') +
+      '<button class="btn btn-primary btn-xl btn-block mt12" data-a="pegarLeer">Revisar platos</button>' +
       '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>';
   }
   function iaRead() {
@@ -9938,6 +9972,14 @@
       var r = R(S.restId), dishes = r.dishes.map(function (x) { return x.id === el.dataset.d ? Object.assign({}, x, { sec: el.dataset.v }) : x; });
       r.dishes = dishes; sheet(null); render(); push(restUpdate({ dishes: dishes })); toast('Guardado en ' + secTxt(el.dataset.v));
     },
+    pegarOpen: function () { sheet(pegarHtml()); setTimeout(function () { var t = document.getElementById('pgTxt'); if (t) t.focus(); }, 50); },
+    pegarLeer: function () {
+      var t = document.getElementById('pgTxt'); ui.pegar = t ? t.value : '';
+      var res = pegarParse(ui.pegar);
+      if (!res.platos.length) { sheet(pegarHtml('No encontramos platos con precio. Pon cada plato en una línea con su precio, por ejemplo «Limonada 4000».')); return; }
+      ui.ia = { src: 'txt', platos: res.platos, dudas: res.dudas.length ? 'No entendimos ' + res.dudas.length + (res.dudas.length === 1 ? ' línea' : ' líneas') + ' (sin precio claro): ' + res.dudas.slice(0, 5).join(' · ') + (res.dudas.length > 5 ? '…' : '') : '' };
+      sheet(iaSheet());
+    },
     iaAdd: function () {
       var r = R(S.restId); if (!r || !ui.ia) return;
       iaRead();
@@ -9946,7 +9988,7 @@
       var t = now().toString(36), first = !r.dishes.length;
       var nuevos = sel.map(function (p, i) { return { id: 'd' + t + i, name: p.nombre.slice(0, 60), price: p.precio, desc: String(p.descripcion || '').slice(0, 140), img: '', sec: p.seccion || 'Platos', top: first && i < 3 }; });
       var dishes = r.dishes.concat(nuevos), b = document.getElementById('iaGo'); if (b) b.disabled = true;
-      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; ui.ia = null; sheet(null); render(); toast('¡Listo! ' + nuevos.length + (nuevos.length === 1 ? ' plato agregado' : ' platos agregados') + ' a tu menú'); sync(); },
+      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; ui.ia = null; ui.pegar = ''; sheet(null); render(); toast('¡Listo! ' + nuevos.length + (nuevos.length === 1 ? ' plato agregado' : ' platos agregados') + ' a tu menú'); sync(); },
         function (e) { if (b) b.disabled = false; toast(errTxt(e)); });
     },
     prodSec: function (el) { prodSync(); ui.prod.sec = el.dataset.v; document.getElementById('pSec').innerHTML = prodSecChips(); },
