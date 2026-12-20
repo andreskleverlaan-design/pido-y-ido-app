@@ -2675,7 +2675,7 @@
         '<button class="btn btn-sm ' + (r.visible ? 'btn-ghost' : 'btn-green') + '" data-a="adminToggle" data-v="' + esc(r.id) + '">' + (r.visible ? 'Ocultar' : 'Aprobar') + '</button></div>' +
         (r.visible ? '' : '<div class="xs amber-t b mt4">En revisión: los clientes no lo ven.</div>') +
         (r.phone ? '<a class="link small mt8" style="display:inline-block" target="_blank" rel="noopener" href="' + waLink(r.phone) + '">' + ic('msg', 14) + ' ' + phoneFmt(r.phone) + '</a>' : '') +
-        (/\(\s*gracias\s*\)\s*$/i.test(r.name || '') ? '<button class="btn btn-green btn-sm btn-block mt8" data-a="adminEntregar" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('users', 15) + ' Entregar al dueño</button>' : '') +
+        (/\(\s*gracias\s*\)\s*$/i.test(r.name || '') ? '<button class="btn btn-green btn-sm btn-block mt8" data-a="adminEntregar" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('users', 15) + ' Entregar al dueño</button>' : '<button class="link xs mt8" style="display:inline-block" data-a="adminClaveTemp" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('lock', 12) + ' Clave temporal (si el dueño la perdió)</button>') +
         '<button class="btn btn-outline btn-sm btn-block mt8" data-a="adminEntrar" data-v="' + esc(r.id) + '" data-n="' + esc(r.name) + '">' + ic('store', 15) + ' Entrar como este negocio</button>' +
         (r.phone && r.visible && A2.recien && A2.recien[r.id] ? '<a class="btn btn-green btn-sm btn-block mt8" target="_blank" rel="noopener" href="' + waLink(r.phone, activoTxt(r)) + '">' + ic('msg', 15) + ' Avisarle por WhatsApp que ya está activo</a>' : '') +
         (r.visible ? '<a class="link xs mt8" style="display:inline-block;margin-left:12px" href="#/kit/' + esc(r.id) + '">' + ic('megaphone', 13) + ' Kit para redes</a>' : '') + '</div>';
@@ -8660,8 +8660,8 @@
         '<button class="btn btn-primary btn-block mt16" data-a="adminClaveTempGo" data-v="' + esc(id) + '" data-n="' + esc(n) + '">Crear clave temporal</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>');
     },
     adminClaveTempGo: function (el) {
-      var id = el.dataset.v, n = el.dataset.n || '';
-      if (ui.busy) return; ui.busy = true;
+      var A2 = ui.admin, id = el.dataset.v, n = el.dataset.n || '';
+      if (!A2 || ui.busy) return; ui.busy = true;
       CLOUD.adminClaveTemporal(A2.key, id).then(function (d) {
         ui.busy = false; d = d || {};
         sheet('<div class="t-h3">Clave temporal de ' + esc(n) + '</div>' +
