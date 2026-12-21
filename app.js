@@ -1988,7 +1988,9 @@
   function gastoRowsHtml(ls, cls) { return (ls || []).map(function (l) { return '<div class="row between small' + (cls ? ' ' + cls : '') + '" style="padding:3px 0"><span>' + esc(l.n) + (l.q > 1 ? ' <span class="xs muted">' + l.q + ' × ' + fmt(l.p) + '</span>' : '') + '</span><span>' + fmt(l.q * l.p) + '</span></div>'; }).join(''); }
   // Lo que sale en el plato para el cliente: «+ $500 de icopor».
   function gastosDishTxt(r, d) { var sc = gastoSec(d); if (sc === 'Adicionales') return ''; var gs = gastosOf(r).filter(function (g) { return g.a === (sc === 'Bebidas' ? 'bebida' : 'plato'); }); return gs.length ? '+ ' + gs.map(function (g) { return fmt(g.p) + ' de ' + esc(String(g.n).toLowerCase()); }).join(' y ') : ''; }
-  function cartPromo() { return S.cart.restId && !cartShop() ? promoDesc(R(S.cart.restId), cartSubtotal(), cartFee()) : 0; }
+  // Promoción del negocio o regalo del primer pedido: no se suman, vale la mejor para el cliente.
+  function cartPromo() { if (!S.cart.restId) return 0; var r = R(S.cart.restId), s = cartSubtotal(), f = cartFee(); return Math.max(cartShop() ? 0 : promoDesc(r, s, f), bienvDesc(r, s, f)); }
+  function cartPromoTxt() { var r = R(S.cart.restId), s = cartSubtotal(), f = cartFee(), b = bienvDesc(r, s, f); return b && b >= (cartShop() ? 0 : promoDesc(r, s, f)) ? 'Primer pedido: ' + bienvTxt(r, true).toLowerCase() : promoTxt(r, true); }
   // ---------- Map: pin + delivery zone ----------
   var TOWN = { lat: 4.6075, lng: -72.9289 }; // Villanueva, Casanare
   function km(a, b) {
@@ -2928,7 +2930,7 @@
     return '<a class="rest-card' + (open ? '' : ' closed') + '" href="#/r/' + r.id + (ui.cat && !enTiendas(r) && catRe(ui.cat) ? '?cat=' + encodeURIComponent(ui.cat) : '') + '"><div style="position:relative">' + cover(r, '', 'height:168px;width:100%') +
       (enTiendas(r) ? '<span class="over kind-over">' + ic(kindOf(r).icon, 14, { sw: 2.2 }) + kindOf(r).t + '</span>' : '') +
       (r.fee === 0 ? '<span class="over" style="left:12px;top:12px;background:var(--green);color:#fff">Domicilio gratis</span>' : '') +
-      (promoOn(r) ? '<span class="over promo-over" style="left:12px;' + (r.fee === 0 ? 'top:44px' : 'top:12px') + '">' + ic('gift', 13, { sw: 2.4 }) + esc(promoTxt(r, true)) + '</span>' : dtoMax(r) ? '<span class="over promo-over" style="left:12px;' + (r.fee === 0 ? 'top:44px' : 'top:12px') + '">' + ic('gift', 13, { sw: 2.4 }) + 'Hasta -' + dtoMax(r) + '% en ' + (isCatalog(r) ? 'productos' : 'platos') + '</span>' : '') +
+      (promoOn(r) ? '<span class="over promo-over" style="left:12px;' + (r.fee === 0 ? 'top:44px' : 'top:12px') + '">' + ic('gift', 13, { sw: 2.4 }) + esc(promoTxt(r, true)) + '</span>' : dtoMax(r) ? '<span class="over promo-over" style="left:12px;' + (r.fee === 0 ? 'top:44px' : 'top:12px') + '">' + ic('gift', 13, { sw: 2.4 }) + 'Hasta -' + dtoMax(r) + '% en ' + (isCatalog(r) ? 'productos' : 'platos') + '</span>' : bienvOn(r) && primerPedido(r) ? '<span class="over promo-over" style="left:12px;' + (r.fee === 0 ? 'top:44px' : 'top:12px') + '">' + ic('gift', 13, { sw: 2.4 }) + esc(bienvTxt(r, true)) + ' · 1er pedido</span>' : '') +
       '<span class="over open-over" style="right:12px;bottom:12px;background:#fff">' + (open ? '<i class="dot-on"></i>Abierto' : etaDe(r)) + '</span>'  /* «Abierto» en la foto (persona 15-12) */ + histOver(r) +
       (open ? '' : '<div class="closed-veil"><span>' + (estadoTxt(r).indexOf('abre ') > 0 ? capi(estadoTxt(r).replace('Cerrado · ', '')) : progOn() ? 'Cerrado · puedes programar' : 'Cerrado ahora') + '</span></div>') +
       '</div><div style="padding:12px 14px"><div class="row between"><div class="t-h3 ellipsis">' + r.name + '</div><div class="small b" style="flex:none"><span style="color:var(--orange)">★</span> ' + ratingTxt(r) + '</div></div>' +
@@ -3328,7 +3330,7 @@
       '<a class="icon-btn back" href="#/inicio" aria-label="Volver">' + ic('back', 22) + '</a>' + favBtn(r) + '<button class="icon-btn share-btn" data-a="shareRest" data-r="' + r.id + '" aria-label="Compartir">' + ic('share', 19) + '</button></div>' +
       '<div class="card raised info-card">' + (r.logo ? '<div class="info-logo">' + photo(r.logo, '', 'width:100%;height:100%', 200) + '</div>' : '') + '<h1 class="t-title" style="font-size:24px">' + r.name + '</h1><div class="small muted mt4"><span style="color:var(--orange)">★</span> ' + ratingTxt(r) + ' · ' + etaDe(r) + ' · Mín. ' + fmt(r.min) + '</div>' +
       (promoOn(r) ? '<div class="promo-note mt12">' + ic('gift', 16, { sw: 2.2 }) + '<span><b>' + esc(promoTxt(r, true)) + '</b> ' + esc(promoTxt(r).slice(promoTxt(r, true).length)) + '</span></div>' : '') +
-      histPill(r) +
+      bienvNota(r) + histPill(r) +
       (extraMin(r) && abierto(r) ? '<div class="xs muted mt8">' + ic('clock', 12) + ' Hoy tienen mucho trabajo: tardan un poco más de lo normal.</div>' : '') +
       (S.cart.addTo && S.cart.restId === r.id ? '<div class="add-banner mt12">' + ic('plus', 18, { sw: 2.6 }) + '<span class="grow"><b>Agregando a tu pedido #' + esc(S.cart.addTo) + '</b><span class="xs" style="display:block">Lo que elijas se suma al mismo pedido.</span></span><button class="link b small" data-a="addQuit">Cancelar</button></div>' : '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + (r.fee ? fmt(r.fee) : 'gratis') + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + pickupDe(r) + '</button></div>') +
       horarioLine(r) +
@@ -3379,6 +3381,7 @@
     var h = '<div class="screen flush has-cta"><div class="hero">' + cover(r, '', 'height:232px;width:100%') +
       '<a class="icon-btn back" href="#/inicio" aria-label="Volver">' + ic('back', 22) + '</a>' + favBtn(r) + '<button class="icon-btn share-btn" data-a="shareRest" data-r="' + r.id + '" aria-label="Compartir">' + ic('share', 19) + '</button></div>' +
       '<div class="card raised info-card"><span class="badge green">' + ic(k.icon, 13, { sw: 2.4 }) + ' ' + k.t + '</span><h1 class="t-title mt8" style="font-size:24px">' + esc(r.name) + '</h1><div class="small muted mt4"><span style="color:var(--orange)">★</span> ' + ratingTxt(r) + ' · ' + r.eta + (r.sub ? ' · ' + esc(r.sub) : '') + '</div>' +
+      bienvNota(r) +
       '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + (r.fee ? fmt(r.fee) : 'gratis') + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + pickupDe(r) + '</button></div>' +
       horarioLine(r) +
       (open ? '' : '<div class="note amber mt12"><b>' + punto(estadoTxt(r)) + '</b> ' + (progOn() ? 'Puedes enviar tu lista y programarla para más tarde.' : 'No recibe pedidos en este momento.') + '</div>') +
@@ -3473,6 +3476,7 @@
       '<span class="badge green">' + ic(k.icon, 13, { sw: 2.4 }) + ' ' + esc(k.t) + '</span><h1 class="t-title mt8" style="font-size:24px">' + esc(r.name) + '</h1>' +
       '<div class="tienda-st mt8"><span class="st-pill ' + (open ? 'on' : 'off') + '">' + (open ? 'Abierto' : 'Cerrado') + '</span><span class="small muted"><span style="color:var(--orange)">★</span> ' + ratingTxt(r) + ' · ' + etaDe(r) + '</span></div>' +
       (r.sub ? '<div class="small muted mt8">' + esc(r.sub) + '</div>' : '') +
+      bienvNota(r) +
       '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + (r.fee ? fmt(r.fee) : 'gratis') + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + pickupDe(r) + '</button></div>' +
       horarioLine(r) +
       (open ? '' : '<div class="note amber mt12"><b>' + punto(estadoTxt(r)) + '</b> ' + (progOn() ? 'Puedes pedir y programarlo para más tarde.' : 'Puedes mirar los productos, pero no recibe pedidos.') + '</div>') +
@@ -3938,7 +3942,7 @@
         (String(S.cart.wish || '').trim() ? '<div class="wish-txt mt8">' + esc(S.cart.wish.trim()) + '</div>' : '') +
         (S.cart.wishImg ? '<div class="small green b mt8 row" style="gap:6px">' + ic('check', 14, { sw: 3 }) + 'Foto adjunta</div>' : '') +
         '<div class="divider dashed"></div><div class="row between small" style="padding:3px 0"><span>Productos</span><span class="b">La tienda confirma el precio</span></div>' +
-        '<div class="row between small" style="padding:3px 0"><span class="' + (fee ? '' : 'green b') + '">' + (S.cart.mode === 'dom' ? 'Domicilio' : 'Recoges tú') + '</span><span class="' + (fee ? '' : 'green b') + '">' + (fee ? fmt(fee) : 'Gratis') + '</span></div>' +
+        '<div class="row between small" style="padding:3px 0"><span class="' + (fee ? '' : 'green b') + '">' + (S.cart.mode === 'dom' ? 'Domicilio' : 'Recoges tú') + '</span><span class="' + (fee ? '' : 'green b') + '">' + (fee ? fmt(fee) : 'Gratis') + '</span></div>' + (prm ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + esc(cartPromoTxt()) + '</span><span>−' + fmt(prm) + '</span></div>' : '') +
         '<div class="note green mt12">Te avisamos aquí el precio total. Si no estás de acuerdo, puedes cancelar antes de que salga.</div>' +
         '<button class="btn btn-ghost btn-block mt8 red-txt" data-a="clearCartAsk">' + ic('trash', 16) + ' Borrar mi pedido</button>' + orderLegal();
       return h + '</div><div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="placeOrder"' + (ctaOff(r) || ui.busy || far ? ' disabled' : '') + '>' + ctaTxt(r, 'Enviar pedido a ' + esc(r.short)) + '</button></div>';
@@ -3964,7 +3968,7 @@
     }).join('') + (function () { var pz = null; lines.forEach(function (l) { var d = r.dishes.filter(function (x) { return x.id === l.dishId; })[0]; if (!pz && d && /pizza/i.test(secOf(d) + ' ' + d.name) && !/adicional/i.test(secOf(d))) pz = d; }); return pz ? '<button class="link b mt8" style="display:inline-flex;align-items:center;gap:4px" data-a="dishView" data-r="' + r.id + '" data-d="' + esc(pz.id) + '">' + ic('plus', 15) + ' Agregar otra pizza</button>' : ''; })(); })() + '<div class="divider dashed"></div><div class="row between small" style="padding:3px 0"><span>Productos</span><span>' + fmt(sub) + '</span></div>' +
       '<div class="row between small" style="padding:3px 0"><span class="' + (fee ? '' : 'green b') + '">' + (S.cart.mode === 'dom' ? 'Domicilio' : 'Recoges tú') + '</span><span class="' + (fee ? '' : 'green b') + '">' + (fee ? fmt(fee) : 'Gratis') + '</span></div>' + gastoRowsHtml(gastosLines(r, lines)) +
       (disc ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + 'Premio 5º pedido</span><span>−' + fmt(disc) + '</span></div>' : '') +
-      (prm ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + esc(promoTxt(r, true)) + '</span><span>−' + fmt(prm) + '</span></div>' : '') +
+      (prm ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + esc(cartPromoTxt()) + '</span><span>−' + fmt(prm) + '</span></div>' : '') +
       (bono ? '<div class="row between small green b" style="padding:3px 0"><span class="row" style="gap:6px">' + ic('gift', 15) + 'Descuento por tu reclamo</span><span>−' + fmt(bono) + '</span></div>' : '') +
       (promoOn(r) && r.promo.codigo ? '<div class="row mt8" style="gap:8px"><input class="input grow" id="pcode" data-m="co.codigo" data-enter="codeOk" value="' + esc(co.codigo || '') + '" placeholder="Código de promoción" autocapitalize="characters" style="height:42px"><button class="btn btn-ghost btn-sm" data-a="codeOk">Usar</button></div>' +
         (co.codigo && !prm ? '<div class="xs mt4 ' + (String(co.codigo).trim().toUpperCase() === String(r.promo.codigo).toUpperCase() ? 'muted">El código vale en pedidos desde ' + fmt(r.promo.min || 0) : 'red-txt">Ese código no es de ' + esc(r.short)) + '</div>' : '') : '') +
@@ -4649,7 +4653,7 @@
       '<div class="stat"><div class="xs muted">Ventas</div><div class="v">$' + Math.round((base[1] + today.reduce(function (a, o) { return a + o.total; }, 0)) / 1000) + 'k</div><div class="xs muted">COP</div></div>' +
       '<div class="stat"><div class="xs muted">Promedio</div><div class="v">' + avgMin + '</div><div class="xs muted">min</div></div></div>' +
       '<div class="chips scroll mt12 rest-links"><a class="chip sm" href="#/rest/resenas">' + ic('star', 14) + ' Reseñas' + (restRating(r).count ? ' · ' + ratingTxt(r).split(' ')[0] : '') + '</a><a class="chip sm" href="#/rest/cifras">' + ic('chart', 14) + ' Tus cifras</a>' + (esStaff() ? '' : '<a class="chip sm" href="#/rest/equipo">' + ic('users', 14) + ' Tu equipo</a>') + '</div>' +
-      (esStaff() ? '' : ayudaCard(r)) + hiddenCard(r) + (real(r) && !esStaff() ? setupCard(r) : '') + (esStaff() ? '' : recoveryCard()) + pausaAutoCard(r) + notifCard() + reclAviso(mine) + (S.open[r.id] ? hoyCard(r) : '') +
+      (esStaff() ? '' : ayudaCard(r)) + hiddenCard(r) + (real(r) && !esStaff() ? setupCard(r) : '') + (esStaff() ? '' : recoveryCard()) + pausaAutoCard(r) + notifCard() + reclAviso(mine) + invCard(r) + (S.open[r.id] ? hoyCard(r) : '') +
       (S.open[r.id] && r.horario && !enHorario(r, now()) ? '<div class="note grey mt12"><b style="color:var(--text)">Fuera de tu horario.</b> Los clientes ven: «' + estadoTxt(r) + '». Pueden programar pedidos para cuando abras. <a href="#/rest/menu" class="b orange">Cambiar horario</a></div>' : '') +
       (S.open[r.id] || (ONLINE && !setupDone(r)) ? '' : '<div class="note amber mt12"><b>Estás cerrado.</b> ' + (ONLINE ? 'En tu próximo turno abres solo. Para recibir pedidos ya, toca <b>Abierto</b> arriba. ¿Varios días cerrado? Ponlo en tu horario (días cerrado).' : 'Los clientes ven tu menú, pero no pueden pedir.') + '</div>') +
       '<div class="chips scroll mt16">' + [['nuevos', 'Nuevos'], ['preparando', 'Preparando'], ['camino', 'En camino'], ['hechos', 'Terminados']].map(function (t) {
@@ -4995,7 +4999,7 @@
   function wishSplit(w) { return w === '(Ver la foto)' ? [] : String(w || '').split(/\n+/).map(function (x) { return x.replace(/^[\s•\-*·]+/, '').trim(); }).filter(Boolean).slice(0, 40); }
   function wlOf(o) { var k = 'wl' + o.id; if (!ui.choose[k]) ui.choose[k] = wishSplit(o.wish).map(function (t) { return { t: t, st: 'ok', alt: '', p: '' }; }); return ui.choose[k]; }
   function wlSum(l) { return l.reduce(function (a, x) { return a + (x.st === 'no' ? 0 : +x.p || 0); }, 0); }
-  function wlTotIn(o) { var n = wlSum(wlOf(o)); return '<div class="row between b"><span>Productos</span><span>' + fmt(n) + '</span></div>' + (o.fee && o.mode === 'dom' ? '<div class="xs muted">+ domicilio ' + fmt(o.fee) + ' = <b>' + fmt(n + o.fee) + '</b></div>' : ''); }
+  function wlTotIn(o) { var n = wlSum(wlOf(o)); return '<div class="row between b"><span>Productos</span><span>' + fmt(n) + '</span></div>' + (o.fee && o.mode === 'dom' ? '<div class="xs muted">+ domicilio ' + fmt(o.fee) + (o.promoDesc ? ' − regalo ' + fmt(o.promoDesc) : '') + ' = <b>' + fmt(n + o.fee - (o.promoDesc || 0)) + '</b></div>' : ''); }
   function wlTot(o) { return '<div class="mt8" id="wlt' + o.id + '">' + wlTotIn(o) + '</div>'; }
   function wlEditor(o) {
     var l = wlOf(o), r = R(o.restId), k = kindOf(r);
@@ -6027,6 +6031,7 @@
     return '<div class="screen has-tabs">' + restHeader(r) + townBar(r) +
       '<a class="neg-hero mt16" href="#/r/' + esc(r.id) + '">' + cover(r, '', 'position:absolute;inset:0;width:100%;height:100%', 900) + '<div class="cover-fade"></div>' +
         '<div class="cover-txt"><div class="xs" style="opacity:.85">Así te ven los clientes · toca para ver</div><div class="t-h2" style="color:#fff">' + esc(r.name) + '</div><div class="xs" style="opacity:.9">' + esc(r.sub || '') + '</div></div></a>' +
+      (esStaff() || (ONLINE && !r.visible) ? '' : invHero(r)) +
       '<div class="neg-h">Tu ' + (shop || catUnd(r) ? 'tienda' : 'restaurante') + '</div><div class="card neg-list">' +
         (function () { var d = segDe(); return d ? '<div class="neg-row seg-hub"><span class="pi">' + ic('heart', 18) + '</span><span class="grow"><span class="b" style="display:block">' + segTxt(d.total || 0) + (d.semana ? ' <span class="badge-new">+' + d.semana + ' esta semana</span>' : '') + '</span><span class="small muted clamp2">Reciben un aviso cuando publicas un estado o una promoción (máx. 1 al día).</span></span></div>' : ''; })() +
         row('/rest/negocio/estado', 'play', 'Tu estado <span class="badge-new">Nuevo</span>', histHubTxt(r)) +
@@ -6049,6 +6054,56 @@
         '<a class="neg-row" href="' + esc(waLink(supportWa(), 'Hola Pido y Ido, necesito ayuda con mi negocio ' + (r.name || ''))) + '" target="_blank" rel="noopener"><span class="pi">' + ic('msg', 18) + '</span><span class="grow"><span class="b" style="display:block">Escríbenos por WhatsApp</span><span class="small muted clamp2">Dudas, errores o cambios que no puedes hacer tú</span></span>' + ic('right', 18) + '</a>' +
       '</div>' +
       '</div>' + tabs('rest', 'negocio');
+  }
+  // ---------- Invita a tus clientes ----------
+  function invMsg(r) {
+    return '¡Hola! 👋 Ahora puedes pedirle a *' + r.name + '* por Pido y Ido.\n\n' + (isShop(r) ? 'Escribes lo que necesitas' : isCatalog(r) ? 'Ves los productos con fotos y precios, pides' : 'Ves el menú con fotos y precios, pides') + ' y sigues tu pedido hasta la puerta de tu casa.\n\n' +
+      (bienvOn(r) ? '🎁 *' + bienvTxt(r, true) + '*' + bienvTxt(r).slice(bienvTxt(r, true).length) + '.\n\n' : '') + 'Pide aquí 👉 ' + restLink(r, 'invita');
+  }
+  function invResp(r) {
+    return '¡Hola! 👋 Gracias por escribirnos. Ahora puedes pedir aquí: ' + restLink(r, 'resp') + '\n\n' + (isShop(r) ? 'Escribes lo que necesitas y te confirmamos el precio.' : 'Ahí está todo con precios al día, y ves cuándo sale tu pedido.') +
+      (bienvOn(r) ? '\n\n🎁 ' + bienvTxt(r) + '.' : '');
+  }
+  function invVer(t) { return esc(t).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/(https?:\/\/\S+)/g, '<span class="wa-link">$1</span>').replace(/\n/g, '<br>'); }
+  function invHero(r) {
+    return '<a class="inv-hero mt12" href="#/rest/negocio/invitar"><span class="grow"><span class="t-h3" style="display:block;color:#fff">Invita a tus clientes</span><span class="small" style="display:block;margin-top:2px;opacity:.92">Mándales tu enlace por WhatsApp. El mensaje ya está listo.</span></span><span class="inv-go">' + ic('wa', 22) + '</span></a>';
+  }
+  function invCard(r) {
+    if (esStaff() || (ONLINE && !r.visible) || !madeRest(r) || (S.invHide && S.invHide[r.id])) return '';
+    if (S.orders.filter(function (o) { return o.restId === r.id && o.status === 'entregado'; }).length >= 10) return '';
+    return invHero(r) + '<button class="link xs mt4" data-a="invHide" data-v="' + esc(r.id) + '">Ocultar</button>';
+  }
+  function scrInvitar(r) {
+    var m = ui.inv && ui.inv.id === r.id ? ui.inv.t : invMsg(r), ed = ui.inv && ui.inv.id === r.id && ui.inv.ed, on = bienvOn(r);
+    return '<div class="screen has-tabs neg-sub">' + topbar('Invita a tus clientes', '/rest/negocio', esc(r.name)) +
+      '<div class="t-h3 mt16">Mensaje para tus clientes</div>' +
+      (ed ? '<textarea class="input mt8 inv-ta" id="invT" data-m="ui.inv.t" rows="11" maxlength="900" aria-label="Mensaje">' + esc(m) + '</textarea><div class="row mt8" style="gap:14px"><button class="link small b" data-a="invOk">' + ic('check', 14) + ' Listo</button><button class="link small muted" data-a="invReset">Volver al mensaje original</button></div>' :
+        '<div class="wa-chat mt8"><div class="wa-msg">' + invVer(m) + '</div></div><button class="link small b mt8" data-a="invEd">' + ic('edit', 14) + ' Cambiar el texto</button>') +
+      '<button class="btn btn-wa btn-xl btn-block mt12" data-a="invSend">' + ic('wa', 20) + ' Elegir contactos en WhatsApp</button>' +
+      '<button class="btn btn-outline btn-block mt8" data-a="invEstado">' + ic('download', 18) + ' Imagen para tu estado</button>' +
+      '<div class="xs muted mt8">Envíalo a quienes ya te compran. Si les escribes a muchos que no te conocen, WhatsApp puede bloquear tu número.</div>' +
+      (bienvOk(r) ? '<a class="card inv-gift mt20" href="#/rest/negocio/bienvenida"><span class="pi">' + ic('gift', 18) + '</span><span class="grow"><span class="b" style="display:block">Regalo del primer pedido</span><span class="small muted">' + (on ? '<b class="green">Activo:</b> ' + esc(bienvTxt(r, true).toLowerCase()) + '. Ya sale en tus mensajes.' : 'Dales una razón para probar. Tú eliges cuál.') + '</span></span>' + ic('right', 18) + '</a>' : '') +
+      '<div class="t-h3 mt24">Si te piden por WhatsApp</div><div class="small muted mt4">Copia esta respuesta y pégala en el chat.</div>' +
+      '<div class="wa-chat mt8"><div class="wa-msg in">Buenas, ¿me envías un domicilio?</div><div class="wa-msg">' + invVer(invResp(r)) + '</div></div>' +
+      '<button class="btn btn-outline btn-block mt12" data-a="invCopy">' + ic('copy', 18) + ' Copiar respuesta</button>' +
+      '<details class="card flat mt12 inv-how"><summary class="b">Que WhatsApp Business responda solo</summary><ol class="small"><li>Toca <b>Copiar respuesta</b>.</li><li>Abre WhatsApp Business y entra a <b>Herramientas para la empresa</b>.</li><li>Toca <b>Mensaje de bienvenida</b>, actívalo y pega el texto.</li></ol><div class="small muted">Para enviarla tú con un atajo, guárdala en <b>Respuestas rápidas</b> como <b>/pedir</b>.</div></details>' +
+      '<div class="neg-h">También puedes</div><div class="card neg-list">' +
+        '<a class="neg-row" href="#/rest/qr"><span class="pi">' + ic('qr', 18) + '</span><span class="grow b">Imprimir tu código QR</span>' + ic('right', 18) + '</a>' +
+        '<a class="neg-row" href="#/kit/' + esc(r.id) + '"><span class="pi">' + ic('megaphone', 18) + '</span><span class="grow b">Publicar en Instagram y Facebook</span>' + ic('right', 18) + '</a></div>' +
+      '</div>' + tabs('rest', 'negocio');
+  }
+  function scrBienvenida(r) {
+    var b = ui.bv && ui.bv.id === r.id ? ui.bv : (ui.bv = Object.assign({ id: r.id, tipo: '', valor: '', min: '' }, r.bienvenida || {}));
+    var shop = isShop(r), T = [['', 'Sin regalo', '']].concat(r.fee ? [['envio', 'Domicilio gratis', 'Tú le pagas el domicilio (' + fmt(r.fee) + ') a tu domiciliario']] : [], shop ? [] : [['monto', 'Descuento en pesos', 'Ej.: $3.000 menos'], ['pct', 'Descuento en %', 'Ej.: 10% menos']]);
+    var v = +String(b.valor || '').replace(/\D/g, ''), min = +String(b.min || '').replace(/\D/g, ''), ej = Math.max(30000, min), d = b.tipo === 'envio' ? r.fee : b.tipo === 'monto' ? Math.min(v, ej) : Math.round(ej * Math.min(v, 50) / 100);
+    return '<div class="screen has-tabs neg-sub">' + topbar('Regalo del primer pedido', '/rest/negocio/invitar', esc(r.name)) +
+      '<div class="muted">Para quien te pide por primera vez en la app. Lo eliges y lo pagas tú, y lo quitas cuando quieras.</div>' +
+      '<div class="mt16">' + T.map(function (t) { return '<button class="radio-row' + (b.tipo === t[0] ? ' on' : '') + '" data-a="bvTipo" data-v="' + t[0] + '"><span class="ring"></span><span class="grow">' + t[1] + (t[2] ? '<span class="xs muted" style="display:block">' + t[2] + '</span>' : '') + '</span></button>'; }).join('') + '</div>' +
+      (b.tipo && !shop ? '<div class="row mt12" style="gap:10px">' + (b.tipo === 'envio' ? '' : '<div class="grow field"><label class="label" for="bvV">' + (b.tipo === 'pct' ? 'Porcentaje' : 'Descuento') + '</label><div class="input-ic num-in">' + (b.tipo === 'pct' ? '' : '<span class="pre money">$</span>') + '<input class="input" id="bvV" data-m="ui.bv.valor" inputmode="numeric" value="' + esc(b.valor || '') + '" placeholder="' + (b.tipo === 'pct' ? '10' : '3000') + '">' + (b.tipo === 'pct' ? '<span class="unit">%</span>' : '') + '</div></div>') +
+        '<div class="grow field"><label class="label" for="bvM">Pedido mínimo</label><div class="input-ic num-in"><span class="pre money">$</span><input class="input" id="bvM" data-m="ui.bv.min" inputmode="numeric" value="' + esc(b.min || '') + '" placeholder="0"></div></div></div>' : '') +
+      (b.tipo && d && !shop ? '<div class="card flat mt12"><div class="xs muted b">Ejemplo: primer pedido de ' + fmt(ej) + '</div><div class="row between small mt8"><span>Productos y domicilio</span><span>' + fmt(ej + r.fee) + '</span></div><div class="row between small mt4 green b"><span>Tu regalo</span><span>−' + fmt(d) + '</span></div><div class="row between mt4 b"><span>El cliente paga</span><span>' + fmt(ej + r.fee - d) + '</span></div></div>' : '') +
+      (b.tipo ? '<ul class="small muted inv-ul"><li>Vale una vez por cliente' + (b.tipo === 'envio' ? ', solo a domicilio' : '') + '.</li>' + (shop ? '' : '<li>No se suma con tu promoción: el cliente recibe la mejor de las dos.</li>') + '<li>Sale en tu página y en tus mensajes de invitación.</li></ul>' : '') +
+      '<button class="btn btn-green btn-block mt16" data-a="bvSave">' + (b.tipo ? 'Guardar regalo' : 'Guardar sin regalo') + '</button></div>' + tabs('rest', 'negocio');
   }
   function scrRestMenu(part, sub) {
     var r = R(S.restId);
@@ -6130,6 +6185,8 @@
     if (made && part === 'menu' && !shop) return '<div class="screen has-tabs">' + restHeader(r) + cMenu + '</div>' + tabs('rest', 'menu');
     if (made && part) {
       if (!sub) return scrNegocioHub(r, f, shop);
+      if (sub === 'invitar') return scrInvitar(r);
+      if (sub === 'bienvenida' && bienvOk(r)) return scrBienvenida(r);
       var P = { fotos: ['Fotos y logo', cFotos, 1], datos: [enTiendas(f) ? 'Datos de la tienda' : 'Datos del restaurante', cDatos + cComo, 1], domicilios: ['Domicilios y tiempos', cDom + cZonas, 1],
         promocion: ['Promoción', cPromo, 0], costos: ['Costos adicionales', shop ? '' : gastosCard(r), 0], horario: ['Horarios y días cerrados', cHor + cCer, 1] }[sub];
       if (!P) return scrNegocioHub(r, f, shop);
@@ -7119,6 +7176,23 @@
   function gratisDias(r) { return Math.max(diasEntre(hoyCo(), gratisHasta(r)) + 1, 0); }
   function fechaLarga(ymd) { return diaCorto(ymd) + ' de ' + ymd.slice(0, 4); }
   function diaCorto(ymd) { var d = new Date(ymd + 'T12:00:00Z'); return d.getUTCDate() + ' de ' + MESES[d.getUTCMonth()]; }
+  // ---------- Regalo del primer pedido (restaurants.bienvenida, 080) ----------
+  // Lo elige y lo paga el negocio. Solo para quien nunca le ha pedido por la app. {tipo: envio|pct|monto, valor, min}
+  function bienvOk(r) { return !ONLINE || !!r.bienvOk; }
+  function bienvOn(r) { var b = r && r.bienvenida; return !!b && ['pct', 'monto', 'envio'].indexOf(b.tipo) >= 0 && (!isShop(r) || b.tipo === 'envio') && !(b.tipo === 'envio' && !r.fee); }
+  function bienvTxt(r, corto) {
+    if (!bienvOn(r)) return '';
+    var b = r.bienvenida, t = b.tipo === 'pct' ? b.valor + '% menos' : b.tipo === 'monto' ? fmt(b.valor) + ' menos' : 'Domicilio gratis';
+    return corto ? t : t + ' en tu primer pedido' + (b.min && !isShop(r) ? ' desde ' + fmt(b.min) : '');
+  }
+  function primerPedido(r) { return !S.orders.some(function (o) { return o.mine && o.restId === r.id && CLOSED_BAD.indexOf(o.status) < 0; }); }
+  function bienvDesc(r, sub, fee) {
+    if (!bienvOn(r) || !primerPedido(r)) return 0;
+    var b = r.bienvenida;
+    if (!isShop(r) && sub < (b.min || 0)) return 0;
+    return b.tipo === 'pct' ? Math.round(sub * Math.min(Math.max(+b.valor || 0, 0), 50) / 100) : b.tipo === 'monto' ? Math.min(+b.valor || 0, sub) : fee;
+  }
+  function bienvNota(r) { return bienvOn(r) && primerPedido(r) ? '<div class="promo-note mt12">' + ic('gift', 16, { sw: 2.2 }) + '<span><b>' + esc(bienvTxt(r, true)) + '</b>' + esc(bienvTxt(r).slice(bienvTxt(r, true).length)) + '</span></div>' : ''; }
   function promoDesc(r, sub, fee) {
     if (!promoOn(r)) return 0;
     var p = r.promo;
@@ -8389,6 +8463,30 @@
       var r = R(S.restId), old = r.gastos; r.gastos = l; render();
       restUpdate({ gastos: l }).then(function () { toast(msg); }, function (e) { r.gastos = old; render(); toast(/gastos/.test(String(e && e.message)) ? 'Falta un paso en la base de datos (050-gastos.sql).' : errTxt(e)); });
     },
+    invEd: function () { var r = R(S.restId); ui.inv = { id: r.id, t: ui.inv && ui.inv.id === r.id ? ui.inv.t : invMsg(r), ed: true }; render(); var t = document.getElementById('invT'); if (t) t.focus(); },
+    invOk: function () { if (ui.inv) { if (!String(ui.inv.t || '').trim()) ui.inv = null; else ui.inv.ed = false; } render(); },
+    invReset: function () { ui.inv = null; render(); },
+    invHide: function (el) { S.invHide = S.invHide || {}; S.invHide[el.dataset.v] = 1; save(); render(); toast('Lo encuentras en Mi negocio'); },
+    invSend: function () {
+      var r = R(S.restId), t = String((ui.inv && ui.inv.id === r.id && ui.inv.t) || invMsg(r)).trim();
+      if (t.indexOf('#/r/' + r.id) < 0) t += '\n\nPide aquí 👉 ' + restLink(r, 'invita');
+      window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+    },
+    invEstado: function () { go('/kit/' + S.restId); },
+    invCopy: function () { copyTxt(invResp(R(S.restId)), 'Respuesta copiada. Pégala en el chat.'); },
+    bvTipo: function (el) { if (ui.bv.tipo !== el.dataset.v) ui.bv.valor = ''; ui.bv.tipo = el.dataset.v; render(); },
+    bvSave: function () {
+      var r = R(S.restId), b = ui.bv, out = null, old = r.bienvenida || null;
+      if (b.tipo) {
+        var v = +String(b.valor || '').replace(/\D/g, ''), min = +String(b.min || '').replace(/\D/g, '');
+        if (b.tipo === 'pct' && (v < 5 || v > 50)) { toast('El porcentaje va de 5 a 50'); return; }
+        if (b.tipo === 'monto' && (v < 1000 || v > 50000)) { toast('Escribe el descuento en pesos, ej.: 3000'); return; }
+        if (b.tipo === 'monto' && min < v * 2) { toast('El pedido mínimo debe ser al menos el doble del descuento'); return; }
+        out = { tipo: b.tipo, valor: b.tipo === 'envio' ? 0 : v, min: isShop(r) ? 0 : min };
+      }
+      r.bienvenida = out; ui.bv = null; ui.inv = null;
+      Promise.resolve(restUpdate({ bienvenida: out })).then(function () { toast(out ? 'Regalo guardado' : 'Regalo quitado'); go('/rest/negocio/invitar'); }, function (e) { r.bienvenida = old; render(); toast(errTxt(e)); });
+    },
     promoSave: function () {
       var r = R(S.restId), p = ui.pr, out = null;
       if (p.tipo) {
@@ -9027,7 +9125,7 @@
         items: lines.map(function (l) { var it = { id: l.dishId || l.id, name: l.name, price: l.price, qty: l.qty, o: l.sel || [] }, pl = prodLine(r, l); if (l.dto) it.dto = l.dto;
           // Gramos: una sola línea «Pechuga de pollo (750 g)» (igual que el servidor); q5 = cuántos de 5 g se mandan.
           if (pl && pl.g5) { it.name = pl.name + ' (' + pl.cant + ')'; it.price = l.price * l.qty; it.qty = 1; it.q5 = l.qty; } if ((l.x || []).length || l.n) { it.b = l.b; it.x = (l.x || []).map(function (x) { return { id: x.id, n: x.n, p: x.p }; }); it.n = l.n || ''; } return it; }),
-        subtotal: sub, fee: fee, empaque: emp, gastos: gastosLines(r, lines), total: total, discount: disc, bonoDesc: bono, promoDesc: prm, promoTxt: prm ? promoTxt(r, true) : '', zona: S.cart.mode === 'dom' && zonaFee(r) != null ? S.co.zona : '', mode: S.cart.mode, note: S.co.note, pay: S.co.pay,
+        subtotal: sub, fee: fee, empaque: emp, gastos: gastosLines(r, lines), total: total, discount: disc, bonoDesc: bono, promoDesc: prm, promoTxt: prm ? cartPromoTxt() : '', zona: S.cart.mode === 'dom' && zonaFee(r) != null ? S.co.zona : '', mode: S.cart.mode, note: S.co.note, pay: S.co.pay,
         cashGiven: S.co.pay === 'ef' ? (bills || (shop ? 0 : total)) : 0, cashBills: bills ? billsTxt(S.co.bills) : '',
         pin: randPin(), status: 'recibido', createdAt: now(), geo: S.co.geo, scheduledFor: when,
         ref: S.ref && S.ref.restId === r.id ? { slug: S.ref.slug } : null
@@ -9045,7 +9143,7 @@
       ui.busy = true; render();
       CLOUD.placeOrder({ rest_id: r.id, items: o.items.map(function (i) { return { id: i.id, qty: i.q5 || i.qty, o: i.o, x: (i.x || []).map(function (x) { return x.id; }), n: i.n || '' }; }), codigo: S.co.codigo || undefined, zona: o.zona || undefined, mode: o.mode, note: o.note, pay: o.pay, cash_given: o.cashGiven,
         customer: o.customer, geo: o.geo, ref_slug: o.ref ? o.ref.slug : null, wish: shop ? o.wish : undefined, wish_img: shop ? o.wishImg : undefined, scheduled_for: when ? new Date(when).toISOString() : undefined })
-        .then(function (res) { ui.busy = false; o.dbId = res.id; o.id = String(res.id).padStart(4, '0'); o.pin = res.pin; if (res.total != null) { o.total = res.total + (res.empaque == null ? emp : 0); if (res.empaque != null) o.empaque = res.empaque; o.discount = res.discount || 0; o.promoDesc = res.promo || 0; if (res.fee != null) o.fee = res.fee; if (bono) o.total = Math.max(o.total - bono, 0); } else { o.total = sub + fee + emp; o.discount = 0; } finish(); sync(); CLOUD.avisarPush(res.id); },
+        .then(function (res) { ui.busy = false; o.dbId = res.id; o.id = String(res.id).padStart(4, '0'); o.pin = res.pin; if (res.total != null) { o.total = res.total + (res.empaque == null ? emp : 0); if (res.empaque != null) o.empaque = res.empaque; o.discount = res.discount || 0; o.promoDesc = res.promo || 0; if (res.fee != null) o.fee = res.fee; if (bono) o.total = Math.max(o.total - bono, 0); if (prm && !res.promo && /^Primer/.test(o.promoTxt)) { o.promoTxt = ''; setTimeout(function () { toast('El regalo es solo para el primer pedido. Total: ' + fmt(o.total)); }, 1800); } } else { o.total = sub + fee + emp; o.discount = 0; } finish(); sync(); CLOUD.avisarPush(res.id); },
           function (e) { ui.busy = false; render(); toast(errTxt(e)); sync(); });
     },
     // ---------- Agregar algo a un pedido en curso ----------
@@ -10341,7 +10439,7 @@
     var amount = +String(ui.choose['p' + o.id] || '').replace(/\D/g, ''), eta = o.scheduledFor ? Math.min(240, Math.max(5, Math.round((o.scheduledFor - now()) / 60000))) : etaElegida(o);
     if (!amount || amount < 500) { toast('Escribe el valor de los productos (ej.: 23000)'); var x = document.getElementById('wp' + o.id); if (x) { x.classList.add('err'); x.focus(); } return; }
     var apply = function () {
-      o.subtotal = amount; o.total = amount + (o.fee || 0); o.status = 'preparando'; o.etaMin = eta; o.acceptedAt = now(); if (lines) o.wishLines = lines;
+      o.subtotal = amount; o.total = Math.max(amount + (o.fee || 0) - (o.discount || 0) - (o.promoDesc || 0), 0); o.status = 'preparando'; o.etaMin = eta; o.acceptedAt = now(); if (lines) o.wishLines = lines;
       delete ui.choose['wl' + o.id]; delete ui.choose['rx' + o.id];
       if (o.pay === 'ef' && o.cashGiven < o.total) o.cashGiven = o.total;
       delete ui.choose['p' + o.id]; ui.rtab = 'preparando'; save(); render(); toast('Aceptado por ' + fmt(o.total) + '. ' + first(o.customer.name) + ' ya ve el precio');
@@ -11976,7 +12074,7 @@
     var sub = fifth ? 'Llenaste tu tarjeta de sellos: este pedido tiene <b>' + fmt(o.discount) + ' de descuento</b>. Ya está restado del total.'
       : kind === 'paid' ? 'Le avisamos a ' + esc(r.short) + ' que transferiste ' + fmt(o.total) + '. Ellos lo confirman en su ' + payName(o.pay) + '.'
       : o.scheduledFor ? esc(r.short) + ' lo tiene para ' + cuandoCo(o.scheduledFor) + '.' + (cash ? ' Pagas en efectivo al recibir.' : '')
-      : cash ? 'Le llegó a ' + esc(r.short) + '. Pagas ' + fmt(o.total) + ' en efectivo al recibir. ¡Todo listo!' : 'Le llegó a ' + esc(r.short) + '. Cuando lo acepte, aquí te mostramos el número para pagar.';
+      : unpriced(o) ? 'Le llegó a ' + esc(r.short) + '. Aquí te avisamos el precio.' : cash ? 'Le llegó a ' + esc(r.short) + '. Pagas ' + fmt(o.total) + ' en efectivo al recibir. ¡Todo listo!' : 'Le llegó a ' + esc(r.short) + '. Cuando lo acepte, aquí te mostramos el número para pagar.';
     var art = fifth ? '<div class="stamps big cel-stamps">' + [0, 1, 2, 3].map(function (i) { return '<i class="on" style="animation-delay:' + (i * 140) + 'ms">' + ic('check', 18, { sw: 3 }) + '</i>'; }).join('') + '<i class="gift on" style="animation-delay:640ms">' + ic('gift', 22) + '</i></div><div class="cel-save">−' + fmt(o.discount) + '</div>'
       : '<div class="cel-masc">' + masc('pido-y-ido', 150) + '<span class="cel-ok">' + ic('check', 22, { sw: 3.2 }) + '</span></div><div class="cel-thanks">¡Gracias por pedir con Pido y Ido!</div>';
     var d = document.createElement('div'); d.className = 'celebrate' + (fifth ? ' fifth' : '');
