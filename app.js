@@ -1797,7 +1797,7 @@
   // Home for a town where Pido y Ido does not take orders yet
   function scrInicioPronto() {
     var t = myTown(), pr = prontoHere(), prShops = pr.filter(enTiendas), tiendas = prShops.length && ui.home === 'tiendas';
-    var h = '<div class="screen has-tabs"><div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="goPueblo"><div class="xs muted">Tu municipio</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + esc(townLabel(t)) + '</span><span class="town-soon sm">Pronto</span>' + ic('down', 16) + '</div></button></div>' +
+    var h = '<div class="screen has-tabs"><div class="row">' + (novP('cli') || logo(40, 'mark')) + '<button class="grow" style="text-align:left" data-a="goPueblo"><div class="xs muted">Tu municipio</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + esc(townLabel(t)) + '</span><span class="town-soon sm">Pronto</span>' + ic('down', 16) + '</div></button></div>' +
       '<div class="card mt16 town-soon-card"><div class="t-h2">Pido y Ido llega pronto a ' + esc(t) + '</div><div class="muted mt8" style="line-height:1.45">Todavía no puedes pedir aquí. Mira qué negocios de ' + esc(t) + ' queremos sumar, y pídeles que se unan: entre más vecinos lo pidan, más rápido llegamos.</div>' +
       '<a class="btn btn-outline btn-block mt12" href="#/rest/registro">¿Tienes un negocio en ' + esc(t) + '? Inscríbete gratis</a></div>' + retoCard(t) +
       (prShops.length && prShops.length < pr.length ? '<div class="seg home-seg mt16"><button class="' + (tiendas ? '' : 'on') + '" data-a="homeTab" data-v="comida">' + ic('utensils', 17) + 'Comida</button><button class="' + (tiendas ? 'on' : '') + '" data-a="homeTab" data-v="tiendas">' + ic('basket', 17) + 'Tiendas</button></div>' : '');
@@ -2086,7 +2086,7 @@
     var dot = '';
     // Computador (pantalla ancha): la barra de abajo se vuelve menú lateral (negocio) o barra de arriba (cliente); tb-brand/tb-foot solo se ven ahí.
     var rr = kind === 'rest' && S.restId && R(S.restId);
-    var brand = '<a class="tb-brand" href="#' + T[0][3] + '">' + logo(30, 'icon') + '<span><b>Pido y Ido</b>' + (rr ? '<small>' + esc(rr.name) + '</small>' : '') + '</span></a>';
+    var brand = '<a class="tb-brand" href="#' + T[0][3] + '">' + (kind === 'rest' && novP('neg', 'span') || logo(30, 'icon')) + '<span><b>Pido y Ido</b>' + (rr ? '<small>' + esc(rr.name) + '</small>' : '') + '</span></a>';
     var foot = kind === 'rest' ? '<div class="tb-foot">' + ic('phone', 14) + ' También funciona en tu celular</div>' : '';
     return (kind === 'rest' ? newOrderBanner() : '') + '<nav class="tabbar tb-' + kind + '">' + brand + T.map(function (t) {
       var on = t[0] === active;
@@ -2094,7 +2094,7 @@
       if (kind === 'cliente' && t[0] === 'pedidos') { var n = S.orders.filter(function (o) { return o.mine && ['recibido', 'preparando', 'listo', 'en_camino'].indexOf(o.status) >= 0; }).length; if (n) badge = '<span class="dot">' + n + '</span>'; }
       if (kind === 'dom' && t[0] === 'msgs') { var k = riderNewCount(); if (k) badge = '<span class="dot">' + k + '</span>'; }
       if (kind === 'rest' && t[0] === 'pedidos') { var m = S.orders.filter(function (o) { return o.restId === S.restId && o.status === 'recibido'; }).length; if (m) badge = '<span class="dot">' + m + '</span>'; }
-      return '<a href="#' + t[3] + '" class="' + (on ? 'on' : '') + '">' + ic(t[1], 24, { fill: false, sw: on ? 2.4 : 2 }) + badge + '<span>' + t[2] + '</span></a>';
+      return '<a href="#' + t[3] + '" class="' + (on ? 'on' : '') + '">' + (kind === 'rest' && t[0] === 'negocio' && !on && histMine().some(histVig) ? '<i class="own-ring">' + ic(t[1], 24, { fill: false, sw: 2 }) + '</i>' : ic(t[1], 24, { fill: false, sw: on ? 2.4 : 2 })) + badge + '<span>' + t[2] + '</span></a>';
     }).join('') + dot + foot + '</nav>';
   }
   // Cerrados sin venta: no cuentan comisión ni gastan el premio.
@@ -2629,7 +2629,8 @@
           A2.err = /not_admin/.test(String(e && e.message)) ? 'Este enlace ya no sirve. Entra con tu correo.' : errTxt(e); render(); });
     }
     var tab = A2.tab || 'vivo';
-    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'rec' ? 'Reclamos' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados de los negocios' : tab === 'dom' ? 'Domiciliarios' : tab === 'ven' ? 'Embajadores' : tab === 'gra' ? 'Gracias (preparados)' : 'Negocios', '/', 'Pido y Ido · solo para ti');
+    if (tab === 'est' && !A2.err && A2.nv && (A2.nv.c || A2.nv.det)) return A2.nv.c ? admNovNueva(A2, A2.nv.c) : admNovCifras(A2);
+    var h = '<div class="screen">' + topbar(tab === 'vivo' ? 'Operación en vivo' : tab === 'rec' ? 'Reclamos' : tab === 'cli' ? 'Clientes' : tab === 'pag' ? 'Pagos de facturas' : tab === 'men' ? 'Cartas por montar' : tab === 'pid' ? 'Lo piden los vecinos' : tab === 'est' ? 'Estados' : tab === 'dom' ? 'Domiciliarios' : tab === 'ven' ? 'Embajadores' : tab === 'gra' ? 'Gracias (preparados)' : 'Negocios', '/', 'Pido y Ido · solo para ti');
     if (A2.err) return h + '<div class="empty">' + esc(A2.err) + '</div><div class="center mt16"><button class="btn btn-outline btn-sm" data-a="admSalir">' + (A2.ses === 'clave' ? 'Entrar con mi correo' : 'Salir y entrar con otro correo') + '</button></div></div>';
     h += '<div class="xs muted mt4">' + (A2.ses === 'clave' ? 'Entraste con el enlace viejo · <button class="link xs b" data-a="admSalir">Entrar con mi correo</button>' : 'Entraste como <b>' + esc(A2.ses) + '</b> · <button class="link xs b" data-a="admSalir">Salir</button>') + '</div>';
     h += '<div class="chips mt4"><button class="chip' + (tab === 'vivo' ? ' on' : '') + '" data-a="adminTab" data-v="vivo">En vivo</button><button class="chip' + (tab === 'rec' ? ' on' : '') + '" data-a="adminTab" data-v="rec">Reclamos' + (A2.reclN ? ' <span class="cnt">' + A2.reclN + '</span>' : '') + '</button><button class="chip' + (tab === 'neg' ? ' on' : '') + '" data-a="adminTab" data-v="neg">Negocios</button><button class="chip' + (tab === 'gra' ? ' on' : '') + '" data-a="adminTab" data-v="gra">Gracias' + (A2.list && A2.list.some(admGracias) ? ' <span class="cnt">' + A2.list.filter(admGracias).length + '</span>' : '') + '</button><button class="chip' + (tab === 'cli' ? ' on' : '') + '" data-a="adminTab" data-v="cli">Clientes</button><button class="chip' + (tab === 'pag' ? ' on' : '') + '" data-a="adminTab" data-v="pag">Pagos</button><button class="chip' + (tab === 'men' ? ' on' : '') + '" data-a="adminTab" data-v="men">Cartas</button><button class="chip' + (tab === 'pid' ? ' on' : '') + '" data-a="adminTab" data-v="pid">Lo piden</button><button class="chip' + (tab === 'est' ? ' on' : '') + '" data-a="adminTab" data-v="est">Estados</button><button class="chip' + (tab === 'dom' ? ' on' : '') + '" data-a="adminTab" data-v="dom">Domiciliarios</button><button class="chip' + (tab === 'ven' ? ' on' : '') + '" data-a="adminTab" data-v="ven">Embajadores</button></div>';
@@ -2637,7 +2638,7 @@
     if (tab === 'vivo') return h + admVivo(A2) + '</div>';
     if (tab === 'men') return h + admMenus(A2) + '</div>';
     if (tab === 'pid') return h + admPiden(A2) + '</div>';
-    if (tab === 'est') return h + admEstados(A2) + '</div>';
+    if (tab === 'est') return h + ((A2.nv || (A2.nv = { sub: 'pyi' })) && admNovSubs(A2)) + (A2.nv.sub === 'neg' ? admEstados(A2) : admNovedades(A2)) + '</div>';
     if (tab === 'dom') return h + admDomis(A2) + '</div>';
     if (tab === 'ven') { if (!A2.list && !A2.loading) CLOUD.adminList(key).then(function (l) { A2.list = l || []; }, function () {}); return h + admVend(A2) + '</div>'; }
     if (tab === 'pag') {
@@ -2966,7 +2967,7 @@
     list.sort(function (a, b) { return (abierto(b) ? 1 : 0) - (abierto(a) ? 1 : 0); });
     var nAll = list.length; if (!tiendas) list = filtrar(list);
     var h = '<div class="screen has-tabs' + (cartCount() ? ' has-cta' : '') + '">' +
-      '<div class="row">' + logo(40, 'mark') + '<button class="grow" style="text-align:left" data-a="editAddress"><div class="xs muted">Entregar en</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + (S.user.address ? esc(S.user.address.split(',')[0]) + ', ' + esc(myTown()) : esc(myTown()) + ' · Agrega tu dirección') + '</span>' + ic('down', 16) + '</div></button>' +
+      '<div class="row">' + (novP('cli') || logo(40, 'mark')) + '<button class="grow" style="text-align:left" data-a="editAddress"><div class="xs muted">Entregar en</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + (S.user.address ? esc(S.user.address.split(',')[0]) + ', ' + esc(myTown()) : esc(myTown()) + ' · Agrega tu dirección') + '</span>' + ic('down', 16) + '</div></button>' +
       '<a class="icon-btn" href="#/confirmar" aria-label="Carrito" style="position:relative">' + ic('bag', 20) + (cartCount() ? '<span style="position:absolute;top:-2px;right:-2px;background:var(--cta);color:#fff;border-radius:999px;min-width:18px;height:18px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">' + cartCount() + '</span>' : '') + '</a></div>' +
       '<h1 class="t-title mt16" style="font-size:25px">' + (S.user.name ? esc(first(S.user.name)) + ', ' + (tiendas ? '¿qué necesitas hoy?' : '¿qué se te antoja hoy?') : (tiendas ? '¿Qué necesitas hoy?' : '¿Qué se te antoja hoy?')) + '</h1>' +
       '<a class="search mt16" href="#/buscar">' + ic('search', 20) + '<span class="muted">' + (tiendas ? 'Busca droguerías, minimercados…' : 'Busca empanadas, pizza, arepas…') + '</span></a>' + (ui.cat || fk ? '' : histRow()) + (tiendas || ui.cat || fk ? '' : retoCard(myTown())) +
@@ -4533,7 +4534,7 @@
   }
   function restHeader(r) {
     var open = S.open[r.id];
-    return '<div class="row">' + cover(r, 'thumb s44') + '<button class="grow" style="text-align:left" data-a="pickRest"><div class="xs muted">' + (enTiendas(r) ? 'Panel de tu ' + kindOf(r).t.toLowerCase() : 'Panel del restaurante') + '</div><div class="b row" style="gap:4px"><span class="clamp2">' + esc(r.name) + '</span>' + ic('down', 16) + '</div></button>' +
+    return '<div class="row">' + (!ancho() && novP('neg') || cover(r, 'thumb s44')) + '<button class="grow" style="text-align:left" data-a="pickRest"><div class="xs muted">' + (enTiendas(r) ? 'Panel de tu ' + kindOf(r).t.toLowerCase() : 'Panel del restaurante') + '</div><div class="b row" style="gap:4px"><span class="clamp2">' + esc(r.name) + '</span>' + ic('down', 16) + '</div></button>' +
       (real(r) && r.aprobado === false ? '<button class="badge amber" style="padding:8px 12px;font-size:12px" data-a="reviewInfo" aria-label="En revisión: todavía no puedes abrir">En revisión</button>' :
       open && enPausa(r) ? '<button class="toggle" data-a="llenoSheet" style="background:var(--amber);color:var(--amber-t);box-shadow:inset 0 0 0 1.5px #F2DDB0" aria-label="En pausa: no recibes pedidos. Toca para cambiar"><span style="line-height:1.1;text-align:left">En pausa<span style="display:block;font-size:10px;font-weight:600">hasta ' + hora(r.pausaHasta).replace(/\s*[ap]\.\s*m\.?$/, '') + '</span></span>' +
         '<span class="tr" style="background:#E0A43A;--k:11px"></span></button>'
@@ -6038,6 +6039,7 @@
         (shop || !(r.gemOk || !ONLINE) ? '' : row('/rest/negocio/promocion', 'gift', 'Promoción', promoOn(r) ? '<b style="color:var(--green)">Activa:</b> ' + esc(promoTxt(r)) : 'Ninguna. Atrae clientes nuevos con un descuento')) +
       '</div>' +
       (esStaff() ? '' : '<div class="neg-h">Más</div><div class="card neg-list">' +
+        (novDe('neg').length ? row('/rest/novedades', 'megaphone', 'Novedades de Pido y Ido' + (novNuevas('neg') ? ' <span class="badge-new">' + novNuevas('neg') + (novNuevas('neg') === 1 ? ' nueva' : ' nuevas') + '</span>' : ''), 'Consejos, funciones nuevas y avisos') : '') +
         row('/rest/qr', 'qr', 'Mi código QR', 'Para tus mesas, tus bolsas y WhatsApp') +
         row('/kit/' + r.id, 'megaphone', 'Kit para redes', 'Imágenes para Instagram, Facebook y un póster') +
         row('/rest/equipo', 'users', 'Tu equipo', 'Empleados con su propia clave') +
@@ -6458,6 +6460,7 @@
         if (p[1] === 'menu' && (p[2] === 'dia' || p[2] === 'desayuno')) { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } return scrMenuDia(p[2] === 'desayuno' ? 'des' : 'alm'); }
         if (p[1] === 'menu' || p[1] === 'negocio') { if (!ONLINE && !S.restId) { S.restId = 'llanero'; save(); } if (p[1] === 'menu' && isShop(R(S.restId)) && madeRest(R(S.restId))) { try { history.replaceState(null, '', '#/rest/negocio'); } catch (e) {} return scrRestMenu('negocio'); } return scrRestMenu(p[1], p[2]); }
         if (p[1] === 'reclamo') return scrReclamo(p[2], 'neg');
+        if (p[1] === 'novedades') return scrNovRest();
         if (p[1] === 'chat') return scrDchNeg(p[2], p[3] === 'cd' ? 'cd' : 'nd');
         if (p[1] === 'resenas') return scrRestResenas();
         if (p[1] === 'cifras') return scrRestCifras(rt.query);
@@ -8775,6 +8778,39 @@
       }, function (e) { ui.busy = false; sheet(''); toast(/not_admin/.test(String(e && e.message)) ? 'Solo la administración puede eliminar.' : 'No se pudo eliminar: ' + errTxt(e)); });
     },
     admDomF: function (el) { if (ui.admin) ui.admin.domF = el.dataset.v; render(); },
+    // Estados de Pido y Ido (beheer). Aquí y no en Object.assign: así partir.js los manda a app-panel.js.
+    novSub: function (el) { ui.admin.nv.sub = el.dataset.v; render(); },
+    novTexto: function () { novNueva({ tipo: 'texto' }); },
+    novCancel: function () { var c = ui.admin.nv.c; if (ui.admin.nv.busy) return; if (c && c.tipo === 'video') try { URL.revokeObjectURL(c.url); } catch (e) {} ui.admin.nv.c = null; render(); },
+    novSet: function (el) {
+      var c = ui.admin.nv.c, k = el.dataset.k, v = el.dataset.v; if (!c) return;
+      c[k] = k === 'horas' ? +v : v;
+      if (k === 'para') { c.ir = ''; c.boton = ''; c.push = v === 'negocios'; if (v === 'clientes' && c.alcance === 'elegidos') c.alcance = 'todos'; }
+      if (k === 'alcance' && ((v === 'municipios' && !claves(c.muns).length) || (v === 'elegidos' && !claves(c.rests).length))) { c.pick = v === 'municipios' ? 'mun' : 'neg'; c.q = ''; c.f = ''; }
+      render();
+    },
+    novPick: function (el) { var c = ui.admin.nv.c; c.pick = el.dataset.v; c.q = ''; c.f = ''; if (!c.pick && ((c.alcance === 'municipios' && !claves(c.muns).length) || (c.alcance === 'elegidos' && !claves(c.rests).length))) c.alcance = 'todos'; render(); scrollTo(0, 0); },
+    novMun: function (el) { var c = ui.admin.nv.c; c.muns[el.dataset.v] = !c.muns[el.dataset.v]; render(); },
+    novNeg: function (el) { var c = ui.admin.nv.c; c.rests[el.dataset.v] = !c.rests[el.dataset.v]; render(); },
+    novTodos: function (el) { var A2 = ui.admin, c = A2.nv.c, on = !!el.dataset.v, q = normTxt(c.q || ''); if (c.pick === 'mun') novMuns(A2).forEach(function (m) { if (!q || normTxt(m[0]).indexOf(q) >= 0) c.muns[m[0]] = on; }); else novPickNegs(A2, c).forEach(function (r) { c.rests[r.id] = on; }); render(); },
+    novPush: function () { var c = ui.admin.nv.c; c.push = !c.push; render(); },
+    novIrSheet: function () {
+      var c = ui.admin.nv.c;
+      sheet('<div class="t-h2">¿Adónde lleva el botón?</div><div class="mt12">' + NOV_IR[c.para].map(function (x) { return '<button class="radio-row' + (c.ir === x[0] ? ' on' : '') + '" data-a="novIrSet" data-v="' + x[0] + '"><span class="grow b">' + x[1] + '</span></button>'; }).join('') + '</div>');
+    },
+    novIrSet: function (el) { var c = ui.admin.nv.c; c.ir = el.dataset.v; c.boton = (NOV_IR[c.para].filter(function (x) { return x[0] === c.ir; })[0] || [])[2] || ''; c.irQ = ''; sheet(null); render(); },
+    novPublicar: function (el) { novPublicar(el.dataset.v === '1'); },
+    novDet: function (el) { var N = ui.admin.nv; N.det = el.dataset.v ? +el.dataset.v : null; N.dd = undefined; N.falta = false; N.list = N.det ? N.list : null; render(); scrollTo(0, 0); },
+    novFaltan: function (el) { ui.admin.nv.falta = !!el.dataset.v; render(); },
+    novQuitar: function (el) {
+      if (!el.dataset.ok) { sheet('<div class="t-h2">¿Quitar este estado?</div><div class="small muted mt8">Nadie lo va a ver más. Las cifras se quedan.</div><div class="row mt16" style="gap:8px"><button class="btn btn-ghost grow" data-a="closeSheet">No</button><button class="btn btn-primary grow" data-a="novQuitar" data-ok="1" data-v="' + el.dataset.v + '">Sí, quitar</button></div>'); return; }
+      var A2 = ui.admin; sheet(null);
+      CLOUD.adminNovQuitar(A2.key, +el.dataset.v).then(function () { A2.nv.det = null; A2.nv.list = null; render(); toast('Estado quitado'); }, function (e) { toast(errTxt(e)); });
+    },
+    novPrev: function () { novPrev(); },
+    novBusca: function () { var l = document.getElementById('nvLista'), N = ui.admin && ui.admin.nv; if (l && N && N.c) l.innerHTML = novPickLista(ui.admin, N.c); },
+    novVideo: function (f) { novPickVideo(f); },
+    novFoto: function (f) { novPickFoto(f); },
     adminTab: function (el) { if (ui.admin) { ui.admin.tab = el.dataset.v; ui.admin.cli = null; if (el.dataset.v === 'dom') ui.admin.domis = null; if (el.dataset.v === 'ven') ui.admin.vend = null; if (el.dataset.v === 'pag') ui.admin.pagOp = null; if (el.dataset.v === 'rec') ui.admin.recl = null; } render(); },
     adminCli: function (el) { if (ui.admin) { ui.admin.cli = el.dataset.v; ui.admin.det = null; } render(); window.scrollTo(0, 0); },
     adminCliBack: function () { if (ui.admin) { ui.admin.cli = null; ui.admin.det = null; ui.admin.cl = null; } render(); },
@@ -10658,7 +10694,7 @@
     S.myRiders = {}; if (d.myRest) S.myRiders[d.myRest] = d.myRiders;
     S.rmeta = S.rmeta || {}; if (d.myRest && d.riderMeta) S.rmeta[d.myRest] = d.riderMeta;
     S.myProfile = d.myProfile;
-    S.hist = d.hist || []; if (d.myHist) S.myHist = d.myHist;
+    S.hist = d.hist || []; if (d.myHist) S.myHist = d.myHist; S.novNeg = d.novNeg || []; S.novCli = d.novCli || [];
     S.seguidores = d.seguidores || null; segSync();
     S.verif = d.verif || {}; S.buscas = d.buscas || []; S.myBusca = d.myBusca || null; S.interesados = d.interesados || []; S.myInteres = d.myInteres || [];
     // Un negocio nuevo me guardó: aviso (notificación del celular + mensaje en pantalla).
@@ -11273,12 +11309,16 @@
   }
   function histClose() {
     if (!HV) return;
-    cancelAnimationFrame(HV.raf); var v = HV.el.querySelector('video'); if (v) try { v.pause(); } catch (e) {}
+    novSale(); cancelAnimationFrame(HV.raf); var v = HV.el.querySelector('video'); if (v) try { v.pause(); } catch (e) {}
     HV.el.remove(); document.body.classList.remove('hv-open'); HV = null; safeRender();
   }
-  function histCur() { return HV ? histDe(HV.list[HV.ri])[HV.i] : null; }
+  // HV.nov = novedades de Pido y Ido (079): el mismo visor, con otra lista.
+  function hvAll() { return HV.nov || histDe(HV.list[HV.ri]); }
+  function histCur() { return HV ? hvAll()[HV.i] : null; }
   function histShow() {
     var h = histCur(); if (!h) return histClose();
+    novSale();
+    if (HV.nov) { novVisto(HV.quien, h); HV.el.innerHTML = novVisorHtml(h); return histArranca(h); }
     var r = R(h.restId), all = histDe(r.id);
     S.histV = S.histV || {}; if (!S.histV[h.id]) { S.histV[h.id] = now(); save(); if (ONLINE && CLOUD.histVisto && h.restId !== S.restId) CLOUD.histVisto(h.id); }
     HV.el.innerHTML = '<div class="hv">' + '<div class="hv-media">' + histMedia(h) + '</div><div class="hv-shade"></div>' +
@@ -11289,12 +11329,15 @@
       '<div class="hv-bot">' + histCaption(h) +
       '<a class="btn btn-primary btn-xl btn-block mt12" href="#/r/' + esc(r.id) + '" data-a="histPedir">' + ic('bag', 19) + (isShop(r) ? ' Pedir aquí' : ' Ver menú y pedir') + '</a>' +
       '<button class="hv-rep" data-a="histReport">Reportar este estado</button></div></div>';
-    HV.t0 = performance.now(); HV.dur = h.tipo === 'video' ? (h.dur || HIST_SEG) * 1000 : HIST_FOTO_MS; HV.acc = 0;
+    histArranca(h);
+  }
+  function histArranca(h) {
+    HV.t0 = performance.now(); HV.dur = h.tipo === 'video' ? (h.dur || HIST_SEG) * 1000 : HV.nov ? 8000 : HIST_FOTO_MS; HV.acc = 0;
     var v = HV.el.querySelector('video');
     if (v) {
       v.muted = HV.muted;
       var p = v.play(); if (p && p.catch) p.catch(function () { v.muted = true; HV && (HV.muted = true); var b = HV && HV.el.querySelector('[data-a="histMute"]'); if (b) b.innerHTML = ic('mute', 20); v.play().catch(function () {}); });
-      v.addEventListener('ended', function () { histNext(); });
+      v.addEventListener('ended', function () { if (HV && HV.tr) novMide(v.duration || 0, 1); histNext(); });
       v.addEventListener('loadedmetadata', function () { if (HV && isFinite(v.duration)) HV.dur = v.duration * 1000; });
     }
     cancelAnimationFrame(HV.raf); histTick();
@@ -11302,14 +11345,14 @@
   function histTick() {
     if (!HV) return;
     var bar = HV.el.querySelectorAll('.hv-bars b')[HV.i], v = HV.el.querySelector('video'), f;
-    if (v) f = v.duration ? v.currentTime / v.duration : 0;
-    else { if (!HV.paused) { HV.acc += performance.now() - HV.t0; } HV.t0 = performance.now(); f = HV.acc / HV.dur; if (f >= 1) return histNext(); }
+    if (v) { f = v.duration ? v.currentTime / v.duration : 0; if (HV.tr) novMide(v.currentTime, f); }
+    else { if (!HV.paused) { HV.acc += performance.now() - HV.t0; } HV.t0 = performance.now(); f = HV.acc / HV.dur; if (HV.tr) novMide(HV.acc / 1000, f); if (f >= 1) return histNext(); }
     if (bar) bar.style.width = Math.min(100, f * 100) + '%';
     HV.raf = requestAnimationFrame(histTick);
   }
   function histNext() {
     if (!HV) return;
-    var all = histDe(HV.list[HV.ri]);
+    var all = hvAll();
     if (HV.i < all.length - 1) { HV.i++; return histShow(); }
     if (HV.ri < HV.list.length - 1) { HV.ri++; HV.i = 0; var hs = histDe(HV.list[HV.ri]); for (var k = 0; k < hs.length; k++) if (!histVisto(hs[k])) { HV.i = k; break; } return histShow(); }
     histClose();
@@ -11497,7 +11540,305 @@
         '<button class="btn btn-sm ' + (x.oculto ? 'btn-soft' : 'btn-ghost red-txt') + '" data-a="admEstado" data-v="' + x.id + '" data-on="' + (x.oculto ? '0' : '1') + '">' + (x.oculto ? 'Mostrar' : 'Quitar') + '</button></div>';
     }).join('');
   }
+  // ---------- Estados de Pido y Ido (079-novedades.sql, pedido de Andrés 2026-12-21) ----------
+  // Pido y Ido publica un video, una foto o un texto. Sale en la P de arriba a la izquierda, con aro naranja si hay algo nuevo:
+  // quien = 'neg' (panel del negocio) o 'cli' (inicio del cliente). No se mezcla con los estados de los negocios.
+  var NOV_SEG = 60, NOV_MB = 50;
+  function demoNov(quien) {
+    var t = now(), H = 3600000;
+    return quien === 'neg' ? [
+      { id: 'n1', tipo: 'foto', titulo: 'Una buena foto vende más', texto: 'Luz de día, el plato al centro y sin flash. Cambia tu foto en un minuto.', media: IMG.asado, boton: 'Cambiar mis fotos', destino: '/rest/negocio/fotos', at: t - 2 * H, hasta: t + 70 * H },
+      { id: 'n2', tipo: 'texto', titulo: '¿Un día cerrado? Ponlo en tu horario', texto: 'Así nadie te pide cuando no estás.', fondo: 'verde', boton: 'Poner mi horario', destino: '/rest/negocio/horario', at: t - 5 * H, hasta: t + 67 * H }
+    ] : [{ id: 'n3', tipo: 'texto', titulo: 'Pide directo a los negocios de tu municipio', texto: 'Sigue a tus favoritos y te avisamos de sus ofertas.', fondo: 'naranja', boton: 'Buscar qué pedir', destino: '/buscar', at: t - 3 * H, hasta: t + 69 * H }];
+  }
+  // Todas las que puede ver (el negocio también las de los últimos 60 días), de la más nueva a la más vieja.
+  function novDe(quien) { return ONLINE ? (quien === 'neg' ? S.novNeg : S.novCli) || [] : demoNov(quien); }
+  function novVig(quien) { return novDe(quien).filter(function (n) { return n.hasta > now(); }); }
+  function novFue(n) { return !!n.visto || !!(S.novV && S.novV[n.id]); }
+  function novNuevas(quien) { return novVig(quien).filter(function (n) { return !novFue(n); }).length; }
+  function novIcono() { return '<span class="nov-in">' + logo(50, 'icon') + '</span>'; }
+  // La P con aro. Sin novedades vigentes devuelve '' y queda lo de siempre.
+  function novP(quien, tag) {
+    if (!novVig(quien).length) return '';
+    var n = novNuevas(quien); tag = tag || 'button';
+    return '<' + tag + (tag === 'button' ? '' : ' role="button"') + ' class="nov-p' + (n ? '' : ' seen') + '" data-a="novOpen" data-v="' + quien + '" aria-label="' + (n ? n + (n === 1 ? ' novedad' : ' novedades') + ' de Pido y Ido' : 'Novedades de Pido y Ido') + '">' + novIcono() + (n ? '<em>' + n + '</em>' : '') + '</' + tag + '>';
+  }
+  function novOpen(quien, id) {
+    if (HV) return;
+    var l = novVig(quien).slice().reverse(), i = 0;
+    if (id != null) {
+      i = l.map(function (n) { return String(n.id); }).indexOf(String(id));
+      if (i < 0) { l = novDe(quien).filter(function (n) { return String(n.id) === String(id); }); i = 0; }
+    } else for (var k = 0; k < l.length; k++) if (!novFue(l[k])) { i = k; break; }
+    if (!l.length) return;
+    HV = { nov: l, quien: quien, list: ['pyi'], ri: 0, i: i, paused: false, el: document.createElement('div'), muted: false };
+    HV.el.id = 'hist-view'; HV.el.className = 'hv-bg';
+    document.body.appendChild(HV.el); document.body.classList.add('hv-open');
+    histBind(HV.el); histShow();
+  }
+  function novMedia(h, preview) {
+    if (h.tipo !== 'texto') return histMedia(h, preview);
+    return '<div class="hv-text" style="background:' + fondoCss(h.fondo) + '"><div class="hv-tt">' + esc(h.titulo) + '</div>' + (h.texto ? '<div class="hv-sub">' + esc(h.texto) + '</div>' : '') + '</div>';
+  }
+  function novCap(h) { return h.tipo === 'texto' ? '' : '<div class="hv-cap"><b>' + esc(h.titulo) + '</b>' + esc(h.texto) + '</div>'; }
+  function novVisorHtml(h) {
+    return '<div class="hv"><div class="hv-media">' + novMedia(h) + '</div><div class="hv-shade"></div>' +
+      '<div class="hv-top"><div class="hv-bars">' + HV.nov.map(function (x, k) { return '<i><b style="width:' + (k < HV.i ? 100 : 0) + '%"></b></i>'; }).join('') + '</div>' +
+      '<div class="hv-head"><span class="hv-who">' + novIcono() + '<span><b>Pido y Ido</b><span>' + ago(h.at) + '</span></span></span>' +
+      (h.tipo === 'video' ? '<button class="hv-btn" data-a="histMute" aria-label="Sonido">' + ic(HV.muted ? 'mute' : 'vol', 20) + '</button>' : '') +
+      '<button class="hv-btn" data-a="histClose" aria-label="Cerrar">' + ic('x', 24, { sw: 2.4 }) + '</button></div></div>' +
+      '<div class="hv-bot">' + novCap(h) + (h.boton && h.destino ? '<button class="btn btn-primary btn-xl btn-block mt12" data-a="novIr">' + esc(h.boton) + ic('right', 19) + '</button>' : '') + '</div></div>';
+  }
+  // Cifras: una vista al abrir; al pasar o cerrar, los segundos, si llegó al final y si tocó el botón.
+  // En modo soporte (entramos como el negocio) no se cuenta nada.
+  function novManda(quien, id, m) { if (ONLINE && !(quien === 'neg' && S.soporte)) CLOUD.novMarca(quien, id, m); }
+  function novVisto(quien, h) {
+    if (!(quien === 'neg' && S.soporte)) { S.novV = S.novV || {}; S.novV[h.id] = now(); save(); }
+    HV.tr = { id: h.id, foto: h.tipo !== 'video', seg: 0, fin: false, boton: false };
+    novManda(quien, h.id, { ver: true });
+  }
+  function novMide(seg, f) { var t = HV.tr; t.seg = Math.max(t.seg, seg || 0); if (f >= .95 || (t.foto && t.seg >= 3)) t.fin = true; }
+  function novSale() { var t = HV && HV.tr; if (!t) return; HV.tr = null; novManda(HV.quien, t.id, t); }
+  document.addEventListener('visibilitychange', function () { if (document.hidden && HV && HV.tr) novManda(HV.quien, HV.tr.id, HV.tr); });
+  function novIr() {
+    var h = histCur(); if (!h || !HV.nov) return;
+    if (HV.tr) HV.tr.boton = true;
+    histClose();
+    var d = String(h.destino || '').replace('@', S.restId || '');
+    if (/^https:\/\//.test(d)) { window.open(d, '_blank', 'noopener'); return; }
+    var q = d.match(/^\/buscar\?q=(.*)$/); if (q) { try { ui.q = decodeURIComponent(q[1]); } catch (e) { ui.q = q[1]; } d = '/buscar'; }
+    if (d.charAt(0) === '/') go(d);
+  }
+  function novThumb(n) {
+    if (n.quitado && n.tipo !== 'texto') return '<div class="hs-th hs-tx" style="background:#8A837A">' + ic(n.tipo === 'video' ? 'video' : 'camera', 20) + '</div>';
+    return n.tipo === 'texto' ? histThumb({ tipo: 'texto', texto: n.titulo, fondo: n.fondo }) : histThumb(n);
+  }
+  var NOV_T = { video: 'Video', foto: 'Foto', texto: 'Texto' };
+  function fechaCorta(t) { return new Date(t).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }); }
+  // Panel del negocio: todas las novedades, también las que ya vencieron.
+  function scrNovRest() {
+    var l = novDe('neg'), v = l.filter(function (n) { return n.hasta > now(); }), a = l.filter(function (n) { return n.hasta <= now(); });
+    var lista = function (x) {
+      return '<div class="card neg-list">' + x.map(function (n) {
+        return '<button class="hs-item nv-item" data-a="novOpen" data-v="neg" data-id="' + esc(n.id) + '">' + novThumb(n) + '<span class="grow" style="min-width:0"><span class="b clamp2">' + esc(n.titulo) + '</span><span class="xs muted mt4" style="display:block">' + NOV_T[n.tipo] + ' · ' + (n.hasta > now() ? ago(n.at) : fechaCorta(n.at)) + '</span>' +
+          (novFue(n) ? '<span class="xs muted mt4" style="display:block">Ya lo viste</span>' : '<span class="badge-new" style="display:inline-block;margin-top:6px">Nuevo</span>') + '</span>' + ic('right', 18) + '</button>';
+      }).join('') + '</div>';
+    };
+    return '<div class="screen has-tabs">' + topbar('Novedades de Pido y Ido', esStaff() ? '/rest' : '/rest/negocio', esc(R(S.restId).name)) +
+      (v.length ? '<div class="neg-h">Activos ahora</div>' + lista(v) : '') + (a.length ? '<div class="neg-h">Anteriores</div>' + lista(a) : '') +
+      (l.length ? '' : '<div class="empty">Todavía no hay novedades. Aquí te contamos consejos y funciones nuevas.</div>') + '</div>' + tabs('rest', 'negocio');
+  }
+
+  // ---- Beheer: Estados › Pido y Ido ----
+  // Adónde lleva el botón. '@' = el negocio que lo abre.
+  var NOV_IR = {
+    negocios: [['', 'Sin botón', ''], ['/rest/negocio/fotos', 'Fotos y logo', 'Cambiar mis fotos'], ['/rest/menu', 'Menú o productos', 'Abrir mi menú'], ['/rest/negocio/horario', 'Horarios y días cerrados', 'Poner mi horario'], ['/rest/negocio/domicilios', 'Domicilios y tiempos', 'Ver mis domicilios'],
+      ['/rest/negocio/promocion', 'Promoción', 'Crear una promoción'], ['/rest/negocio/estado', 'Tu estado', 'Publicar mi estado'], ['/rest/domiciliarios', 'Domiciliarios', 'Ver domiciliarios'], ['/kit/@', 'Kit para redes', 'Ver mi kit'], ['/rest/qr', 'Mi código QR', 'Ver mi código QR'], ['wa', 'WhatsApp de Pido y Ido', 'Escribirnos'], ['url', 'Otro enlace (https://…)', 'Ver más']],
+    clientes: [['', 'Sin botón', ''], ['buscar', 'Buscar un plato o un negocio', 'Ver quién vende'], ['/rest/registro', 'Inscribir un negocio', 'Inscribir mi negocio'], ['wa', 'WhatsApp de Pido y Ido', 'Escribirnos'], ['url', 'Otro enlace (https://…)', 'Ver más']]
+  };
+  function novNegs(A2) { return (A2.list || []).filter(function (r) { return !admGracias(r); }); }
+  function novMuns(A2) {
+    var m = {}; novNegs(A2).forEach(function (r) { var t = r.town || ''; if (t) m[t] = (m[t] || 0) + 1; });
+    return Object.keys(m).sort(function (a, b) { return m[b] - m[a] || (a < b ? -1 : 1); }).map(function (t) { return [t, m[t]]; });
+  }
+  function claves(o) { return Object.keys(o).filter(function (k) { return o[k]; }); }
+  // A cuántos negocios les sale (la misma cuenta que novedad_toca en 079).
+  function novAlcance(A2, c) {
+    return novNegs(A2).filter(function (r) {
+      if (c.alcance === 'elegidos') return !!c.rests[r.id];
+      if (c.alcance === 'municipios' && !c.muns[r.town]) return false;
+      return c.clase === 'todos' || (c.clase === 'comida') === !!kindOf(r).food;
+    }).length;
+  }
+  function nNeg(n) { return n + (n === 1 ? ' negocio' : ' negocios'); }
+  function admNovSubs(A2) {
+    return '<div class="seg mt12"><button class="' + (A2.nv.sub === 'neg' ? '' : 'on') + '" data-a="novSub" data-v="pyi">Pido y Ido</button><button class="' + (A2.nv.sub === 'neg' ? 'on' : '') + '" data-a="novSub" data-v="neg">De los negocios</button></div>';
+  }
+  function novCarga(A2) {
+    var N = A2.nv; if (N.list || N.loading) return;
+    N.loading = true;
+    CLOUD.adminNovedades(A2.key).then(function (l) { N.loading = false; N.err = ''; N.list = l; render(); }, function (e) { N.loading = false; N.list = []; N.err = /admin_novedades|schema cache|function/i.test(String(e && e.message)) ? 'Falta el paso 079-novedades.sql en la base de datos.' : errTxt(e); render(); });
+  }
+  function novDias(t) { var h = Math.max(0, Math.round((t - now()) / 3600000)); return h >= 48 ? 'quedan ' + Math.round(h / 24) + ' días' : quedan(t); }
+  function novA(n) { return n.para === 'clientes' ? 'Clientes' : 'Negocios'; }
+  function admNovedades(A2) {
+    var N = A2.nv; novCarga(A2);
+    var h = '<div class="neg-h">Publicar</div><div class="hs-new">' +
+      '<label class="hs-opt"><span class="hs-ic" style="background:#FFE9DE;color:var(--cta)">' + ic('video', 24) + '</span><b>Video</b><span>Hasta ' + NOV_SEG + ' segundos</span><input type="file" accept="video/mp4,video/quicktime,video/webm,video/*" data-nf="novVideo"></label>' +
+      '<label class="hs-opt"><span class="hs-ic" style="background:#E3EFE8;color:var(--green)">' + ic('camera', 24) + '</span><b>Foto</b><span>Con texto y botón</span><input type="file" accept="image/*" data-nf="novFoto"></label>' +
+      '<button class="hs-opt" data-a="novTexto"><span class="hs-ic" style="background:#FFF1E0;color:#C9521F">' + ic('edit', 24) + '</span><b>Solo texto</b><span>Un aviso rápido</span></button></div>';
+    if (N.err) return h + '<div class="note red mt12">' + esc(N.err) + '</div>';
+    if (!N.list) return h + '<div class="empty">Cargando…</div>';
+    var vig = N.list.filter(function (n) { return !n.quitado && n.hasta > now(); }), ant = N.list.filter(function (n) { return n.quitado || n.hasta <= now(); });
+    var lista = function (l) {
+      return '<div class="card neg-list">' + l.map(function (n) {
+        var cli = n.para === 'clientes', pct = n.total ? Math.min(100, Math.round(n.vieron / n.total * 100)) : 0;
+        return '<button class="hs-item nv-item" data-a="novDet" data-v="' + n.id + '">' + novThumb(n) + '<span class="grow" style="min-width:0"><span class="b clamp2">' + esc(n.titulo) + '</span><span class="xs muted mt4" style="display:block">' + novA(n) + ' · ' + NOV_T[n.tipo] + ' · ' + (n.quitado ? '<b class="red-txt">quitado</b>' : n.hasta > now() ? novDias(n.hasta) : fechaCorta(n.at)) + '</span>' +
+          (cli ? '' : '<span class="bar" style="display:block;margin-top:8px"><i style="width:' + pct + '%;background:var(--green)"></i></span>') +
+          '<span class="xs b mt4 row" style="gap:4px;color:var(--green)">' + ic('eye', 13) + (cli ? n.vieron + (n.vieron === 1 ? ' persona' : ' personas') : n.vieron + ' de ' + nNeg(n.total || 0)) + ' · ' + n.vistas + (n.vistas === 1 ? ' vista' : ' vistas') + '</span></span>' + ic('right', 18) + '</button>';
+      }).join('') + '</div>';
+    };
+    return h + (vig.length ? '<div class="neg-h">Activos ahora</div>' + lista(vig) : '') + (ant.length ? '<div class="neg-h">Anteriores</div>' + lista(ant) : '') + (N.list.length ? '' : '<div class="empty">Todavía no has publicado nada. Elige video, foto o texto.</div>');
+  }
+  function novNueva(x) {
+    var A2 = ui.admin; if (!A2 || !A2.nv) return;
+    A2.nv.c = Object.assign({ titulo: '', texto: '', fondo: 'verde', para: 'negocios', alcance: 'todos', muns: {}, rests: {}, clase: 'todos', horas: 72, ir: '', boton: '', irQ: '', push: true, pick: '', q: '', f: '' }, x);
+    render(); scrollTo(0, 0);
+  }
+  function novPickVideo(file) {
+    var type = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : /\.webm$/i.test(file.name) ? 'video/webm' : 'video/mp4');
+    if (HIST_TIPOS.indexOf(type) < 0) return toast('Ese tipo de video no sirve. Usa MP4 o MOV.');
+    if (file.size > NOV_MB * 1048576) return toast('El video pesa ' + Math.round(file.size / 1048576) + ' MB. Máximo ' + NOV_MB + ' MB: hazlo más corto o grábalo en 720p.');
+    var url = URL.createObjectURL(file), v = document.createElement('video');
+    v.preload = 'metadata'; v.muted = true;
+    v.onloadedmetadata = function () {
+      var d = v.duration;
+      if (!isFinite(d) || d > NOV_SEG + 0.6) { URL.revokeObjectURL(url); return toast(isFinite(d) ? 'El video dura ' + Math.round(d) + ' segundos. Máximo ' + NOV_SEG + '.' : 'No pudimos leer ese video. Prueba con otro.'); }
+      novNueva({ tipo: 'video', file: file, type: type, url: url, dur: d, size: file.size });
+    };
+    v.onerror = function () { URL.revokeObjectURL(url); toast('No se puede abrir ese video aquí. Prueba con MP4.'); };
+    v.src = url;
+  }
+  function novPickFoto(file) { shrinkPhoto(file, 'list').then(function (x) { novNueva({ tipo: 'foto', blob: x.blob, url: x.dataUrl }); }, function () { toast('No pudimos abrir esa foto.'); }); }
+  function novPrevHtml(c) {
+    var h = { tipo: c.tipo, media: c.url, titulo: c.titulo.trim() || 'Título', texto: c.texto.trim(), fondo: c.fondo };
+    return '<div class="hv-media">' + novMedia(h, true) + '</div><div class="hv-shade"></div><div class="hv-bot">' + novCap(h) + (c.ir && c.boton.trim() ? '<span class="nv-btn">' + esc(c.boton) + '</span>' : '') + '</div>';
+  }
+  // Mientras escribe no se vuelve a poner el video: solo cambia el texto encima.
+  function novPrev() {
+    var c = ui.admin && ui.admin.nv && ui.admin.nv.c, p = document.getElementById('nvPrev'); if (!c || !p) return;
+    if (c.tipo === 'texto') { p.innerHTML = novPrevHtml(c); return; }
+    var t = document.createElement('div'); t.innerHTML = novPrevHtml(Object.assign({}, c, { tipo: 'foto', url: '' }));
+    p.querySelector('.hv-bot').innerHTML = t.querySelector('.hv-bot').innerHTML;
+  }
+  function novBtnTxt(A2, c) { return 'Publicar para ' + (c.para === 'clientes' ? 'clientes' : nNeg(novAlcance(A2, c))); }
+  function admNovNueva(A2, c) {
+    if (!A2.list && !A2.listP) { A2.listP = true; CLOUD.adminList(A2.key).then(function (l) { A2.listP = false; A2.list = l || []; render(); }, function (e) { A2.listP = false; A2.list = []; toast(errTxt(e)); render(); }); }
+    if (c.pick) return admNovPick(A2, c);
+    var cli = c.para === 'clientes', busy = !!A2.nv.busy, muns = claves(c.muns), rests = claves(c.rests);
+    var chip = function (k, v, t) { return '<button class="chip sm' + (c[k] === v ? ' on' : '') + '" data-a="novSet" data-k="' + k + '" data-v="' + v + '">' + t + '</button>'; };
+    var ir = NOV_IR[c.para].filter(function (x) { return x[0] === c.ir; })[0] || NOV_IR[c.para][0];
+    var h = '<div class="screen has-cta">' + topbar({ video: 'Nuevo video', foto: 'Nueva foto', texto: 'Nuevo texto' }[c.tipo], null, cli ? 'Así lo ven los clientes' : 'Así lo ven los negocios', '<button class="icon-btn" data-a="novCancel" aria-label="Cancelar">' + ic('x', 22) + '</button>') +
+      '<div class="nv-comp mt8"><div class="hv" id="nvPrev">' + novPrevHtml(c) + '</div><div class="grow" style="min-width:0"><label class="label" for="nvT">Título</label><textarea class="input" id="nvT" rows="2" maxlength="80" data-m="ui.admin.nv.c.titulo" data-nc="novPrev" placeholder="Ej.: Así tomas una foto que vende">' + esc(c.titulo) + '</textarea>' +
+      '<label class="label mt12" for="nvX" style="display:block">Texto (opcional)</label><textarea class="input" id="nvX" rows="4" maxlength="200" data-m="ui.admin.nv.c.texto" data-nc="novPrev">' + esc(c.texto) + '</textarea></div></div>';
+    if (c.tipo === 'texto') h += '<div class="row mt12" style="gap:10px">' + FONDOS.map(function (f) { return '<button class="hs-sw' + (c.fondo === f[0] ? ' on' : '') + '" style="background:' + f[1] + '" data-a="novSet" data-k="fondo" data-v="' + f[0] + '" aria-label="' + f[0] + '"></button>'; }).join('') + '</div>';
+    if (c.tipo === 'video') h += '<div class="xs muted mt8">' + Math.round(c.dur) + ' segundos · ' + (c.size / 1048576).toFixed(1).replace('.', ',') + ' MB</div>' + (c.size > 15 * 1048576 ? '<div class="note amber mt8">Es un video pesado: con internet lento tarda en abrir y gasta datos. Mejor de 15 a 30 segundos.</div>' : '');
+    h += '<div class="label mt16">¿Para quién?</div><div class="seg mt8"><button class="' + (cli ? '' : 'on') + '" data-a="novSet" data-k="para" data-v="negocios">Negocios</button><button class="' + (cli ? 'on' : '') + '" data-a="novSet" data-k="para" data-v="clientes">Clientes</button></div>' +
+      '<div class="label mt16">¿Quién lo ve?</div><div class="chips mt8">' + chip('alcance', 'todos', 'Todos' + (cli || !A2.list ? '' : ' · ' + novNegs(A2).length)) + chip('alcance', 'municipios', 'Por municipio') + (cli ? '' : chip('alcance', 'elegidos', 'Elegir negocios')) + '</div>';
+    if (c.alcance === 'municipios') h += '<div class="chips mt12">' + muns.map(function (m) { return '<button class="nv-ch" data-a="novMun" data-v="' + esc(m) + '">' + esc(m) + ic('x', 13, { sw: 2.6 }) + '</button>'; }).join('') + '<button class="chip sm" data-a="novPick" data-v="mun">+ Agregar</button></div>';
+    if (c.alcance === 'elegidos') h += '<div class="chips mt12">' + novNegs(A2).filter(function (r) { return c.rests[r.id]; }).slice(0, 12).map(function (r) { return '<button class="nv-ch" data-a="novNeg" data-v="' + esc(r.id) + '">' + esc(r.name) + ic('x', 13, { sw: 2.6 }) + '</button>'; }).join('') + (rests.length > 12 ? '<span class="nv-ch">y ' + (rests.length - 12) + ' más</span>' : '') + '<button class="chip sm" data-a="novPick" data-v="neg">+ Agregar</button></div>';
+    if (!cli && c.alcance !== 'elegidos') h += '<div class="chips mt12" style="align-items:center"><span class="xs muted b">Tipo:</span>' + chip('clase', 'todos', 'Todos') + chip('clase', 'comida', 'Restaurantes') + chip('clase', 'tiendas', 'Tiendas') + '</div>';
+    h += '<div class="label mt16">¿Cuánto tiempo?</div><div class="seg mt8">' + [[24, '24 horas'], [72, '3 días'], [168, '7 días']].map(function (x) { return '<button class="' + (c.horas === x[0] ? 'on' : '') + '" data-a="novSet" data-k="horas" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="card mt16" style="padding:2px 16px"><button class="nv-row" data-a="novIrSheet"><span class="grow"><span class="b small" style="display:block">Botón</span><span class="xs muted">' + (c.ir ? 'Los lleva a «' + esc(ir[1]) + '»' : 'Opcional: los lleva directo a una página') + '</span></span><span class="b small orange">' + (c.ir ? 'Cambiar' : 'Elegir') + '</span>' + ic('right', 16) + '</button>' +
+      '<button class="nv-row" data-a="novPush" aria-pressed="' + c.push + '"><span class="grow"><span class="b small" style="display:block">Mandar un aviso al celular</span><span class="xs muted">' + (cli ? 'Mejor solo para algo especial. ' : 'Suena una vez, a quien tiene los avisos activos. ') + 'Entre 9 p. m. y 7 a. m. de Colombia espera hasta la mañana.</span></span><span class="toggle" style="padding:0;height:24px"><span class="tr" style="background:' + (c.push ? 'var(--green)' : '#C9C1B7') + ';--k:' + (c.push ? '19px' : '3px') + '"></span></span></button></div>';
+    if (c.ir) h += '<label class="label mt16" for="nvB" style="display:block">Texto del botón</label><input class="input" id="nvB" maxlength="30" data-m="ui.admin.nv.c.boton" data-nc="novPrev" value="' + esc(c.boton) + '">' +
+      (c.ir === 'buscar' || c.ir === 'url' ? '<label class="label mt12" for="nvQ" style="display:block">' + (c.ir === 'url' ? 'Enlace' : '¿Qué buscan?') + '</label><input class="input" id="nvQ" maxlength="250" data-m="ui.admin.nv.c.irQ" placeholder="' + (c.ir === 'url' ? 'https://…' : 'Ej.: tamales') + '" value="' + esc(c.irQ) + '">' : '');
+    return h + '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="novPublicar"' + (busy ? ' disabled' : '') + '>' + (busy ? ic('refresh', 19) + (c.tipo === 'video' ? ' Subiendo el video…' : ' Publicando…') : ic('send', 19) + ' ' + novBtnTxt(A2, c)) + '</button></div></div>';
+  }
+  // Elegir municipios o negocios (varios).
+  function novPickNegs(A2, c) {
+    var q = normTxt(c.q || ''), num = String(c.q || '').replace(/\D/g, '');
+    return novNegs(A2).filter(function (r) {
+      if (c.f && c.f.indexOf('t:') === 0 && r.town !== c.f.slice(2)) return false;
+      if (c.f && c.f.indexOf('f:') === 0 && admFalta(r).indexOf(c.f.slice(2)) < 0) return false;
+      return !q || normTxt(r.name).indexOf(q) >= 0 || (num.length >= 3 && String(r.phone || '').indexOf(num) >= 0);
+    });
+  }
+  function novPickLista(A2, c) {
+    var ck = function (on) { return '<span class="nv-ck' + (on ? ' on' : '') + '">' + (on ? ic('check', 15, { sw: 3.4 }) : '') + '</span>'; };
+    if (!A2.list) return '<div class="empty">Cargando…</div>';
+    var mun = c.pick === 'mun', q = normTxt(c.q || '');
+    var l = mun ? novMuns(A2).filter(function (m) { return !q || normTxt(m[0]).indexOf(q) >= 0; }) : novPickNegs(A2, c);
+    var todos = l.length && l.every(function (x) { return mun ? c.muns[x[0]] : c.rests[x.id]; });
+    return '<div class="row between mt12"><span class="small muted">' + (mun ? 'Solo municipios con negocios' : nNeg(l.length)) + '</span>' + (l.length ? '<button class="link small b" data-a="novTodos" data-v="' + (todos ? '' : '1') + '">' + (todos ? 'Quitar todos' : mun ? 'Marcar todos' : 'Marcar los ' + l.length) + '</button>' : '') + '</div>' +
+      (l.length ? '<div class="card mt8" style="padding:2px 16px">' + l.map(function (x) {
+        return mun ? '<button class="nv-row" data-a="novMun" data-v="' + esc(x[0]) + '" aria-pressed="' + !!c.muns[x[0]] + '">' + ck(c.muns[x[0]]) + '<span class="grow b">' + esc(x[0]) + '</span><span class="small muted">' + nNeg(x[1]) + '</span></button>'
+          : '<button class="nv-row" data-a="novNeg" data-v="' + esc(x.id) + '" aria-pressed="' + !!c.rests[x.id] + '">' + ck(c.rests[x.id]) + photo((x.falta && x.falta.img) || '', '', 'width:38px;height:38px', 120) + '<span class="grow" style="min-width:0"><span class="b small ellipsis" style="display:block">' + esc(x.name) + '</span><span class="xs muted">' + esc(kindOf(x).t) + ' · ' + esc(x.town || '') + (x.visible ? '' : ' · en revisión') + '</span></span></button>';
+      }).join('') + '</div>' : '<div class="empty">Nada con esa búsqueda.</div>');
+  }
+  function admNovPick(A2, c) {
+    var mun = c.pick === 'mun', n = mun ? claves(c.muns).length : claves(c.rests).length;
+    var fs = mun ? [] : [['', 'Todos']].concat(novMuns(A2).slice(0, 6).map(function (m) { return ['t:' + m[0], m[0]]; }), [['f:foto', 'Sin foto propia'], ['f:horario', 'Sin horario'], ['f:push', 'Sin avisos'], ['f:menu', 'Sin menú']]);
+    return '<div class="screen has-cta">' + topbar(mun ? 'Elige los municipios' : 'Elige los negocios', null, mun ? '¿Quién lo ve?' : 'Solo ellos lo ven', '<button class="icon-btn" data-a="novPick" data-v="" aria-label="Volver">' + ic('x', 22) + '</button>') +
+      '<label class="search mt8">' + ic('search', 20) + '<input type="search" data-m="ui.admin.nv.c.q" data-nc="novBusca" autocomplete="off" placeholder="' + (mun ? 'Buscar municipio…' : 'Buscar por nombre o número…') + '" value="' + esc(c.q || '') + '"></label>' +
+      (fs.length ? '<div class="chips mt12">' + fs.map(function (f) { return '<button class="chip sm' + ((c.f || '') === f[0] ? ' on' : '') + '" data-a="novSet" data-k="f" data-v="' + esc(f[0]) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>' : '') +
+      '<div id="nvLista">' + novPickLista(A2, c) + '</div>' +
+      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="novPick" data-v="">Listo · ' + (mun ? n + (n === 1 ? ' municipio' : ' municipios') + (c.para === 'clientes' ? '' : ', ' + nNeg(novAlcance(A2, c))) : nNeg(n)) + '</button></div></div>';
+  }
+  function novFila(c) {
+    var q = String(c.irQ || '').trim();
+    var d = c.ir === 'buscar' ? '/buscar?q=' + encodeURIComponent(q) : c.ir === 'url' ? q : c.ir === 'wa' ? waLink(supportWa(), 'Hola Pido y Ido, vi «' + c.titulo.trim() + '» en la app.') : c.ir;
+    return { para: c.para, tipo: c.tipo, titulo: c.titulo.trim(), texto: c.texto.trim(), fondo: c.tipo === 'texto' ? c.fondo : '', dur: c.tipo === 'video' ? Math.min(61, Math.round(c.dur * 10) / 10) : null, boton: c.ir ? c.boton.trim() : '', destino: d,
+      alcance: c.alcance, municipios: c.alcance === 'municipios' ? claves(c.muns) : [], rests: c.alcance === 'elegidos' ? claves(c.rests) : [], clase: c.para === 'clientes' || c.alcance === 'elegidos' ? 'todos' : c.clase, horas: c.horas, push: !!c.push, media: '', path: '' };
+  }
+  // Lo que falta para poder publicar ('' = todo bien).
+  function novFalta(A2, c) {
+    if (!c.titulo.trim()) return 'Escribe un título';
+    if (c.alcance === 'municipios' && !claves(c.muns).length) return 'Elige al menos un municipio';
+    if (c.alcance === 'elegidos' && !claves(c.rests).length) return 'Elige al menos un negocio';
+    if (c.para === 'negocios' && !A2.list) return 'Espera un momento: estamos cargando los negocios';
+    if (c.para === 'negocios' && !novAlcance(A2, c)) return 'Con esa selección no lo ve ningún negocio';
+    if (c.ir && !c.boton.trim()) return 'Escribe el texto del botón';
+    if (c.ir === 'buscar' && !String(c.irQ).trim()) return 'Escribe qué buscan';
+    if (c.ir === 'url' && !/^https:\/\/\S+\.\S+$/.test(String(c.irQ).trim())) return 'El enlace debe empezar por https://';
+    return novFila(c).destino.length > 300 ? 'El enlace es muy largo' : '';
+  }
+  function novPublicar(ok) {
+    var A2 = ui.admin, N = A2 && A2.nv, c = N && N.c; if (!c || N.busy) return;
+    var f = novFalta(A2, c); if (f) return toast(f);
+    if (!ok) {
+      sheet('<div class="t-h2">¿Publicar ahora?</div><div class="muted mt8">Lo ' + (c.para === 'clientes' ? 'ven los clientes' + (c.alcance === 'todos' ? ' de todos los municipios' : ' de ' + esc(claves(c.muns).join(', '))) : 've' + (novAlcance(A2, c) === 1 ? ' ' : 'n ') + nNeg(novAlcance(A2, c))) + ' durante ' + (c.horas === 24 ? '24 horas' : c.horas === 72 ? '3 días' : '7 días') + '.' + (c.push ? ' También les llega un aviso al celular, y eso no se puede deshacer.' : '') + '</div>' +
+        '<div class="row mt16" style="gap:8px"><button class="btn btn-ghost grow" data-a="closeSheet">Todavía no</button><button class="btn btn-primary grow" data-a="novPublicar" data-v="1">Sí, publicar</button></div>');
+      return;
+    }
+    var row = novFila(c), subido = '';
+    N.busy = true; sheet(null); render();
+    (c.tipo === 'video' ? CLOUD.adminNovUpload(c.file, c.type === 'video/quicktime' ? 'mov' : c.type === 'video/webm' ? 'webm' : 'mp4', c.type) : c.tipo === 'foto' ? CLOUD.adminNovUpload(c.blob, 'jpg', 'image/jpeg') : Promise.resolve({ url: '', path: '' })).then(function (m) {
+      row.media = m.url; row.path = subido = m.path;
+      return CLOUD.adminNovCrear(A2.key, row);
+    }).then(function (id) {
+      if (c.url && c.tipo === 'video') try { URL.revokeObjectURL(c.url); } catch (e) {}
+      N.busy = false; N.c = null; N.list = null; render(); scrollTo(0, 0); toast('¡Publicado!');
+      if (row.push) CLOUD.adminNovAvisar(id).then(function (x) { toast(x.motivo === 'noche' ? 'Publicado. En Colombia es de noche: el aviso sale a las 7 a. m.' : x.sent ? 'Aviso enviado a ' + x.sent + (x.sent === 1 ? ' celular' : ' celulares') : 'Publicado. Nadie de ese grupo tiene los avisos activos.'); });
+    }, function (e) {
+      N.busy = false; render(); if (subido) CLOUD.adminNovBorraArchivo(subido);
+      var m = String(e && e.message || '');
+      toast(/not_admin|row-level|policy/i.test(m) ? 'Tu sesión terminó. Entra otra vez con un código.' : /size|exceeded|too large|413/i.test(m) ? 'El archivo es muy pesado. Máximo ' + NOV_MB + ' MB.' : /bucket|schema cache|admin_novedad/i.test(m) ? 'Falta el paso 079-novedades.sql en la base de datos.' : 'No se pudo publicar. Revisa tu internet e inténtalo otra vez.');
+    });
+  }
+  function admNovCifras(A2) {
+    var N = A2.nv, n = (N.list || []).filter(function (x) { return x.id === N.det; })[0];
+    if (!n) { novCarga(A2); return '<div class="screen">' + topbar('Estadísticas', null, '', '<button class="icon-btn" data-a="novDet" data-v="" aria-label="Volver">' + ic('x', 22) + '</button>') + '<div class="empty">' + (N.list ? 'Ya no existe.' : 'Cargando…') + '</div></div>'; }
+    if (N.dd === undefined) { N.dd = null; CLOUD.adminNovedad(A2.key, n.id).then(function (d) { if (N.det === n.id) { N.dd = d; render(); } }, function (e) { N.dd = { dias: [], negocios: [], err: errTxt(e) }; render(); }); }
+    var cli = n.para === 'clientes', pct = function (a, b) { return b ? Math.round(a / b * 100) : 0; }, dec = function (x) { return String(Math.round(x * 10) / 10).replace('.', ','); }, d = N.dd;
+    var k = function (i, t, v, s2) { return '<div class="nv-k"><div class="t">' + ic(i, 14) + t + '</div><div class="v">' + v + '</div><div class="xs muted mt4">' + s2 + '</div></div>'; };
+    var h = '<div class="screen">' + topbar('Estadísticas', null, esc(n.titulo), '<button class="icon-btn" data-a="novDet" data-v="" aria-label="Volver">' + ic('x', 22) + '</button>') +
+      '<div class="xs muted mt4">' + novA(n) + ' · ' + NOV_T[n.tipo] + ' · ' + (n.quitado ? 'quitado' : n.hasta > now() ? novDias(n.hasta) : 'terminó') + ' · ' + (n.alcance === 'municipios' ? esc(n.municipios.join(', ')) : n.alcance === 'elegidos' ? 'negocios elegidos' : 'todos') + (n.push ? ' · ' + (n.pushAt ? 'aviso a ' + (n.pushN || 0) + (n.pushN === 1 ? ' celular' : ' celulares') : 'aviso pendiente') : '') + '</div>' +
+      '<div class="card mt12"><div class="row between"><div><div class="small muted">' + (cli ? 'Personas que lo vieron' : 'Negocios que lo vieron') + '</div><div style="font-family:var(--head);font-weight:700;font-size:32px;line-height:1.2">' + n.vieron + (cli ? '' : ' <span class="muted" style="font-size:18px">de ' + n.total + '</span>') + '</div></div>' + (cli ? '' : '<span style="font-family:var(--head);font-weight:700;font-size:24px;color:var(--green)">' + pct(n.vieron, n.total) + '%</span>') + '</div>' +
+      (cli ? '' : '<div class="bar" style="margin-top:10px;height:10px"><i style="width:' + pct(n.vieron, n.total) + '%;background:var(--green)"></i></div>') + '</div>' +
+      '<div class="nv-kpi mt12">' + k('eye', 'Vistas', n.vistas, n.vieron ? dec(n.vistas / n.vieron) + ' veces por ' + (cli ? 'persona' : 'negocio') : 'todavía ninguna') + k('check', 'Hasta el final', n.fin, pct(n.fin, n.vieron) + '% de quienes lo vieron') +
+      (n.boton ? k('send', 'Tocaron el botón', n.toco, pct(n.toco, n.vieron) + '% de quienes lo vieron') : k('send', 'Botón', '—', 'sin botón')) + k('clock', 'Tiempo promedio', dec(n.seg) + ' s', n.dur ? 'de ' + Math.round(n.dur) + ' s' : 'viéndolo') + '</div>';
+    if (!d) h += '<div class="empty">Cargando…</div>';
+    else {
+      if (d.err) h += '<div class="note red mt12">' + esc(d.err) + '</div>';
+      var ds = d.dias.slice(-7), mx = ds.reduce(function (a, x) { return Math.max(a, x.n); }, 1);
+      if (ds.length) h += '<div class="card mt12"><div class="b">Vistas por día</div><div class="nv-cols">' + ds.map(function (x) { return '<div><b>' + x.n + '</b><i style="height:' + Math.round(x.n / mx * 56) + 'px"></i>' + capi(new Date(x.dia + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric' })) + '</div>'; }).join('') + '</div></div>';
+      if (!cli) {
+        var vio = d.negocios.filter(function (x) { return x.vio; }), no = d.negocios.filter(function (x) { return !x.vio; }), l = N.falta ? no : vio;
+        h += '<div class="seg mt16"><button class="' + (N.falta ? '' : 'on') + '" data-a="novFaltan" data-v="">Lo vieron · ' + vio.length + '</button><button class="' + (N.falta ? 'on' : '') + '" data-a="novFaltan" data-v="1">Faltan · ' + no.length + '</button></div>' +
+          (l.length ? '<div class="card mt12" style="padding:2px 16px">' + l.map(function (x) {
+            return '<div class="nv-row">' + photo(x.logo || x.img || '', '', 'width:38px;height:38px', 120) + '<div class="grow" style="min-width:0"><div class="b small ellipsis">' + esc(x.name) + '</div><div class="xs muted mt4">' + (x.vio ? x.vistas + (x.vistas === 1 ? ' vista' : ' vistas') + ' · ' + ago(Date.parse(x.ultima)) : x.uso ? 'Usó la app ' + ago(Date.parse(x.uso)) : 'No ha entrado a la app') + '</div></div>' +
+              (x.vio ? '<span class="badge ' + (x.boton ? 'green' : 'grey') + '">' + (x.boton ? 'Tocó el botón' : x.fin ? 'Completo' : Math.round(x.seg) + ' s') + '</span>'
+                : x.phone ? '<a class="btn btn-soft btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(x.phone, 'Hola, te escribimos de Pido y Ido. Publicamos algo para ti: «' + n.titulo + '». Míralo en tu panel: https://pidoyido.co/#/rest/novedades')) + '">' + ic('msg', 15) + ' Escribir</a>' : '') + '</div>';
+          }).join('') + '</div>' : '<div class="empty">' + (N.falta ? '¡Todos lo vieron!' : 'Todavía nadie lo ha visto.') + '</div>');
+      } else h += '<div class="xs muted mt12">De los clientes solo contamos cuántos lo vieron, no quiénes.</div>';
+    }
+    if (!n.quitado && n.hasta > now()) h += '<button class="btn btn-ghost btn-block mt16 red-txt" data-a="novQuitar" data-v="' + n.id + '">' + ic('trash', 16) + ' Quitar ahora</button>';
+    return h + '</div>';
+  }
   Object.assign(A, {
+    novOpen: function (el) { novOpen(el.dataset.v, el.dataset.id); },
+    novIr: function () { novIr(); },
     histOpen: function (el) { histOpen(el.dataset.v, !!el.dataset.solo); },
     histClose: function () { histClose(); },
     histPedir: function (el) { var h = histCur(); var rid = h ? h.restId : null; histClose(); if (rid) go('/r/' + rid); },
@@ -11530,6 +11871,7 @@
     if (t.dataset.calc) vdCalcInput(t);
     if (t.dataset.pin) { var bx = t.parentNode.querySelectorAll('.pin-boxes i'); t.value = t.value.replace(/\D/g, '').slice(0, bx.length || 4); for (var k = 0; k < bx.length; k++) { bx[k].textContent = t.value[k] || ''; bx[k].className = k === t.value.length ? 'cur' : ''; } if (t.dataset.full && t.value.length === bx.length) A[t.dataset.full](t); }
     if (t.dataset.hc) histRefreshPrev();
+    if (t.dataset.nc) A[t.dataset.nc]();
     if (t.dataset.price) { ui.choose['p' + t.dataset.price] = t.value.replace(/\D/g, ''); t.classList.remove('err'); }
     if (t.dataset.wl) {
       var wp = t.dataset.wl.split('|'), wo = order(wp[0]), wx = wo && wlOf(wo)[+wp[1]];
@@ -11552,6 +11894,7 @@
     if (t.dataset.file === 'issueFoto' && t.files && t.files[0] && ui.issue) { ui.upBusy = 'issue'; A.issueSheet(); reclSubirFoto(t.files[0], function (u, path) { ui.upBusy = null; if (ui.issue && u) { ui.issue.foto = u; ui.issue.fotoPath = path || ''; } A.issueSheet(); }, 'cli'); t.value = ''; return; }
     if (t.dataset.file === 'dchFoto' && t.files && t.files[0]) { var dq = t.dataset.q, did = t.dataset.id, dc = t.dataset.c; toast('Subiendo foto…'); reclSubirFoto(t.files[0], function (u) { if (u) dchAdd(dq, did, dc, { de: dq, foto: u, at: now() }); }, dq === 'neg' ? 'neg' : 'cli'); return; }
     if (t.dataset.file === 'reclFoto' && t.files && t.files[0]) { var rid = t.dataset.id, rq = t.dataset.q; toast('Subiendo foto…'); reclSubirFoto(t.files[0], function (u, path) { var ro = reclOrden(rid, rq); if (!u || !ro) return; reclAdd(ro, { de: rq, foto: u, at: now() }); if (ONLINE) reclPush(rq === 'pyi' ? CLOUD.adminReclMsg(ui.admin.key, ro.dbId, '', u) : CLOUD.reclMsg(ro.dbId, rq, '', u), rq); }, rq); t.value = ''; return; }
+    if (t.dataset.nf && t.files && t.files[0]) { A[t.dataset.nf](t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'histVideo' && t.files && t.files[0]) { histPickVideo(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'histFoto' && t.files && t.files[0]) { histPickFoto(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'menuFoto' && t.files && t.files.length) { uploadMenuFotos(t.files); t.value = ''; return; }

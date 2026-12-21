@@ -187,6 +187,7 @@
     var rwP = soft(slow('premio', 120000, force, function () { return cust.rpc('my_reward'); }));
     var buP = soft(slow('buscas', 120000, force, function () { return cust.from('rest_busca').select('*').eq('activo', true); }));
     var hsP = soft(slow('estados', 60000, force, function () { return cust.from('estados').select('*').gt('expires_at', new Date().toISOString()).eq('oculto', false).order('created_at'); }));
+    var ncP = soft(slow('novcli|' + (o.town || ''), 120000, force, function () { return cust.rpc('novedades_cliente', { p_town: o.town || '' }); }));
     var rnP = out.myProfile ? soft(slow('rneg', 60000, force, function () { return cust.rpc('rider_negocios'); })) : null;
     var miP = out.myProfile ? soft(slow('minteres', 60000, force, function () { return cust.from('rider_interes').select('rest_id').eq('rider_id', out.myProfile); })) : null;
     var pinsP = mineRows.length ? cust.from('order_pins').select('order_id,pin').in('order_id', mineRows.map(function (o) { return o.id; })) : null;
@@ -208,11 +209,12 @@
     // ¿Ya guardó su código para recuperar la clave? (null = falta 017-lanzamiento.sql)
     out.hasRecovery = null;
     // Negocio: estas cuatro también a la vez.
-    var recP = null, ctP = null, hmP = null, sgP = null;
+    var recP = null, ctP = null, hmP = null, sgP = null, nnP = null;
     if (myRest) {
       recP = soft(slow('recov', 300000, force, function () { return rest.rpc('has_recovery_code'); }));
       if (out.restRole === 'owner') ctP = soft(slow('ctemp', 60000, force, function () { return rest.rpc('rest_clave_estado'); }));
       hmP = soft(slow('misestados', 60000, force, function () { return rest.from('estados').select('*').eq('rest_id', myRest).order('created_at', { ascending: false }).limit(30); }));
+      nnP = soft(slow('novneg', 60000, force, function () { return rest.rpc('novedades_negocio', { p_rest: myRest }); }));
       sgP = soft(slow('seguidores', 60000, force, function () { return rest.rpc('rest_seguidores'); }));
     }
     if (recP) try { var hr = await recP; if (!hr.error) out.hasRecovery = !!hr.data; } catch (e) {}
@@ -240,6 +242,11 @@
       var hm = await hmP;
       if (!hm.error) { out.myHist = (hm.data || []).map(mapHist); histLimpiar(out.myHist); }
     } catch (e) {}
+
+    // 079: estados de Pido y Ido para clientes y para mi negocio. Sin ese paso: nada.
+    out.novCli = []; out.novNeg = [];
+    try { var nc = await ncP; if (!nc.error) out.novCli = (nc.data || []).map(mapNov); } catch (e) {}
+    if (nnP) try { var nn = await nnP; if (!nn.error) out.novNeg = (nn.data || []).map(mapNov); } catch (e) {}
 
     // 056: cuántos siguen mi negocio. Sin la función: null.
     out.seguidores = null;
@@ -649,6 +656,37 @@
   async function adminEstados(key) { await ensureAdm(); return check(await adm.rpc('admin_estados', { p_key: key })).map(function (e) { var h = mapHist(e); h.restName = e.rest_name; return h; }); }
   async function adminEstadoOcultar(key, id, on) { await ensureAdm(); return check(await adm.rpc('admin_estado_ocultar', { p_key: key, p_id: id, p_on: !!on, p_nota: '' })); }
 
+  // ---------- Estados de Pido y Ido (079-novedades.sql) ----------
+  function mapNov(n) {
+    return { id: n.id, para: n.para || '', tipo: n.tipo, titulo: n.titulo || '', texto: n.texto || '', media: n.media || '', fondo: n.fondo || '', dur: n.dur || null,
+      boton: n.boton || '', destino: n.destino || '', at: Date.parse(n.created_at), hasta: Date.parse(n.expires_at), visto: !!n.visto };
+  }
+  async function novMarca(quien, id, m) {
+    try {
+      var c = quien === 'neg' ? rest : cust;
+      if (quien !== 'neg') await ensureCust();
+      await c.rpc('novedad_marca', { p_id: id, p_rest: quien === 'neg' ? myRest : null, p_ver: !!m.ver, p_seg: Math.round((m.seg || 0) * 10) / 10, p_fin: !!m.fin, p_boton: !!m.boton });
+    } catch (e) {}
+  }
+  async function adminNovedades(key) {
+    await ensureAdm();
+    return (check(await adm.rpc('admin_novedades', { p_key: key })) || []).map(function (n) {
+      return Object.assign(mapNov(n), { alcance: n.alcance, municipios: n.municipios || [], rests: n.rests || [], clase: n.clase, push: !!n.push, pushAt: n.push_at ? Date.parse(n.push_at) : null, pushN: n.push_n, quitado: !!n.quitado,
+        total: n.total, vieron: n.vieron || 0, vistas: n.vistas || 0, fin: n.fin || 0, toco: n.toco || 0, seg: +n.seg || 0 });
+    });
+  }
+  async function adminNovedad(key, id) { await ensureAdm(); return check(await adm.rpc('admin_novedad', { p_key: key, p_id: id })); }
+  async function adminNovUpload(blob, ext, type) {
+    await ensureAdm();
+    var path = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+    check(await adm.storage.from('novedades').upload(path, blob, { contentType: type, cacheControl: '604800', upsert: false }));
+    return { path: path, url: adm.storage.from('novedades').getPublicUrl(path).data.publicUrl };
+  }
+  async function adminNovBorraArchivo(path) { if (path) try { await adm.storage.from('novedades').remove([path]); } catch (e) {} }
+  async function adminNovCrear(key, row) { await ensureAdm(); return check(await adm.rpc('admin_novedad_crear', { p_key: key, p_d: row })); }
+  async function adminNovAvisar(id) { try { return (await adm.functions.invoke('avisos-push', { body: { novedad: id } })).data || {}; } catch (e) { return {}; } }
+  async function adminNovQuitar(key, id) { await ensureAdm(); var path = check(await adm.rpc('admin_novedad_quitar', { p_key: key, p_id: id })); await adminNovBorraArchivo(path); }
+
   // Restaurant's own photo (cover or dish) -> public URL. Needs the 'fotos' bucket (supabase/003-fotos.sql).
   async function uploadPhoto(blob) {
     if (!restUid) { try { await restSession(); } catch (e) {} } // justo después de entrar o inscribirse puede faltar todavía
@@ -839,13 +877,14 @@
     addToOrder: addToOrder, addCancel: addCancel, restAgregar: restAgregar, avisarAgregar: avisarAgregar,
     seguir: seguir, seguirAvisos: seguirAvisos, seguirSync: seguirSync, pushCliSave: pushCliSave, avisarSeguidores: avisarSeguidores,
     histUpload: histUpload, histAdd: histAdd, histDel: histDel, histVisto: histVisto, adminEstados: adminEstados, adminEstadoOcultar: adminEstadoOcultar,
+    novMarca: novMarca, adminNovedades: adminNovedades, adminNovedad: adminNovedad, adminNovUpload: adminNovUpload, adminNovBorraArchivo: adminNovBorraArchivo, adminNovCrear: adminNovCrear, adminNovAvisar: adminNovAvisar, adminNovQuitar: adminNovQuitar,
     restTerminos: restTerminos, restTerminosAcepto: restTerminosAcepto, adminTerminos: adminTerminos, vendCheck: vendCheck, vendLogin: vendLogin, vendSignup: vendSignup, vendLogout: vendLogout, vendEstado: vendEstado, vendRanking: vendRanking, vendBuscar: vendBuscar, vendEditar: vendEditar, vendInfo: vendInfo, vendAsignar: vendAsignar, adminVendedores: adminVendedores, adminVendSet: adminVendSet, restEmbajador: restEmbajador, restEmbajadorResponder: restEmbajadorResponder, vendUid: function () { return vendUid; },
     domPedidos: domPedidos, domMsg: domMsg, domVisto: domVisto, domChatNd: domChatNd, domReclamar: domReclamar, domAvisar: domAvisar, domResp: domResp,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
   // Solo lectura: no tocan lo guardado. Todo lo demás (pedir, aceptar, guardar el menú, entrar, salir…) sí.
   var LEEN = ['fetchAll', 'live', 'restUid', 'myRest', 'orderContact', 'orderForRider', 'domiUrls', 'listUrl', 'restMonth', 'factPagos', 'promoOrders', 'restReviews', 'restCifras', 'staffList', 'joinInfo', 'pushKey', 'riderHoy', 'domPedidos', 'domChatNd', 'domAvisar', 'domResp', 'bizCounts', 'prontoMeta', 'alcaldeRanking', 'bizExtra', 'prontoLink', 'logInvite', 'adminPronto', 'uploadPhoto', 'uploadList', 'uploadDomi', 'histUpload', 'leerCarta', 'adminLeerCarta',
-    'adminList', 'adminSettings', 'adminClientes', 'adminCliente', 'adminFacturas', 'adminOperacion', 'adminSinAvisos', 'adminMenus', 'adminEstados', 'adminDomis', 'probarAviso', 'adminPushSave', 'avisarPush', 'avisarAgregar', 'avisarCliente', 'avisarSeguidores', 'histVisto', 'restVisto'];
+    'adminList', 'adminSettings', 'adminClientes', 'adminCliente', 'adminFacturas', 'adminOperacion', 'adminSinAvisos', 'adminMenus', 'adminEstados', 'adminDomis', 'probarAviso', 'adminPushSave', 'avisarPush', 'avisarAgregar', 'avisarCliente', 'avisarSeguidores', 'histVisto', 'restVisto', 'novMarca', 'adminNovedades', 'adminNovedad', 'adminNovUpload', 'adminNovBorraArchivo', 'adminNovAvisar'];
   Object.keys(API).forEach(function (k) {
     var f = API[k];
     if (typeof f !== 'function' || LEEN.indexOf(k) >= 0) return;

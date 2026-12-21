@@ -2,6 +2,6 @@
 # partir.js pone estas pantallas, y todo lo que SOLO ellas usan, en app-panel.js.
 # Lo que también usa el cliente se queda en app.js automáticamente.
 scrHoja scrKit scrRestClave scrRestLogin scrBolsa scrRestRegistro scrClavePropia scrRest scrFactClave
-scrHistRest scrMenuDia scrRestResenas scrRestCifras scrRestEquipo scrEnviar scrRestMes scrMisRiders
+scrHistRest scrNovRest scrMenuDia scrRestResenas scrRestCifras scrRestEquipo scrEnviar scrRestMes scrMisRiders
 scrRestQr scrRestFact scrDomPerfil scrDomNegocios scrDomUnirse scrDom scrAdmin scrEmpleado
 scrGanancias scrPromo scrVend scrEntrega scrRestMenu
