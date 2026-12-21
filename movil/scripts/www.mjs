@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 
 const src = resolve(process.env.WEB_SRC || '../web-src');
 const out = resolve('www');
-const KEEP = ['index.html', 'app.css', 'app.js', 'cloud.js', 'config.js', 'native.js', 'qrcode.js', 'favicon.ico', 'manifest.webmanifest', 'icons', 'img', 'vendor'];
+const KEEP = ['index.html', 'app.css', 'app.js', 'cloud.js', 'config.js', 'native.js', 'qrcode.js', 'municipios.js', 'favicon.ico', 'manifest.webmanifest', 'icons', 'img', 'vendor'];
 if (!existsSync(join(src, 'index.html'))) { console.error('No encuentro la app web en ' + src); process.exit(1); }
 if (!existsSync(join(src, 'native.js'))) console.warn('Aviso: la app web todavía no tiene native.js, así que la app no tendrá avisos push.');
 rmSync(out, { recursive: true, force: true });

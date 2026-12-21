@@ -15,7 +15,7 @@ workflows:
       xcode: latest
       node: latest
       vars:
-        VERSION_NAME: "1.4"
+        VERSION_NAME: "1.5"
     scripts:
       - name: Revisar variables
         script: |
