@@ -1689,3 +1689,11 @@ body.hv-open{overflow:hidden}
 .inv-how summary{cursor:pointer;font-size:14px}
 .inv-how ol,.inv-ul{padding-left:20px;margin:10px 0;line-height:1.5}
 .inv-ul li,.inv-how li{margin-top:4px}
+
+/* Adicionales rápidos y salsas incluidas (2026-12-21) */
+.ad-row{gap:10px;align-items:center}
+.ad-row .bp-in input{width:64px}
+.inc-step{display:flex;align-items:center;gap:4px;flex:none}
+.inc-step b{min-width:26px;text-align:center;font-size:17px}
+.inc-step button{width:40px;height:40px;border-radius:12px;background:var(--track);display:flex;align-items:center;justify-content:center}
+.inc-step button:disabled{opacity:.35}
