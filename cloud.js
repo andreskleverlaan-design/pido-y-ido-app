@@ -85,7 +85,9 @@
       horario: Array.isArray(r.horario) && r.horario.length === 7 ? r.horario : null, horOk: Object.prototype.hasOwnProperty.call(r, 'horario'),
       // 026-gemakken.sql: «Estoy lleno», días cerrados, domicilio por barrio, promoción, foto de la carta.
       pausaHasta: ms(r.pausa_hasta), pausaAutoAt: ms(r.pausa_auto_at), extraMin: r.extra_min || 0, extraHasta: ms(r.extra_hasta), cerradoDias: r.cerrado_dias || [],
-      zonas: Array.isArray(r.zonas) ? r.zonas : [], promo: r.promo && typeof r.promo === 'object' ? r.promo : null, menuFotos: r.menu_fotos || [], gratisHasta: r.gratis_hasta || null, gemOk: Object.prototype.hasOwnProperty.call(r, 'zonas')
+      zonas: Array.isArray(r.zonas) ? r.zonas : [], promo: r.promo && typeof r.promo === 'object' ? r.promo : null, menuFotos: r.menu_fotos || [], gratisHasta: r.gratis_hasta || null, gemOk: Object.prototype.hasOwnProperty.call(r, 'zonas'),
+      // 080: regalo del primer pedido.
+      bienvenida: r.bienvenida && typeof r.bienvenida === 'object' ? r.bienvenida : null, bienvOk: Object.prototype.hasOwnProperty.call(r, 'bienvenida')
     };
   }
   function mapOrder(o, mine, pin) {
@@ -133,7 +135,7 @@
     return v;
   }
   // Todos los negocios sin el menú (liviano) + el menú solo de mi municipio y de los negocios que hacen falta (mis pedidos, el que estoy viendo).
-  var LITE = 'id,owner,name,short,sub,img,cats,eta,pickup,min,fee,address,phone,nequi,davi,pagos,open,rating_sum,rating_count,created_at,gastos,lat,lng,radius_km,kind,tipo,catalogo,town,abre,cierra,horario,aprobado,logo,pausa_hasta,extra_min,extra_hasta,cerrado_dias,zonas,promo,gratis_hasta,n_platos';
+  var LITE = 'id,owner,name,short,sub,img,cats,eta,pickup,min,fee,address,phone,nequi,davi,pagos,open,rating_sum,rating_count,created_at,gastos,lat,lng,radius_km,kind,tipo,catalogo,town,abre,cierra,horario,aprobado,logo,pausa_hasta,extra_min,extra_hasta,cerrado_dias,zonas,promo,bienvenida,gratis_hasta,n_platos';
   async function loadRests(town, need, force) {
     need = need.filter(function (x, i) { return x && need.indexOf(x) === i; }).sort();
     var key = town + '|' + need.join(',') + '|' + custUid, g = gen;
