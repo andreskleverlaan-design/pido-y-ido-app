@@ -1636,3 +1636,42 @@ body.hv-open{overflow:hidden}
 .como-opt.on{border-color:var(--orange);background:var(--tint)}
 .como-opt .como-radio{width:22px;height:22px;flex:none;border-radius:50%;border:2px solid var(--dashed);display:flex;align-items:center;justify-content:center;color:#fff;margin-top:1px}
 .como-opt.on .como-radio{background:var(--orange);border-color:var(--orange)}
+
+/* ---------- 2026-12-21: estados de Pido y Ido (079-novedades.sql) ---------- */
+.nov-p{position:relative;display:inline-flex;width:52px;height:52px;border-radius:50%;padding:3px;flex:none;cursor:pointer;background:conic-gradient(from 210deg,#FFB547,#FF6B2C,#E2341D,#FF6B2C,#FFB547)}
+.nov-p.seen{background:#CFC7BC}
+.nov-in{display:flex;width:100%;height:100%;border-radius:50%;border:2.5px solid var(--bg);background:#1F4D3A;align-items:center;justify-content:center;overflow:hidden}
+.nov-in svg{width:118%;height:118%;flex:none}
+.nov-p em{position:absolute;right:-3px;top:-3px;min-width:19px;height:19px;border-radius:10px;background:var(--cta);color:#fff;font:700 11px/15px var(--body);text-align:center;border:2px solid var(--bg);padding:0 3px}
+.tabbar .tb-brand .nov-p{display:inline-flex;flex-direction:row;width:48px;height:48px}
+.tabbar .tb-brand .nov-in{display:flex;flex-direction:row}
+.hv-who .nov-in{width:36px;height:36px;border:0;box-shadow:0 0 0 2px #fff;flex:none;flex-direction:row}
+.hv-sub{margin-top:14px;font-size:17px;line-height:1.4;font-weight:500;opacity:.95;word-break:break-word}
+.hv-cap b{display:block;font-family:var(--head);font-size:20px;line-height:1.25;margin-bottom:4px}
+.own-ring{position:relative;display:inline-flex;flex:none}
+.own-ring::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--orange);pointer-events:none}
+.own-ring svg{transform:scale(.86)}
+.nv-comp{display:flex;gap:14px;align-items:flex-start}
+.nv-comp .hv{width:132px;height:234px;border-radius:18px;flex:none}
+.nv-comp .hv-text{padding:12px 10px}
+.nv-comp .hv-tt{font-size:15px}
+.nv-comp .hv-sub{font-size:10px;margin-top:6px}
+.nv-comp .hv-cap{font-size:10px}
+.nv-comp .hv-cap b{font-size:12px}
+.nv-comp .hv-bot{padding:0 10px 10px}
+.nv-comp .nv-btn{display:block;margin-top:6px;padding:6px;border-radius:9px;background:var(--cta);color:#fff;font-size:10px;font-weight:700;text-align:center}
+.nv-ck{width:24px;height:24px;border-radius:7px;border:2px solid #C9C1B7;display:flex;align-items:center;justify-content:center;flex:none;color:#fff}
+.nv-ck.on{background:var(--green);border-color:var(--green)}
+.nv-row{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--divider)}
+.nv-row:last-child{border-bottom:0}
+.nv-row .ph{width:38px;height:38px;border-radius:50%;flex:none;overflow:hidden}
+.nv-ch{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px 0 13px;border-radius:999px;background:var(--gtint);color:var(--green);font-weight:600;font-size:13px}
+.nv-kpi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nv-k{background:var(--surface);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
+.nv-k .t{display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:600;color:var(--muted)}
+.nv-k .v{font-family:var(--head);font-weight:700;font-size:26px;line-height:1.15;margin-top:6px}
+.nv-cols{display:flex;align-items:flex-end;gap:8px;height:92px;margin-top:14px}
+.nv-cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+.nv-cols i{display:block;width:100%;max-width:90px;border-radius:6px 6px 3px 3px;background:var(--cta);min-height:3px}
+.nv-cols b{color:var(--text);font-size:11.5px}
+.nv-item{width:100%;text-align:left}

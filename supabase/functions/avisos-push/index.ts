@@ -13,6 +13,8 @@
 //    Máximo 1 al día por negocio, 3 al día por cliente, solo de 7 a. m. a 9 p. m. (hora de Colombia). Llega por app nativa y página instalada.
 // 8) { reclamo: <pedido> } algo nuevo en el chat de un reclamo (068-reclamo-chat.sql): aviso al otro lado (negocio, cliente o administración).
 //    Dentro de { recordar }: reclamo sin respuesta del negocio en 24 h = aviso a la administración.
+// 9) { novedad: <id> } Pido y Ido publicó un estado con aviso (079-novedades.sql). Una sola vez y solo de 7 a. m. a 9 p. m. de Colombia;
+//    si se publica de noche, sale desde { recordar } a las 7 a. m.
 // Se despliega con verify_jwt = false (el reloj no tiene token). Cada rama solo avisa una vez por pedido, así que llamarla de más no hace daño.
 // Claves VAPID: Supabase Vault «pyi_vapid» (se crean solas).
 // Firebase: JSON de la cuenta de servicio en el secreto FCM_SERVICE_ACCOUNT o en Vault «pyi_fcm». Sin eso, los avisos nativos se saltan.
@@ -189,6 +191,52 @@ async function aSeguidores(uid: string, tipo: string, texto: string) {
   sent += await fcmSend(nat.map((t) => t.token), title, body, url, tag, true);
   return { sent, seguidores: uids.length };
 }
+// Estado de Pido y Ido (079): a los negocios elegidos o a los clientes. Se marca antes de mandar: nunca sale dos veces.
+async function novedad(id: number) {
+  const hora = Number((await sql`select extract(hour from now() at time zone 'America/Bogota')::int as h`)[0].h);
+  if (hora < 7 || hora >= 21) return { sent: 0, motivo: "noche" };
+  const r = await sql`update public.novedades set push_at = now()
+    where id = ${id} and push and push_at is null and not quitado and expires_at > now()
+    returning id, para, titulo, texto, alcance, municipios`;
+  if (!r.length) return { sent: 0, motivo: "ya" };
+  const n = r[0], neg = n.para === "negocios";
+  const title = "Pido y Ido: " + n.titulo, text = String(n.texto || "Toca para verlo.").slice(0, 140), url = neg ? "/#/rest/novedades" : "/#/inicio", tag = "pyi-n" + n.id;
+  let web, nat;
+  if (neg) {
+    const ids = (await sql`select r.id from public.restaurants r, public.novedades n where n.id = ${id} and public.novedad_toca(n, r)`).map((x) => x.id);
+    web = await sql`select endpoint, p256dh, auth from public.push_subs where rest_id = any(${ids}::text[])`;
+    nat = await sql`select token from public.push_native where rest_id = any(${ids}::text[])`;
+  } else if (n.alcance === "todos") {
+    web = await sql`select endpoint, p256dh, auth from public.push_cli`;
+    nat = await sql`select token from public.push_native where rest_id is null`;
+  } else {
+    // Clientes de esos municipios: los que ya pidieron o siguen un negocio de allí.
+    const uids = (await sql`select o.customer_uid as uid from public.orders o join public.restaurants r on r.id = o.rest_id where r.town = any(${n.municipios}::text[]) and o.customer_uid is not null
+      union select s.uid from public.seguidores s join public.restaurants r on r.id = s.rest_id where r.town = any(${n.municipios}::text[])`).map((x) => x.uid);
+    web = await sql`select endpoint, p256dh, auth from public.push_cli where uid = any(${uids}::uuid[])`;
+    nat = await sql`select token from public.push_native where rest_id is null and uid = any(${uids}::uuid[])`;
+  }
+  let sent = 0;
+  if (web.length) {
+    await vapid();
+    const payload = JSON.stringify({ title, body: text, tag, url, suave: true });
+    await Promise.all(web.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 43200, urgency: "normal" });
+        sent++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) {
+          if (neg) await sql`delete from public.push_subs where endpoint = ${s.endpoint}`;
+          else await sql`delete from public.push_cli where endpoint = ${s.endpoint}`;
+        } else console.error("push nov", code, String(e));
+      }
+    }));
+  }
+  sent += await fcmSend(nat.map((t) => t.token), title, text, url, tag, true);
+  await sql`update public.novedades set push_n = ${sent} where id = ${id}`;
+  return { sent };
+}
 const num = (id: number) => "#" + String(id).padStart(4, "0");
 // Al cliente: app nativa y página instalada.
 async function alCliente(uid: string, title: string, text: string, url: string, tag: string) {
@@ -325,6 +373,11 @@ async function recordar() {
       and not exists (select 1 from jsonb_array_elements(o.chat) m where m->>'de' = 'neg')
     returning o.id, (select coalesce(nullif(short, ''), name) from public.restaurants x where x.id = o.rest_id) as rest`;
   for (const o of rc) await alAdmin("Reclamo sin respuesta · " + String(o.rest || "un negocio"), "El pedido " + num(o.id) + " lleva 24 horas sin respuesta del negocio. Te toca revisarlo.", "pyi-adm-r" + o.id);
+  // 079: estados de Pido y Ido publicados de noche con aviso.
+  try {
+    const nv = await sql`select id from public.novedades where push and push_at is null and not quitado and expires_at > now() and created_at < now() - interval '1 minute' limit 3`;
+    for (const n of nv) await novedad(n.id);
+  } catch (e) { console.error("novedades", String(e)); }
   // 30 min después de entregado: «¡Buen provecho!» + invitación a calificar (solo app nativa, 7 a. m. a 10 p. m. de Colombia).
   const hora = Number((await sql`select extract(hour from now() at time zone 'America/Bogota')::int as h`)[0].h);
   if (hora >= 7 && hora < 22) {
@@ -429,6 +482,10 @@ Deno.serve(async (req) => {
     // 068: algo nuevo en el chat de un reclamo.
     const rcl = Number(body.reclamo);
     if (rcl) return json({ sent: await reclamo(rcl) });
+
+    // 079: estado de Pido y Ido con aviso.
+    const nov = Number(body.novedad);
+    if (nov) return json(await novedad(nov));
 
     // Cada minuto (cron, 047-recordatorios.sql): pedidos que siguen esperando.
     if (body.recordar) return json(await recordar());
