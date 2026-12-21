@@ -75,6 +75,8 @@
       eta: r.eta, pickup: r.pickup, min: r.min, fee: r.fee, gastos: Array.isArray(r.gastos) ? r.gastos : [], address: r.address, phone: r.phone, nequi: r.nequi || r.phone, davi: r.davi || '', llave: r.llave || '', licencia: r.licencia || '',
       // 035-daviplata.sql: medios por transferencia que acepta el negocio. null = los dos (como antes).
       catalogo: !!r.catalogo,
+      // 078-proteccion-pagos.sql: tope de efectivo para clientes nuevos / con entregas (null = por defecto, 0 = sin tope).
+      efectivoMax: r.efectivo_max == null ? null : +r.efectivo_max, efectivoMax2: r.efectivo_max2 == null ? null : +r.efectivo_max2, efOk: Object.prototype.hasOwnProperty.call(r, 'efectivo_max'),
       pagos: Array.isArray(r.pagos) ? r.pagos : null, pagosOk: Object.prototype.hasOwnProperty.call(r, 'pagos'),
       dishes: Array.isArray(r.dishes) ? r.dishes : [], open: r.open, createdAt: r.created_at ? Date.parse(r.created_at) : null, logo: r.logo || '', logoOk: Object.prototype.hasOwnProperty.call(r, 'logo'),
       // 017-lanzamiento.sql: negocio nuevo = en revisión hasta que Pido y Ido lo aprueba. Sin esa columna todo cuenta como aprobado.
@@ -98,6 +100,8 @@
       scheduledFor: ms(o.scheduled_for), createdAt: ms(o.created_at), acceptedAt: ms(o.accepted_at), sentAt: ms(o.sent_at), deliveredAt: ms(o.delivered_at), closedAt: ms(o.closed_at),
       riderKey: o.rider_key || '', pickedAt: ms(o.picked_at), riderOk: o.rider_ok || '', riderOkRider: o.rider_ok_rider || '', riderOkAt: ms(o.rider_ok_at), deliveredBy: o.delivered_by || '',
       phoneOk: !!o.phone_ok, readyAt: ms(o.ready_at), payOk: o.pay_ok == null ? null : !!o.pay_ok, flags: 0,
+      // 078: el negocio pidió pago antes de preparar / efectivo por encima del tope (el tope que aplicó).
+      pagoAntes: !!o.pago_antes, efectivoAlto: o.efectivo_alto || 0,
       issue: o.issue || '', issueNote: o.issue_note || '', issueAt: ms(o.issue_at), issueDoneAt: ms(o.issue_done_at),
       // 068-reclamo-chat.sql: chat del reclamo, propuesta del negocio y respuesta del cliente.
       chatCd: Array.isArray(o.chat_cd) ? o.chat_cd : [], chatDv: o.chat_dv || {}, issueFoto: o.issue_foto || '', chat: Array.isArray(o.chat) ? o.chat : [], chatVisto: o.chat_visto || {}, sol: o.sol || null, solResp: o.sol_resp || null,
@@ -268,7 +272,7 @@
       var nuevos = check(r2[0]).filter(function (o) { return o.status === 'recibido'; }).map(function (o) { return o.id; });
       if (nuevos.length) try {
         var fl = await rest.rpc('order_flags', { p_ids: nuevos });
-        if (!fl.error) (fl.data || []).forEach(function (x) { if (byId[x.order_id]) byId[x.order_id].flags = x.fallos || 0; });
+        if (!fl.error) (fl.data || []).forEach(function (x) { var bo = byId[x.order_id]; if (bo) { bo.flags = x.fallos || 0; bo.cliNuevo = x.nuevo === true; bo.reportes = x.reportes || 0; bo.motivos = x.motivos || []; } });
       } catch (e) {}
       out.myRiders = check(r2[1]).map(function (x) { return x.rider_id; });
       out.riderMeta = {}; check(r2[1]).forEach(function (x) { out.riderMeta[x.rider_id] = { hoy: x.hoy || null, nota: x.nota || '', alias: x.alias || '', verificado: !!x.verificado }; });
@@ -599,6 +603,9 @@
   }
   async function updateOrder(dbId, fields) { var r = check(await rest.from('orders').update(fields).eq('id', dbId)); if (fields && fields.status) avisarCliente(dbId); return r; }
   // Nequi / Daviplata recibido o no, y cerrar sin entregar (015-cierre.sql).
+  // 078: aceptar pidiendo Nequi o llave antes de preparar. Devuelve 'ok', 'no' o 'sin_medio'.
+  async function pidePago(dbId, pay, eta) { var r = check(await rest.rpc('rest_pide_pago', { p_id: dbId, p_pay: pay, p_eta: eta })); if (r === 'ok') avisarCliente(dbId); return r; }
+  async function reportar(dbId, motivo, nota) { return check(await rest.rpc('rest_reportar', { p_id: dbId, p_motivo: motivo, p_nota: nota || null })); }
   async function payOk(dbId, ok) { return check(await rest.rpc('rest_pay_ok', { p_id: dbId, p_ok: !!ok })); }
   async function issueDone(dbId) { return check(await rest.rpc('rest_issue_done', { p_id: dbId })); }
   async function notDelivered(dbId, reason) { return check(await rest.rpc('rest_not_delivered', { p_id: dbId, p_reason: reason || '' })); }
@@ -829,7 +836,7 @@
   var API = {
     fetchAll: fetchAll, probarAviso: probarAviso, adminPushSave: adminPushSave, placeOrder: placeOrder, orderContact: orderContact, markPaid: markPaid, cancelOrder: cancelOrder, rateOrder: rateOrder,
     deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
-    restLogin: restLogin, factClaveEstado: factClaveEstado, factClaveCrear: factClaveCrear, factClaveOk: factClaveOk, factClaveCambiar: factClaveCambiar, factClaveOlvido: factClaveOlvido, adminFactClaveBorrar: adminFactClaveBorrar, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone, reclMsg: reclMsg, reclVisto: reclVisto, reclSol: reclSol, reclResp: reclResp, reclFotoUp: reclFotoUp, adminReclamos: adminReclamos, adminReclMsg: adminReclMsg, adminReclCerrar: adminReclCerrar,
+    restLogin: restLogin, factClaveEstado: factClaveEstado, factClaveCrear: factClaveCrear, factClaveOk: factClaveOk, factClaveCambiar: factClaveCambiar, factClaveOlvido: factClaveOlvido, adminFactClaveBorrar: adminFactClaveBorrar, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, pidePago: pidePago, reportar: reportar, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone, reclMsg: reclMsg, reclVisto: reclVisto, reclSol: reclSol, reclResp: reclResp, reclFotoUp: reclFotoUp, adminReclamos: adminReclamos, adminReclMsg: adminReclMsg, adminReclCerrar: adminReclCerrar,
     addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
     restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminSinAvisos: adminSinAvisos, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminEntrar: adminEntrar, adminEntregar: adminEntregar, adminSesion: adminSesion, adminCodigo: adminCodigo, adminConCodigo: adminConCodigo, adminSalir: adminSalir, admIdle: admIdle, admVencer: admVencer, soporteSalir: soporteSalir, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
     newRecoveryCode: newRecoveryCode, vendAyudaMarcar: vendAyudaMarcar, vendAprobado: vendAprobado, claveEstado: claveEstado, clavePropia: clavePropia, adminClaveTemporal: adminClaveTemporal, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSetKind: adminSetKind, adminSettings: adminSettings, adminSetAuto: adminSetAuto,

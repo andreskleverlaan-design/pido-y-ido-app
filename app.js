@@ -140,6 +140,8 @@
     gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C9.5 3 11 5 12 8c1-3 2.5-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     camplus: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><path d="M12 10v6M9 13h6"/>',
     utensils: '<path d="M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3zm0 0v7"/>',
     pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7z"/><path d="m8.5 8.5 7 7"/>',
@@ -2223,6 +2225,15 @@
   // (cualquier Daviplata paga a una llave Bre-B); 'davi' solo queda en pedidos viejos. Sin dato (negocio viejo) = solo Nequi.
   function payOpts(r) { return Array.isArray(r.pagos) ? ['nequi', 'llave'].filter(function (m) { return r.pagos.indexOf(m) >= 0; }) : ['nequi']; }
   function payNum(r, m) { return m === 'llave' ? r.llave || '' : m === 'davi' ? (Array.isArray(r.pagos) ? r.davi || r.nequi : r.nequi) : r.nequi; }
+  // 078-proteccion-pagos.sql: tope de efectivo. Cliente nuevo $80.000, con pedidos entregados $150.000; el negocio lo cambia (0 = sin tope).
+  // Sin Nequi ni llave no hay tope. Por encima el cliente igual puede pedir en efectivo: el negocio decide si lo acepta o pide Nequi antes.
+  var EF_MAX = 80000, EF_MAX2 = 150000;
+  function efCliConocido() { return S.orders.some(function (o) { return o.mine && o.status === 'entregado'; }); }
+  function efTopes(r) { return [r.efectivoMax == null ? EF_MAX : +r.efectivoMax, r.efectivoMax2 == null ? EF_MAX2 : +r.efectivoMax2]; }
+  function efLimite(r) {
+    if (!r || !payOpts(r).length || (ONLINE && !r.efOk)) return 0;
+    return efTopes(r)[efCliConocido() ? 1 : 0] || 0;
+  }
   function payName(m) { return { ef: 'Efectivo', nequi: 'Nequi', davi: 'Daviplata', llave: 'Bre-B' }[m] || ''; }
   // Nequi del negocio para este pedido (online: solo después de que aceptan) y su teléfono si lo lleva el mismo negocio.
   function contactFor(o) {
@@ -3925,6 +3936,8 @@
         return '<button class="radio-row' + (on ? ' on' : '') + '" data-a="pay" data-v="' + p[0] + '"><span class="ring"></span><span class="grow"><span class="b" style="display:block">' + p[1] + '</span><span class="small muted">' + subt + '</span></span></button>';
       }).join('');
     if (co.pay === 'ef') {
+      var efL = shop ? 0 : efLimite(r);
+      if (efL && total > efL) h += '<div class="note amber mt12">' + ic('alert', 14) + ' <b>Pedido de más de ' + fmt(efL) + ' en efectivo.</b> ' + esc(r.short) + ' decide si lo acepta así o te pide pagar por ' + (payOpts(r).indexOf('nequi') >= 0 ? 'Nequi' : 'Bre-B') + ' antes de prepararlo. Si quieres ir a la fija, elige ' + (payOpts(r).indexOf('nequi') >= 0 ? 'Nequi' : 'Llave Bre-B') + '.</div>';
       h += cashBox(total, shop);
     } else {
       h += '<div class="note grey mt12">' + (shop ? 'Cuando la tienda confirme el precio' : 'Después de hacer el pedido') + ' te mostramos ' + (co.pay === 'llave' ? 'la llave Bre-B' : 'el número de Nequi') + ' ' + (shop ? 'de la tienda' : 'del restaurante') + '.</div>';
@@ -4980,6 +4993,44 @@
       '<button class="btn btn-ghost btn-xs mt8" data-a="noEntAsk" data-id="' + o.id + '">No se entregó</button>';
   }
   // Nota del cliente bien visible (feedback 12-12).
+  // 078: avisos sobre el cliente en un pedido nuevo: reportes de otros negocios, pedidos sin pagar, cliente nuevo.
+  function cliAvisos(o) {
+    var h = '';
+    if (o.reportes) h += '<div class="note red mt8">' + ic('alert', 14) + ' <b>' + (o.reportes > 1 ? o.reportes + ' negocios reportaron' : 'Un negocio reportó') + ' a este cliente</b>' + ((o.motivos || []).length ? ': ' + esc(o.motivos.join(', ').toLowerCase()) : '') + '. ' + (o.pay === 'ef' ? 'Mejor pídele el pago por Nequi antes de cocinar.' : 'Revisa que te llegue el pago antes de cocinar.') + '</div>';
+    if (o.flags) h += '<div class="note amber mt8">' + ic('alert', 14) + ' Este cliente tiene ' + (o.flags > 1 ? o.flags + ' pedidos' : '1 pedido') + ' sin pagar o sin recibir en Pido y Ido.' + (o.pay === 'ef' ? ' Puedes llamarlo o pedirle pago por Nequi antes de cocinar.' : '') + '</div>';
+    if (o.cliNuevo && !o.flags && !o.reportes) h += '<div class="xs b mt8 row" style="gap:6px;color:var(--orange)">' + ic('user', 13, { sw: 2.6 }) + ' Cliente nuevo · su primer pedido en Pido y Ido</div>';
+    return h;
+  }
+  // Medios por los que este negocio puede pedir pago antes (Nequi y/o llave con número).
+  function pideMedios(r) { return payOpts(r).filter(function (m) { return m === 'nequi' ? !!(r.nequi || r.phone) : !!r.llave; }); }
+  function pideBox(o, r) {
+    if (o.pay !== 'ef' || o.wish || o.scheduledFor || !pideMedios(r).length) return '';
+    var app = pideMedios(r).indexOf('nequi') >= 0 ? 'Nequi' : 'Bre-B';
+    if (o.efectivoAlto) return '<div class="pide-box mt12"><div class="b">' + ic('wallet', 16) + ' Paga ' + fmt(o.total) + ' en efectivo</div><div class="xs mt4">Es más que tu tope de ' + fmt(o.efectivoAlto) + ' para ' + (o.cliNuevo === false ? 'clientes con pedidos' : 'un cliente nuevo') + '. ¿Lo aceptas en efectivo o le pides ' + app + ' antes?</div>' +
+      '<button class="btn btn-soft btn-sm btn-block mt8" data-a="pideNequiAsk" data-id="' + o.id + '">' + ic('wallet', 15) + ' Aceptar y pedir ' + app + ' antes</button></div>';
+    return '<button class="link xs mt12 row" style="gap:4px" data-a="pideNequiAsk" data-id="' + o.id + '">' + ic('shield', 13) + ' ¿Dudas de este pedido? Pedir pago por ' + app + ' antes</button>';
+  }
+  function pagoAntesNota(o) {
+    if (!o.pagoAntes || o.payOk === true || o.status !== 'preparando') return '';
+    return '<div class="note amber mt8">' + ic('clock', 14) + ' <b>Pediste pago antes.</b> ' + (o.paidClaimAt ? 'El cliente dice que ya pagó: revisa y toca «Pago recibido» antes de cocinar.' : 'Cocina cuando te llegue el pago. Si no paga, se cancela solo ' + aLasCo(o.acceptedAt + 30 * 60000) + '.') + '</div>';
+  }
+  function reportLink(o) {
+    if (!ONLINE && !o.customer) return '';
+    return o.reportado ? '<div class="xs muted mt8">' + ic('flag', 12) + ' Reportaste a este cliente: ' + esc(o.reportado.toLowerCase()) + '</div>'
+      : '<button class="link xs mt8 row muted" style="gap:4px" data-a="reportAsk" data-id="' + o.id + '">' + ic('flag', 12) + ' Reportar a este cliente</button>';
+  }
+  // Mi negocio > Efectivo y pagos antes.
+  function efHubTxt(r) { var t = efTopes(r); if (!payOpts(r).length) return 'Agrega Nequi o llave Bre-B para usarlo'; return t[0] || t[1] ? 'Efectivo hasta ' + (t[0] ? fmt(t[0]) : 'sin tope') + ' para clientes nuevos' : 'Sin tope de efectivo'; }
+  function efCard(r) {
+    var t = efTopes(r), app = payOpts(r).indexOf('nequi') >= 0 ? 'Nequi' : 'Bre-B';
+    var chips = function (k, cur, vals) { return '<div class="chips mt8">' + vals.map(function (v) { return '<button class="chip sm' + (cur === v ? ' on' : '') + '" data-a="efMaxSet" data-k="' + k + '" data-v="' + v + '">' + (v ? fmt(v) : 'Sin tope') + '</button>'; }).join('') + '</div>'; };
+    return '<div class="card mt12"><div class="t-h3">Tope de efectivo</div><div class="small muted mt4">Si alguien pide más que esto en efectivo, el pedido te llega marcado y tú decides: lo aceptas en efectivo o le pides ' + app + ' antes de cocinar.</div>' +
+      (payOpts(r).length ? '' : '<div class="note amber mt12">Primero agrega tu Nequi o tu llave Bre-B en <a class="b" href="#/rest/negocio/datos" style="text-decoration:underline">Datos del negocio</a>. Sin eso no hay tope.</div>') +
+      '<div class="label mt16">Cliente nuevo (nunca le han entregado nada)</div>' + chips('efectivo_max', t[0], [30000, 50000, 80000, 120000, 0]) +
+      '<div class="label mt16">Cliente que ya recibió pedidos</div>' + chips('efectivo_max2', t[1], [80000, 150000, 250000, 0]) + '</div>' +
+      '<div class="card mt12"><div class="t-h3">Pedir pago antes</div><div class="small muted mt4">En cualquier pedido en efectivo que te dé desconfianza toca <b>«¿Dudas de este pedido? Pedir pago por ' + app + ' antes»</b>. El cliente ve tu ' + app + ' y paga; tú cocinas cuando te llegue. Si no paga en 30 minutos, el pedido se cancela solo y no te cuesta nada.</div></div>' +
+      '<div class="card mt12"><div class="t-h3">Avisos sobre clientes</div><div class="small muted mt4">En cada pedido nuevo te avisamos si es un <b>cliente nuevo</b>, si tiene pedidos <b>sin pagar o sin recibir</b> o si <b>otros negocios lo reportaron</b>. Si alguien te hace un pedido falso, no paga o te trata mal, toca <b>«Reportar a este cliente»</b> en el pedido. Los demás negocios solo ven el motivo, nunca quién lo reportó.</div></div>';
+  }
   function cliNote(o) { return o && o.note ? '<div class="cli-note mt8"><span class="cn-ic">📝</span><span><b>Nota del cliente</b>' + esc(o.note) + '</span></div>' : ''; }
   // Recoger: el negocio elige a qué hora estará listo; parte de su propio tiempo para recoger.
   function listoPick(o) {
@@ -5042,14 +5093,14 @@
     if (o.status === 'recibido') {
       return '<div class="order-card" id="ord-' + esc(o.id) + '"><div class="oh"><span class="row" style="gap:8px"><span class="pulse"></span>' + (sf ? 'Pedido programado' : 'Pedido nuevo') + ' · ' + ago(o.createdAt) + '</span><span>#' + o.id + '</span></div><div class="ob">' +
         (sf ? '<div class="prog-box">' + ic('clock', 20, { sw: 2.2 }) + '<div class="grow"><div class="b">Para ' + cuandoCo(sf) + '</div><div class="xs">' + (o.mode === 'rec' ? 'El cliente lo recoge a esa hora.' : 'Entrégalo a esa hora, no antes.') + '</div></div></div>' : '') +
-        (o.flags ? '<div class="note amber mt8">' + ic('alert', 14) + ' Este cliente tiene ' + (o.flags > 1 ? o.flags + ' pedidos' : '1 pedido') + ' sin pagar o sin recibir en Pido y Ido.' + (o.pay === 'ef' ? ' Puedes llamarlo antes de cocinar.' : '') + '</div>' : '') +
-        items + note + '<div class="divider"></div>' + cust +
+        cliAvisos(o) +
+        items + note + '<div class="divider"></div>' + cust + pideBox(o, R(o.restId)) +
         (o.wish ? wlEditor(o) : '') +
         (sf ? '' : o.mode === 'rec' ? listoPick(o) : '<div class="label mt12">' + (o.wish ? 'Tiempo para alistarlo' : 'Tiempo de preparación') + ' y entrega</div><div class="chips">' + [20, 30, 45].map(function (m) { var on = etaElegida(o) === m; return '<button class="chip sm' + (on ? ' on' : '') + '" data-a="etaPick" data-id="' + o.id + '" data-v="' + m + '">' + m + ' min</button>'; }).join('') + '</div>') +
-        '<div class="row mt12" style="gap:10px"><button class="btn btn-outline" style="flex:1" data-a="reject" data-id="' + o.id + '">Rechazar</button><button class="btn btn-primary" style="flex:1.6" data-a="accept" data-id="' + o.id + '">' + (o.wish ? 'Aceptar con este precio' : sf ? 'Aceptar para ' + (diaCo(sf) === 'hoy' ? '' : diaCo(sf) + ' ') + horaCo(sf) : o.mode === 'rec' ? 'Aceptar · listo ' + horaCo(now() + etaElegida(o) * 60000) : 'Aceptar · ' + etaElegida(o) + ' min') + '</button></div>' +
-        '<div class="xs muted center mt8">Responde ' + aLasCo(noRespAt(o)).replace(/^a la/, 'antes de la') + ' o se cancela solo.</div></div></div>';
+        '<div class="row mt12" style="gap:10px"><button class="btn btn-outline" style="flex:1" data-a="reject" data-id="' + o.id + '">Rechazar</button><button class="btn btn-primary" style="flex:1.6" data-a="accept" data-id="' + o.id + '">' + (o.wish ? 'Aceptar con este precio' : sf ? 'Aceptar para ' + (diaCo(sf) === 'hoy' ? '' : diaCo(sf) + ' ') + horaCo(sf) : o.mode === 'rec' ? 'Aceptar' + (o.efectivoAlto ? ' en efectivo' : '') + ' · listo ' + horaCo(now() + etaElegida(o) * 60000) : 'Aceptar' + (o.efectivoAlto ? ' en efectivo' : '') + ' · ' + etaElegida(o) + ' min') + '</button></div>' +
+        '<div class="xs muted center mt8">Responde ' + aLasCo(noRespAt(o)).replace(/^a la/, 'antes de la') + ' o se cancela solo.</div>' + reportLink(o) + '</div></div>';
     }
-    var head = '<div class="row between"><span class="b">#' + o.id + ' · ' + esc(first(o.customer.name)) + '</span>' + statusBadge(o) + '</div>' + (progTag(o) ? '<div class="mt4">' + progTag(o) + '</div>' : '') + '<div class="small muted mt4">' + esc(itemsTxt(o)) + ' · ' + fmt(o.total) + '</div>' + (['preparando', 'listo'].indexOf(o.status) >= 0 ? addBoxRest(o) : '') + ((o.items || []).some(function (i) { return i.add; }) ? '<div class="xs b mt4" style="color:var(--orange)">' + ic('plus', 12, { sw: 3 }) + ' El cliente agregó: ' + esc(o.items.filter(function (i) { return i.add; }).map(function (i) { return i.qty + '× ' + i.name; }).join(', ')) + '</div>' : '') + restPayNotes(o) + (['preparando', 'listo'].indexOf(o.status) >= 0 ? cliNote(o) : '');
+    var head = '<div class="row between"><span class="b">#' + o.id + ' · ' + esc(first(o.customer.name)) + '</span>' + statusBadge(o) + '</div>' + (progTag(o) ? '<div class="mt4">' + progTag(o) + '</div>' : '') + '<div class="small muted mt4">' + esc(itemsTxt(o)) + ' · ' + fmt(o.total) + '</div>' + (['preparando', 'listo'].indexOf(o.status) >= 0 ? addBoxRest(o) : '') + ((o.items || []).some(function (i) { return i.add; }) ? '<div class="xs b mt4" style="color:var(--orange)">' + ic('plus', 12, { sw: 3 }) + ' El cliente agregó: ' + esc(o.items.filter(function (i) { return i.add; }).map(function (i) { return i.qty + '× ' + i.name; }).join(', ')) + '</div>' : '') + pagoAntesNota(o) + restPayNotes(o) + (['preparando', 'listo'].indexOf(o.status) >= 0 ? cliNote(o) : '');
     if (o.status === 'preparando') {
       var mins = Math.round((now() - o.acceptedAt) / 60000);
       var left = sf ? Math.round((sf - now()) / 60000) : 0;
@@ -6033,6 +6084,7 @@
         row('/rest/negocio/datos', 'store', 'Datos ' + (enTiendas(f) ? 'de la tienda' : 'del restaurante'), esc([r.address, r.phone ? 'WhatsApp ' + phoneFmt(r.phone) : ''].filter(Boolean).join(' · ') || 'Nombre, dirección, WhatsApp, Nequi')) +
         (catOk(r) ? row('/rest/negocio/datos', isCatalog(r) ? 'camera' : 'list', 'Cómo te piden' + (isCatalog(r) ? '' : ' <span class="badge-new">Nuevo</span>'), isCatalog(r) ? 'Con tu catálogo de fotos' : 'El cliente te escribe su lista · ahora puedes tener un catálogo con fotos') : '') +
         row('/rest/negocio/domicilios', 'bike', 'Domicilios y tiempos', 'Hasta ' + String(r.radius || 3).replace('.', ',') + ' km · ' + (r.fee ? fmt(r.fee) : 'domicilio gratis') + (shop || !r.min ? '' : ' · mínimo ' + fmt(r.min)) + ' · ' + esc(r.eta || '') + ' · recoger ' + esc(r.pickup || '15 min') + (z ? ' · ' + z + (z === 1 ? ' barrio' : ' barrios') + ' con otro precio' : ''), !hasLoc(r)) +
+        (!ONLINE || r.efOk ? row('/rest/negocio/efectivo', 'shield', 'Efectivo y pagos antes <span class="badge-new">Nuevo</span>', efHubTxt(r)) : '') +
         row('/rest/negocio/horario', 'clock', 'Horarios y días cerrados', (hoy ? 'Hoy ' + rangoTxt(hoy, ' a ') : 'Hoy no abres') + (cd ? ' · ' + cd + (cd === 1 ? ' día cerrado' : ' días cerrados') : '')) +
         (shop ? '' : row('/rest/negocio/costos', 'bag', 'Costos adicionales <span class="badge-new">Nuevo</span>', (function () { var g = gastosOf(r); return g.length ? esc(g.map(function (x) { return x.n + ' ' + fmt(x.p); }).join(' · ')) : 'Icopor, bolsa, vaso… se suman solos a cada pedido'; })())) +
         (shop || !(r.gemOk || !ONLINE) ? '' : row('/rest/negocio/promocion', 'gift', 'Promoción', promoOn(r) ? '<b style="color:var(--green)">Activa:</b> ' + esc(promoTxt(r)) : 'Ninguna. Atrae clientes nuevos con un descuento')) +
@@ -6129,7 +6181,7 @@
     if (made && part) {
       if (!sub) return scrNegocioHub(r, f, shop);
       var P = { fotos: ['Fotos y logo', cFotos, 1], datos: [enTiendas(f) ? 'Datos de la tienda' : 'Datos del restaurante', cDatos + cComo, 1], domicilios: ['Domicilios y tiempos', cDom + cZonas, 1],
-        promocion: ['Promoción', cPromo, 0], costos: ['Costos adicionales', shop ? '' : gastosCard(r), 0], horario: ['Horarios y días cerrados', cHor + cCer, 1] }[sub];
+        promocion: ['Promoción', cPromo, 0], efectivo: ['Efectivo y pagos antes', efCard(r), 0], costos: ['Costos adicionales', shop ? '' : gastosCard(r), 0], horario: ['Horarios y días cerrados', cHor + cCer, 1] }[sub];
       if (!P) return scrNegocioHub(r, f, shop);
       return '<div class="screen has-tabs' + (P[2] ? ' has-cta' : '') + ' neg-sub">' + topbar(P[0], '/rest/negocio', esc(r.name)) + P[1].replace(/^<h2 class="t-h2 mt24"[^>]*>[^<]*<\/h2>/, '') + '</div>' +
         (P[2] ? bar : '') + tabs('rest', 'negocio');
