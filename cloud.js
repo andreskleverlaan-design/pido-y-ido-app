@@ -192,7 +192,7 @@
     var ncP = soft(slow('novcli|' + (o.town || ''), 120000, force, function () { return cust.rpc('novedades_cliente', { p_town: o.town || '' }); }));
     var rnP = out.myProfile ? soft(slow('rneg', 60000, force, function () { return cust.rpc('rider_negocios'); })) : null;
     var miP = out.myProfile ? soft(slow('minteres', 60000, force, function () { return cust.from('rider_interes').select('rest_id').eq('rider_id', out.myProfile); })) : null;
-    // 083: mis domiciliarios (cliente) y mi página (domiciliario). Sin ese paso: vacío.
+    // 084: mis domiciliarios (cliente) y mi página (domiciliario). Sin ese paso: vacío.
     var dmP = acct.phone ? soft(slow('dommis', 60000, force, function () { return cust.rpc('dom_mis'); })) : null;
     var dpP = acct.phone && out.myProfile ? soft(slow('dommia', 60000, force, function () { return cust.rpc('dom_mi_pagina'); })) : null;
     var pinsP = mineRows.length ? cust.from('order_pins').select('order_id,pin').in('order_id', mineRows.map(function (o) { return o.id; })) : null;
@@ -239,10 +239,13 @@
     out.myInteres = [];
     if (miP) try { var mi = await miP; if (!mi.error) out.myInteres = (mi.data || []).map(function (x) { return x.rest_id; }); } catch (e) {}
 
-    out.dom = { mis: [], proponer: [], mia: null, sol: [] };
+    out.dom = { mis: [], proponer: [], mia: null, sol: [], eleg: [] };
     if (dmP) try { var dm = await dmP; if (!dm.error && dm.data) { out.dom.mis = dm.data.mis || []; out.dom.proponer = dm.data.proponer || []; } } catch (e) {}
     if (dpP) try { var dq = await dpP; if (!dq.error && dq.data) out.dom.mia = dq.data; } catch (e) {}
     if (myRest && out.restRole === 'owner') try { var ds = await soft(slow('domsol', 60000, force, function () { return rest.rpc('dom_interesados', { p_rest: myRest }); })); if (!ds.error) out.dom.sol = ds.data || []; } catch (e) {}
+    // Un cliente eligió a un domiciliario que el negocio todavía no tiene en su lista.
+    var elN = myRest ? Object.keys(byId).map(function (k) { return byId[k]; }).filter(function (o) { return o.restId === myRest && o.domElegido && ['recibido', 'preparando', 'listo'].indexOf(o.status) >= 0 && (out.myRiders || []).indexOf(o.domElegido) < 0; }).map(function (o) { return o.domElegido; }).sort().join() : '';
+    if (elN) try { var de = await soft(slow('domeleg' + elN, 60000, force, function () { return rest.rpc('dom_elegidos', { p_rest: myRest }); })); if (!de.error) out.dom.eleg = de.data || []; } catch (e) {}
 
     // Estados de los negocios (042-estados.sql): vigentes 24 h. Sin la tabla: nada.
     out.hist = [];
@@ -747,7 +750,7 @@
     if (su.data) signCache[path] = { url: su.data.signedUrl, at: Date.now() };
     return { path: path, url: su.data ? su.data.signedUrl : '' };
   }
-  // ---------- 083-domi-clientes.sql ----------
+  // ---------- 084-domi-clientes.sql ----------
   // Foto pública de la página del domiciliario (carpeta fotos/<mi uid>/). Pide cuenta con celular confirmado.
   async function domFoto(blob) {
     await ensureCust();

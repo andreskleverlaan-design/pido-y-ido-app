@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const out = process.argv[2];
 const h = t => String(t || '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 function pagina(p, web) {
-  const t = p.nombre + ' te lo lleva · Pido y Ido', d = (p.lema ? p.lema + ' ' : '') + 'Pide conmigo en Pido y Ido.';
+  const t = p.nombre + ' te lo lleva', d = (p.lema ? p.lema + ' ' : '') + 'Pide en línea y te lo llevo yo.';
   const img = /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/fotos\/[\w./-]+$/.test(p.tarjeta || '') ? p.tarjeta : web + 'icons/og.jpg';
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${h(t)}</title>
 <meta name="robots" content="noindex"><meta name="description" content="${h(d)}"><meta property="og:type" content="profile"><meta property="og:site_name" content="Pido y Ido">

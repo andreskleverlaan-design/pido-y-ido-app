@@ -1,4 +1,4 @@
--- 083 · Domiciliarios con sus propios clientes (22 dic 2026)
+-- 084 · Domiciliarios con sus propios clientes (22 dic 2026)
 -- El domiciliario tiene una página pública (#/domi/<slug>) y la comparte con sus clientes.
 -- El CLIENTE elige quién se lo lleva, el NEGOCIO confirma y el DOMICILIARIO acepta: la app nunca asigna a nadie.
 -- Las tablas no se leen ni se escriben directo: todo pasa por funciones. Se puede correr más de una vez.
@@ -177,7 +177,8 @@ begin
       from public.dom_clientes c where c.uid = v_uid and not c.confirmado and c.quitado_at is null and public.dom_visible(c.rider_id)), '[]'::jsonb));
 end $$;
 
--- El pedido de siempre + a quién eligió el cliente. Si ese domiciliario ya no puede, el pedido entra igual y elige el negocio.
+-- El pedido de siempre + a quién eligió el cliente, también en un negocio que todavía no lo tiene en su lista: el negocio decide.
+-- Si ese domiciliario ya no está, el pedido entra igual.
 create or replace function public.place_order_dom(p jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare v jsonb; v_r uuid;
@@ -185,7 +186,6 @@ begin
   v := public.place_order(p - 'dom');
   if coalesce(p->>'mode', 'dom') = 'dom' and coalesce(p->>'dom', '') ~ '^[0-9a-f-]{36}$' then
     select c.rider_id into v_r from public.dom_clientes c
-      join public.rest_riders rr on rr.rider_id = c.rider_id and rr.rest_id = p->>'rest_id'
       where c.rider_id = (p->>'dom')::uuid and c.uid = auth.uid() and c.confirmado and c.quitado_at is null and public.dom_visible(c.rider_id);
     if v_r is not null then
       update public.orders set dom_elegido = v_r where id = (v->>'id')::bigint and customer_uid = auth.uid();
@@ -305,25 +305,44 @@ begin
 end $$;
 
 -- ---------- negocio ----------
-create or replace function public.dom_interesados(p_rest text) returns jsonb
+-- Lo que ve el negocio de un domiciliario que se ofrece o que un cliente eligió.
+create or replace function public.dom_ficha(p_rider uuid, p_rest text) returns jsonb
 language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', s.rider_id, 'nombre', rd.name, 'phone', rd.phone, 'vehiculo', rd.vehicle, 'barrio', rd.barrio, 'modalidad', rd.modalidad,
-      'foto', p.foto, 'slug', p.slug, 'mensaje', s.mensaje, 'at', s.created_at,
-      'trajo', (select count(*) from public.dom_clientes c where c.rider_id = s.rider_id and c.trajo),
-      'aqui', (select count(distinct o.customer_uid) from public.orders o join public.dom_clientes c on c.uid = o.customer_uid and c.rider_id = s.rider_id and c.confirmado and c.quitado_at is null
-        where o.rest_id = s.rest_id and o.status = 'entregado'),
-      'negocios', (select count(*) from public.rest_riders rr where rr.rider_id = s.rider_id)) order by s.created_at desc), '[]'::jsonb)
-  from public.dom_solicitudes s join public.riders rd on rd.id = s.rider_id join public.dom_paginas p on p.rider_id = s.rider_id
-  where s.rest_id = p_rest and s.estado = 'nueva' and p.activa and not p.bloqueada
-    and s.rest_id in (select public.my_rest_ids())
+  select jsonb_build_object('id', rd.id, 'nombre', rd.name, 'phone', rd.phone, 'vehiculo', rd.vehicle, 'barrio', rd.barrio, 'modalidad', rd.modalidad,
+    'foto', p.foto, 'slug', p.slug,
+    'trajo', (select count(*) from public.dom_clientes c where c.rider_id = rd.id and c.trajo),
+    'aqui', (select count(distinct o.customer_uid) from public.orders o join public.dom_clientes c on c.uid = o.customer_uid and c.rider_id = rd.id and c.confirmado and c.quitado_at is null
+      where o.rest_id = p_rest and o.status = 'entregado'),
+    'negocios', (select count(*) from public.rest_riders rr where rr.rider_id = rd.id))
+  from public.riders rd join public.dom_paginas p on p.rider_id = rd.id where rd.id = p_rider and p.activa and not p.bloqueada
 $$;
 
+create or replace function public.dom_interesados(p_rest text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(f.j || jsonb_build_object('mensaje', s.mensaje, 'at', s.created_at) order by s.created_at desc), '[]'::jsonb)
+  from public.dom_solicitudes s cross join lateral (select public.dom_ficha(s.rider_id, s.rest_id) j) f
+  where s.rest_id = p_rest and s.estado = 'nueva' and f.j is not null and s.rest_id in (select public.my_rest_ids())
+$$;
+
+-- Los que un cliente eligió en un pedido abierto y que el negocio todavía no tiene en su lista.
+create or replace function public.dom_elegidos(p_rest text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(f.j), '[]'::jsonb)
+  from (select distinct o.dom_elegido r from public.orders o where o.rest_id = p_rest and o.dom_elegido is not null
+      and o.status in ('recibido', 'preparando', 'listo') and o.created_at > now() - interval '3 days'
+      and not exists (select 1 from public.rest_riders rr where rr.rest_id = o.rest_id and rr.rider_id = o.dom_elegido)) x
+  cross join lateral (select public.dom_ficha(x.r, p_rest) j) f
+  where f.j is not null and p_rest in (select public.my_rest_ids())
+$$;
+
+-- El negocio agrega (o no) a quien se ofreció, o agrega a quien eligió su cliente en un pedido.
 create or replace function public.dom_responder(p_rest text, p_rider uuid, p_si boolean) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if p_rest not in (select public.my_rest_ids()) then raise exception 'no_permission'; end if;
   update public.dom_solicitudes set estado = case when p_si then 'si' else 'no' end where rest_id = p_rest and rider_id = p_rider and estado = 'nueva';
-  if not found then raise exception 'not_found'; end if;
+  if not found and not (p_si and public.dom_visible(p_rider) and exists (select 1 from public.orders where rest_id = p_rest and dom_elegido = p_rider
+      and status in ('recibido', 'preparando', 'listo') and created_at > now() - interval '3 days')) then raise exception 'not_found'; end if;
   if p_si then insert into public.rest_riders (rest_id, rider_id) values (p_rest, p_rider) on conflict do nothing; end if;
 end $$;
 
@@ -344,11 +363,11 @@ $$;
 
 -- ---------- permisos ----------
 do $$ declare f text; begin
-  foreach f in array array['dom_huella(text)', 'dom_yo()', 'dom_json(uuid)', 'dom_visible(uuid)', 'dom_slug(text)', 'dom_foto_ok(text)', 'dom_numeros_vencer()'] loop
+  foreach f in array array['dom_huella(text)', 'dom_yo()', 'dom_json(uuid)', 'dom_visible(uuid)', 'dom_slug(text)', 'dom_foto_ok(text)', 'dom_ficha(uuid, text)', 'dom_numeros_vencer()'] loop
     execute 'revoke all on function public.' || f || ' from public, anon, authenticated';
   end loop;
   foreach f in array array['dom_agregar(text)', 'dom_quitar(uuid)', 'dom_mis()', 'place_order_dom(jsonb)', 'dom_mi_pagina()', 'dom_guardar_pagina(jsonb)',
-      'dom_contactos_subir(text[])', 'dom_contactos_borrar()', 'dom_pedir(text, text)', 'dom_interesados(text)', 'dom_responder(text, uuid, boolean)', 'dom_pedidos()'] loop
+      'dom_contactos_subir(text[])', 'dom_contactos_borrar()', 'dom_pedir(text, text)', 'dom_interesados(text)', 'dom_elegidos(text)', 'dom_responder(text, uuid, boolean)', 'dom_pedidos()'] loop
     execute 'revoke all on function public.' || f || ' from public, anon';
     execute 'grant execute on function public.' || f || ' to authenticated';
   end loop;

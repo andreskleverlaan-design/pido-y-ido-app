@@ -1769,3 +1769,10 @@ body.hv-open{overflow:hidden}
 .dm-cif>div+div{border-left:1px solid #C9D8E8}
 .dm-cif b{display:block;font-family:Poppins,sans-serif;font-size:22px;color:#1D4E89}
 .dm-cif small{display:block;font-size:11px;line-height:1.3;padding:0 6px}
+
+.preg { padding: 2px 16px; }
+.preg details + details { border-top: 1px solid var(--divider); }
+.preg summary { display: flex; align-items: center; gap: 10px; padding: 14px 0; font-weight: 600; cursor: pointer; list-style: none; }
+.preg summary::-webkit-details-marker { display: none; }
+.preg details[open] summary svg { transform: rotate(180deg); }
+.preg details > div { padding: 0 0 14px; line-height: 1.5; }
