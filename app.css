@@ -1778,3 +1778,18 @@ body.hv-open{overflow:hidden}
 .preg summary::-webkit-details-marker { display: none; }
 .preg details[open] summary svg { transform: rotate(180deg); }
 .preg details > div { padding: 0 0 14px; line-height: 1.5; }
+
+/* Ubicación en vivo del domiciliario (085) */
+.loc-dot{flex:none;display:inline-block;width:12px;height:12px;margin:0 4px;border-radius:999px;background:#16A36B;box-shadow:0 0 0 0 rgba(22,163,107,.45);animation:locp 1.8s infinite}
+@keyframes locp{70%{box-shadow:0 0 0 9px rgba(22,163,107,0)}100%{box-shadow:0 0 0 0 rgba(22,163,107,0)}}
+@media (prefers-reduced-motion:reduce){.loc-dot{animation:none}}
+.loc-on{box-shadow:inset 0 0 0 2px var(--green)}
+.loc-map{position:relative;z-index:0;height:220px;border-radius:14px;overflow:hidden;background:var(--input)}
+.loc-map-in{position:absolute;inset:0}
+.loc-pin{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:999px;color:#fff;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.loc-pin.moto{background:var(--green)}
+.loc-pin.casa{background:var(--orange)}
+.loc-ul{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:12px;font-size:15px;line-height:1.4}
+.loc-ul li{display:flex;gap:10px;align-items:flex-start}
+.loc-ul svg{flex:none;margin-top:2px;color:var(--green)}
+.loc-tag{color:var(--green);margin-top:4px}
