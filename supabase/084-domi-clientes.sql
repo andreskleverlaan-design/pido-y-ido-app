@@ -13,6 +13,7 @@ create table if not exists public.dom_paginas (
   color text not null default '#1D4E89',
   lema text not null default '',
   barrios text[] not null default '{}',
+  municipio text not null default 'Villanueva',    -- igual que restaurants.town; sin negocios ahí, su página dice «Muy pronto»
   foto text not null default '',
   portada text not null default '',
   tarjeta text not null default '',                -- imagen para la vista previa del enlace (la dibuja la app)
@@ -60,11 +61,19 @@ create table if not exists public.dom_solicitudes (
   primary key (rest_id, rider_id)
 );
 
+-- «¡Ya puedes pedir en X con Fabian!»: una sola vez por cliente y negocio.
+create table if not exists public.dom_avisos (
+  uid uuid not null references auth.users(id) on delete cascade,
+  rest_id text not null references public.restaurants(id) on delete cascade,
+  at timestamptz not null default now(),
+  primary key (uid, rest_id)
+);
+
 alter table public.orders add column if not exists dom_elegido uuid;
 create index if not exists orders_rider_idx on public.orders (rider_id) where rider_id is not null;
 
 do $$ declare t text; begin
-  foreach t in array array['dom_paginas', 'dom_clientes', 'dom_contactos', 'dom_sal', 'dom_solicitudes'] loop
+  foreach t in array array['dom_paginas', 'dom_clientes', 'dom_contactos', 'dom_sal', 'dom_solicitudes', 'dom_avisos'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated', t);
   end loop;
@@ -89,7 +98,7 @@ create or replace function public.dom_hoy() returns date language sql stable as 
 create or replace function public.dom_json(p_rider uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object('id', p.rider_id, 'slug', p.slug, 'nombre', split_part(btrim(rd.name), ' ', 1), 'vehiculo', rd.vehicle,
-    'diseno', p.diseno, 'color', p.color, 'lema', p.lema, 'barrios', to_jsonb(p.barrios), 'foto', p.foto, 'portada', p.portada,
+    'diseno', p.diseno, 'color', p.color, 'lema', p.lema, 'barrios', to_jsonb(p.barrios), 'municipio', p.municipio, 'foto', p.foto, 'portada', p.portada,
     'mano', coalesce(p.hoy_dia = public.dom_hoy() and p.hoy_val, false),
     'turnos', coalesce(t.l, '[]'::jsonb),
     'hoy', case when p.hoy_dia = public.dom_hoy() then p.hoy_val else jsonb_array_length(coalesce(t.l, '[]'::jsonb)) > 0 end,
@@ -230,7 +239,14 @@ begin
         join public.restaurants r on r.id = o.rest_id and r.aprobado
       where o.status = 'entregado' and o.mode = 'dom' and o.created_at > now() - interval '90 days'
         and not exists (select 1 from public.rest_riders rr where rr.rest_id = o.rest_id and rr.rider_id = v)
-      group by o.rest_id having count(distinct o.customer_uid) >= 3 order by 2 desc limit 20) x), '[]'::jsonb));
+      group by o.rest_id having count(distinct o.customer_uid) >= 3 order by 2 desc limit 20) x), '[]'::jsonb),
+    -- Dónde quieren pedir mis clientes (¡Pídelo!) y todavía no se puede. Sin nombre = está en la lista «Pronto» de la app.
+    'quieren', coalesce((select jsonb_agg(jsonb_build_object('slug', x.slug, 'n', x.n, 'name', g.name, 'town', g.town, 'kind', g.kind) order by x.n desc, x.slug) from (
+      select w.slug, count(*) n from public.pronto_votes w join public.dom_clientes c on c.uid = w.uid and c.rider_id = v and c.confirmado and c.quitado_at is null
+      where not exists (select 1 from public.pronto_links l join public.restaurants r on r.id = l.rest_id and r.aprobado where l.slug = w.slug)
+        and not exists (select 1 from public.pronto_suggest z where z.slug = w.slug and z.status = 'rechazado')
+      group by w.slug order by 2 desc, 1 limit 30) x
+      left join lateral (select z.name, z.town, z.kind from public.pronto_suggest z where z.slug = x.slug order by (z.status = 'aprobado') desc, z.id limit 1) g on true), '[]'::jsonb));
 end $$;
 
 -- Solo fotos subidas por él mismo a la carpeta pública.
@@ -258,6 +274,7 @@ begin
     activa = coalesce((p->>'activa')::boolean, activa),
     hoy_dia = case when p ? 'hoy' then public.dom_hoy() else hoy_dia end,
     hoy_val = case when p ? 'hoy' then (p->>'hoy')::boolean else hoy_val end,
+    municipio = case when length(btrim(coalesce(p->>'municipio', ''))) between 3 and 60 then btrim(public.pyi_clean(p->>'municipio')) else municipio end,
     compartida_at = case when p ? 'compartida' then coalesce(compartida_at, now()) else compartida_at end,
     updated_at = now()
   where rider_id = v;
@@ -361,9 +378,56 @@ language sql stable security definer set search_path = public as $$
     order by 1 desc limit 30) x
 $$;
 
+-- ---------- aviso al cliente cuando un negocio abre en la app ----------
+-- Un nombre como lo escribe la app en «Pronto»: 'Donde Liz' -> 'donde-liz'.
+create or replace function public.dom_nombre_slug(t text) returns text language sql immutable as $$
+  select btrim(regexp_replace(translate(lower(coalesce(t, '')), 'áéíóúüñ', 'aeiouun'), '[^a-z0-9]+', '-', 'g'), '-')
+$$;
+
+-- A quién le falta el aviso. Negocio aprobado hace menos de 14 días, que ya sale en la app, y DESPUÉS de que el cliente guardó a su domiciliario.
+-- Solo si lo pidió él, si su domiciliario ya lleva ahí, o si es el primer negocio del municipio. Máximo 1 al día y 2 por semana.
+create or replace function public.dom_avisos_pend() returns table (uid uuid, rest_id text, negocio text, domi text, lleva boolean)
+language sql stable security definer set search_path = public as $$
+  with nuevos as (
+    select r.id, coalesce(nullif(r.short, ''), r.name) nombre, r.town, r.aprobado_at,
+      not exists (select 1 from public.restaurants o where o.id <> r.id and o.town = r.town and o.aprobado and coalesce(o.aprobado_at, '-infinity') <= r.aprobado_at) primero,
+      array(select l.slug from public.pronto_links l where l.rest_id = r.id
+        union select public.dom_nombre_slug(x) || case when r.town = 'Villanueva' then '' else '-' || public.dom_nombre_slug(r.town) end from unnest(array[r.name, r.short]) x where x <> '') slugs
+    from public.restaurants r
+    where r.aprobado and r.aprobado_at > now() - interval '14 days' and r.eliminar_at is null and r.town <> 'Zona de prueba'
+      and (coalesce(r.n_platos, 0) >= 3 or (r.lat is not null and r.kind not in ('restaurante', 'comida_rapida', 'asadero', 'pizzeria', 'heladeria', 'panaderia', 'cafeteria', 'pasteleria', 'comida_tipica', 'comida_otra')))
+  ), cand as (
+    select c.uid, n.id, n.nombre, split_part(btrim(rd.name), ' ', 1) domi, rr.rider_id is not null lleva, c.ultima, n.aprobado_at,
+      exists (select 1 from public.pronto_votes w where w.uid = c.uid and w.slug = any (n.slugs)) pidio, n.primero
+    from nuevos n
+    join public.dom_paginas p on p.municipio = n.town and p.activa and not p.bloqueada
+    join public.dom_clientes c on c.rider_id = p.rider_id and c.confirmado and c.quitado_at is null and c.created_at < n.aprobado_at
+    join public.riders rd on rd.id = p.rider_id
+    left join public.rest_riders rr on rr.rest_id = n.id and rr.rider_id = p.rider_id
+    where not exists (select 1 from public.dom_avisos a where a.uid = c.uid and (a.rest_id = n.id or a.at > now() - interval '20 hours'))
+      and (select count(*) from public.dom_avisos a where a.uid = c.uid and a.at > now() - interval '7 days') < 2
+      and (exists (select 1 from public.push_cli k where k.uid = c.uid) or exists (select 1 from public.push_native k where k.uid = c.uid and k.rest_id is null))
+  )
+  select distinct on (cand.uid) cand.uid, cand.id, cand.nombre, cand.domi, cand.lleva from cand
+  where cand.lleva or cand.pidio or cand.primero
+  order by cand.uid, cand.pidio desc, cand.lleva desc, cand.primero desc, cand.aprobado_at, cand.ultima desc nulls last
+$$;
+
+-- Los toma y los marca en un solo paso: dos llamadas seguidas no avisan dos veces. La llama la función avisos-domi.
+create or replace function public.dom_avisos_tomar() returns table (uid uuid, rest_id text, negocio text, domi text, lleva boolean)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+begin
+  perform pg_advisory_xact_lock(hashtext('dom_avisos'));
+  return query
+    with p as materialized (select * from public.dom_avisos_pend() limit 300),
+      m as (insert into public.dom_avisos (uid, rest_id) select p.uid, p.rest_id from p on conflict do nothing returning dom_avisos.uid)
+    select p.* from p join m on m.uid = p.uid;
+end $$;
+
 -- ---------- permisos ----------
 do $$ declare f text; begin
-  foreach f in array array['dom_huella(text)', 'dom_yo()', 'dom_json(uuid)', 'dom_visible(uuid)', 'dom_slug(text)', 'dom_foto_ok(text)', 'dom_ficha(uuid, text)', 'dom_numeros_vencer()'] loop
+  foreach f in array array['dom_huella(text)', 'dom_yo()', 'dom_json(uuid)', 'dom_visible(uuid)', 'dom_slug(text)', 'dom_foto_ok(text)', 'dom_ficha(uuid, text)', 'dom_numeros_vencer()', 'dom_nombre_slug(text)', 'dom_avisos_pend()', 'dom_avisos_tomar()'] loop
     execute 'revoke all on function public.' || f || ' from public, anon, authenticated';
   end loop;
   foreach f in array array['dom_agregar(text)', 'dom_quitar(uuid)', 'dom_mis()', 'place_order_dom(jsonb)', 'dom_mi_pagina()', 'dom_guardar_pagina(jsonb)',
@@ -377,5 +441,10 @@ grant execute on function public.dom_pagina(text), public.dom_publicas() to anon
 
 select cron.unschedule('pyi-dom-numeros') where exists (select 1 from cron.job where jobname = 'pyi-dom-numeros');
 select cron.schedule('pyi-dom-numeros', '41 4 * * *', 'select public.dom_numeros_vencer()');
+-- Solo de 7 a. m. a 9 p. m. en Colombia (12 a 02 UTC), y solo llama si hay a quién avisarle.
+select cron.unschedule('pyi-dom-avisos') where exists (select 1 from cron.job where jobname = 'pyi-dom-avisos');
+select cron.schedule('pyi-dom-avisos', '*/5 0,1,12-23 * * *', $c$select net.http_post(url := 'https://wzhedbeefiudwafxrynh.supabase.co/functions/v1/avisos-domi',
+    headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb, timeout_milliseconds := 8000)
+  where exists (select 1 from public.dom_avisos_pend())$c$);
 
 commit;

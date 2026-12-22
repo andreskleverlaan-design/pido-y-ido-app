@@ -1748,9 +1748,11 @@ body.hv-open{overflow:hidden}
 .dm-back,.dm-share{position:absolute;z-index:5;top:calc(14px + var(--safe-t))}
 .dm-back{left:14px}
 .dm-share{right:14px}
-.dm-ya{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--green);font-weight:700;font-size:15px}
+.dm-ya{width:max-content;max-width:100%;margin:0 auto;padding:6px 14px;border-radius:99px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;gap:8px;color:var(--green);font-weight:700;font-size:15px}
 .dmc-bar{height:8px;border-radius:99px;background:var(--track);overflow:hidden;margin:12px 0 4px}
 .dmc-bar i{display:block;height:100%;border-radius:99px;background:var(--green)}
+.dm-quiero{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--divider);font-size:14px}
+.dm-quiero>svg{color:var(--green);flex:none}
 .dm-paso{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 0;border-top:1px solid var(--divider)}
 .dmc-bar+.dm-paso{border-top:0}
 .dm-paso b,.dm-paso small{display:block;font-size:14px}
