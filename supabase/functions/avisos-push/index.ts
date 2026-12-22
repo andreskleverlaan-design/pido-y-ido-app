@@ -15,6 +15,8 @@
 //    Dentro de { recordar }: reclamo sin respuesta del negocio en 24 h = aviso a la administración.
 // 9) { novedad: <id> } Pido y Ido publicó un estado con aviso (079-novedades.sql). Una sola vez y solo de 7 a. m. a 9 p. m. de Colombia;
 //    si se publica de noche, sale desde { recordar } a las 7 a. m.
+// 10) Los pedidos nuevos y sus recordatorios también van a los celulares del dueño (push_dueno, 082-avisos-dueno.sql), con el nombre del negocio.
+//    Si ese celular además entró al panel, suena una sola vez; y si el dueño apagó «Avisarme de cada pedido», ahí no suena.
 // Se despliega con verify_jwt = false (el reloj no tiene token). Cada rama solo avisa una vez por pedido, así que llamarla de más no hace daño.
 // Claves VAPID: Supabase Vault «pyi_vapid» (se crean solas).
 // Firebase: JSON de la cuenta de servicio en el secreto FCM_SERVICE_ACCOUNT o en Vault «pyi_fcm». Sin eso, los avisos nativos se saltan.
@@ -91,16 +93,27 @@ async function fcmSend(tokens: string[], title: string, body: string, url: strin
     });
     if (r.ok) { sent++; return; }
     const t = await r.text();
-    if (r.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(t)) await sql`delete from public.push_native where token = ${token}`;
+    if (r.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(t)) {
+      await sql`delete from public.push_native where token = ${token}`;
+      await sql`delete from public.push_dueno where token = ${token}`;
+    }
     else console.error("fcm", r.status, t);
   }));
   return sent;
 }
 
 // Web push + Firebase a todos los celulares de un negocio.
-async function alNegocio(restId: string, title: string, text: string, tag: string) {
+// dueno = texto para los celulares del dueño (solo en avisos de pedidos). Sin él, el aviso es solo para los que entraron al panel.
+async function alNegocio(restId: string, title: string, text: string, tag: string, dueno = "") {
   let sent = 0;
-  const subs = await sql`select endpoint, p256dh, auth from public.push_subs where rest_id = ${restId}`;
+  let del: Record<string, any>[] = [];
+  if (dueno) {
+    // Si esto falla, los avisos de siempre salen igual.
+    try { del = await sql`select endpoint, p256dh, auth, token, activo from public.push_dueno where rest_id = ${restId}`; } catch (e) { console.error("dueno", String(e)); }
+    sent += await alDueno(del.filter((d) => d.activo), title, dueno, tag);
+  }
+  const suyo = (k: string) => del.some((d) => d.endpoint === k || d.token === k);
+  const subs = (await sql`select endpoint, p256dh, auth from public.push_subs where rest_id = ${restId}`).filter((s) => !suyo(s.endpoint));
   if (subs.length) {
     await vapid();
     const payload = JSON.stringify({ title, body: text, tag, url: "/#/rest" });
@@ -116,8 +129,32 @@ async function alNegocio(restId: string, title: string, text: string, tag: strin
     }));
   }
   const nat = await sql`select token from public.push_native where rest_id = ${restId}`;
-  sent += await fcmSend(nat.map((t) => t.token), title, text, "/#/rest", tag);
+  sent += await fcmSend(nat.map((t) => t.token).filter((t) => !suyo(t)), title, text, "/#/rest", tag);
   return sent;
+}
+// A los celulares del dueño (082).
+async function alDueno(del: Record<string, any>[], title: string, text: string, tag: string) {
+  let sent = 0;
+  const web = del.filter((d) => d.endpoint);
+  if (web.length) {
+    await vapid();
+    const payload = JSON.stringify({ title, body: text, tag, url: "/#/rest" });
+    await Promise.all(web.map(async (s) => {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 900, urgency: "high" });
+        sent++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await sql`delete from public.push_dueno where endpoint = ${s.endpoint}`;
+        else console.error("push dueno", code, String(e));
+      }
+    }));
+  }
+  return sent + await fcmSend(del.filter((d) => d.token).map((d) => d.token), title, text, "/#/rest", tag);
+}
+async function nombreDe(restId: string) {
+  const r = await sql`select coalesce(nullif(short, ''), name) as n from public.restaurants where id = ${restId}`;
+  return String(r[0]?.n || "Tu negocio");
 }
 // A la administración de Pido y Ido (047): celulares que lo activaron en #/admin.
 async function alAdmin(title: string, text: string, tag: string) {
@@ -304,13 +341,16 @@ async function reclamo(id: number) {
 async function pedidoNuevo(id: number) {
   const o = await sql`update public.orders set push_at = now()
     where id = ${id} and push_at is null and status = 'recibido' and created_at > now() - interval '10 minutes'
-    returning id, rest_id, total, wish, scheduled_for, customer->>'name' as name`;
+    returning id, rest_id, total, wish, scheduled_for, mode, customer->>'name' as name,
+      (select coalesce(sum(case when x->>'qty' ~ '^\\d{1,3}$' then (x->>'qty')::int else 1 end), 0)::int from jsonb_array_elements(case when jsonb_typeof(items) = 'array' then items else '[]'::jsonb end) x) as n`;
   if (!o.length) return 0;
   const ord = o[0];
   const nombre = String(ord.name || "").trim().split(/\s+/)[0] || "un cliente";
   const title = (ord.scheduled_for ? "Pedido programado " : "¡Pedido nuevo ") + num(ord.id) + (ord.scheduled_for ? "" : "!");
   const text = "De " + nombre + (ord.wish ? " · lista por confirmar precio" : " · " + money(ord.total)) + ". Toca para aceptarlo.";
-  return await alNegocio(ord.rest_id, title, text, "pyi-" + ord.id);
+  const dueno = [await nombreDe(ord.rest_id), nombre, ord.wish ? "lista por confirmar precio" : money(ord.total)].join(" · ") + "\n" +
+    [ord.n ? ord.n + (ord.n === 1 ? " producto" : " productos") : "", ord.mode === "rec" ? "Para recoger" : "Domicilio", ord.scheduled_for ? "Para las " + horaCo(ord.scheduled_for) : ""].filter(Boolean).join(" · ");
+  return await alNegocio(ord.rest_id, title, text, "pyi-" + ord.id, dueno);
 }
 // Hora de Colombia, ej. «7:30 p. m.».
 function horaCo(t: string | Date) {
@@ -326,12 +366,12 @@ async function recordar() {
     where status = 'recibido' and scheduled_for is null and push2_at is null
       and created_at < now() - interval '3 minutes' and created_at > now() - interval '15 minutes'
     returning id, rest_id`;
-  for (const o of a) { await alNegocio(o.rest_id, "Pedido " + num(o.id) + " sigue esperando", "Lleva 3 minutos sin respuesta. Toca para aceptarlo o rechazarlo.", "pyi-" + o.id); r.min3++; }
+  for (const o of a) { const t = "Lleva 3 minutos sin respuesta. Toca para aceptarlo o rechazarlo."; await alNegocio(o.rest_id, "Pedido " + num(o.id) + " sigue esperando", t, "pyi-" + o.id, await nombreDe(o.rest_id) + " · " + t); r.min3++; }
   const b = await sql`update public.orders set push3_at = now()
     where status = 'recibido' and scheduled_for is null and push3_at is null
       and created_at < now() - interval '10 minutes' and created_at > now() - interval '15 minutes'
     returning id, rest_id`;
-  for (const o of b) { await alNegocio(o.rest_id, "Último aviso: pedido " + num(o.id), "Si no respondes en 5 minutos se cancela y el cliente lo ve.", "pyi-" + o.id); r.min10++; }
+  for (const o of b) { const t = "Si no respondes en 5 minutos se cancela y el cliente lo ve."; await alNegocio(o.rest_id, "Último aviso: pedido " + num(o.id), t, "pyi-" + o.id, await nombreDe(o.rest_id) + " · " + t); r.min10++; }
   const c = await sql`update public.orders o set admin_at = now()
     where o.status = 'recibido' and o.scheduled_for is null and o.admin_at is null
       and o.created_at < now() - interval '5 minutes' and o.created_at > now() - interval '15 minutes'
@@ -343,17 +383,17 @@ async function recordar() {
     where status = 'recibido' and scheduled_for is not null and prog_push_at is null
       and created_at < now() - interval '30 minutes' and scheduled_for > now() + interval '80 minutes'
     returning id, rest_id, scheduled_for`;
-  for (const o of pa) { await alNegocio(o.rest_id, "Pedido programado " + num(o.id) + " sin aceptar", "Es para las " + horaCo(o.scheduled_for) + ". Toca para aceptarlo o rechazarlo.", "pyi-" + o.id); r.prog++; }
+  for (const o of pa) { const t = "Es para las " + horaCo(o.scheduled_for) + ". Toca para aceptarlo o rechazarlo."; await alNegocio(o.rest_id, "Pedido programado " + num(o.id) + " sin aceptar", t, "pyi-" + o.id, await nombreDe(o.rest_id) + " · " + t); r.prog++; }
   const pb = await sql`update public.orders set prog_push2_at = now()
     where status = 'recibido' and scheduled_for is not null and prog_push2_at is null
       and scheduled_for < now() + interval '80 minutes' and scheduled_for > now() + interval '20 minutes'
     returning id, rest_id, scheduled_for`;
-  for (const o of pb) { await alNegocio(o.rest_id, "Último aviso: pedido programado " + num(o.id), "Es para las " + horaCo(o.scheduled_for) + ". Si no lo aceptas, se cancela 20 minutos antes.", "pyi-" + o.id); r.prog++; }
+  for (const o of pb) { const t = "Es para las " + horaCo(o.scheduled_for) + ". Si no lo aceptas, se cancela 20 minutos antes."; await alNegocio(o.rest_id, "Último aviso: pedido programado " + num(o.id), t, "pyi-" + o.id, await nombreDe(o.rest_id) + " · " + t); r.prog++; }
   const pc = await sql`update public.orders set prog_push2_at = now()
     where status = 'preparando' and scheduled_for is not null and prog_push2_at is null
       and scheduled_for < now() + interval '45 minutes' and scheduled_for > now() - interval '10 minutes'
     returning id, rest_id, scheduled_for`;
-  for (const o of pc) { await alNegocio(o.rest_id, "Pedido programado " + num(o.id) + " para las " + horaCo(o.scheduled_for), "Falta menos de una hora. Ya es momento de prepararlo.", "pyi-" + o.id); r.prog++; }
+  for (const o of pc) { const t = "Falta menos de una hora. Ya es momento de prepararlo."; await alNegocio(o.rest_id, "Pedido programado " + num(o.id) + " para las " + horaCo(o.scheduled_for), t, "pyi-" + o.id, await nombreDe(o.rest_id) + " · " + t); r.prog++; }
   // 070: el pedido se cerró sin entregar (nadie respondió, o el negocio dijo que no se entregó): aviso al cliente, una vez.
   const cc = await sql`update public.orders o set cli_cierre_at = now(), push_estado = o.status
     where o.status in ('sin_respuesta', 'no_entregado') and o.customer_uid is not null and o.cli_cierre_at is null
@@ -500,7 +540,7 @@ Deno.serve(async (req) => {
       const rr = await sql`select id from public.restaurants where owner = ${uid}
         union select rest_id from public.rest_staff where uid = ${uid} limit 1`;
       if (!rr.length) return json({ error: "not_owner" }, 403);
-      const sent = await alNegocio(rr[0].id, "Aviso de prueba ✅", "Así te suena un pedido nuevo en Pido y Ido.", "pyi-prueba");
+      const sent = await alNegocio(rr[0].id, "Aviso de prueba ✅", "Así te suena un pedido nuevo en Pido y Ido.", "pyi-prueba", "Así te suena un pedido nuevo en Pido y Ido.");
       return json({ sent });
     }
 
