@@ -537,6 +537,10 @@
   }
   async function domVisto(dbId, canal, quien, key) { var c = quien === 'neg' ? rest : cust; if (quien !== 'neg') await ensureCust(); var r = await c.rpc('dom_visto', { p_id: dbId, p_canal: canal, p_quien: quien, p_key: key || '' }); return r.error ? null : r.data; }
   async function domChatNd(dbId) { return check(await rest.rpc('dom_chat_nd', { p_id: dbId })) || []; }
+  // Ubicación en vivo (085-ubicacion.sql): la comparte el domiciliario, solo la ve el cliente de ese pedido.
+  async function locCompartir(dbId, lat, lng, acc) { await ensureCust(); return check(await cust.rpc('loc_compartir', { p_id: dbId, p_lat: lat, p_lng: lng, p_acc: acc == null ? null : acc })); }
+  async function locParar(dbId) { await ensureCust(); return check(await cust.rpc('loc_parar', { p_id: dbId })); }
+  async function locVer(dbId) { await ensureCust(); return check(await cust.rpc('loc_ver', { p_id: dbId })); }
   async function domReclamar() { await ensureCust(); var r = await cust.rpc('dom_reclamar'); return r.error ? 0 : (r.data || 0); }
   // El negocio eligió domiciliario (o cambió la hora): aviso a su celular.
   function domAvisar(dbId) { avisarDom(rest, { domi: dbId }); }
@@ -921,7 +925,7 @@
     histUpload: histUpload, histAdd: histAdd, histDel: histDel, histVisto: histVisto, adminEstados: adminEstados, adminEstadoOcultar: adminEstadoOcultar,
     novMarca: novMarca, adminNovedades: adminNovedades, adminNovedad: adminNovedad, adminNovUpload: adminNovUpload, adminNovBorraArchivo: adminNovBorraArchivo, adminNovCrear: adminNovCrear, adminNovAvisar: adminNovAvisar, adminNovQuitar: adminNovQuitar,
     restTerminos: restTerminos, restTerminosAcepto: restTerminosAcepto, adminTerminos: adminTerminos, vendCheck: vendCheck, vendLogin: vendLogin, vendSignup: vendSignup, vendLogout: vendLogout, vendEstado: vendEstado, vendRanking: vendRanking, vendBuscar: vendBuscar, vendEditar: vendEditar, vendInfo: vendInfo, vendAsignar: vendAsignar, adminVendedores: adminVendedores, adminVendSet: adminVendSet, restEmbajador: restEmbajador, restEmbajadorResponder: restEmbajadorResponder, vendUid: function () { return vendUid; },
-    dom: dom, domPedidos: domPedidos, domMsg: domMsg, domVisto: domVisto, domChatNd: domChatNd, domReclamar: domReclamar, domAvisar: domAvisar, domResp: domResp,
+    dom: dom, domPedidos: domPedidos, domMsg: domMsg, domVisto: domVisto, domChatNd: domChatNd, domReclamar: domReclamar, locCompartir: locCompartir, locParar: locParar, locVer: locVer, domAvisar: domAvisar, domResp: domResp,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
   // Solo lectura: no tocan lo guardado. Todo lo demás (pedir, aceptar, guardar el menú, entrar, salir…) sí.

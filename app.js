@@ -2875,6 +2875,8 @@
       ['¿Y si no puede?', 'Tu pedido sigue igual. El negocio te lo manda con otro domiciliario y lo ves en tu pedido.'],
       ['¿Puedo tener varios domiciliarios?', 'Sí. En cada pedido eliges quién te lo lleva, o dejas que elija el negocio.'],
       ['¿Cómo quito a uno?', 'En Perfil &gt; Mis domiciliarios &gt; Quitar. No le llega ningún aviso y lo puedes agregar otra vez con su enlace.'],
+      ['¿Puedo ver en el mapa por dónde viene?', 'Solo si él quiere. Cuando recoge tu pedido puede compartir su ubicación contigo, y la ves en «Mis pedidos» con los minutos que le faltan. Es opcional: si no aparece el mapa, tu pedido sigue igual y le puedes escribir por el chat.'],
+      ['¿Hasta cuándo veo su ubicación?', 'Hasta que recibes el pedido o él la apaga. Los minutos son aproximados, porque puede tener otra parada. Si el mapa dice «hace 3 min», su celular no ha mandado una nueva.'],
       ['¿Qué ve él de mí?', 'Cuántos clientes tiene y cuántos quieren pedir en cada negocio. No ve quiénes son ni qué piden. Solo cuando lleva tu pedido ve tu nombre, tu dirección y el valor a cobrar.'],
       ['¿Por qué me preguntan si alguien es mi domiciliario?', 'Porque guardó tu número como cliente suyo. Si dices que no, no pasa nada. No guardamos tu número a la vista, nunca te escribimos por eso y a los 6 meses se borra.']
     ],
@@ -2884,6 +2886,7 @@
       ['¿Quién le paga?', 'Tú, como a tus otros domiciliarios. El pago lo acuerdan ustedes. Pido y Ido no lo fija ni cobra nada por eso.'],
       ['¿Pido y Ido lo revisó?', 'No. Pido y Ido no revisa documentos ni recomienda a nadie. Míralos tú antes de trabajar con alguien nuevo.'],
       ['¿Lo puedo quitar de mi lista?', 'Sí, cuando quieras, en Domiciliarios.'],
+      ['¿Puedo ver dónde está el domiciliario?', 'No. Si él comparte su ubicación, solo la ve el cliente de ese pedido. Es un acuerdo entre ellos dos y no aparece en tu panel. Si necesitas saber algo, escríbele por el chat del pedido.'],
       ['¿Qué es «Quiere llevar tus pedidos»?', 'Un domiciliario te pide que lo agregues a tu lista. Si dices «Ahora no», te lo puede pedir otra vez después de 30 días.']
     ],
     domiciliarios: [
@@ -2892,6 +2895,9 @@
       ['Todavía no llevo pedidos de ningún negocio. ¿Sirve compartir?', 'Sí. Tus clientes ven todos los negocios del municipio y te pueden elegir en cualquiera. El negocio ve tu perfil y decide si te agrega. Así entras con tu primer pedido.'],
       ['En mi municipio todavía no hay negocios. ¿Por dónde empiezo?', 'Primero los negocios: invita a 3 o 5 que conozcas. Tu página dice «Muy pronto», tus clientes te guardan y te cuentan dónde quieren pedir. Tú lo ves en Mi página («8 clientes quieren Donde Liz») y los invitas con un toque. Cuando uno abre, les avisamos a tus clientes que activaron los avisos.'],
       ['¿Cuándo es mío el pedido?', 'Cuando el cliente te elige, el negocio te lo manda y tú tocas «Acepto». Puedes decir «No puedo» sin ninguna consecuencia. Pido y Ido no asigna ni promete pedidos.'],
+      ['¿Tengo que compartir mi ubicación?', 'No. Está apagada y tú decides en cada pedido. Después de «Ya lo recogí» puedes tocar «Compartir mi ubicación con el cliente». Si no lo haces, no pasa nada y nadie recibe un aviso.'],
+      ['¿Quién ve mi ubicación y qué se guarda?', 'Solo el cliente de ese pedido. El negocio no la ve ni sabe si la compartes, y Pido y Ido no la usa para evaluarte. Guardamos solo el último punto, nunca tu ruta. Se borra cuando entregas o cuando la apagas.'],
+      ['¿Por qué se pausa mi ubicación?', 'Porque la app tiene que estar abierta y con la pantalla prendida. Si la apagas o abres otra app, el cliente ve tu último punto hasta que vuelvas, máximo 10 minutos.'],
       ['¿Quién me paga?', 'El negocio, como lo acuerden ustedes. Pido y Ido no te cobra nada.'],
       ['¿Quién ve mi número?', 'Solo los negocios: donde estás en la bolsa, donde pides que te agreguen y donde un cliente te elige. En tu página no sale tu número, tu apellido ni tus documentos.'],
       ['¿Qué pasa con los números que subo?', 'Solo sirven para saber si alguien que se inscribe ya era cliente tuyo, y se le pregunta. Sube solo los de tus clientes que lo saben y están de acuerdo. Nunca les escribimos y a los 6 meses se borran. Los clientes que ya te guardaron se quedan.'],
@@ -2925,11 +2931,12 @@
         sec('Para qué los usamos', 'Solo para: (1) que el negocio reciba, prepare y entregue tu pedido; (2) mostrarte el estado del pedido y tu historial; (3) el premio de cliente fiel, cuando esté activo; (4) atender reclamos; (5) calcular la comisión de los negocios, si la hay; (6) evitar fraudes y pedidos falsos: Pido y Ido revisa el historial de pedidos de cada número (entregados, cancelados, sin pagar y reclamos) y puede bloquear un número que abusa; (7) mandarte por SMS el código para confirmar tu número; (8) mandarte avisos del estado de tu pedido en la app y, si guardaste a un domiciliario y activaste los avisos, contarte cuando abre un negocio donde puedes pedir con él. No vendemos tus datos ni te enviamos publicidad sin tu permiso.') +
         sec('Quién más los ve', 'El negocio al que le pides ve tu nombre, celular, dirección y pedido. Para cuidarse de pedidos falsos, el negocio también ve si tu número tiene pedidos sin pagar o sin recibir en Pido y Ido (solo cuántos, no en qué negocio). El domiciliario que el negocio elige ve tu nombre, dirección y el valor a cobrar. Tu reseña sale en la app con tu primer nombre. Solo los negocios ven el perfil de la bolsa; otros domiciliarios y los clientes no. Si un domiciliario crea su página, cualquiera que tenga el enlace ve su primer nombre, su foto, sus barrios, si trabaja hoy y los negocios donde lleva; nunca su celular, su apellido ni sus documentos. Si agregas a un domiciliario, él ve cuántos clientes tiene y cuántos quieren pedir en cada negocio, no tu número ni qué pides; si lo eliges en un pedido, el negocio lo ve. Si eres domiciliario y un cliente te elige, ese negocio ve tu nombre, tu celular, tu foto y cuántos clientes trajiste, aunque todavía no te tenga en su lista. Cada negocio responde por usar los datos que recibe solo para tu pedido.<br>Los datos se guardan con proveedores de tecnología (Supabase, servidores en la Unión Europea; Meta/WhatsApp, que recibe tu número para mandarte el código; Google Firebase, que entrega los avisos de la app de iPhone y Android; y GitHub para la página), que solo los guardan por encargo nuestro. Al aceptar, autorizas esa transmisión internacional.') +
         sec('Números que sube un domiciliario', 'Un domiciliario puede guardar los números de personas que ya son sus clientes, si ellas lo saben y están de acuerdo. No guardamos el número: lo convertimos en un código que no muestra el número. Lo usamos solo para saber si alguien que se inscribe ya era cliente suyo, y en ese caso te preguntamos si lo quieres como tu domiciliario. <b>Nunca escribimos ni llamamos a esos números.</b> A los 6 meses los borramos solos. El domiciliario los puede borrar antes, y tú puedes pedir que borremos el tuyo.') +
-        sec('En tu celular', 'La app guarda en tu celular tu carrito, tu sesión y tus preferencias, para que no tengas que escribirlas otra vez. No usamos cookies de publicidad ni de rastreo. Si nos das permiso de <b>ubicación</b>, la usamos solo para marcar tu dirección en el mapa. Si activas los <b>avisos</b>, guardamos un código de tu celular para mandarte avisos de tus pedidos; los apagas cuando quieras en la configuración del celular.') +
+        sec('Ubicación del domiciliario', 'Un domiciliario puede compartir su ubicación con el cliente mientras le lleva un pedido. <b>Está apagada, es opcional y él la prende en cada pedido.</b> Solo la ve ese cliente. El negocio no la ve ni sabe si la compartió, y Pido y Ido no la muestra en ningún panel ni la usa para controlar, calificar o asignar. Guardamos solo el último punto, nunca la ruta. Lo borramos cuando el pedido se entrega o se cierra, cuando él la apaga, o a los pocos minutos si su celular deja de mandarla. Negarse no tiene ninguna consecuencia. Si eres cliente, usa esa ubicación solo para recibir tu pedido.') +
+        sec('En tu celular', 'La app guarda en tu celular tu carrito, tu sesión y tus preferencias, para que no tengas que escribirlas otra vez. No usamos cookies de publicidad ni de rastreo. Si nos das permiso de <b>ubicación</b>, la usamos solo para marcar tu dirección o encontrar tu municipio y, si eres domiciliario y tú lo prendes, para compartirla con tu cliente. Si activas los <b>avisos</b>, guardamos un código de tu celular para mandarte avisos de tus pedidos; los apagas cuando quieras en la configuración del celular.') +
         sec('Tus derechos', 'Puedes eliminar tu cuenta tú mismo en <b>Perfil &gt; Eliminar mi cuenta</b> (negocios: menú de la cuenta &gt; Eliminar mi cuenta). También puedes conocer, actualizar, corregir y pedir que borremos tus datos o tu cuenta, saber cómo los usamos, revocar tu autorización y quejarte ante la Superintendencia de Industria y Comercio (SIC). Escríbenos por ' + contacto + '. Respondemos consultas en máximo 10 días hábiles y reclamos en máximo 15 días hábiles. Si pides borrar tu cuenta, la borramos en ese plazo, salvo lo que la ley nos obliga a guardar (por ejemplo, registros contables).') +
         sec('Seguridad', 'Cuidamos tus datos con acceso con clave, conexión cifrada y permisos para que cada quien vea solo lo suyo. Si algo falla y afecta tus datos, te avisamos y le avisamos a la SIC como pide la ley.') +
         sec('Cuánto tiempo', 'Mientras uses la app y hasta 5 años después del último pedido, por obligaciones contables y para atender reclamos. Después los borramos. La app no está dirigida a menores de 18 años.') +
-        vigente('22 de diciembre de 2026');
+        vigente('23 de diciembre de 2026');
     } else if (which === 'terminos') {
       h += sec('Qué es Pido y Ido', 'Pido y Ido es una herramienta tecnológica que conecta a clientes con negocios de su municipio. ' + quien + ' opera la app. <b>Pido y Ido no vende los productos, no fija precios y no contrata, no asigna ni le paga a domiciliarios.</b> Al usar la app aceptas estos términos y la política de datos. Debes ser mayor de 18 años y usar tu propio número.') +
         sec('El negocio responde por', 'Sus productos, precios, calidad, la garantía, la factura cuando aplique, los tiempos y la entrega. El negocio elige y paga a sus propios domiciliarios y responde por ellos. Si un producto sale malo o no es lo que pediste, el negocio debe responder según el Estatuto del Consumidor (Ley 1480 de 2011).') +
@@ -2965,10 +2972,11 @@
         sec('«Verificado por» un negocio', 'Pido y Ido no revisa documentos ni recomienda a nadie. Cada negocio que vio tus documentos originales en persona lo puede marcar, y otros negocios ven «Verificado por» ese negocio. No es una calificación ni una aprobación de Pido y Ido.') +
         sec('Negocios que buscan domiciliarios', 'Los negocios pueden publicar un aviso. Si marcas «Me interesa», ese negocio ve tu perfil y decide si te escribe. Pido y Ido no elige a nadie ni promete trabajo.') +
         sec('Cuando un negocio te manda un pedido', 'El negocio te puede mandar un enlace con el pedido. Tú decides libremente: «Acepto» o «No puedo», sin ninguna consecuencia. Los botones Recogido y Entregado y el código del cliente solo sirven para que el cliente sepa dónde va su pedido y para confirmar la entrega; Pido y Ido no los usa para evaluarte.') +
+        sec('Tu ubicación', 'Si quieres, en cada pedido puedes compartir tu ubicación con ese cliente. Está apagada, la prendes tú y la apagas cuando quieras. Es un acuerdo entre tú y el cliente: ni el negocio ni Pido y Ido te la pueden exigir por la app, y no compartirla no tiene ninguna consecuencia. No guardamos tu ruta. No toques el celular mientras manejas: préndela antes de salir.') +
         sec('Cuida al cliente', 'Entrega con cuidado y con respeto, cobra solo el valor que dice el pedido y devuelve el cambio exacto. Usa los datos del cliente solo para esa entrega.') +
         sec('Perfiles falsos', 'Pido y Ido puede quitar un perfil con datos falsos o con quejas de abuso o maltrato.') +
         sec('Tus datos', 'Lo que publicas lo tratamos según la política de datos (pestaña Privacidad).') +
-        cierre + vigente('22 de diciembre de 2026');
+        cierre + vigente('23 de diciembre de 2026');
     }
     return h + '</div>';
   }
@@ -4553,7 +4561,8 @@
   function scrPedido(id) {
     var o = order(id);
     if (!o) return '<div class="screen">' + topbar('Pedido', '/pedidos') + '<div class="empty">No encontramos este pedido.</div></div>';
-    var r = R(o.restId), e = etaInfo(o);
+    var r = R(o.restId), e = etaInfo(o), lv0 = locInfo(o);
+    if (lv0 && lv0.min) e = [lv0.min + ' min', lv0.cerca ? lv0.t : 'Tu pedido va en camino'];
     var steps = o.mode === 'rec' ? ['Recibido', 'Preparando', 'Listo', 'Entregado'] : ['Recibido', 'Preparando', 'En camino', 'Entregado'];
     var idx = { recibido: 0, preparando: 1, listo: o.mode === 'rec' ? 2 : 1, en_camino: 2, entregado: 3 }[o.status];
     var others = myActive();
@@ -4597,7 +4606,7 @@
     var dmP = dmPedido(o, r, rd); h += dmP;
     if (!dmP && o.status === 'preparando' && o.mode === 'dom' && !o.riderId && !(o.scheduledFor && o.scheduledFor - now() > 45 * 60000))
       h += '<div class="divider"></div><div class="row small" style="gap:10px"><span class="pi">' + ic('bike', 18) + '</span><span class="grow">' + esc(r.short) + ' está preparando tu pedido y elige el domiciliario que te lo lleva. Cuando salga, aquí ves quién es.</span></div>';
-    h += '</div>' + addCard(o, r);
+    h += '</div>' + locCard(o) + addCard(o, r);
     if (o.status !== 'entregado') {
       h += '<div class="pin-box mt12"><div class="b" style="color:var(--soft-t)">' + (o.mode === 'rec' ? 'Dale este código al recoger' : 'Dale este código a ' + (rd ? esc(callName(rd.name)) : 'quien te entregue') + ' al recibir') + '</div>' +
         '<div class="pin">' + String(o.pin || '····').split('').map(function (d) { return '<span>' + d + '</span>'; }).join('') + '</div><div class="small" style="color:var(--soft-t)">Así sabemos que el pedido llegó a la persona correcta.</div></div>';
@@ -6419,6 +6428,7 @@
     }
     h += '<div class="card mt12"><div class="row" style="gap:10px"><span class="step-n' + (picked ? ' ok' : '') + '">' + (picked ? ic('check', 16, { sw: 3 }) : '1') + '</span><div class="grow"><div class="b">' + (picked ? 'Recogido a las ' + hora(picked) : '¿Ya lo recogiste?') + '</div><div class="small muted">' + (picked ? 'El cliente ve que su pedido va en camino.' : 'Tócalo al salir del local. El cliente ve que va en camino.') + '</div></div></div>' +
       (picked ? '' : '<button class="btn btn-green btn-block mt12" data-a="entregaPick"' + (ui.busy ? ' disabled' : '') + '>' + ic('bike', 18) + ' Ya lo recogí</button>') + '</div>';
+    h += entLoc(e);
     if (!picked && i.status === 'preparando') return h + '<div class="err-msg center">' + esc(e.msg || '') + '</div><div class="card mt12 row" style="gap:10px;opacity:.6"><span class="step-n">2</span><div class="grow"><div class="b">Al entregar, pídele el código</div><div class="small muted">Aparece cuando lo recojas.</div></div></div></div></div>';
     return h + '<div class="card mt12 center"><div class="row" style="gap:10px;text-align:left"><span class="step-n">2</span><div class="grow"><div class="b">Al entregar, pídele el código</div><div class="small muted">Son 4 números. El cliente los ve en su app.</div></div></div>' +
       (i.kind === 'licorera' ? '<div class="note amber mt12 small" style="text-align:left">' + ic('alert', 14) + ' <b>Licor: solo mayores de 18.</b> Pide la cédula antes de entregar. Si no la muestra o es menor, no lo entregues y avísale a ' + esc(i.rest) + '.</div>' +
@@ -6428,6 +6438,124 @@
       '<div class="err-msg center">' + esc(e.msg || '') + '</div><div class="xs muted mt8">¿El cliente no tiene el código a mano? Puede tocar <b>Ya lo recibí</b> en su app.</div></div></div></div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="entregaDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Revisando…' : ic('check', 20) + 'Entregado') + '</button></div>';
   }
+
+  // ---------- Ubicación en vivo del domiciliario (085-ubicacion.sql) ----------
+  // Es un acuerdo entre el domiciliario y su cliente, como la ubicación en tiempo real de WhatsApp:
+  //  - apagada siempre; la prende él, pedido por pedido, y la apaga cuando quiera;
+  //  - solo la ve el cliente de ese pedido. El negocio y #/admin no la ven NI saben si la prendió (no mostrarlo en ningún lado);
+  //  - se guarda solo el último punto y se borra al entregar. Nada de rutas, tiempos ni comparaciones.
+  // S.locShare = lo que ESTE celular está compartiendo: { <id del pedido>: { at, name } }.
+  var LOC = { w: null, pos: null, sent: 0, vuelo: null, msg: '', cli: {}, clim: {} }, LOC_S = 10, LOC_VIEJA = 120;
+  function locIds() { return Object.keys(S.locShare || {}); }
+  function locOn(id) { return !!(S.locShare || {})[String(+id)]; }
+  function locSync() {
+    var on = ONLINE && locIds().length > 0;
+    if (on && LOC.w == null && navigator.geolocation) {
+      LOC.w = navigator.geolocation.watchPosition(function (p) {
+        LOC.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: now() }; locMandar();
+      }, function (err) {
+        if (err && err.code === 1) { locIds().forEach(function (id) { locQuitar(id); }); toast('Tu celular no dio permiso de ubicación. Actívalo en los ajustes para compartirla.'); safeRender(); }
+        else locMsg('No encontramos tu GPS. Seguimos intentando…');
+      }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+    } else if (!on && LOC.w != null) { navigator.geolocation.clearWatch(LOC.w); LOC.w = null; LOC.pos = null; LOC.msg = ''; LOC.sent = 0; }
+    keepAwake(on || (ONLINE && parse().parts[0] === 'rest' && !!S.restId));
+  }
+  function locMsg(t) { if (LOC.msg === t) return; LOC.msg = t; var el = document.getElementById('locMsg'); if (el) el.textContent = t; }
+  function locMandar() {
+    var p = LOC.pos;
+    if (!p || LOC.vuelo || now() - LOC.sent < LOC_S * 1000 || now() - p.at > 45000) return;
+    LOC.sent = now();
+    LOC.vuelo = Promise.all(locIds().map(function (id) {
+      return CLOUD.locCompartir(+id, p.lat, p.lng, p.acc).then(function (r) {
+        if (r === 'ok') { if (locOn(id)) locMsg(S.locShare[id].name + ' ya te ve en el mapa.'); }
+        else if (locOn(id)) { locQuitar(id); if (r !== 'cerrado') toast('Entra con tu cuenta de domiciliario para compartir tu ubicación.'); safeRender(); }
+      }, function () { if (locOn(id)) locMsg('Sin internet. Seguimos intentando…'); });
+    })).then(function () { LOC.vuelo = null; });
+  }
+  function locQuitar(id) { if (S.locShare) delete S.locShare[String(+id)]; save(); locSync(); }
+  // Apagar: primero termina el envío que va en camino, para que no vuelva a quedar guardado.
+  function locParar(id) { locQuitar(id); if (ONLINE) (LOC.vuelo || Promise.resolve()).then(function () { return CLOUD.locParar(+id); }).then(null, function () {}); }
+  // Tarjeta en la pantalla del domicilio, solo después de «Ya lo recogí».
+  function entLoc(e) {
+    var i = e.info, n = esc(i.name);
+    if (!i.picked_at || i.status !== 'en_camino' || !(navigator.geolocation || !ONLINE)) return '';
+    if (locOn(e.id)) return '<div class="card mt12 loc-on"><div class="row" style="gap:10px"><span class="loc-dot" aria-hidden="true"></span><div class="grow"><div class="b">Compartes tu ubicación con ' + n + '</div><div class="small muted" id="locMsg" role="status">' + esc(LOC.msg || (ONLINE ? 'Buscando tu GPS…' : i.name + ' ya te ve en el mapa.')) + '</div></div></div>' +
+      '<div class="xs muted mt8">Deja la app abierta: si apagas la pantalla o cambias de app, se pausa. Se apaga sola al entregar.</div><button class="btn btn-outline btn-block mt12" data-a="locOff">Dejar de compartir</button></div>';
+    return '<div class="card mt12"><div class="row" style="gap:10px"><span class="pi">' + ic('pin', 18) + '</span><div class="grow"><div class="b">¿Quieres que ' + n + ' vea por dónde vas?</div><div class="small muted">Es opcional y tú decides en cada pedido.</div></div></div>' +
+      '<button class="btn btn-outline btn-block mt12" style="font-size:15px;padding:0 8px" data-a="locAsk">Compartir mi ubicación con el cliente</button></div>';
+  }
+  // Lado del cliente: { lat, lng, at } o null.
+  function locDe(o) {
+    if (!o || o.status !== 'en_camino' || !o.riderId || o.riderId === 'yo') return null;
+    if (ONLINE) return LOC.cli[o.id] || null;
+    var sh = (S.locShare || {})[String(+o.id)]; if (!sh) return null;
+    // Demo: una moto de mentira que va del negocio a la casa en 5 minutos.
+    var r = R(o.restId), a = hasLoc(r) ? r : TOWN, b = locCasa(o), f = Math.min(0.97, 0.15 + (now() - sh.at) / 300000);
+    return { lat: a.lat + (b.lat - a.lat) * Math.min(1, f * 1.4), lng: a.lng + (b.lng - a.lng) * Math.max(0, (f - 0.3) / 0.7), at: now() };
+  }
+  function locCasa(o) {
+    if (o.geo && typeof o.geo.lat === 'number' && typeof o.geo.lng === 'number') return o.geo;
+    if (ONLINE) return null;
+    var r = R(o.restId), a = hasLoc(r) ? r : TOWN; return { lat: a.lat + 0.009, lng: a.lng + 0.011 };
+  }
+  // Minutos aproximados: distancia en línea recta × 1,4 (calles) a 20 km/h, más 1 min para llegar a la puerta. Sin mandar el punto a otro servicio.
+  function locInfo(o) {
+    var v = locDe(o); if (!v) return null;
+    var rd = riderOf(o), n = rd ? callName(rd.name) : 'Tu domiciliario', c = locCasa(o), s = Math.max(0, Math.round((now() - v.at) / 1000)), d = c ? km(v, c) : null;
+    var viva = s < LOC_VIEJA, min = viva && d != null && d < 40 ? Math.max(1, Math.ceil(d * 1.4 / 20 * 60) + 1) : null, cerca = viva && d != null && d < 0.12;
+    return { v: v, casa: c, n: n, min: min, cerca: cerca,
+      t: cerca ? n + ' está llegando' : min ? n + ' está a unos ' + min + ' min' : n + ' va en camino',
+      s: s < 25 ? 'Actualizada ahora' : s < 60 ? 'Actualizada hace ' + s + ' s' : 'Última ubicación: hace ' + Math.round(s / 60) + ' min' };
+  }
+  function locCard(o) {
+    var x = locInfo(o); if (!x) return '';
+    return '<div class="card mt12 loc-card"><div class="row" style="gap:10px"><span class="loc-dot" aria-hidden="true"></span><div class="grow"><div class="b" id="locT">' + esc(x.t) + '</div><div class="small muted" id="locS">' + esc(x.s) + '</div></div></div>' +
+      '<div class="loc-map mt12" id="locMap" data-id="' + esc(o.id) + '" role="img" aria-label="Mapa con la ubicación de ' + esc(x.n) + ' y tu casa"></div>' +
+      '<div class="xs muted mt8">' + ic('lock', 12) + ' ' + esc(x.n) + ' la comparte solo contigo. Se apaga cuando recibas tu pedido. El tiempo es aproximado: puede tener otra parada.</div></div>';
+  }
+  // El mapa vive fuera del HTML de la pantalla: cada render lo vuelve a colgar en su sitio, sin parpadear.
+  function locMapa() {
+    var box = document.getElementById('locMap');
+    if (!box) { if (LOC.m) { try { LOC.m.map.remove(); } catch (e) {} LOC.m = null; } return; }
+    if (!window.L) { if (!LOC.carga) { LOC.carga = true; loadLeaflet(function () { locMapa(); }); } return; }
+    var o = order(box.dataset.id), x = o && locInfo(o); if (!x) return;
+    if (LOC.m && LOC.m.id !== o.id) { try { LOC.m.map.remove(); } catch (e) {} LOC.m = null; }
+    var nuevo = !LOC.m;
+    if (nuevo) { LOC.m = { id: o.id, el: document.createElement('div') }; LOC.m.el.className = 'loc-map-in'; }
+    var M = LOC.m; if (M.el.parentNode !== box) { box.innerHTML = ''; box.appendChild(M.el); }
+    if (nuevo) {
+      M.map = L.map(M.el, { zoomControl: false, attributionControl: true, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false });
+      M.map.attributionControl.setPrefix(false);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(M.map);
+      var pin = function (cls, icon) { return L.divIcon({ className: '', html: '<span class="loc-pin ' + cls + '">' + ic(icon, 20, { sw: 2.2 }) + '</span>', iconSize: [40, 40], iconAnchor: [20, 20] }); };
+      if (x.casa) L.marker([x.casa.lat, x.casa.lng], { icon: pin('casa', 'home'), interactive: false }).addTo(M.map);
+      M.dom = L.marker([x.v.lat, x.v.lng], { icon: pin('moto', 'bike'), interactive: false, zIndexOffset: 500 }).addTo(M.map);
+    }
+    M.dom.setLatLng([x.v.lat, x.v.lng]);
+    M.map.invalidateSize({ animate: false });
+    var pts = [[x.v.lat, x.v.lng]]; if (x.casa) pts.push([x.casa.lat, x.casa.lng]);
+    M.map.fitBounds(pts, { padding: [38, 38], maxZoom: 17, animate: false });
+  }
+  function locPinta(o) {
+    var x = locInfo(o), card = document.getElementById('locMap'), sig = x ? (x.cerca ? 'c' : x.min) + '|' + x.t : '';
+    if (!!x !== !!card || sig !== LOC.sig) { LOC.sig = sig; safeRender(); return; }
+    if (!x) return;
+    document.getElementById('locS').textContent = x.s; locMapa();
+  }
+  // El cliente pregunta solo mientras mira su pedido y va en camino.
+  function locVer() {
+    var p = parse().parts; if (p[0] !== 'pedido' || !p[1] || p[2] || document.hidden) return;
+    var o = order(p[1]); if (!o || !o.mine || o.status !== 'en_camino' || !o.riderId || o.riderId === 'yo') return;
+    if (!ONLINE) { locPinta(o); return; }
+    if (now() - (LOC.clim[o.id] || 0) < LOC_S * 1000) return;
+    LOC.clim[o.id] = now();
+    CLOUD.locVer(o.dbId).then(function (v) {
+      if (v) LOC.cli[o.id] = { lat: +v.lat, lng: +v.lng, at: now() - (+v.s || 0) * 1000 }; else delete LOC.cli[o.id];
+      locPinta(o);
+    }, function () { if (LOC.cli[o.id]) locPinta(o); });
+  }
+  setInterval(function () { if (locIds().length) { if (ONLINE) { locSync(); locMandar(); } } locVer(); }, 2500);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && locIds().length) locSync(); });
 
   // ---------- Chats del domiciliario (069-chat-domiciliario.sql) ----------
   // 'cd' = cliente <-> domiciliario (desde que recoge hasta 30 min después de entregar; el negocio lo puede leer).
@@ -6563,7 +6691,7 @@
     return '<div class="t-h2 mt16">Tus entregas</div>' + (l.length ? '<div class="card mt8" style="padding:4px 14px">' + l.map(function (x) {
       var st = x.status === 'entregado' ? ['green', 'Entregado'] : x.picked ? ['orange', 'En camino'] : x.ok === 'si' ? ['blue', 'Aceptado'] : x.ok === 'no' ? ['grey', 'Dijiste que no'] : ['orange', '¿Puedes?'];
       return '<a class="list-row" href="#/entrega/' + esc(x.ref) + '"><div class="grow" style="min-width:0"><div class="row between"><span class="b">#' + String(x.id).padStart(4, '0') + ' · ' + esc(x.rest) + dchDot(dchNuevos(x.dv, 'cd', 'dom') || dchNuevos(x.dv, 'nd', 'dom')) + '</span><span class="badge ' + st[0] + '">' + st[1] + '</span></div>' +
-        '<div class="small muted ellipsis">' + esc(x.name) + ' · ' + esc(x.address || '') + (x.ready && !x.picked && x.status !== 'entregado' ? ' · recoger ' + aLasCo(x.ready) : '') + '</div>' + (x.mio ? '<span class="dm-tag">' + ic('heart', 12, { sw: 2.6 }) + 'Tu cliente te eligió</span>' : '') + '</div></a>';
+        '<div class="small muted ellipsis">' + esc(x.name) + ' · ' + esc(x.address || '') + (x.ready && !x.picked && x.status !== 'entregado' ? ' · recoger ' + aLasCo(x.ready) : '') + '</div>' + (x.mio ? '<span class="dm-tag">' + ic('heart', 12, { sw: 2.6 }) + 'Tu cliente te eligió</span>' : '') + (x.picked && x.status !== 'entregado' && locOn(x.id) ? '<div class="xs b loc-tag"><span class="loc-dot" aria-hidden="true"></span>Compartes tu ubicación</div>' : '') + '</div></a>';
     }).join('') + '</div>' : '<div class="empty mt8"><div class="ic">' + ic('bike', 26) + '</div>Cuando un negocio te elija para un pedido, aparece aquí y te llega un aviso al celular.</div>');
   }
   // El domiciliario ve lo nuevo sin recargar (él no recibe los cambios en vivo como el cliente y el negocio).
@@ -6824,7 +6952,8 @@
     if (rt.parts[0] === 'rest' && (rt.parts[1] === 'menu' || rt.parts[1] === 'negocio') && ui.rm && !ui.busy && R(S.restId) && rmDirty(R(S.restId), ui.rm)) autoSave();
     if (same) window.scrollTo(0, y); else { window.scrollTo(0, 0); sheet(null); }
     ui.lastRoute = key;
-    if (ONLINE) keepAwake(rt.parts[0] === 'rest' && !!S.restId);
+    if (ONLINE) keepAwake((rt.parts[0] === 'rest' && !!S.restId) || locIds().length > 0);
+    locMapa();
     flashUpd();
     if (!same && rt.parts[0] === 'r' && rt.query.cat && catRe(rt.query.cat)) jumpToCat(R(rt.parts[1]), rt.query.cat);
     var dq = document.getElementById('domQr'); if (dq) needQr(function () { if (!dq.isConnected) return; var q = makeQR(dq.dataset.u), n = q.getModuleCount(), x = dq.getContext('2d'); dq.width = dq.height = n * 8; x.fillStyle = '#fff'; x.fillRect(0, 0, n * 8, n * 8); x.fillStyle = '#1A1A1A'; for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) if (q.isDark(i, j)) x.fillRect(j * 8, i * 8, 8, 8); });
@@ -10809,6 +10938,21 @@
         render();
       }, function (err) { ui.busy = false; e.msg = /rider_picked|function/i.test(String(err && err.message)) ? 'Falta un paso en la base de datos (014-entrega.sql).' : errTxt(err); render(); });
     },
+    // Ubicación en vivo: primero se explica, después él decide.
+    locAsk: function () {
+      var e = ui.ent; if (!e || !e.info) return; var n = esc(e.info.name);
+      sheet('<div class="t-h2">Compartir tu ubicación con ' + n + '</div><ul class="loc-ul mt12">' +
+        '<li>' + ic('eye', 18) + '<span>Solo ' + n + ' te ve en el mapa, y solo mientras le llevas este pedido.</span></li>' +
+        '<li>' + ic('lock', 18) + '<span>El negocio no la ve ni sabe si la compartes. Pido y Ido no la muestra en ningún panel ni la usa para evaluarte.</span></li>' +
+        '<li>' + ic('trash', 18) + '<span>No guardamos tu ruta. Solo el último punto, y se borra al entregar.</span></li>' +
+        '<li>' + ic('check', 18) + '<span>La apagas cuando quieras. Si no la compartes, todo sigue igual.</span></li></ul>' +
+        '<button class="btn btn-green btn-block mt16" data-a="locGo">Sí, compartir en este pedido</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Ahora no</button>');
+    },
+    locGo: function () {
+      var e = ui.ent; sheet(null); if (!e || !e.info) return;
+      S.locShare = S.locShare || {}; S.locShare[String(+e.id)] = { at: now(), name: e.info.name }; LOC.msg = ''; LOC.sent = 0; save(); locSync(); render();
+    },
+    locOff: function () { var e = ui.ent; if (!e) return; locParar(e.id); render(); toast('Ya no compartes tu ubicación'); },
     kitDl: function (el) { kitDownload(R(el.dataset.r), el.dataset.v); },
     kitCopy: function (el) { copyTxt(kitCaption(R(el.dataset.r)), 'Texto copiado'); },
     rqCopy: function () { copyTxt(restLink(R(S.restId)), 'Enlace copiado'); },
@@ -13053,7 +13197,7 @@
   if (ONLINE) {
     CLOUD.live(function () { sync(); });
     setInterval(function () { if (document.visibilityState !== 'hidden') sync(); }, 10000);
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { sync(); keepAwake(parse().parts[0] === 'rest' && !!S.restId); } });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { sync(); keepAwake((parse().parts[0] === 'rest' && !!S.restId) || locIds().length > 0); } });
     window.addEventListener('online', function () { sync(); });
   }
   // En computador (ratón) las filas que se deslizan de lado se mueven también con la rueda.
