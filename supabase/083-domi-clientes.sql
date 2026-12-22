@@ -1,0 +1,353 @@
+-- 083 · Domiciliarios con sus propios clientes (22 dic 2026)
+-- El domiciliario tiene una página pública (#/domi/<slug>) y la comparte con sus clientes.
+-- El CLIENTE elige quién se lo lleva, el NEGOCIO confirma y el DOMICILIARIO acepta: la app nunca asigna a nadie.
+-- Las tablas no se leen ni se escriben directo: todo pasa por funciones. Se puede correr más de una vez.
+begin;
+
+create table if not exists public.dom_paginas (
+  rider_id uuid primary key references public.riders(id) on delete cascade,
+  slug text not null unique,
+  activa boolean not null default true,
+  bloqueada boolean not null default false,        -- solo Pido y Ido (fotos o textos indebidos)
+  diseno text not null default 'portada' check (diseno in ('portada', 'grande', 'color')),
+  color text not null default '#1D4E89',
+  lema text not null default '',
+  barrios text[] not null default '{}',
+  foto text not null default '',
+  portada text not null default '',
+  tarjeta text not null default '',                -- imagen para la vista previa del enlace (la dibuja la app)
+  hoy_dia date,                                    -- «Hoy estoy disponible» puesto a mano; mañana vuelve a mandar el horario
+  hoy_val boolean,
+  compartida_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.dom_clientes (
+  rider_id uuid not null references public.riders(id) on delete cascade,
+  uid uuid not null references auth.users(id) on delete cascade,
+  origen text not null default 'link' check (origen in ('link', 'numero')),
+  trajo boolean not null default false,            -- fue el primero que lo trajo a la app (solo un número, sin dinero)
+  confirmado boolean not null default true,        -- origen «numero»: falta que el cliente diga que sí
+  ultima timestamptz,                              -- última vez que lo eligió
+  quitado_at timestamptz,
+  created_at timestamptz not null default now(),
+  primary key (rider_id, uid)
+);
+create index if not exists dom_clientes_uid on public.dom_clientes (uid);
+create unique index if not exists dom_clientes_trajo on public.dom_clientes (uid) where trajo;
+
+-- Números de los clientes del domiciliario: solo la huella (hash con sal), nunca el número. No se les escribe.
+create table if not exists public.dom_contactos (
+  rider_id uuid not null references public.riders(id) on delete cascade,
+  huella text not null,
+  created_at timestamptz not null default now(),
+  primary key (rider_id, huella)
+);
+create index if not exists dom_contactos_huella on public.dom_contactos (huella);
+
+create table if not exists public.dom_sal (id int primary key default 1 check (id = 1), sal text not null);
+insert into public.dom_sal (id, sal) values (1, replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')) on conflict do nothing;
+
+-- «Quiero llevar sus pedidos»: lo pide el domiciliario, lo decide el negocio.
+create table if not exists public.dom_solicitudes (
+  rest_id text not null references public.restaurants(id) on delete cascade,
+  rider_id uuid not null references public.riders(id) on delete cascade,
+  mensaje text not null default '',
+  estado text not null default 'nueva' check (estado in ('nueva', 'si', 'no')),
+  created_at timestamptz not null default now(),
+  primary key (rest_id, rider_id)
+);
+
+alter table public.orders add column if not exists dom_elegido uuid;
+create index if not exists orders_rider_idx on public.orders (rider_id) where rider_id is not null;
+
+do $$ declare t text; begin
+  foreach t in array array['dom_paginas', 'dom_clientes', 'dom_contactos', 'dom_sal', 'dom_solicitudes'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from public, anon, authenticated', t);
+  end loop;
+end $$;
+
+-- ---------- ayudas internas ----------
+create or replace function public.dom_huella(p_tel text) returns text
+language sql stable security definer set search_path = public as $$
+  select encode(sha256(convert_to((select sal from public.dom_sal where id = 1) || right(regexp_replace(coalesce(p_tel, ''), '\D', '', 'g'), 10), 'UTF8')), 'hex')
+$$;
+
+-- Mi perfil de domiciliario (cuenta con celular confirmado).
+create or replace function public.dom_yo() returns uuid
+language sql stable security definer set search_path = public as $$
+  select rd.id from public.riders rd where rd.owner = auth.uid() and public.pyi_my_phone() is not null
+  order by rd.board desc, rd.created_at limit 1
+$$;
+
+create or replace function public.dom_hoy() returns date language sql stable as $$ select (now() at time zone 'America/Bogota')::date $$;
+
+-- Lo público de una página: primer nombre, foto y lo que él escribió. Nunca el celular, el apellido ni los documentos.
+create or replace function public.dom_json(p_rider uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', p.rider_id, 'slug', p.slug, 'nombre', split_part(btrim(rd.name), ' ', 1), 'vehiculo', rd.vehicle,
+    'diseno', p.diseno, 'color', p.color, 'lema', p.lema, 'barrios', to_jsonb(p.barrios), 'foto', p.foto, 'portada', p.portada,
+    'mano', coalesce(p.hoy_dia = public.dom_hoy() and p.hoy_val, false),
+    'turnos', coalesce(t.l, '[]'::jsonb),
+    'hoy', case when p.hoy_dia = public.dom_hoy() then p.hoy_val else jsonb_array_length(coalesce(t.l, '[]'::jsonb)) > 0 end,
+    'negocios', coalesce((select jsonb_agg(rr.rest_id order by rr.created_at) from public.rest_riders rr
+      join public.restaurants r on r.id = rr.rest_id where rr.rider_id = p.rider_id and r.aprobado), '[]'::jsonb))
+  from public.dom_paginas p join public.riders rd on rd.id = p.rider_id
+  left join lateral (select case when jsonb_typeof(rd.horario -> d.k) = 'array' then rd.horario -> d.k end l
+    from (select (array['do','lu','ma','mi','ju','vi','sa'])[extract(dow from public.dom_hoy())::int + 1] k) d) t on true
+  where p.rider_id = p_rider
+$$;
+
+create or replace function public.dom_visible(p_rider uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.dom_paginas where rider_id = p_rider and activa and not bloqueada)
+$$;
+
+-- ---------- página pública ----------
+create or replace function public.dom_pagina(p_slug text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select public.dom_json(p.rider_id) || jsonb_build_object('mio', rd.owner = auth.uid(),
+    'agregado', exists (select 1 from public.dom_clientes c where c.rider_id = p.rider_id and c.uid = auth.uid() and c.confirmado and c.quitado_at is null))
+  from public.dom_paginas p join public.riders rd on rd.id = p.rider_id
+  where p.slug = lower(btrim(coalesce(p_slug, ''))) and p.activa and not p.bloqueada
+$$;
+
+-- Para la vista previa del enlace en WhatsApp (.github/empacar/domi.js): solo páginas que su dueño ya compartió.
+create or replace function public.dom_publicas() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('slug', p.slug, 'nombre', split_part(btrim(rd.name), ' ', 1), 'lema', p.lema, 'tarjeta', p.tarjeta) order by p.slug), '[]'::jsonb)
+  from public.dom_paginas p join public.riders rd on rd.id = p.rider_id where p.activa and not p.bloqueada and p.compartida_at is not null
+$$;
+
+-- ---------- cliente ----------
+-- El primero que lo trae: ningún otro antes y ningún pedido antes de este momento.
+create or replace function public.dom_agregar(p_slug text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_r uuid; v_uid uuid := auth.uid(); v_trajo boolean;
+begin
+  if v_uid is null or public.pyi_my_phone() is null then raise exception 'need_phone'; end if;
+  select p.rider_id into v_r from public.dom_paginas p join public.riders rd on rd.id = p.rider_id
+    where p.slug = lower(btrim(coalesce(p_slug, ''))) and p.activa and not p.bloqueada and rd.owner <> v_uid;
+  if v_r is null then raise exception 'no_page'; end if;
+  perform pg_advisory_xact_lock(hashtext('dom_cli:' || v_uid::text));
+  if (select count(*) from public.dom_clientes where uid = v_uid and quitado_at is null) >= 20 then raise exception 'dom_max'; end if;
+  v_trajo := not exists (select 1 from public.dom_clientes where uid = v_uid and trajo)
+    and not exists (select 1 from public.orders where customer_uid = v_uid);
+  insert into public.dom_clientes (rider_id, uid, origen, trajo) values (v_r, v_uid, 'link', v_trajo)
+    on conflict (rider_id, uid) do update set confirmado = true, quitado_at = null;
+  return public.dom_json(v_r);
+end $$;
+
+create or replace function public.dom_quitar(p_rider uuid) returns void
+language sql security definer set search_path = public as $$
+  update public.dom_clientes set quitado_at = now() where rider_id = p_rider and uid = auth.uid()
+$$;
+
+-- Mis domiciliarios + «¿Es tu domiciliario?» cuando uno guardó mi número. Los números solo sirven para esto.
+create or replace function public.dom_mis() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid(); v_tel text := public.pyi_my_phone(); v_h text; v_alta timestamptz; v_uno uuid;
+begin
+  if v_uid is null or v_tel is null then return jsonb_build_object('mis', '[]'::jsonb, 'proponer', '[]'::jsonb); end if;
+  v_h := public.dom_huella(v_tel);
+  if exists (select 1 from public.dom_contactos where huella = v_h) then
+    perform pg_advisory_xact_lock(hashtext('dom_cli:' || v_uid::text));
+    insert into public.dom_clientes (rider_id, uid, origen, confirmado)
+      select k.rider_id, v_uid, 'numero', false from public.dom_contactos k join public.riders rd on rd.id = k.rider_id
+      where k.huella = v_h and rd.owner <> v_uid and public.dom_visible(k.rider_id)
+      order by k.created_at limit 5
+      on conflict do nothing;
+    -- Cuenta como «lo trajo» solo si guardó el número antes de que el cliente abriera su cuenta.
+    if not exists (select 1 from public.dom_clientes where uid = v_uid and trajo) then
+      select created_at into v_alta from auth.users where id = v_uid;
+      select k.rider_id into v_uno from public.dom_contactos k join public.dom_clientes c on c.rider_id = k.rider_id and c.uid = v_uid
+        where k.huella = v_h and k.created_at < v_alta order by k.created_at limit 1;
+      if v_uno is not null and not exists (select 1 from public.orders where customer_uid = v_uid and created_at < v_alta) then
+        update public.dom_clientes set trajo = true where rider_id = v_uno and uid = v_uid;
+      end if;
+    end if;
+  end if;
+  return jsonb_build_object(
+    'mis', coalesce((select jsonb_agg(public.dom_json(c.rider_id) || jsonb_build_object('ultima', c.ultima) order by c.ultima desc nulls last, c.created_at desc)
+      from public.dom_clientes c where c.uid = v_uid and c.confirmado and c.quitado_at is null and public.dom_visible(c.rider_id)), '[]'::jsonb),
+    'proponer', coalesce((select jsonb_agg(public.dom_json(c.rider_id) order by c.created_at)
+      from public.dom_clientes c where c.uid = v_uid and not c.confirmado and c.quitado_at is null and public.dom_visible(c.rider_id)), '[]'::jsonb));
+end $$;
+
+-- El pedido de siempre + a quién eligió el cliente. Si ese domiciliario ya no puede, el pedido entra igual y elige el negocio.
+create or replace function public.place_order_dom(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v jsonb; v_r uuid;
+begin
+  v := public.place_order(p - 'dom');
+  if coalesce(p->>'mode', 'dom') = 'dom' and coalesce(p->>'dom', '') ~ '^[0-9a-f-]{36}$' then
+    select c.rider_id into v_r from public.dom_clientes c
+      join public.rest_riders rr on rr.rider_id = c.rider_id and rr.rest_id = p->>'rest_id'
+      where c.rider_id = (p->>'dom')::uuid and c.uid = auth.uid() and c.confirmado and c.quitado_at is null and public.dom_visible(c.rider_id);
+    if v_r is not null then
+      update public.orders set dom_elegido = v_r where id = (v->>'id')::bigint and customer_uid = auth.uid();
+      update public.dom_clientes set ultima = now() where rider_id = v_r and uid = auth.uid();
+    end if;
+  end if;
+  return v || jsonb_build_object('dom', v_r);
+end $$;
+
+-- ---------- domiciliario ----------
+create or replace function public.dom_slug(p_nombre text) returns text
+language plpgsql volatile security definer set search_path = public as $$
+declare b text; s text; n int := 1;
+begin
+  b := left(regexp_replace(translate(lower(split_part(btrim(coalesce(p_nombre, '')), ' ', 1)), 'áéíóúüñ', 'aeiouun'), '[^a-z0-9]', '', 'g'), 16);
+  if length(b) < 2 then b := 'domi'; end if;
+  s := b;
+  while exists (select 1 from public.dom_paginas where slug = s) loop
+    n := n + 1; s := b || case when n < 30 then n::text else floor(random() * 90000 + 10000)::int::text end;
+  end loop;
+  return s;
+end $$;
+
+create or replace function public.dom_mi_pagina() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v uuid := public.dom_yo(); v_p public.dom_paginas;
+begin
+  if v is null then return null; end if;
+  select * into v_p from public.dom_paginas where rider_id = v;
+  if not found then return jsonb_build_object('pagina', null); end if;
+  return jsonb_build_object('pagina', public.dom_json(v), 'activa', v_p.activa, 'bloqueada', v_p.bloqueada, 'compartida', v_p.compartida_at is not null,
+    'clientes', (select count(*) from public.dom_clientes where rider_id = v and confirmado and quitado_at is null),
+    'trajo', (select count(*) from public.dom_clientes where rider_id = v and trajo),
+    'numeros', (select count(*) from public.dom_contactos where rider_id = v),
+    'entregas', (select count(*) from public.orders where rider_id = v::text and status = 'entregado'),
+    'elegido', (select count(*) from public.orders where dom_elegido = v and status = 'entregado'),
+    'solicitudes', coalesce((select jsonb_object_agg(rest_id, estado) from public.dom_solicitudes where rider_id = v), '{}'::jsonb),
+    -- Negocios donde ya piden mis clientes y todavía no llevo. Desde 3 clientes: con menos se sabría quién pidió qué.
+    'piden', coalesce((select jsonb_agg(jsonb_build_object('rest', x.rest_id, 'n', x.n) order by x.n desc) from (
+      select o.rest_id, count(distinct o.customer_uid) n from public.orders o
+        join public.dom_clientes c on c.uid = o.customer_uid and c.rider_id = v and c.confirmado and c.quitado_at is null
+        join public.restaurants r on r.id = o.rest_id and r.aprobado
+      where o.status = 'entregado' and o.mode = 'dom' and o.created_at > now() - interval '90 days'
+        and not exists (select 1 from public.rest_riders rr where rr.rest_id = o.rest_id and rr.rider_id = v)
+      group by o.rest_id having count(distinct o.customer_uid) >= 3 order by 2 desc limit 20) x), '[]'::jsonb));
+end $$;
+
+-- Solo fotos subidas por él mismo a la carpeta pública.
+create or replace function public.dom_foto_ok(p text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(p, '') = '' or p ~ ('^https://[a-z0-9]+\.supabase\.co/storage/v1/object/public/fotos/' || auth.uid()::text || '/[A-Za-z0-9._-]+$')
+$$;
+
+create or replace function public.dom_guardar_pagina(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v uuid := public.dom_yo(); v_b text[];
+begin
+  if v is null then raise exception 'no_rider'; end if;
+  if not public.dom_foto_ok(p->>'foto') or not public.dom_foto_ok(p->>'portada') or not public.dom_foto_ok(p->>'tarjeta') then raise exception 'foto'; end if;
+  if p ? 'color' and coalesce(p->>'color', '') !~ '^#[0-9A-Fa-f]{6}$' then raise exception 'color'; end if;
+  if jsonb_typeof(p->'barrios') = 'array' then
+    select coalesce(array_agg(b), '{}') into v_b from (select left(btrim(public.pyi_clean(x)), 40) b from jsonb_array_elements_text(p->'barrios') x limit 12) q where b <> '';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('dom_slug'));
+  insert into public.dom_paginas (rider_id, slug) select v, public.dom_slug(rd.name) from public.riders rd where rd.id = v on conflict (rider_id) do nothing;
+  update public.dom_paginas set
+    diseno = coalesce(p->>'diseno', diseno), color = coalesce(p->>'color', color),
+    lema = case when p ? 'lema' then left(btrim(public.pyi_clean(coalesce(p->>'lema', ''))), 60) else lema end,
+    barrios = coalesce(v_b, barrios), foto = coalesce(p->>'foto', foto), portada = coalesce(p->>'portada', portada), tarjeta = coalesce(p->>'tarjeta', tarjeta),
+    activa = coalesce((p->>'activa')::boolean, activa),
+    hoy_dia = case when p ? 'hoy' then public.dom_hoy() else hoy_dia end,
+    hoy_val = case when p ? 'hoy' then (p->>'hoy')::boolean else hoy_val end,
+    compartida_at = case when p ? 'compartida' then coalesce(compartida_at, now()) else compartida_at end,
+    updated_at = now()
+  where rider_id = v;
+  return public.dom_mi_pagina();
+end $$;
+
+-- Sube números: se guarda solo la huella. Máximo 500 por domiciliario.
+create or replace function public.dom_contactos_subir(p_tels text[]) returns integer
+language plpgsql security definer set search_path = public as $$
+declare v uuid := public.dom_yo(); n int;
+begin
+  if v is null or not exists (select 1 from public.dom_paginas where rider_id = v) then raise exception 'no_page'; end if;
+  perform pg_advisory_xact_lock(hashtext('dom_num:' || v::text));
+  select count(*) into n from public.dom_contactos where rider_id = v;
+  insert into public.dom_contactos (rider_id, huella)
+    select v, public.dom_huella(t) from (
+      select distinct right(regexp_replace(x, '\D', '', 'g'), 10) t from unnest(p_tels[1:1000]) x) q
+    where t ~ '^3[0-9]{9}$' and t <> public.pyi_my_phone()
+      and not exists (select 1 from public.dom_contactos k where k.rider_id = v and k.huella = public.dom_huella(t))
+    limit greatest(500 - n, 0) on conflict do nothing;
+  select count(*) into n from public.dom_contactos where rider_id = v;
+  return n;
+end $$;
+
+create or replace function public.dom_contactos_borrar() returns void
+language sql security definer set search_path = public as $$ delete from public.dom_contactos where rider_id = public.dom_yo() $$;
+
+create or replace function public.dom_pedir(p_rest text, p_msg text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v uuid := public.dom_yo();
+begin
+  if v is null or not public.dom_visible(v) then raise exception 'no_page'; end if;
+  if not exists (select 1 from public.restaurants where id = p_rest and aprobado) then raise exception 'no_restaurant'; end if;
+  if exists (select 1 from public.rest_riders where rest_id = p_rest and rider_id = v) then return; end if;
+  if (select count(*) from public.dom_solicitudes where rider_id = v and created_at > now() - interval '1 day') >= 10 then raise exception 'dom_max'; end if;
+  -- Un «no» vale 30 días.
+  insert into public.dom_solicitudes (rest_id, rider_id, mensaje) values (p_rest, v, left(btrim(public.pyi_clean(coalesce(p_msg, ''))), 200))
+    on conflict (rest_id, rider_id) do update set mensaje = excluded.mensaje, estado = 'nueva', created_at = now()
+    where dom_solicitudes.estado <> 'nueva' and dom_solicitudes.created_at < now() - interval '30 days';
+end $$;
+
+-- ---------- negocio ----------
+create or replace function public.dom_interesados(p_rest text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', s.rider_id, 'nombre', rd.name, 'phone', rd.phone, 'vehiculo', rd.vehicle, 'barrio', rd.barrio, 'modalidad', rd.modalidad,
+      'foto', p.foto, 'slug', p.slug, 'mensaje', s.mensaje, 'at', s.created_at,
+      'trajo', (select count(*) from public.dom_clientes c where c.rider_id = s.rider_id and c.trajo),
+      'aqui', (select count(distinct o.customer_uid) from public.orders o join public.dom_clientes c on c.uid = o.customer_uid and c.rider_id = s.rider_id and c.confirmado and c.quitado_at is null
+        where o.rest_id = s.rest_id and o.status = 'entregado'),
+      'negocios', (select count(*) from public.rest_riders rr where rr.rider_id = s.rider_id)) order by s.created_at desc), '[]'::jsonb)
+  from public.dom_solicitudes s join public.riders rd on rd.id = s.rider_id join public.dom_paginas p on p.rider_id = s.rider_id
+  where s.rest_id = p_rest and s.estado = 'nueva' and p.activa and not p.bloqueada
+    and s.rest_id in (select public.my_rest_ids())
+$$;
+
+create or replace function public.dom_responder(p_rest text, p_rider uuid, p_si boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_rest not in (select public.my_rest_ids()) then raise exception 'no_permission'; end if;
+  update public.dom_solicitudes set estado = case when p_si then 'si' else 'no' end where rest_id = p_rest and rider_id = p_rider and estado = 'nueva';
+  if not found then raise exception 'not_found'; end if;
+  if p_si then insert into public.rest_riders (rest_id, rider_id) values (p_rest, p_rider) on conflict do nothing; end if;
+end $$;
+
+-- «Entregas»: igual que en 069, y además si el cliente lo eligió a él.
+create or replace function public.dom_pedidos() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(x.j order by x.t desc), '[]'::jsonb) from (
+    select coalesce(o.sent_at, o.ready_at, o.created_at) t, jsonb_build_object('id', o.id, 'key', o.rider_key, 'status', o.status, 'rest', coalesce(r.short, r.name),
+      'address', o.customer->>'address', 'name', split_part(btrim(o.customer->>'name'), ' ', 1), 'total', o.total, 'pay', o.pay,
+      'ready_at', o.ready_at, 'picked_at', o.picked_at, 'delivered_at', o.delivered_at,
+      'rider_ok', case when o.rider_ok_rider is not distinct from o.rider_id then o.rider_ok end, 'chat_dv', o.chat_dv,
+      'elegido', coalesce(o.dom_elegido::text = o.rider_id, false)) j
+    from public.orders o join public.restaurants r on r.id = o.rest_id
+    where o.rider_id in (select rd.id::text from public.riders rd where rd.owner = auth.uid())
+      and (o.status in ('preparando', 'listo', 'en_camino') or (o.status = 'entregado' and o.delivered_at > now() - interval '12 hours'))
+    order by 1 desc limit 30) x
+$$;
+
+-- ---------- permisos ----------
+do $$ declare f text; begin
+  foreach f in array array['dom_huella(text)', 'dom_yo()', 'dom_json(uuid)', 'dom_visible(uuid)', 'dom_slug(text)', 'dom_foto_ok(text)'] loop
+    execute 'revoke all on function public.' || f || ' from public, anon, authenticated';
+  end loop;
+  foreach f in array array['dom_agregar(text)', 'dom_quitar(uuid)', 'dom_mis()', 'place_order_dom(jsonb)', 'dom_mi_pagina()', 'dom_guardar_pagina(jsonb)',
+      'dom_contactos_subir(text[])', 'dom_contactos_borrar()', 'dom_pedir(text, text)', 'dom_interesados(text)', 'dom_responder(text, uuid, boolean)', 'dom_pedidos()'] loop
+    execute 'revoke all on function public.' || f || ' from public, anon';
+    execute 'grant execute on function public.' || f || ' to authenticated';
+  end loop;
+end $$;
+revoke all on function public.dom_pagina(text), public.dom_publicas() from public;
+grant execute on function public.dom_pagina(text), public.dom_publicas() to anon, authenticated;
+
+commit;

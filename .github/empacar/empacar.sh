@@ -22,4 +22,5 @@ else
   copiar; empacar app.js cloud.js; probar
   echo "Publicado: app.js empacado (sin partir)"
 fi
+node "$HERE/domi.js" "$OUT"
 ls -l "$OUT"/app*.js "$OUT"/cloud.js "$OUT"/app.css

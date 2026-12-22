@@ -104,7 +104,7 @@
       // 068-reclamo-chat.sql: chat del reclamo, propuesta del negocio y respuesta del cliente.
       chatCd: Array.isArray(o.chat_cd) ? o.chat_cd : [], chatDv: o.chat_dv || {}, issueFoto: o.issue_foto || '', chat: Array.isArray(o.chat) ? o.chat : [], chatVisto: o.chat_visto || {}, sol: o.sol || null, solResp: o.sol_resp || null,
       issueEsc: ms(o.issue_esc), issueFin: o.issue_fin || '', bonoUsado: o.bono_usado || null, bonoDesc: o.bono_desc || 0,
-      vistoAt: o.visto_at ? Date.parse(o.visto_at) : null,
+      domElegido: o.dom_elegido || null, vistoAt: o.visto_at ? Date.parse(o.visto_at) : null,
       promoDesc: o.promo_desc || 0, promoTxt: o.promo_txt || '', zona: o.zona || '', review: o.review || '', reviewReply: o.review_reply || '',
       agregar: o.agregar || null, agregados: o.agregados || [], pagoExtra: o.pago_extra || 0
     };
@@ -192,6 +192,9 @@
     var ncP = soft(slow('novcli|' + (o.town || ''), 120000, force, function () { return cust.rpc('novedades_cliente', { p_town: o.town || '' }); }));
     var rnP = out.myProfile ? soft(slow('rneg', 60000, force, function () { return cust.rpc('rider_negocios'); })) : null;
     var miP = out.myProfile ? soft(slow('minteres', 60000, force, function () { return cust.from('rider_interes').select('rest_id').eq('rider_id', out.myProfile); })) : null;
+    // 083: mis domiciliarios (cliente) y mi página (domiciliario). Sin ese paso: vacío.
+    var dmP = acct.phone ? soft(slow('dommis', 60000, force, function () { return cust.rpc('dom_mis'); })) : null;
+    var dpP = acct.phone && out.myProfile ? soft(slow('dommia', 60000, force, function () { return cust.rpc('dom_mi_pagina'); })) : null;
     var pinsP = mineRows.length ? cust.from('order_pins').select('order_id,pin').in('order_id', mineRows.map(function (o) { return o.id; })) : null;
     if (pinsP) pinsP = soft(pinsP);
     out.restaurants = (await loadRests(o.town || '', (o.need || []).concat(mineRows.map(function (x) { return x.rest_id; }), [myRest]), force)).map(function (r) { return Object.assign({}, r); });
@@ -235,6 +238,11 @@
     try { var bu = await buP; if (!bu.error) out.buscas = (bu.data || []).map(mapBusca); } catch (e) {}
     out.myInteres = [];
     if (miP) try { var mi = await miP; if (!mi.error) out.myInteres = (mi.data || []).map(function (x) { return x.rest_id; }); } catch (e) {}
+
+    out.dom = { mis: [], proponer: [], mia: null, sol: [] };
+    if (dmP) try { var dm = await dmP; if (!dm.error && dm.data) { out.dom.mis = dm.data.mis || []; out.dom.proponer = dm.data.proponer || []; } } catch (e) {}
+    if (dpP) try { var dq = await dpP; if (!dq.error && dq.data) out.dom.mia = dq.data; } catch (e) {}
+    if (myRest && out.restRole === 'owner') try { var ds = await soft(slow('domsol', 60000, force, function () { return rest.rpc('dom_interesados', { p_rest: myRest }); })); if (!ds.error) out.dom.sol = ds.data || []; } catch (e) {}
 
     // Estados de los negocios (042-estados.sql): vigentes 24 h. Sin la tabla: nada.
     out.hist = [];
@@ -320,7 +328,7 @@
   }
 
   // ---------- customer ----------
-  async function placeOrder(p) { await ensureCust(); return check(await cust.rpc('place_order', { p: p })); }
+  async function placeOrder(p) { await ensureCust(); return check(await cust.rpc(p.dom ? 'place_order_dom' : 'place_order', { p: p })); }
   async function cancelOrder(dbId) { return check(await cust.rpc('cancel_order', { p_id: dbId })); }
   // Nequi del negocio (solo con pedido aceptado) y su teléfono (solo si lo lleva el mismo negocio y va en camino).
   async function orderContact(dbId) { await ensureCust(); return check(await cust.rpc('order_contact', { p_id: dbId })) || {}; }
@@ -739,6 +747,26 @@
     if (su.data) signCache[path] = { url: su.data.signedUrl, at: Date.now() };
     return { path: path, url: su.data ? su.data.signedUrl : '' };
   }
+  // ---------- 083-domi-clientes.sql ----------
+  // Foto pública de la página del domiciliario (carpeta fotos/<mi uid>/). Pide cuenta con celular confirmado.
+  async function domFoto(blob) {
+    await ensureCust();
+    var path = custUid + '/domi-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg';
+    check(await cust.storage.from('fotos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000', upsert: false }));
+    return cust.storage.from('fotos').getPublicUrl(path).data.publicUrl;
+  }
+  function domRpc(fn, arg, porNegocio) { return async function () { var a = arg ? arg.apply(null, arguments) : {}; if (!porNegocio) await ensureCust(); bust(); try { return check(await (porNegocio ? rest : cust).rpc(fn, a)); } finally { bust(); } }; }
+  var dom = {
+    foto: domFoto,
+    pagina: async function (slug) { await ensureCust(); return check(await cust.rpc('dom_pagina', { p_slug: slug })); },
+    agregar: domRpc('dom_agregar', function (s) { return { p_slug: s }; }),
+    quitar: domRpc('dom_quitar', function (id) { return { p_rider: id }; }),
+    guardar: domRpc('dom_guardar_pagina', function (p) { return { p: p }; }),
+    numeros: domRpc('dom_contactos_subir', function (l) { return { p_tels: l }; }),
+    borrarNumeros: domRpc('dom_contactos_borrar'),
+    pedir: domRpc('dom_pedir', function (r, m) { return { p_rest: r, p_msg: m }; }),
+    responder: domRpc('dom_responder', function (id, si) { return { p_rest: myRest, p_rider: id, p_si: si }; }, true)
+  };
   async function removeDomis(paths) { paths = (paths || []).filter(Boolean); if (paths.length) try { await cust.storage.from('domis').remove(paths); } catch (e) {} }
   // Documentos de un domiciliario: los abre un negocio (o él mismo).
   async function domiUrls(paths) {
@@ -890,7 +918,7 @@
     histUpload: histUpload, histAdd: histAdd, histDel: histDel, histVisto: histVisto, adminEstados: adminEstados, adminEstadoOcultar: adminEstadoOcultar,
     novMarca: novMarca, adminNovedades: adminNovedades, adminNovedad: adminNovedad, adminNovUpload: adminNovUpload, adminNovBorraArchivo: adminNovBorraArchivo, adminNovCrear: adminNovCrear, adminNovAvisar: adminNovAvisar, adminNovQuitar: adminNovQuitar,
     restTerminos: restTerminos, restTerminosAcepto: restTerminosAcepto, adminTerminos: adminTerminos, vendCheck: vendCheck, vendLogin: vendLogin, vendSignup: vendSignup, vendLogout: vendLogout, vendEstado: vendEstado, vendRanking: vendRanking, vendBuscar: vendBuscar, vendEditar: vendEditar, vendInfo: vendInfo, vendAsignar: vendAsignar, adminVendedores: adminVendedores, adminVendSet: adminVendSet, restEmbajador: restEmbajador, restEmbajadorResponder: restEmbajadorResponder, vendUid: function () { return vendUid; },
-    domPedidos: domPedidos, domMsg: domMsg, domVisto: domVisto, domChatNd: domChatNd, domReclamar: domReclamar, domAvisar: domAvisar, domResp: domResp,
+    dom: dom, domPedidos: domPedidos, domMsg: domMsg, domVisto: domVisto, domChatNd: domChatNd, domReclamar: domReclamar, domAvisar: domAvisar, domResp: domResp,
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
   // Solo lectura: no tocan lo guardado. Todo lo demás (pedir, aceptar, guardar el menú, entrar, salir…) sí.
