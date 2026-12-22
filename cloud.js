@@ -458,6 +458,14 @@
   // 047-recordatorios.sql: aviso de prueba al negocio y avisos «un negocio no responde» a la administración.
   async function probarAviso() { var r = await rest.functions.invoke('avisos-push', { body: { probar: true } }); if (r.error) throw new Error('prueba'); return (r.data && r.data.sent) || 0; }
   async function adminPushSave(key, sub, token, platform) { await ensureAdm(); return check(await adm.rpc('admin_push_save', { p_key: key, p_sub: sub || null, p_token: token || '', p_platform: platform || '' })); }
+  // 082-avisos-dueno.sql: celulares del dueño. Con código se une cualquier celular (sesión del cliente); sin código, el dueño desde su panel.
+  async function duenoLista() { return check(await rest.rpc('dueno_lista')); }
+  async function duenoCodigo() { return check(await rest.rpc('dueno_codigo')); }
+  async function duenoActivo(on) { return check(await rest.rpc('dueno_activo', { p_on: !!on })); }
+  async function duenoCodigoVer(code) { await ensureCust(); return check(await cust.rpc('dueno_codigo_ver', { p_code: code })); }
+  async function duenoUnir(code, nombre, sub, token, platform) { if (code) await ensureCust(); return check(await (code ? cust : rest).rpc('dueno_unir', { p_code: code || '', p_nombre: nombre || '', p_sub: sub || null, p_token: token || '', p_platform: platform || '' })); }
+  async function duenoRenovar(id, sub, token) { await ensureCust(); return check(await cust.rpc('dueno_renovar', { p_id: id, p_sub: sub || null, p_token: token || '' })); }
+  async function duenoQuitar(id) { await ensureCust(); return check(await cust.rpc('dueno_quitar', { p_id: id })); }
   async function avisarPush(dbId) { try { await ensureCust(); await cust.functions.invoke('avisos-push', { body: { id: dbId } }); } catch (e) {} }
   // App de iPhone/Android (030-app-movil.sql): token de Firebase del celular. Negocio = sesión del negocio; cliente = sesión del cliente.
   async function pushNative(token, platform, asRest) {
@@ -876,6 +884,7 @@
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
     adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, leerCarta: leerCarta, riderMeta: riderMeta, riderEdit: riderEdit, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush, pushNative: pushNative, avisarCliente: avisarCliente, cuentaEliminar: cuentaEliminar,
+    duenoLista: duenoLista, duenoCodigo: duenoCodigo, duenoActivo: duenoActivo, duenoCodigoVer: duenoCodigoVer, duenoUnir: duenoUnir, duenoRenovar: duenoRenovar, duenoQuitar: duenoQuitar,
     addToOrder: addToOrder, addCancel: addCancel, restAgregar: restAgregar, avisarAgregar: avisarAgregar,
     seguir: seguir, seguirAvisos: seguirAvisos, seguirSync: seguirSync, pushCliSave: pushCliSave, avisarSeguidores: avisarSeguidores,
     histUpload: histUpload, histAdd: histAdd, histDel: histDel, histVisto: histVisto, adminEstados: adminEstados, adminEstadoOcultar: adminEstadoOcultar,
@@ -885,7 +894,7 @@
     live: live, restUid: function () { return restUid; }, myRest: function () { return myRest; }
   };
   // Solo lectura: no tocan lo guardado. Todo lo demás (pedir, aceptar, guardar el menú, entrar, salir…) sí.
-  var LEEN = ['fetchAll', 'live', 'restUid', 'myRest', 'orderContact', 'orderForRider', 'domiUrls', 'listUrl', 'restMonth', 'factPagos', 'promoOrders', 'restReviews', 'restCifras', 'staffList', 'joinInfo', 'pushKey', 'riderHoy', 'domPedidos', 'domChatNd', 'domAvisar', 'domResp', 'bizCounts', 'prontoMeta', 'alcaldeRanking', 'bizExtra', 'prontoLink', 'logInvite', 'adminPronto', 'uploadPhoto', 'uploadList', 'uploadDomi', 'histUpload', 'leerCarta', 'adminLeerCarta',
+  var LEEN = ['duenoLista', 'duenoCodigo', 'duenoActivo', 'duenoCodigoVer', 'duenoUnir', 'duenoRenovar', 'duenoQuitar', 'fetchAll', 'live', 'restUid', 'myRest', 'orderContact', 'orderForRider', 'domiUrls', 'listUrl', 'restMonth', 'factPagos', 'promoOrders', 'restReviews', 'restCifras', 'staffList', 'joinInfo', 'pushKey', 'riderHoy', 'domPedidos', 'domChatNd', 'domAvisar', 'domResp', 'bizCounts', 'prontoMeta', 'alcaldeRanking', 'bizExtra', 'prontoLink', 'logInvite', 'adminPronto', 'uploadPhoto', 'uploadList', 'uploadDomi', 'histUpload', 'leerCarta', 'adminLeerCarta',
     'adminList', 'adminSettings', 'adminClientes', 'adminCliente', 'adminFacturas', 'adminOperacion', 'adminSinAvisos', 'adminMenus', 'adminEstados', 'adminDomis', 'probarAviso', 'adminPushSave', 'avisarPush', 'avisarAgregar', 'avisarCliente', 'avisarSeguidores', 'histVisto', 'restVisto', 'novMarca', 'adminNovedades', 'adminNovedad', 'adminNovUpload', 'adminNovBorraArchivo', 'adminNovAvisar'];
   Object.keys(API).forEach(function (k) {
     var f = API[k];

@@ -139,6 +139,7 @@
     install: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01M12 6v7M9 10l3 3 3-3"/>',
     gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C9.5 3 11 5 12 8c1-3 2.5-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+    cel: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     camplus: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><path d="M12 10v6M9 13h6"/>',
     utensils: '<path d="M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3zm0 0v7"/>',
@@ -2435,6 +2436,7 @@
       (ui.loginMsg ? '<div class="err-msg">' + esc(ui.loginMsg) + '</div>' : '') + '</div>' +
       '<div class="card flat mt16 row"><span class="pi">' + ic('store', 18) + '</span><div class="grow small">¿Aún no estás en Pido y Ido?<br><a class="link" href="#/rest/registro">Registra tu negocio gratis</a></div></div>' +
       '<div class="card flat mt8 row"><span class="pi">' + ic('users', 18) + '</span><div class="grow small">¿Trabajas en un negocio de Pido y Ido?<br><a class="link" href="#/empleado">Soy empleado: entrar con el código del dueño</a></div></div>' +
+      '<div class="card flat mt8 row"><span class="pi">' + ic('bell', 18) + '</span><div class="grow small">¿Te mandaron un código para recibir los avisos de pedidos?<br><a class="link" href="#/avisos">Tengo un código de avisos</a></div></div>' +
       '<div class="small center mt16"><a class="link" href="#/rest/clave">¿Olvidaste tu clave?</a></div>' +
       '<div class="xs muted center mt8">¿Te dieron una clave temporal y ya no funciona? Vence a los 7 días: pide una nueva a Pido y Ido.</div></div></div>' +
       '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="restLoginDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Entrando…' : 'Entrar') + '</button></div>';
@@ -6150,6 +6152,7 @@
         (function () { var d = segDe(); return d ? '<div class="neg-row seg-hub"><span class="pi">' + ic('heart', 18) + '</span><span class="grow"><span class="b" style="display:block">' + segTxt(d.total || 0) + (d.semana ? ' <span class="badge-new">+' + d.semana + ' esta semana</span>' : '') + '</span><span class="small muted clamp2">Reciben un aviso cuando publicas un estado o una promoción (máx. 1 al día).</span></span></div>' : ''; })() +
         row('/rest/negocio/estado', 'play', 'Tu estado <span class="badge-new">Nuevo</span>', histHubTxt(r)) +
         row('/rest/negocio/fotos', 'camera', 'Fotos y logo', own ? 'Foto de portada' + (r.logo ? ' y logo' : ' · falta el logo') : 'Usas una foto de ejemplo: sube una tuya', !own) +
+        (esStaff() ? '' : row('/rest/negocio/avisos', 'bell', 'Avisos de pedidos <span class="badge-new">Nuevo</span>', avdHub())) +
         row('/rest/negocio/datos', 'store', 'Datos ' + (enTiendas(f) ? 'de la tienda' : 'del restaurante'), esc([r.address, r.phone ? 'WhatsApp ' + phoneFmt(r.phone) : ''].filter(Boolean).join(' · ') || 'Nombre, dirección, WhatsApp, Nequi')) +
         (catOk(r) ? row('/rest/negocio/datos', isCatalog(r) ? 'camera' : 'list', 'Cómo te piden' + (isCatalog(r) ? '' : ' <span class="badge-new">Nuevo</span>'), isCatalog(r) ? 'Con tu catálogo de fotos' : 'El cliente te escribe su lista · ahora puedes tener un catálogo con fotos') : '') +
         row('/rest/negocio/domicilios', 'bike', 'Domicilios y tiempos', 'Hasta ' + String(r.radius || 3).replace('.', ',') + ' km · ' + (r.fee ? fmt(r.fee) : 'domicilio gratis') + (shop || !r.min ? '' : ' · mínimo ' + fmt(r.min)) + ' · ' + esc(r.eta || '') + ' · recoger ' + esc(r.pickup || '15 min') + (z ? ' · ' + z + (z === 1 ? ' barrio' : ' barrios') + ' con otro precio' : ''), !hasLoc(r)) +
@@ -6300,6 +6303,7 @@
     if (made && part) {
       if (!sub) return scrNegocioHub(r, f, shop);
       if (sub === 'invitar') return scrInvitar(r);
+      if (sub === 'avisos') return scrAvisosRest(r);
       if (sub === 'bienvenida' && bienvOk(r)) return scrBienvenida(r);
       var P = { fotos: ['Fotos y logo', cFotos, 1], datos: [enTiendas(f) ? 'Datos de la tienda' : 'Datos del restaurante', cDatos + cComo, 1], domicilios: ['Domicilios y tiempos', cDom + cZonas, 1],
         promocion: ['Promoción', cPromo, 0], costos: ['Costos adicionales', shop ? '' : gastosCard(r), 0], horario: ['Horarios y días cerrados', cHor + cCer, 1] }[sub];
@@ -6652,6 +6656,7 @@
         if (p[1] === 'reclamos') { (ui.admin || (ui.admin = { key: '', list: null, q: '', err: '', em: admEmGuardado() })).tab = 'rec'; try { history.replaceState(null, '', '#/admin'); } catch (e) {} }
         return scrAdmin(p[1] === 'reclamos' ? '' : p[1]);
       case 'empleado': return scrEmpleado(rt.query);
+      case 'avisos': return scrAvisosDueno(rt.query);
       case 'cuenta': return loginOn() ? scrCuenta(rt.query) : scrPerfil();
       case 'promo': return p[1] === 'ganancias' ? scrGanancias() : scrPromo();
       case 'vendedor': case 'embajadores': return scrVend(p[1]);
@@ -7963,6 +7968,111 @@
     return h + '</div>' + tabs('rest', 'pedidos');
   }
 
+  // ---------- «Avisos de pedidos»: el dueño recibe cada pedido en su propio celular (082-avisos-dueno.sql) ----------
+  // Su celular no tiene que haber entrado al panel: se une con un código (enlace por WhatsApp). Recibir no deja aceptar: para eso, la clave.
+  function avdEsIos() { return /iPhone|iPad/.test(navigator.userAgent); }
+  function avdPlat() { return NATIVE ? NATIVE.platform : avdEsIos() ? 'web-ios' : /Android/.test(navigator.userAgent) ? 'web-android' : 'web'; }
+  function avdPlatTxt(p) { return { ios: 'iPhone', android: 'Android', 'web-ios': 'iPhone', 'web-android': 'Android' }[p] || 'Navegador'; }
+  // iPhone en Safari sin instalar: Apple no deja recibir avisos ahí.
+  function avdFaltaInst() { return !NATIVE && avdEsIos() && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone); }
+  function avdCod(c) { c = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return c.length > 4 ? c.slice(0, 4) + ' ' + c.slice(4) : c; }
+  function avdHub() { var n = S.avdN && S.avdN.id === S.restId ? S.avdN.n : 0; return n ? '<b style="color:var(--green)">Activo</b> en ' + n + (n === 1 ? ' celular' : ' celulares') + ' del dueño' : 'Que te suene a ti cada pedido nuevo'; }
+  function avdNota() { var a = ui.avd; if (a && a.d) { S.avdN = { id: S.restId, n: a.d.duenos.filter(function (x) { return x.activo; }).length }; save(); } }
+  function avdCarga() {
+    var a = ui.avd && ui.avd.id === S.restId ? ui.avd : (ui.avd = { id: S.restId, d: null, at: 0 });
+    if (!ONLINE) { a.d = S.demoAvd || (S.demoAvd = { duenos: [], otros: [{ nombre: null, platform: 'android' }, { nombre: 'Laura', platform: 'android' }] }); return a; }
+    if (!a.busy && now() - a.at > 8000) {
+      a.busy = true;
+      CLOUD.duenoLista().then(function (d) { a.busy = false; a.at = now(); a.err = ''; a.d = d; if (ui.avd === a) avdNota(); safeRender(); },
+        function (e) { a.busy = false; a.at = now(); a.err = errTxt(e); safeRender(); });
+    }
+    return a;
+  }
+  function scrAvisosRest(r) {
+    var a = avdCarga(), d = a.d, L = d ? d.duenos : [], on = L.some(function (x) { return x.activo; });
+    var fila = function (icon, t, s2, right) { return '<div class="neg-row"><span class="pi">' + ic(icon, 18) + '</span><span class="grow"><span class="b" style="display:block">' + t + '</span><span class="small muted">' + s2 + '</span></span>' + (right || '') + '</div>'; };
+    var h = '<div class="screen has-tabs neg-sub">' + topbar('Avisos de pedidos', '/rest/negocio', esc(r.name)) +
+      '<div class="card mt8 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avisarme de cada pedido</div><div class="small muted mt4">Te suena el celular cuando entra un pedido, aunque la app esté cerrada.</div></div>' +
+        '<button class="sw' + (on ? ' on' : '') + '" data-a="avdSw" role="switch" aria-checked="' + on + '" aria-label="Avisarme de cada pedido"' + (d ? '' : ' disabled') + '><i></i></button></div>';
+    if (!d) return h + (a.err ? '<div class="note red mt12">' + esc(a.err) + '</div>' : '<div class="empty">Cargando…</div>') + '</div>' + tabs('rest', 'negocio');
+    var aqui = L.some(function (x) { return S.dueno && x.id === S.dueno.id; }), add = !L.length || a.mas;
+    h += '<div class="neg-h">Celular del dueño</div>';
+    if (L.length) h += '<div class="card neg-list">' + L.map(function (x) {
+      return fila('cel', esc(x.nombre), (x.activo ? '<b style="color:var(--green)">Activo</b>' : 'Apagado') + ' · ' + avdPlatTxt(x.platform) + (S.dueno && x.id === S.dueno.id ? ' · este celular' : ''), '<button class="btn btn-ghost btn-xs" data-a="avdQuitar" data-v="' + esc(x.id) + '">Quitar</button>');
+    }).join('') + '</div>';
+    if (a.code) h += '<div class="card mt12 center"><div class="xs muted">Código para el otro celular (sirve 2 días, una vez)</div><div class="num mt8" style="font-size:28px;letter-spacing:4px">' + esc(avdCod(a.code)) + '</div>' +
+      '<div class="small mt8" style="text-align:left">Manda el enlace y ábrelo en el celular del dueño. No lo compartas con nadie más: quien lo abra ve cuándo entran tus pedidos.</div>' +
+      '<a class="btn btn-green btn-block mt12" target="_blank" rel="noopener" href="' + esc(waLink('', 'Abre este enlace en tu celular para recibir los pedidos de ' + r.name + ' en Pido y Ido: ' + appUrl('/avisos?c=' + a.code) + ' (código ' + avdCod(a.code) + ')')) + '">' + ic('wa', 18) + ' Enviar por WhatsApp</a>' +
+      '<button class="btn btn-ghost btn-block mt8" data-a="avdMas" data-v="">Listo</button></div>';
+    else if (add && L.length < 5) h += '<div class="card' + (L.length ? ' mt12' : '') + '"><div class="b">¿En qué celular quieres recibirlos?</div>' +
+      (aqui || S.soporte ? '' : '<button class="btn btn-primary btn-block mt12" data-a="avdAqui"' + (ui.busy ? ' disabled' : '') + '>' + ic('cel', 18) + ' En este celular</button>') +
+      '<button class="btn btn-outline btn-block mt8" data-a="avdEnlace"' + (ui.busy ? ' disabled' : '') + '>' + ic('wa', 18) + ' Enviar enlace a otro celular</button>' +
+      '<div class="xs muted mt12">Usa el enlace si este es el celular o la tablet del negocio y tú no estás ahí.</div></div>';
+    if (L.length && !a.code) h += (on ? '<button class="btn btn-green btn-block mt12" data-a="avdProbar"' + (ui.busy ? ' disabled' : '') + '>' + ic('bell', 18) + ' Enviar aviso de prueba</button>' : '') +
+      (a.mas || L.length >= 5 ? '' : '<button class="btn btn-outline btn-block mt8" data-a="avdMas" data-v="1">' + ic('plus', 18) + ' Agregar otro celular</button>');
+    if (d.otros.length) h += '<div class="neg-h">También les suena a</div><div class="card neg-list">' + d.otros.map(function (x) {
+      return fila(x.nombre ? 'users' : 'store', x.nombre ? esc(x.nombre) : 'Celular con el panel del negocio', (x.nombre ? 'Tu equipo · ' : '') + avdPlatTxt(x.platform));
+    }).join('') + '</div>';
+    else if (!on) h += '<div class="note red mt12"><b>A ningún celular le suenan los pedidos.</b> Activa este aviso para no perder pedidos.</div>';
+    return h + '<div class="note grey mt12">Si nadie responde un pedido en 3 minutos, les avisamos otra vez a todos.</div></div>' + tabs('rest', 'negocio');
+  }
+  // #/avisos?c=CÓDIGO: lo que abre el dueño en su propio celular.
+  function scrAvisosDueno(query) {
+    var f = ui.avu || (ui.avu = { code: '', nombre: '', rest: '', err: '' }), qc = String((query && query.c) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (qc && f.qc !== qc) { f.qc = f.code = qc; f.rest = ''; f.ok = false; f.err = ''; if (ONLINE) avdVer(f); }
+    var cab = function (t, s2) { return '<div class="screen"><div class="center" style="padding-top:28px"><div class="row" style="justify-content:center">' + logo(68, 'icon') + '</div><h1 class="t-title mt16" style="font-size:25px;line-height:1.25">' + t + '</h1><div class="muted mt12">' + s2 + '</div></div>'; };
+    if (!ONLINE) return cab('Recibe los pedidos en este celular', 'En la app real, el dueño activa aquí los avisos de su negocio.') + '<a class="btn btn-outline btn-block mt24" href="#/rest/negocio/avisos">Volver</a></div>';
+    if (S.dueno && (f.ok || !f.code)) return cab('Listo: aquí te suenan los pedidos', 'Este celular recibe cada pedido nuevo de <b>' + esc(S.dueno.rest || 'tu negocio') + '</b>, aunque la app esté cerrada.') +
+      '<div class="note grey mt24">Deja el celular con sonido: en silencio, el aviso llega pero no suena.</div>' +
+      '<a class="btn btn-green btn-block mt16" href="#/rest">Entrar al panel para aceptar pedidos</a><button class="btn btn-ghost btn-block mt8" data-a="avuSalir">Dejar de recibir avisos aquí</button></div>';
+    if (f.ver) return scrLoading();
+    if (!f.rest) return '<div class="screen">' + topbar('Código de avisos', '/rest/login') + '<div class="small muted">Escribe el código que te mandaron desde tu negocio. Con él, este celular recibe un aviso con cada pedido nuevo.</div>' +
+      '<div class="card mt16"><label class="label" for="avc">Código</label><input class="input" id="avc" data-m="ui.avu.code" data-enter="avuVer" maxlength="12" autocapitalize="characters" autocomplete="off" value="' + esc(avdCod(f.code)) + '" placeholder="Ej.: K7M4 P2XQ"></div>' +
+      (f.err ? '<div class="note red mt12">' + esc(f.err) + '</div>' : '') + '<button class="btn btn-primary btn-xl btn-block mt16" data-a="avuVer">Seguir</button></div>';
+    var h = cab('Recibe los pedidos de ' + esc(f.rest) + ' en este celular', 'Te avisamos de cada pedido nuevo, aunque la app esté cerrada.');
+    if (avdFaltaInst()) return h + '<div class="card mt24"><div class="b">En iPhone, primero instala Pido y Ido</div><ol class="small mt8" style="padding-left:20px;line-height:1.7"><li>En Safari toca <b>Compartir</b> (el cuadrito con la flecha).</li><li>Elige <b>Agregar a inicio</b>.</li><li>Abre Pido y Ido desde el ícono nuevo.</li><li>Abajo toca <b>¿Tienes negocio? Iniciar sesión</b>, entra a <b>Tengo un código de avisos</b> y escribe este código:</li></ol>' +
+      '<div class="num mt12 center" style="font-size:28px;letter-spacing:4px">' + esc(avdCod(f.code)) + '</div></div></div>';
+    return h + '<div class="card mt24"><label class="label" for="avn">¿Cómo se llama este celular?</label><input class="input" id="avn" data-m="ui.avu.nombre" data-nofocus maxlength="40" value="' + esc(f.nombre) + '" placeholder="Ej.: Celular de Andrés"></div>' +
+      (f.err ? '<div class="note red mt12">' + esc(f.err) + '</div>' : '') +
+      '<button class="btn btn-primary btn-xl btn-block mt16" data-a="avuActivar"' + (ui.busy ? ' disabled' : '') + '>' + ic('bell', 20) + (ui.busy ? ' Un momento…' : ' Activar avisos') + '</button>' +
+      '<div class="xs muted mt16 center">Para aceptar pedidos desde aquí, entra con tu clave. El enlace sirve 2 días y una sola vez.</div></div>';
+  }
+  function avdVer(f) {
+    f.ver = true;
+    CLOUD.duenoCodigoVer(f.code).then(function (n) { f.ver = false; f.rest = n || ''; f.err = n ? '' : 'Este código ya no sirve. Pide uno nuevo desde Mi negocio > Avisos de pedidos.'; render(); },
+      function (e) { f.ver = false; f.err = errTxt(e); render(); });
+  }
+  // Pide permiso y devuelve la dirección de avisos de este celular: { sub } en la web, { token } en la app.
+  function avdDir(sinPedir) {
+    if (!pushOk()) return Promise.reject(new Error(avdFaltaInst() ? 'ios' : 'no_push'));
+    return Promise.resolve(Notification.permission === 'granted' || sinPedir ? Notification.permission : Notification.requestPermission()).then(function (p) {
+      if (p !== 'granted') throw new Error('denied');
+      if (NATIVE) return NATIVE.getToken().then(function (t) { if (!t) throw new Error('no_token'); return { token: t, sub: null, k: t }; });
+      return (vapidKey() ? Promise.resolve(vapidKey()) : CLOUD.pushKey().then(function (k) { if (!k) throw new Error('no_key'); S.vapid = k; save(); return k; })).then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+        return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(vapidKey()) }); });
+      }).then(function (sub) { return { token: '', sub: sub.toJSON(), k: sub.endpoint }; });
+    });
+  }
+  function avdUnir(code, nombre) {
+    return avdDir().then(function (x) {
+      return CLOUD.duenoUnir(code, nombre, x.sub, x.token, avdPlat()).then(function (j) { if (!j || j.error) throw new Error('avd_' + ((j && j.error) || 'no')); S.dueno = { id: j.id, rest: j.rest, k: x.k }; save(); return j; });
+    });
+  }
+  function avdErr(e) {
+    var m = String((e && e.message) || e || '');
+    if (/avd_codigo/.test(m)) return 'Este código ya no sirve. Pide uno nuevo desde Mi negocio > Avisos de pedidos.';
+    if (/avd_max/.test(m)) return 'Ya hay 5 celulares. Quita uno primero.';
+    return '';
+  }
+  // El sistema a veces cambia la dirección de avisos del celular: al abrir la app se guarda la nueva.
+  function avdRenovar() {
+    if (!ONLINE || !S.dueno || !pushOk() || Notification.permission !== 'granted') return;
+    avdDir(true).then(function (x) {
+      if (x.k === S.dueno.k && now() - (S.dueno.at || 0) < 86400000) return;
+      return CLOUD.duenoRenovar(S.dueno.id, x.sub, x.token).then(function (t) { if (t === 'no') S.dueno = null; else { S.dueno.k = x.k; S.dueno.at = now(); } save(); });
+    }).catch(function () {});
+  }
+
   // ---------- Empleados ----------
   function scrRestEquipo() {
     var r = R(S.restId), eq = ui.equipo;
@@ -8639,6 +8749,62 @@
       if (ONLINE) push(CLOUD.restReply(+id, t.trim()).then(function () { delete ui.revs[S.restId]; }));
       toast('Respuesta publicada');
     },
+    // ---------- Avisos de pedidos en el celular del dueño (082) ----------
+    avdMas: function (el) { var a = ui.avd; if (!a) return; a.mas = !!el.dataset.v; a.code = ''; a.at = 0; render(); },
+    avdSw: function () {
+      var a = ui.avd, L = a && a.d ? a.d.duenos : [], on = L.some(function (x) { return x.activo; });
+      if (!L.length) { toast('Primero elige en qué celular quieres recibirlos'); return; }
+      if (on && !a.d.otros.length) {
+        sheet('<div class="t-h2">¿Apagar los avisos?</div><div class="muted mt8">A ningún otro celular le suenan los pedidos. Si los apagas, puedes perder pedidos.</div><button class="btn btn-primary btn-block mt16" data-a="closeSheet">Dejarlos activos</button><button class="btn btn-ghost btn-block mt8" data-a="avdSet" data-v="">Apagar</button>');
+        return;
+      }
+      A.avdSet({ dataset: { v: on ? '' : '1' } });
+    },
+    avdSet: function (el) {
+      var a = ui.avd, on = !!el.dataset.v; sheet(null);
+      var ok = function () { a.d.duenos.forEach(function (x) { x.activo = on; }); a.at = now(); avdNota(); render(); toast(on ? 'Avisos activos' : 'Avisos apagados en el celular del dueño'); };
+      if (!ONLINE) { ok(); return; }
+      CLOUD.duenoActivo(on).then(ok, function (e) { toast(errTxt(e)); });
+    },
+    avdAqui: function () {
+      var a = ui.avd; if (ui.busy || S.soporte) return;
+      if (!ONLINE) { a.d.duenos.push({ id: 'demo' + now(), nombre: 'Mi celular', platform: avdPlat(), activo: true }); a.mas = false; avdNota(); render(); toast('Listo: te avisamos de cada pedido (demo)'); return; }
+      ui.busy = true; render();
+      avdUnir('', 'Mi celular').then(function () { ui.busy = false; a.mas = false; a.at = 0; render(); toast('Listo: te avisamos de cada pedido'); },
+        function (e) { ui.busy = false; render(); if (avdErr(e)) toast(avdErr(e)); else pushFail(e); });
+    },
+    avdEnlace: function () {
+      var a = ui.avd; if (ui.busy) return;
+      if (!ONLINE) { a.code = 'K7M4P2XQ'; render(); return; }
+      ui.busy = true; render();
+      CLOUD.duenoCodigo().then(function (c) { ui.busy = false; a.code = c; render(); }, function (e) { ui.busy = false; render(); toast(errTxt(e)); });
+    },
+    avdQuitar: function (el) {
+      var a = ui.avd, id = el.dataset.v;
+      var ok = function () { a.d.duenos = a.d.duenos.filter(function (x) { return x.id !== id; }); if (S.dueno && S.dueno.id === id) S.dueno = null; avdNota(); render(); toast('Ese celular ya no recibe avisos'); };
+      if (!ONLINE) { ok(); return; }
+      CLOUD.duenoQuitar(id).then(ok, function (e) { toast(errTxt(e)); });
+    },
+    avdProbar: function () {
+      if (!ONLINE) { toast('Aviso de prueba enviado (demo)'); return; }
+      if (ui.busy) return; ui.busy = true; render();
+      CLOUD.probarAviso().then(function (n) { ui.busy = false; if (ui.avd) ui.avd.at = 0; render(); toast(n ? 'Enviado a ' + n + (n === 1 ? ' celular' : ' celulares') + '. Debe sonar en unos segundos.' : 'No le llegó a ningún celular. Quítalo y vuelve a agregarlo.'); },
+        function () { ui.busy = false; render(); toast('No se pudo enviar la prueba. Revisa tu internet.'); });
+    },
+    avuVer: function () {
+      var f = ui.avu; f.code = String(f.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (f.code.length !== 8) { f.err = 'El código tiene 8 letras y números.'; render(); return; }
+      avdVer(f); render();
+    },
+    avuActivar: function () {
+      var f = ui.avu; if (ui.busy) return; ui.busy = true; f.err = ''; render();
+      avdUnir(f.code, String(f.nombre || '').trim()).then(function () { ui.busy = false; f.ok = true; render(); toast('Listo: te avisamos de cada pedido'); },
+        function (e) { ui.busy = false; f.err = avdErr(e); render(); if (!f.err) pushFail(e); });
+    },
+    avuSalir: function () {
+      var id = S.dueno && S.dueno.id; if (!id) return;
+      CLOUD.duenoQuitar(id).then(function () { S.dueno = null; ui.avu = null; save(); go('/'); toast('Este celular ya no recibe avisos de pedidos'); }, function (e) { toast(errTxt(e)); });
+    },
     staffInvite: function () {
       if (ui.busy) return; ui.busy = true; render();
       CLOUD.staffInvite().then(function (c) { ui.busy = false; ui.equipo.code = c; render(); }, function (e) { ui.busy = false; render(); toast(errTxt(e)); });
@@ -8721,7 +8887,7 @@
       }).then(ok, mal);
     },
     notifIosOk: function () { S.notifIosOk = 1; save(); render(); },
-    pushRetry: function () { sheet(null); if (window.Notification && Notification.permission !== 'granted') A.notifOn(); else pushSubscribe(false).then(render); },
+    pushRetry: function () { sheet(null); if (/^#\/avisos/.test(location.hash)) { A.avuActivar(); return; } if (window.Notification && Notification.permission !== 'granted') A.notifOn(); else pushSubscribe(false).then(render); },
     cartFirst: function () { sheet(null); go('/confirmar'); },
     waGo: function (el) { window.open(el.href, '_blank', 'noopener'); sheet(null); },
     cat: function (el) { ui.cat = el.dataset.v || null; if (ui.cat === ui._lastCat) ui.cat = null; ui._lastCat = ui.cat; saveFiltros(); render(); },
@@ -12231,6 +12397,7 @@
       return NATIVE.getToken().then(function (t) { var k = t + '|' + (S.custPhone || ''); if (t && S.custPushTok !== k) return CLOUD.pushNative(t, NATIVE.platform, false).then(function () { S.custPushTok = k; save(); }); });
     }).catch(function () {});
   }
+  setTimeout(avdRenovar, 4000);
   if (NATIVE) {
     setTimeout(function () { custPush(false); }, 2500);
     window.addEventListener('pyi-push', function () { if (ONLINE) sync(); });
