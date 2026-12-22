@@ -5,3 +5,4 @@ scrHoja scrKit scrRestClave scrRestLogin scrBolsa scrRestRegistro scrClavePropia
 scrHistRest scrNovRest scrMenuDia scrRestResenas scrRestCifras scrRestEquipo scrEnviar scrRestMes scrMisRiders
 scrRestQr scrRestFact scrDomPerfil scrDomNegocios scrDomUnirse scrDom scrAdmin scrEmpleado
 scrGanancias scrPromo scrVend scrEntrega scrRestMenu scrAvisosRest scrAvisosDueno
+scrDomPagina scrDomEditar scrDomNumeros scrDomLlevo
