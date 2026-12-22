@@ -19,6 +19,7 @@ create table if not exists public.dom_paginas (
   hoy_dia date,                                    -- «Hoy estoy disponible» puesto a mano; mañana vuelve a mandar el horario
   hoy_val boolean,
   compartida_at timestamptz,
+  numeros_ok_at timestamptz,                       -- cuándo aceptó que son sus clientes, lo saben y están de acuerdo
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -277,9 +278,14 @@ begin
     where t ~ '^3[0-9]{9}$' and t <> public.pyi_my_phone()
       and not exists (select 1 from public.dom_contactos k where k.rider_id = v and k.huella = public.dom_huella(t))
     limit greatest(500 - n, 0) on conflict do nothing;
+  update public.dom_paginas set numeros_ok_at = now() where rider_id = v;
   select count(*) into n from public.dom_contactos where rider_id = v;
   return n;
 end $$;
+
+-- A los 6 meses se borra toda huella. El que ya se inscribió quedó en dom_clientes, así que no se pierde ningún cliente.
+create or replace function public.dom_numeros_vencer() returns void
+language sql security definer set search_path = public as $$ delete from public.dom_contactos where created_at < now() - interval '6 months' $$;
 
 create or replace function public.dom_contactos_borrar() returns void
 language sql security definer set search_path = public as $$ delete from public.dom_contactos where rider_id = public.dom_yo() $$;
@@ -338,7 +344,7 @@ $$;
 
 -- ---------- permisos ----------
 do $$ declare f text; begin
-  foreach f in array array['dom_huella(text)', 'dom_yo()', 'dom_json(uuid)', 'dom_visible(uuid)', 'dom_slug(text)', 'dom_foto_ok(text)'] loop
+  foreach f in array array['dom_huella(text)', 'dom_yo()', 'dom_json(uuid)', 'dom_visible(uuid)', 'dom_slug(text)', 'dom_foto_ok(text)', 'dom_numeros_vencer()'] loop
     execute 'revoke all on function public.' || f || ' from public, anon, authenticated';
   end loop;
   foreach f in array array['dom_agregar(text)', 'dom_quitar(uuid)', 'dom_mis()', 'place_order_dom(jsonb)', 'dom_mi_pagina()', 'dom_guardar_pagina(jsonb)',
@@ -349,5 +355,8 @@ do $$ declare f text; begin
 end $$;
 revoke all on function public.dom_pagina(text), public.dom_publicas() from public;
 grant execute on function public.dom_pagina(text), public.dom_publicas() to anon, authenticated;
+
+select cron.unschedule('pyi-dom-numeros') where exists (select 1 from cron.job where jobname = 'pyi-dom-numeros');
+select cron.schedule('pyi-dom-numeros', '41 4 * * *', 'select public.dom_numeros_vencer()');
 
 commit;
