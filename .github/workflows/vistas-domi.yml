@@ -1,0 +1,51 @@
+# Vista previa en WhatsApp de las páginas de los domiciliarios (pidoyido.co/domi/<nombre>).
+# Cada 20 minutos mira si hay una página nueva o cambiada que todavía no está publicada; solo entonces corre «Empacar sitio» (rama gh-pages).
+# Tiene que estar en main: GitHub solo corre horarios desde la rama principal.
+name: Vistas de domiciliarios
+on:
+  schedule:
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          sparse-checkout: config.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          ref: publicado
+          path: publicado
+      - name: ¿Falta alguna?
+        id: ver
+        run: |
+          node <<'JS'
+          const fs = require('fs'), vm = require('vm');
+          const w = { window: {}, location: { hostname: 'pidoyido.co', pathname: '/', search: '', hash: '' } };
+          vm.runInNewContext(fs.readFileSync('config.js', 'utf8'), w);
+          const c = w.window.PYI_CONFIG;
+          const foto = /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/fotos\/[\w./-]+$/;
+          (async () => {
+            const r = await fetch(c.supabaseUrl + '/rest/v1/rpc/dom_publicas', { method: 'POST', headers: { apikey: c.supabaseKey, 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(20000) });
+            if (!r.ok) throw new Error('dom_publicas ' + r.status);
+            const l = (await r.json()).filter(p => /^[a-z0-9]{2,24}$/.test(p.slug));
+            const falta = l.filter(p => {
+              let t = ''; try { t = fs.readFileSync('publicado/domi/' + p.slug + '/index.html', 'utf8'); } catch (e) { return true; }
+              return foto.test(p.tarjeta || '') && !t.includes(p.tarjeta);
+            });
+            console.log(l.length + ' páginas, faltan ' + falta.length);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'falta=' + (falta.length ? 'si' : 'no') + '\n');
+          })().catch(e => { console.log('::warning::' + e.message); });
+          JS
+      - name: Publicar otra vez
+        if: steps.ver.outputs.falta == 'si'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publicar.yml --ref gh-pages --repo "$GITHUB_REPOSITORY"
