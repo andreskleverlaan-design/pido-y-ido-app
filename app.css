@@ -1697,3 +1697,14 @@ body.hv-open{overflow:hidden}
 .inc-step b{min-width:26px;text-align:center;font-size:17px}
 .inc-step button{width:40px;height:40px;border-radius:12px;background:var(--track);display:flex;align-items:center;justify-content:center}
 .inc-step button:disabled{opacity:.35}
+
+/* Total con salsas incluidas: destello corto al sumar una de más (2026-12-22) */
+.inc-tot{margin-bottom:10px;padding:0 4px}
+.inc-tot-p{font-size:20px}
+.inc-tot-x{margin-top:2px;text-align:right;font-size:13px;font-weight:600;color:#B8430F}
+.inc-tot.flash .inc-tot-p{animation:incflash .9s ease-out}
+.inc-tot.flash .inc-tot-x{animation:incfade .3s ease-out}
+@keyframes incflash{0%,35%{color:var(--orange)}100%{color:inherit}}
+@keyframes incfade{from{color:rgba(184,67,15,0)}to{color:#B8430F}}
+@media (prefers-reduced-motion:reduce){.inc-tot.flash .inc-tot-p,.inc-tot.flash .inc-tot-x{animation:none}}
+.sheet.kept .dish-big img{animation:none}
