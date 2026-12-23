@@ -2,7 +2,8 @@
 # Cada vez que cambia la rama gh-pages, este paso hace la copia publicada en la rama "publicado":
 #  - app.js partido: lo del cliente se carga al abrir; panel del negocio, beheer, domiciliario… (app-panel.js) solo cuando hace falta
 #  - app.js, app-panel.js, cloud.js y app.css empacados (sin espacios ni comentarios)
-#  - probada contra el código original (demo); si algo sale distinto, no se parte; si aun así falla, NO se publica.
+#  - revisada (errores de programación) y probada: demo igual al original + robot con sesión de cliente, negocio y domiciliario.
+#    Si la copia partida falla, se prueba sin partir; si aun así falla, NO se publica y sigue en línea la versión anterior.
 # El código en gh-pages sigue igual y legible. Detalles: .github/empacar/
 # Pages usa la rama "publicado" (Settings > Pages). Volver atrás = elegir otra vez "gh-pages".
 name: Empacar sitio
@@ -26,11 +27,11 @@ jobs:
       - name: Herramientas
         run: |
           mkdir -p /tmp/h && cd /tmp/h && npm init -y >/dev/null
-          npm i --no-audit --no-fund esbuild@0.24.0 acorn@8.14.0 acorn-walk@8.3.4 playwright@1.49.1
+          npm i --no-audit --no-fund esbuild@0.24.0 acorn@8.14.0 acorn-walk@8.3.4 playwright@1.49.1 eslint@9.17.0 globals@15.14.0
           npx playwright install --with-deps chromium
       - name: Partir, empacar y probar
         run: |
-          export NODE_PATH=/tmp/h/node_modules PATH=/tmp/h/node_modules/.bin:$PATH
+          export HERRAMIENTAS=/tmp/h NODE_PATH=/tmp/h/node_modules PATH=/tmp/h/node_modules/.bin:$PATH
           .github/empacar/empacar.sh /tmp/site
       - name: Subir a la rama publicado
         run: |
