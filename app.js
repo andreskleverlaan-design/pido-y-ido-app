@@ -5472,7 +5472,7 @@
     var a = horaCorta(b[0]), c = horaCorta(b[1]), pa = a.slice(-5), pc = c.slice(-5);
     return (pa === pc && hm(b[1]) > hm(b[0]) ? a.slice(0, -6) : a) + ' – ' + c;
   }
-  function diaTxt(l) {
+  function turnosDiaTxt(l) {
     var t = turnosDia(l);
     if (t.length) return t.map(turnoTxt).join(' y ');
     return FRANJAS.filter(function (x) { return (l || []).indexOf(x[0]) >= 0; }).map(function (x) { return x[1]; }).join(', ');
@@ -5482,7 +5482,7 @@
     h = h || {};
     var grupos = [];
     DIAS_DOM.forEach(function (d, i) {
-      var f = diaTxt(h[d[0]]);
+      var f = turnosDiaTxt(h[d[0]]);
       if (!f) return;
       var g = grupos[grupos.length - 1];
       if (g && g.f === f && g.to === i - 1) g.to = i; else grupos.push({ from: i, to: i, f: f });
@@ -5506,7 +5506,7 @@
   function riderHoyTxt(rd) {
     var h = rd && rd.horario; if (!h) return '';
     var l = h[DOWK[dowCo(now())]];
-    return (l || []).length ? diaTxt(l) : '';
+    return (l || []).length ? turnosDiaTxt(l) : '';
   }
   // Horas «viejas» (filtros de la bolsa) sacadas del horario nuevo.
   var FR_MIN = [['Mañana', 300, 660], ['Mediodía', 660, 840], ['Tarde', 840, 1080], ['Noche', 1080, 1740]];
