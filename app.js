@@ -5518,6 +5518,7 @@
       FRANJAS.forEach(function (x, i) { if (l.indexOf(x[0]) >= 0) fr[FR_MIN[i][0]] = 1; });
       turnosDia(l).forEach(function (b) {
         var a = hm(b[0]), c = hm(b[1]); if (c <= a) c += 1440;
+        if (a < 300) fr.Noche = 1;
         FR_MIN.forEach(function (w) { if (a < w[2] && c > w[1]) fr[w[0]] = 1; });
       });
     });
@@ -6229,6 +6230,7 @@
         row('/kit/' + r.id, 'megaphone', 'Kit para redes', 'Imágenes para Instagram, Facebook y un póster') +
         row('/rest/equipo', 'users', 'Tu equipo', 'Empleados con su propia clave') +
         row('/rest/resenas', 'star', 'Reseñas', 'Lo que dicen tus clientes') + '</div>') +
+      vdCodeCard(r) +
       '<div class="neg-h">Ayuda</div><div class="card neg-list">' +
         (shop ? '' : '<a class="neg-row" href="' + esc((window.PYI_CONFIG || {}).soporteMenuLink || 'https://wa.me/message/GBW3YSWHVORYB1') + '" target="_blank" rel="noopener"><span class="pi">' + ic('camera', 18) + '</span><span class="grow"><span class="b" style="display:block">' + (catUnd(r) ? 'Envíanos las fotos de tus productos' : 'Envíanos la foto de tu menú') + '</span><span class="small muted clamp2">Por WhatsApp a servicio al cliente. Nosotros lo montamos.</span></span>' + ic('right', 18) + '</a>') +
         '<a class="neg-row" href="' + esc(waLink(supportWa(), 'Hola Pido y Ido, necesito ayuda con mi negocio ' + (r.name || ''))) + '" target="_blank" rel="noopener"><span class="pi">' + ic('msg', 18) + '</span><span class="grow"><span class="b" style="display:block">Escríbenos por WhatsApp</span><span class="small muted clamp2">Dudas, errores o cambios que no puedes hacer tú</span></span>' + ic('right', 18) + '</a>' +
@@ -12029,7 +12031,9 @@
   }
   function vdEstado() {
     var me = vdMe(), L = (me.negocios || []).map(vdNeg), link = vdLink(me.codigo);
-    var act = L.filter(function (n) { return (n.ped30 || 0) >= 30; }).length, nNeg = L.length;
+    // Igual que en la base (045): para las metas solo cuentan los negocios que el dueño o Pido y Ido confirmó.
+    var OK = L.filter(function (n) { return n.confirmado === 'dueno' || n.confirmado === 'admin'; });
+    var act = OK.filter(function (n) { return (n.ped30 || 0) >= 30; }).length, nNeg = OK.length;
     var bar = function (v, goal, label) { var p = Math.min(100, Math.round(v / goal * 100)); return '<div class="mt12"><div class="row between small"><span>' + label + '</span><b>' + Math.min(v, 999) + ' de ' + goal + '</b></div><div class="vd-prog"><i style="width:' + p + '%' + (p >= 100 ? ';background:var(--green)' : '') + '"></i></div></div>'; };
     var wa = '¡Hola! Te cuento de Pido y Ido: la app de domicilios de nuestro municipio. Los primeros 3 meses no pagas comisión y despachas con tus propios domiciliarios. Regístrate aquí: ' + link;
     return '<div class="screen has-tabs">' +
@@ -12043,11 +12047,11 @@
       '<div class="linkbox"><span>' + esc(link.replace(/^https?:\/\//, '')) + '</span><button class="btn btn-soft btn-sm" style="height:38px" data-a="vdCopy">' + ic('copy', 16) + ' Copiar</button></div>' +
       '<div class="row mt12" style="gap:8px"><a class="btn btn-green btn-sm grow" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(wa) + '">' + ic('share', 16) + ' Enviar por WhatsApp</a><button class="btn btn-outline btn-sm grow" data-a="vdQr">' + ic('qr', 16) + ' Mostrar QR</button></div></div>' +
       // Cifras
-      '<div class="stats mt12"><div class="stat"><div class="xs muted">Negocios</div><div class="v">' + nNeg + '</div></div><div class="stat"><div class="xs muted">Activos</div><div class="v">' + act + '</div></div><div class="stat"><div class="xs muted">Ganando</div><div class="v">' + L.filter(function (n) { return n.est === 'ganando'; }).length + '</div></div></div>' +
+      '<div class="stats mt12"><div class="stat"><div class="xs muted">Negocios</div><div class="v">' + L.length + '</div></div><div class="stat"><div class="xs muted">Activos</div><div class="v">' + act + '</div></div><div class="stat"><div class="xs muted">Ganando</div><div class="v">' + OK.filter(function (n) { return n.est === 'ganando'; }).length + '</div></div></div>' +
       // Oro
       '<div class="card mt12"><div class="row between"><div class="t-h3">' + ic('star', 18, { fill: !!me.oro }) + ' Embajador Oro</div>' + (me.oro ? '<span class="badge green">Lo tienes</span>' : '<span class="badge grey">' + VD.oro + ' meses</span>') + '</div>' +
       '<div class="xs muted mt4">' + (me.oro ? 'Tus negocios que están corriendo y los nuevos te dan ' + VD.oro + ' meses en vez de ' + VD.meses + '.' : 'Llega a las dos metas y ganas ' + VD.oro + ' meses en vez de ' + VD.meses + ' por tus negocios.') + '</div>' +
-      bar(nNeg, VD.oroNeg, 'Negocios con tu enlace') + bar(act, VD.oroAct, 'Activos (1 pedido al día o más)') +
+      bar(nNeg, VD.oroNeg, 'Negocios confirmados') + bar(act, VD.oroAct, 'Activos (1 pedido al día o más)') +
       (!me.oro && act < VD.plata ? '<div class="xs muted mt12">Con ' + VD.plata + ' negocios activos eres <b>Embajador Plata</b> (insignia en el ranking).</div>' : '') +
       (me.oro_bloqueado ? '<div class="note amber mt12">Hubo una queja justificada en los últimos 6 meses: por ahora no puedes ser Oro.</div>' : '') + '</div>' +
       '<div class="card mt12" id="vdProj">' + vdProj(me) + '</div>' +
@@ -12061,8 +12065,8 @@
         return '<div class="card mt8"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow" style="min-width:0"><div class="b ellipsis">' + esc(n.name) + '</div><div class="xs muted mt4">' + esc(n.town || '') + ' · ' + (n.ped30 || 0) + ' pedidos en 30 días</div></div><span class="badge ' + e[0] + '">' + e[1] + '</span></div>' +
           '<div class="xs mt8">' + linea + '</div>' +
           (n.confirmado === '' ? '<div class="xs mt8 amber-t">' + ic('clock', 13) + ' Falta que el dueño confirme que tú lo ayudaste (en su panel o por llamada). Hasta entonces no cuenta.</div>' : n.confirmado === 'rechazado' ? '<div class="xs mt8 red-txt">' + ic('info', 13) + ' El dueño dijo que no te conoce: este negocio no cuenta para ti.</div>' : '') +
-          (n.est !== 'fin' && n.est !== 'revision' ? '<div class="vd-mini mt8"><span>Al mes: <b>' + fmt(n.mes) + '</b>' + (n.ej ? ' <i class="muted">(ejemplo)</i>' : '') + '</span><span>Total: <b>' + fmt(n.total) + '</b></span></div>' : '') +
-          (n.est !== 'revision' && !n.poster_ok ? '<div class="xs muted mt8">' + ic('camera', 13) + ' Pega el póster «¡Ya estamos en Pido y Ido!» y mándanos la foto.</div>' : '') + '</div>';
+          (n.est !== 'fin' && n.est !== 'revision' && n.confirmado !== 'rechazado' ? '<div class="vd-mini mt8"><span>Al mes: <b>' + fmt(n.mes) + '</b>' + (n.ej ? ' <i class="muted">(ejemplo)</i>' : '') + '</span><span>Total: <b>' + fmt(n.total) + '</b></span></div>' : '') +
+          (n.est !== 'revision' && n.confirmado !== 'rechazado' && !n.poster_ok ? '<div class="xs muted mt8">' + ic('camera', 13) + ' Pega el póster «¡Ya estamos en Pido y Ido!» y mándanos la foto.</div>' : '') + '</div>';
       }).join('') : '<div class="card mt8 center"><div class="small muted">Todavía no tienes negocios. Comparte tu enlace con el primero.</div></div>') +
       vdCalcCard('¿Y si traes más negocios?') +
       '<div style="height:24px"></div></div>' + vdTabs('estado');
@@ -12163,10 +12167,22 @@
       '<button class="btn btn-green btn-sm btn-block mt12" data-a="termAcepto"' + (ui.busy ? ' disabled' : '') + '>' + ic('check', 15) + ' Acepto los términos</button></div>';
   }
   // --- Panel del negocio: «Te ayudó X. ¿Es correcto?» (045). Hasta que diga sí (o Pido y Ido lo confirme llamando), el embajador no gana por él. ---
+  function vdRembLoad() {
+    if (ui.rembFor !== S.restId) { ui.rembFor = S.restId; ui.remb = undefined; }
+    if (ui.remb === undefined) { ui.remb = null; CLOUD.restEmbajador().then(function (d) { ui.remb = d || false; safeRender(); }, function () { ui.remb = null; }); }
+  }
+  // Mi negocio: poner el código del embajador hasta 14 días después del registro (vend_asignar revisa lo mismo).
+  function vdCodeCard(r) {
+    if (!ONLINE || !S.restId || esStaff() || S.soporte || !r.createdAt || now() - r.createdAt > VD.ventana * 864e5) return '';
+    vdRembLoad();
+    if (ui.remb !== false) return '';
+    return '<div class="card mt16"><label class="b" for="vdLate">¿Te ayudó un embajador de Pido y Ido?</label><div class="xs muted mt4">Escribe su código. Puedes hacerlo hasta el ' + fechaLarga(hoyCo(r.createdAt + VD.ventana * 864e5)) + '.</div>' +
+      '<div class="row mt8" style="gap:8px"><input class="input grow" id="vdLate" data-m="ui.vlate" data-enter="vdLateDo" value="' + esc(ui.vlate || '') + '" placeholder="Ej.: ana57" autocapitalize="off" autocomplete="off"><button class="btn btn-green btn-sm" style="height:48px" data-a="vdLateDo">Guardar</button></div></div>';
+  }
+  var VD_ASIG = { codigo: 'Ese código no existe. Revísalo con tu embajador.', tarde: 'Ya pasaron los 14 días para poner el código.', propio: 'No puedes usar tu propio código.', ya: 'Tu negocio ya tiene un embajador.' };
   function vdRestCard() {
     if (!ONLINE || !S.restId || esStaff()) return '';
-    if (ui.rembFor !== S.restId) { ui.rembFor = S.restId; ui.remb = undefined; }
-    if (ui.remb === undefined) { ui.remb = null; CLOUD.restEmbajador().then(function (d) { ui.remb = d || false; if (d && d.confirmado === '') safeRender(); }, function () { ui.remb = false; }); }
+    vdRembLoad();
     var e = ui.remb; if (!e || e.confirmado !== '') return '';
     return '<div class="card mt12 vd-conf"><div class="row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('users', 18) + '</span><div class="grow"><div class="b">Te ayudó ' + esc(e.nombre) + ', embajador de Pido y Ido</div><div class="xs muted mt4">¿Es correcto? Así sabemos quién te atendió.</div></div></div>' +
       '<div class="row mt12" style="gap:8px"><button class="btn btn-green btn-sm grow" data-a="vdResp" data-v="1">Sí, es correcto</button><button class="btn btn-ghost btn-sm grow" data-a="vdResp" data-v="0">No lo conozco</button></div></div>';
@@ -12202,6 +12218,15 @@
 
   Object.assign(A, {
     termAcepto: function () { ui.busy = true; render(); CLOUD.restTerminosAcepto(TERM_NEG_V).then(function () { ui.busy = false; ui.term = { version: TERM_NEG_V, at: new Date().toISOString() }; render(); toast('¡Gracias! Quedó guardado que aceptaste los términos.'); }, function (e) { ui.busy = false; render(); toast(errTxt(e)); }); },
+    vdLateDo: function () {
+      var c = String(ui.vlate || '').trim(); if (!c) return toast('Escribe el código');
+      if (ui.vlateBusy) return; ui.vlateBusy = true;
+      CLOUD.vendAsignar(c).then(function (x) {
+        ui.vlateBusy = false;
+        if (x !== 'ok' && x !== 'ya') return toast(VD_ASIG[x] || 'No se pudo guardar el código');
+        ui.vlate = ''; ui.remb = undefined; render(); toast(x === 'ya' ? VD_ASIG.ya : '¡Listo! Guardamos el código de tu embajador.');
+      }, function (e) { ui.vlateBusy = false; toast(errTxt(e)); });
+    },
     vdResp: function (el) {
       var ok = el.dataset.v === '1';
       CLOUD.restEmbajadorResponder(ok).then(function () { if (ui.remb) ui.remb.confirmado = ok ? 'dueno' : 'rechazado'; render(); toast(ok ? '¡Gracias por confirmar!' : 'Gracias. Lo revisamos.'); }, function (e) { toast(errTxt(e)); });
@@ -12928,7 +12953,7 @@
       var cb = document.getElementById('cbar'); if (cb) cb.innerHTML = cartBar(false);
     }
     // Solo cuenta como cambio si el valor de verdad es distinto de lo guardado (escribir y borrar = sin cambios).
-    if (t.dataset.m && /^ui\.rm\.hor\./.test(t.dataset.m) && t.tagName === 'SELECT') setTimeout(safeRender, 0);
+    if (t.dataset.m && /^ui\.(rm|signup)\.hor\./.test(t.dataset.m) && t.tagName === 'SELECT') setTimeout(safeRender, 0);
     if (t.dataset.dirty) { var sb = document.getElementById('saveBar'), rd0 = R(S.restId), dz = !!(ui.rm && rd0 && rmDirty(rd0, ui.rm)); if (sb && !ui.busy) sb.innerHTML = saveBtn(dz); if (dz) autoSave(); else clearTimeout(autoSave.t); }
     if (t.dataset.live === 'q') { ui.q = t.value; var res = document.getElementById('results'); if (res) res.innerHTML = searchResults(); }
   });
