@@ -299,7 +299,7 @@
       out.myBusca = !r3[2].error && r3[2].data ? mapBusca(r3[2].data) : null;
       // Mi WhatsApp y Nequi: ya no son públicos, solo los ve el dueño (006-clientes-fieles.sql).
       try {
-        var ct = await slow('contacto', 300000, force, async function () {
+        var ct = await slow('contacto', 300000, force, async function () { // eslint-disable-line no-redeclare
           // 069-llave-breb.sql: la llave Bre-B. Sin esa columna, como antes.
           var c = await rest.from('rest_contact').select('phone,nequi,davi,llave').eq('rest_id', myRest).maybeSingle();
           if (c.error) c = await rest.from('rest_contact').select('phone,nequi,davi').eq('rest_id', myRest).maybeSingle();

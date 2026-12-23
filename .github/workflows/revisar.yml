@@ -1,0 +1,29 @@
+# Revisa cada cambio ANTES de juntarlo con gh-pages: lo mismo que «Empacar sitio», pero sin publicar nada.
+# Rojo = no juntar. Detalles: .github/empacar/
+name: Revisar app
+on:
+  pull_request:
+    branches: [gh-pages]
+permissions:
+  contents: read
+concurrency:
+  group: revisar-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Herramientas
+        run: |
+          mkdir -p /tmp/h && cd /tmp/h && npm init -y >/dev/null
+          npm i --no-audit --no-fund esbuild@0.24.0 acorn@8.14.0 acorn-walk@8.3.4 playwright@1.49.1 eslint@9.17.0 globals@15.14.0
+          npx playwright install --with-deps chromium
+      - name: Revisar, empacar y probar (sin publicar)
+        run: |
+          export HERRAMIENTAS=/tmp/h NODE_PATH=/tmp/h/node_modules PATH=/tmp/h/node_modules/.bin:$PATH
+          .github/empacar/empacar.sh /tmp/site

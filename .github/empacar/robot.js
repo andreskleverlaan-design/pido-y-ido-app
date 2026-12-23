@@ -1,0 +1,111 @@
+// Robot: usa la app EN LÍNEA (con sesión iniciada) como cliente, negocio y domiciliario, contra un Supabase de mentira.
+// 1) abre las pantallas de cada uno  2) hace un pedido completo, del carrito a «Entregado».
+// Uso: node robot.js <url>   (ej. http://127.0.0.1:8102). Falla si algo falla: así esa versión no se publica.
+const { chromium } = require('playwright');
+const { crear, conectar, sesion, TEL, NEG } = require('./supabase-falso.js');
+const URL0 = process.argv[2], FOTOS = process.env.ROBOT_FOTOS || '';
+const CAIDA = 'Algo no cargó bien', ESPERA = 12000;
+const PANTALLAS = {
+  cliente: ['#/', '#/inicio', '#/buscar', '#/r/' + NEG, '#/r/robot-pizza', '#/r/robot-tienda', '#/negocio/' + NEG, '#/pedidos', '#/pedido/0101', '#/pedido/0102', '#/pedido/0103', '#/pedido/0104', '#/pedido/0106', '#/pedido/0107', '#/pedido/0107/chat',
+    '#/calificar/0102', '#/reclamo/0105', '#/perfil', '#/cuenta', '#/domis', '#/pueblo', '#/sugerir', '#/legal', '#/preguntas', '#/confirmar', '#/promo', '#/embajadores', '#/alcalde'],
+  negocio: ['#/rest', '#/rest?t=preparando', '#/rest/menu', '#/rest/menu/dia', '#/rest/menu/desayuno', '#/rest/negocio', '#/rest/negocio/fotos', '#/rest/negocio/datos', '#/rest/negocio/domicilios', '#/rest/negocio/promocion', '#/rest/negocio/costos', '#/rest/negocio/horario', '#/rest/negocio/estado',
+    '#/rest/domiciliarios', '#/rest/enviar/0106', '#/rest/chat/0107/nd', '#/rest/reclamo/0105', '#/rest/novedades', '#/rest/resenas', '#/rest/cifras', '#/rest/equipo', '#/rest/qr', '#/kit/' + NEG, '#/hoja/' + NEG, '#/rest/facturacion', '@factura', '#/rest/facturacion', '#/rest/mes'],
+  domiciliario: ['#/dom', '#/dom/perfil', '#/dom/negocios', '#/dom/pagina', '#/entrega/107-clave107', '#/entrega/107/chat/cd', '#/perfil', '#/inicio']
+};
+const errores = [], faltan = new Set();
+const donde = {};
+const anota = (quien, que) => { const l = quien + ' · ' + (donde[quien] || '') + ' · ' + String(que).split('\n')[0].slice(0, 260); if (!errores.includes(l)) errores.push(l); };
+
+async function abrir(b, base, quien) {
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  await c.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  await conectar(c, base, faltan);
+  const clave = { cliente: 'cli', negocio: 'neg', domiciliario: 'dom' }[quien];
+  const guardado = {
+    'pyi-cust': sesion(quien === 'domiciliario' ? 'dom' : 'cli'), 'pyi-town': 'Villanueva', 'pyi-installed': '1',
+    pidoyido_live_v1: { v: 2, live: true, role: quien === 'negocio' ? 'rest' : quien === 'domiciliario' ? 'dom' : 'cliente', user: { name: 'Robot Cliente', phone: TEL[clave], address: 'Barrio El Centro, casa azul' }, open: {}, ratings: {}, cart: { restId: null, items: {}, mode: 'dom' },
+      co: { pay: 'ef', cash: 'exact', note: '', geo: { lat: 4.612, lng: -72.931 } }, restId: null, riders: {}, myRiders: {}, myProfile: null, promo: { restId: null, slug: '', pct: 5 }, ref: null, chats: {}, orders: [], restCache: [], legalOk: 1, datosOk: 1, nextId: 1 }
+  };
+  // Como un celular que ya usó la app: cada quien entra con su propia sesión.
+  if (quien === 'negocio') guardado['pyi-rest'] = sesion('neg');
+  await c.addInitScript(g => { if (localStorage.getItem('robot')) return; localStorage.setItem('robot', '1'); for (const k in g) localStorage.setItem(k, typeof g[k] === 'string' ? g[k] : JSON.stringify(g[k])); }, guardado);
+  const p = await c.newPage();
+  p.setDefaultTimeout(ESPERA);
+  p.on('pageerror', e => anota(quien, 'error de JavaScript: ' + e.message));
+  p.on('console', m => {
+    const t = m.text();
+    // «sync» = no se pudieron traer los datos: la pantalla se queda en «Cargando…» (22 dic 2026, panel del negocio).
+    if (/^sync\b/.test(t)) anota(quien, 'los datos no cargan: ' + t.slice(5));
+    else if (m.type() === 'error' && !/Failed to load resource|net::|ERR_|WebSocket/.test(t)) anota(quien, t);
+  });
+  donde[quien] = 'abrir la app';
+  await p.goto(URL0 + '/#/' + { cliente: 'inicio', negocio: 'rest', domiciliario: 'dom' }[quien]);
+  await p.waitForFunction(() => { const s = JSON.parse(localStorage.getItem('pidoyido_live_v1') || '{}'); return (s.restCache || []).length || (s.orders || []).length; }).catch(() => anota(quien, 'los datos no llegaron a la pantalla'));
+  return p;
+}
+
+async function mirar(p, quien, ruta) {
+  donde[quien] = ruta;
+  if (ruta === '@factura') { await p.fill('#fc1', '1234'); await p.click('[data-a="factClaveDo"]'); await p.waitForSelector('#fc1', { state: 'detached' }); return; }
+  await p.evaluate(h => { location.hash = h; }, ruta);
+  await p.waitForTimeout(350);
+  // «Cargando…» puede salir un momento; si se queda, está rota.
+  const lista = await p.waitForFunction(() => { const t = document.getElementById('app').innerText.trim(); return t.length > 15 && !/^(Cargando|Un momento)…?$/m.test(t); }, null, { timeout: 8000 }).then(() => 1, () => 0);
+  const txt = await p.evaluate(() => document.getElementById('app').innerText);
+  if (txt.includes(CAIDA)) anota(quien, 'la pantalla falla: «' + CAIDA + '»');
+  else if (!lista) anota(quien, 'la pantalla se queda cargando o vacía: ' + txt.replace(/\s+/g, ' ').slice(0, 80));
+  if (/\bundefined\b|\bNaN\b|\[object Object\]/.test(txt)) anota(quien, 'sale texto roto en la pantalla: …' + txt.replace(/\s+/g, ' ').match(/.{0,30}(undefined|NaN|\[object Object\]).{0,20}/)[0]);
+  if (FOTOS) await p.screenshot({ path: FOTOS + '/' + quien + ruta.replace(/[^a-z0-9]+/gi, '-') + '.png' });
+}
+
+const limpio = p => p.evaluate(() => { document.querySelectorAll('.big-alert').forEach(x => x.remove()); });
+async function toca(p, sel) { await limpio(p); await p.locator(sel).first().click(); }
+
+// Un pedido completo. Los tres están abiertos a la vez y comparten la base de datos de mentira.
+async function pedido(base, cli, neg, dom) {
+  const paso = async (t, f) => { ['robot', 'cliente', 'negocio', 'domiciliario'].forEach(q => { donde[q] = 'pedido: ' + t; }); await f(); };
+  const refresca = async (p, h) => { await p.evaluate(x => { location.hash = x; }, h); await p.reload(); };
+  const estado = async (id, e) => { for (let i = 0; i < 40; i++) { if (base.db.orders.find(o => o.id === id).status === e) return; await new Promise(r => setTimeout(r, 150)); } throw new Error('el pedido quedó en «' + base.db.orders.find(o => o.id === id).status + '», debía ser «' + e + '»'); };
+  let id;
+  await paso('el cliente agrega un plato', async () => { await refresca(cli, '#/r/' + NEG); await toca(cli, '[data-a="add"][data-d="carne"]'); });
+  await paso('el cliente confirma', async () => {
+    const antes = base.db.orders.length;
+    await cli.evaluate(() => { location.hash = '#/confirmar'; }); await toca(cli, '[data-a="placeOrder"]');
+    await cli.waitForFunction(() => /^#\/pedido\//.test(location.hash));
+    if (base.db.orders.length !== antes + 1) throw new Error('el pedido no se guardó');
+    id = base.db.orders[antes].id;
+  });
+  const num = String(id).padStart(4, '0');
+  await paso('el negocio acepta', async () => { await refresca(neg, '#/rest'); await toca(neg, '[data-a="accept"][data-id="' + num + '"]'); await estado(id, 'preparando'); });
+  await paso('el negocio elige domiciliario', async () => {
+    await neg.evaluate(h => { location.hash = h; }, '#/rest/enviar/' + num);
+    await toca(neg, '[data-a="choose"][data-v="' + base.db.riders[0].id + '"]'); await toca(neg, '[data-a="sendRider"]');
+    for (let i = 0; i < 40 && base.db.orders.find(o => o.id === id).rider_id !== base.db.riders[0].id; i++) await new Promise(r => setTimeout(r, 150));
+    if (base.db.orders.find(o => o.id === id).rider_id !== base.db.riders[0].id) throw new Error('no quedó guardado el domiciliario');
+  });
+  await paso('el domiciliario acepta, recoge y entrega', async () => {
+    await refresca(dom, '#/entrega/' + id + '-clave' + id);
+    await toca(dom, '[data-a="entregaAns"][data-v="1"]'); await toca(dom, '[data-a="entregaPick"]'); await estado(id, 'en_camino');
+    await dom.fill('#entPin', '7788'); await toca(dom, '[data-a="entregaDo"]'); await estado(id, 'entregado');
+  });
+  await paso('el cliente lo ve entregado', async () => { await refresca(cli, '#/pedido/' + num); await cli.waitForFunction(() => /entregad|recib|califica/i.test(document.getElementById('app').innerText)); });
+}
+
+(async () => {
+  const b = await chromium.launch();
+  const base = crear(), pags = {};
+  try {
+    await Promise.all(Object.keys(PANTALLAS).map(async q => {
+      pags[q] = await abrir(b, base, q);
+      for (const r of PANTALLAS[q]) {
+        if (errores.filter(e => e.startsWith(q + ' ')).length >= 4) { console.log('Robot: ' + q + ' ya tiene 4 errores, no sigue con las demás pantallas'); break; }
+        await mirar(pags[q], q, r).catch(e => anota(q, e.message));
+      }
+    }));
+    if (!errores.length) await pedido(base, pags.cliente, pags.negocio, pags.domiciliario).catch(e => anota('robot', e.message));
+  } finally { await b.close(); }
+  if (faltan.size) console.log('Aviso: la app pidió esto y el robot no lo tiene (agrégalo en supabase-falso.js): ' + [...faltan].join(', '));
+  const n = Object.values(PANTALLAS).reduce((a, l) => a + l.filter(x => x[0] === '#').length, 0);
+  if (errores.length) { errores.forEach(e => console.log('::error::Robot: ' + e)); console.log('ROBOT FALLÓ: ' + errores.length + ' problemas'); process.exit(1); }
+  console.log('Robot OK: ' + n + ' pantallas con sesión y un pedido completo, sin errores');
+})().catch(e => { console.log('::error::Robot: ' + e.message); process.exit(1); });
