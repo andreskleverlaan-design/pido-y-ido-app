@@ -243,9 +243,6 @@
     if (dmP) try { var dm = await dmP; if (!dm.error && dm.data) { out.dom.mis = dm.data.mis || []; out.dom.proponer = dm.data.proponer || []; } } catch (e) {}
     if (dpP) try { var dq = await dpP; if (!dq.error && dq.data) out.dom.mia = dq.data; } catch (e) {}
     if (myRest && out.restRole === 'owner') try { var ds = await soft(slow('domsol', 60000, force, function () { return rest.rpc('dom_interesados', { p_rest: myRest }); })); if (!ds.error) out.dom.sol = ds.data || []; } catch (e) {}
-    // Un cliente eligió a un domiciliario que el negocio todavía no tiene en su lista.
-    var elN = myRest ? Object.keys(byId).map(function (k) { return byId[k]; }).filter(function (o) { return o.restId === myRest && o.domElegido && ['recibido', 'preparando', 'listo'].indexOf(o.status) >= 0 && (out.myRiders || []).indexOf(o.domElegido) < 0; }).map(function (o) { return o.domElegido; }).sort().join() : '';
-    if (elN) try { var de = await soft(slow('domeleg' + elN, 60000, force, function () { return rest.rpc('dom_elegidos', { p_rest: myRest }); })); if (!de.error) out.dom.eleg = de.data || []; } catch (e) {}
 
     // Estados de los negocios (042-estados.sql): vigentes 24 h. Sin la tabla: nada.
     out.hist = [];
@@ -291,6 +288,9 @@
         if (!fl.error) (fl.data || []).forEach(function (x) { if (byId[x.order_id]) byId[x.order_id].flags = x.fallos || 0; });
       } catch (e) {}
       out.myRiders = check(r2[1]).map(function (x) { return x.rider_id; });
+      // Un cliente eligió a un domiciliario que el negocio todavía no tiene en su lista.
+      var elN = Object.keys(byId).map(function (k) { return byId[k]; }).filter(function (o) { return o.restId === myRest && o.domElegido && ['recibido', 'preparando', 'listo'].indexOf(o.status) >= 0 && (out.myRiders || []).indexOf(o.domElegido) < 0; }).map(function (o) { return o.domElegido; }).sort().join();
+      if (elN) try { var de = await soft(slow('domeleg' + elN, 60000, force, function () { return rest.rpc('dom_elegidos', { p_rest: myRest }); })); if (!de.error) out.dom.eleg = de.data || []; } catch (e) {}
       out.riderMeta = {}; check(r2[1]).forEach(function (x) { out.riderMeta[x.rider_id] = { hoy: x.hoy || null, nota: x.nota || '', alias: x.alias || '', verificado: !!x.verificado }; });
       // La bolsa (solo negocios) + quién marcó «Me interesa» + mi aviso «Buscamos domiciliarios».
       var r3 = await r3P;
