@@ -72,6 +72,7 @@ const errTxt = e => /not_admin/.test(String(e && e.message)) ? L('Geen toegang. 
 
 /* ---------- data ---------- */
 let orders = [], RESTS = [], REST = {}, BYID = {}, DOM = {}, loadedAt = 0, loadErr = '';
+let FALLOS = [];
 let LIST = null, SET = null, CLI = null, FACT = null, DOMS = null; // zaken / instellingen / klanten / betalingen
 function mapOrder(x) {
   const lista = (x.lista || []).length ? x.lista : [{ n: x.wish ? L('Boodschappenlijst (winkel)') : L('Producten'), q: 1, p: x.subtotal || 0 }];
@@ -91,6 +92,7 @@ async function loadOp() {
     orders = (d.pedidos || []).map(mapOrder).sort((a, b) => a.created - b.created);
     BYID = Object.fromEntries(orders.map(o => [o.id, o]));
     DOM = d.domiciliarios || {};
+    FALLOS = await rpc('admin_fallos').catch(() => FALLOS) || []; // 086: fouten in de app
     loadedAt = now(); loadErr = '';
     return true;
   } catch (e) { loadErr = errTxt(e); throw e; }
@@ -183,8 +185,15 @@ $('board').addEventListener('click', e => { const b = e.target.closest('[data-id
 
 /* ---------- aandacht ---------- */
 let attItems = [];
+const FALLO_T = { pantalla: 'Een scherm crasht', carga: 'Gegevens laden niet', base: 'De database weigert iets', js: 'Losse fout', lento: 'Blijft laden' };
+function openFallo(f) {
+  openDrawer(`<h2>${L(FALLO_T[f.tipo] || 'Fout in de app')}</h2><p>${esc(f.mensaje)}</p><p class="muted">${[f.pantalla, f.donde, f.version, f.plataforma].filter(Boolean).map(esc).join(' · ')}</p>
+    <p>${L('Telefoons: {n} · {v}×', { n: f.celulares, v: f.veces })} · ${fmtD(ts(f.ultima))} ${fmtT(ts(f.ultima))}</p><p class="muted">{{Geef dit door aan Claude om te repareren. Er staan geen klantgegevens in.}}</p><button class="btn-p" id="falloOk">{{Opgelost}}</button>`);
+  $('falloOk').onclick = async () => { try { await rpc('admin_fallo_listo', { p_id: f.id }); FALLOS = FALLOS.filter(x => x.id !== f.id); closeDrawer(); renderAtt(); toast('{{Opgelost}}'); } catch (e) { toast(errTxt(e)); } };
+}
 function renderAtt() {
   const t = now(), all = OS(), items = [];
+  FALLOS.forEach(f => items.push({ lv: 'bad', fallo: f, t: L('Fout in de app') + ': ' + L(FALLO_T[f.tipo] || 'Fout in de app') + (f.pantalla ? ' · ' + f.pantalla : ''), s: L('Telefoons: {n} · {v}×', { n: f.celulares, v: f.veces }) + ' · ' + f.mensaje }));
   all.filter(o => OPEN.includes(o.status)).forEach(o => stuck(o).forEach(x => items.push({ lv: x[0], o, t: `#${o.id} · ${rName(o.rest)}`, s: x[1] })));
   all.filter(o => !OPEN.includes(o.status) && o.payOk === false && t - (o.closed || o.created) < 3 * D).forEach(o => items.push({ lv: 'warn', o, t: `#${o.id} · ` + L('{p} niet binnen', { p: o.pay }), s: rName(o.rest) }));
   all.filter(o => o.issue && !o.issueDone).forEach(o => items.push({ lv: 'warn', o, t: `#${o.id} · ` + L('Klacht') + `: ${o.issue}`, s: rName(o.rest) + ' · ' + (o.issueAt ? L('gemeld {w}, nog niet opgelost', { w: fmtD(o.issueAt) + ' ' + fmtT(o.issueAt) }) : L('Nog niet opgelost.')) }));
@@ -200,7 +209,7 @@ function renderAtt() {
   $('att-sub').textContent = L('{a} dringend · {b} opvolgen', { a: items.filter(i => i.lv === 'bad').length, b: items.filter(i => i.lv !== 'bad').length });
   $('att').innerHTML = items.slice(0, 12).map((x, i) => `<button data-i="${i}"><span class="ic ${x.lv}">${x.lv === 'bad' ? '!' : '?'}</span><span><div class="t">${esc(x.t)}</div><div class="s">${esc(x.s)}</div></span><span class="go">${L('Openen')}</span></button>`).join('') || '<div class="empty">' + L('Niets dat aandacht nodig heeft.') + '</div>';
 }
-$('att').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const x = attItems[+b.dataset.i]; if (x.o) openOrder(x.o.id); else if (x.zaak) openZaak(x.zaak); else setFilter({ r: String(x.rest), st: 'sin_respuesta' }); };
+$('att').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const x = attItems[+b.dataset.i]; if (x.fallo) openFallo(x.fallo); else if (x.o) openOrder(x.o.id); else if (x.zaak) openZaak(x.zaak); else setFilter({ r: String(x.rest), st: 'sin_respuesta' }); };
 
 /* ---------- grafieken ---------- */
 const tip = host => { let el = host.querySelector('.tip'); if (!el) { el = document.createElement('div'); el.className = 'tip'; el.hidden = true; host.appendChild(el); } return el; };

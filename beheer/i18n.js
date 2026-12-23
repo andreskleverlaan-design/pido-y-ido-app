@@ -1,6 +1,15 @@
 /* Vertalingen voor beheer.js (de code is in het Nederlands geschreven). Ontbreekt een zin, dan blijft het Nederlands. */
 window.I18N = {
 "en": {
+"Fout in de app": "App error",
+"Een scherm crasht": "A screen crashes",
+"Gegevens laden niet": "Data does not load",
+"De database weigert iets": "The database rejects something",
+"Losse fout": "Single error",
+"Blijft laden": "Keeps loading",
+"Telefoons: {n} · {v}×": "Phones: {n} · {v}×",
+"Geef dit door aan Claude om te repareren. Er staan geen klantgegevens in.": "Pass this on to Claude to fix. It contains no customer data.",
+"Opgelost": "Fixed",
 "Mist nog: alles": "Missing: everything",
 "Mist": "Missing",
 "Nequi of Bre-B": "Nequi or Bre-B",
@@ -396,6 +405,15 @@ window.I18N = {
 "“Abrir en el computador”": "“Abrir en el computador”"
 },
 "es": {
+"Fout in de app": "Fallo de la app",
+"Een scherm crasht": "Una pantalla falla",
+"Gegevens laden niet": "Los datos no cargan",
+"De database weigert iets": "La base de datos rechaza algo",
+"Losse fout": "Error suelto",
+"Blijft laden": "Se queda cargando",
+"Telefoons: {n} · {v}×": "Celulares: {n} · {v}×",
+"Geef dit door aan Claude om te repareren. Er staan geen klantgegevens in.": "Pásaselo a Claude para arreglarlo. No trae datos de clientes.",
+"Opgelost": "Ya se arregló",
 "Mist nog: alles": "Le falta: todo",
 "Mist": "Falta",
 "Nequi of Bre-B": "Nequi o Bre-B",

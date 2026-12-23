@@ -58,7 +58,9 @@ function crear() {
   const domMio = (o, key, uid) => o && (o.rider_key === key || db.riders.some(r => r.owner === uid && r.id === o.rider_id));
   const PEND = ['preparando', 'listo', 'en_camino'];
   // Funciones de la base de datos que usa el robot. Las que no están aquí contestan «no existe», como si faltara pegar el SQL.
+  const fallos = []; // lo que la app reporta sola (086): el robot lo cuenta como error
   const rpc = {
+    app_fallo: a => { fallos.push(a.p); return null; },
     close_stale: () => 0, my_reward: () => null, recl_visto: () => ({}), novedades_cliente: () => [], novedades_negocio: () => [], dom_mis: () => ({ mis: [], proponer: [] }), dom_mi_pagina: () => null, dom_interesados: () => [], dom_reclamar: () => 0,
     dom_elegidos: () => [{ id: DOM2, nombre: 'Otro Domi', slug: 'otro', foto: '', trajo: 3, aqui: 1, negocios: 2 }], has_recovery_code: () => true, rest_clave_estado: () => null, rest_seguidores: () => ({ n: 4 }), rest_terminos: () => null,
     my_rest_role: () => null, fact_clave_estado: () => true, fact_clave_ok: () => ({ ok: true }), order_contact: () => ({}), rest_reviews: () => [{ id: 1, stars: 5, review: 'Muy rico', reply: '', at: iso(t - DIA), nombre: 'Robot', tags: [] }], rider_hoy: () => [],
@@ -82,7 +84,7 @@ function crear() {
       return { id: o.id, pin: '7788', discount: 0, promo: 0, fee, total: o.total, empaque: 0 };
     }
   };
-  return { db, rpc };
+  return { db, rpc, fallos };
 }
 
 // Filtros de PostgREST que usa cloud.js (eq, in, gt…) + orden + límite.
