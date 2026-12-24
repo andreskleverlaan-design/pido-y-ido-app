@@ -60,6 +60,7 @@ function crear() {
   // Funciones de la base de datos que usa el robot. Las que no están aquí contestan «no existe», como si faltara pegar el SQL.
   const fallos = []; // lo que la app reporta sola (086): el robot lo cuenta como error
   const rpc = {
+    rest_clave_sms: b => (String(b.p_pass || '').length < 6 ? 'clave_corta' : 'ok'),
     app_fallo: a => { fallos.push(a.p); return null; },
     close_stale: () => 0, my_reward: () => null, recl_visto: () => ({}), novedades_cliente: () => [], novedades_negocio: () => [], dom_mis: () => ({ mis: [], proponer: [] }), dom_mi_pagina: () => null, dom_interesados: () => [], dom_reclamar: () => 0,
     dom_elegidos: () => [{ id: DOM2, nombre: 'Otro Domi', slug: 'otro', foto: '', trajo: 3, aqui: 1, negocios: 2 }], has_recovery_code: () => true, rest_clave_estado: () => null, rest_seguidores: () => ({ n: 4 }), rest_terminos: () => null,

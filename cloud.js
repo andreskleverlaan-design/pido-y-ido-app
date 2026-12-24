@@ -650,6 +650,21 @@
     await ensureCust();
     return check(await cust.rpc('reset_clave', { p_phone: String(phone).replace(/\D/g, '').slice(-10), p_code: code, p_pass: pass }));
   }
+  // Clave olvidada sin código de recuperación (087-clave-por-sms.sql): SMS al número del negocio.
+  // Sesión aparte, solo en memoria: no toca la cuenta de cliente ni el panel que estén abiertos en este celular.
+  var rec = null, recTel = '';
+  async function claveSmsEnviar(phone) {
+    if (!rec) rec = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { storageKey: 'pyi-clave', persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+    recTel = '';
+    check(await rec.auth.signInWithOtp({ phone: e164(phone), options: { shouldCreateUser: true } }));
+  }
+  // El código sirve una sola vez: si ya quedó confirmado y falló lo de después, no se vuelve a pedir.
+  async function claveSmsGuardar(phone, code, pass) {
+    if (recTel !== e164(phone)) { check(await rec.auth.verifyOtp({ phone: e164(phone), token: String(code).replace(/\D/g, ''), type: 'sms' })); recTel = e164(phone); }
+    var r = check(await rec.rpc('rest_clave_sms', { p_pass: pass }));
+    if (r !== 'clave_corta') { recTel = ''; try { await rec.auth.signOut({ scope: 'local' }); } catch (e) {} }
+    return r;
+  }
   // Administración de Pido y Ido (018-sin-revision.sql).
   async function adminGratis(key, id, meses, hasta) { await ensureAdm(); return check(await adm.rpc('admin_gratis', { p_key: key, p_id: id || null, p_meses: meses || null, p_hasta: hasta || null })); }
   async function adminList(key) { await ensureAdm(); return check(await adm.rpc('admin_list', { p_key: key })); }
@@ -959,7 +974,7 @@
     restLogin: restLogin, factClaveEstado: factClaveEstado, factClaveCrear: factClaveCrear, factClaveOk: factClaveOk, factClaveCambiar: factClaveCambiar, factClaveOlvido: factClaveOlvido, adminFactClaveBorrar: adminFactClaveBorrar, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone, reclMsg: reclMsg, reclVisto: reclVisto, reclSol: reclSol, reclResp: reclResp, reclFotoUp: reclFotoUp, adminReclamos: adminReclamos, adminReclMsg: adminReclMsg, adminReclCerrar: adminReclCerrar,
     addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
     restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminSinAvisos: adminSinAvisos, adminFallos: adminFallos, adminFalloListo: adminFalloListo, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminEntrar: adminEntrar, adminEntregar: adminEntregar, adminSesion: adminSesion, adminCodigo: adminCodigo, adminConCodigo: adminConCodigo, adminSalir: adminSalir, admIdle: admIdle, admVencer: admVencer, soporteSalir: soporteSalir, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
-    newRecoveryCode: newRecoveryCode, vendAyudaMarcar: vendAyudaMarcar, vendAprobado: vendAprobado, claveEstado: claveEstado, clavePropia: clavePropia, adminClaveTemporal: adminClaveTemporal, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSetKind: adminSetKind, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
+    newRecoveryCode: newRecoveryCode, vendAyudaMarcar: vendAyudaMarcar, vendAprobado: vendAprobado, claveEstado: claveEstado, clavePropia: clavePropia, adminClaveTemporal: adminClaveTemporal, resetClave: resetClave, claveSmsEnviar: claveSmsEnviar, claveSmsGuardar: claveSmsGuardar, adminList: adminList, adminSet: adminSet, adminSetKind: adminSetKind, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
     adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, leerCarta: leerCarta, riderMeta: riderMeta, riderEdit: riderEdit, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush, pushNative: pushNative, avisarCliente: avisarCliente, cuentaEliminar: cuentaEliminar,

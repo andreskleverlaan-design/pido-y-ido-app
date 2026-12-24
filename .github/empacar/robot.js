@@ -107,6 +107,17 @@ async function pedido(base, cli, neg, dom) {
   await paso('el cliente lo ve entregado', async () => { await refresca(cli, '#/pedido/' + num); await cli.waitForFunction(() => /entregad|recib|califica/i.test(document.getElementById('app').innerText)); });
 }
 
+// El dueño olvidó su clave: SMS al número del negocio, código y clave nueva. Termina en «Iniciar sesión».
+async function claveOlvidada(p) {
+  donde.cliente = '#/rest/clave';
+  await p.evaluate(() => { location.hash = '#/rest/clave'; });
+  await p.fill('#cl1', TEL.neg); if (FOTOS) await p.screenshot({ path: FOTOS + '/clave-1.png' });
+  await p.click('[data-a="claveSmsEnviar"]');
+  await p.fill('#cl2', '123456'); await p.fill('#cl3', 'nueva1'); if (FOTOS) await p.screenshot({ path: FOTOS + '/clave-2.png' });
+  await p.click('[data-a="claveSmsGuardar"]');
+  await p.waitForFunction(() => location.hash === '#/rest/login');
+}
+
 (async () => {
   const b = await chromium.launch();
   const base = crear(), pags = {};
@@ -119,6 +130,7 @@ async function pedido(base, cli, neg, dom) {
       }
     }));
     if (!errores.length) await pedido(base, pags.cliente, pags.negocio, pags.domiciliario).catch(e => anota('robot', e.message));
+    if (!errores.length) await claveOlvidada(pags.cliente).catch(e => anota('cliente', 'clave olvidada: ' + e.message));
     if (!errores.length) await avisaFallos(base, pags.cliente).catch(e => anota('robot', e.message));
   } finally { await b.close(); }
   if (faltan.size) console.log('Aviso: la app pidió esto y el robot no lo tiene (agrégalo en supabase-falso.js): ' + [...faltan].join(', '));

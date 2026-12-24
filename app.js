@@ -2867,17 +2867,22 @@
     return h;
   }
   function supportWa() { return String((window.PYI_CONFIG || {}).soporteWhatsapp || '').replace(/\D/g, ''); }
-  // Clave olvidada: WhatsApp + código de recuperación + clave nueva (017-lanzamiento.sql).
+  // Clave olvidada: código por SMS al número del negocio (087-clave-por-sms.sql), o el código de recuperación (017-lanzamiento.sql).
   function scrRestClave() {
-    var f = ui.clave || (ui.clave = { phone: (ui.login && ui.login.phone) || '', code: '', pass: '' }), sup = supportWa();
-    return '<div class="screen flush has-cta auth">' + authHero('Panel de tu negocio', 'Crea una clave nueva', '/rest/login', 'Negocios') +
-      '<div class="auth-body"><div class="card">' +
-      fieldIc('cl1', 'WhatsApp del negocio', 'msg', '<input class="input" id="cl1" data-m="ui.clave.phone" inputmode="tel" autocomplete="username" value="' + esc(f.phone) + '" placeholder="310 000 0000">', '', '+57') +
-      fieldIc('cl2', 'Código de recuperación', 'lock', '<input class="input" id="cl2" data-m="ui.clave.code" autocapitalize="characters" autocomplete="one-time-code" value="' + esc(f.code) + '" placeholder="Ej.: K7PQ2MXA">', 'Te lo mostramos cuando creaste tu cuenta.') +
-      fieldIc('cl3', 'Clave nueva', 'lock', '<input class="input" id="cl3" data-m="ui.clave.pass" type="password" autocomplete="new-password" data-enter="claveDo" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">') +
-      (ui.claveMsg ? '<div class="err-msg">' + esc(ui.claveMsg) + '</div>' : '') + '</div>' +
-      '<div class="xs muted center mt16">¿No tienes el código? ' + (sup ? '<a class="link" target="_blank" rel="noopener" href="' + waLink(sup, 'Hola, olvidé la clave de mi negocio en Pido y Ido.') + '">Escríbele a Pido y Ido</a> y te ayudamos.' : 'Escríbele a Pido y Ido y te ayudamos.') + '</div></div></div>' +
-      '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="claveDo"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : 'Guardar clave nueva') + '</button></div>';
+    var f = ui.clave || (ui.clave = { phone: (ui.login && ui.login.phone) || '', code: '', pass: '', modo: codCanal() === 'sms' ? 'sms' : 'codigo', step: 1 }), sup = supportWa(), sms = f.modo === 'sms';
+    var tel = fieldIc('cl1', 'Número del negocio', 'msg', '<input class="input" id="cl1" data-m="ui.clave.phone" inputmode="tel" autocomplete="username"' + (sms ? ' data-enter="claveSmsEnviar"' : '') + ' value="' + esc(f.phone) + '" placeholder="310 000 0000">', 'El mismo con el que entras a tu panel.', '+57');
+    var nueva = fieldIc('cl3', 'Clave nueva', 'lock', '<input class="input" id="cl3" data-m="ui.clave.pass" type="password" autocomplete="new-password" data-enter="' + (sms ? 'claveSmsGuardar' : 'claveDo') + '" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">');
+    var h = '<div class="screen flush has-cta auth">' + authHero('Panel de tu negocio', 'Crea una clave nueva', '/rest/login', 'Negocios') + '<div class="auth-body"><div class="card">';
+    if (!sms) h += tel + fieldIc('cl2', 'Código de recuperación', 'lock', '<input class="input" id="cl2" data-m="ui.clave.code" autocapitalize="characters" autocomplete="off" value="' + esc(f.code) + '" placeholder="Ej.: K7PQ2MXA">', 'Te lo mostramos cuando creaste tu cuenta.') + nueva;
+    else if (f.step === 1) h += '<div class="small" style="margin-bottom:12px">Te mandamos un código por <b>SMS</b> al número de tu negocio. Con ese código creas una clave nueva.</div>' + tel;
+    else h += '<div class="small" style="margin-bottom:12px">Escribe el código de 6 números que te llegó por SMS al <b>' + phoneFmt(f.phone) + '</b>. Puede tardar un minuto.</div>' +
+      fieldIc('cl2', 'Código', 'lock', '<input class="input" id="cl2" data-m="ui.clave.code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="' + esc(f.code) + '" placeholder="000000" style="letter-spacing:6px;font-size:20px">') + nueva +
+      '<div class="row between mt8 small"><button class="link" data-a="claveSmsCambiar">Cambiar número</button><button class="link" data-a="claveSmsEnviar">Reenviar código</button></div>';
+    h += (ui.claveMsg ? '<div class="err-msg">' + esc(ui.claveMsg) + '</div>' : '') + '</div>';
+    if (codCanal() === 'sms') h += '<div class="small center mt16"><button class="link" data-a="claveModo" data-v="' + (sms ? 'codigo' : 'sms') + '">' + (sms ? 'Tengo mi código de recuperación' : 'No tengo el código: mándame un SMS') + '</button></div>';
+    h += '<div class="xs muted center mt16">¿Ya no tienes ese número? ' + (sup ? '<a class="link" target="_blank" rel="noopener" href="' + waLink(sup, 'Hola, olvidé la clave de mi negocio en Pido y Ido.') + '">Escríbele a Pido y Ido</a> y te ayudamos.' : 'Escríbele a Pido y Ido y te ayudamos.') + '</div></div></div>';
+    var b = !sms ? ['claveDo', 'Guardar clave nueva'] : f.step === 1 ? ['claveSmsEnviar', 'Enviar código por SMS'] : ['claveSmsGuardar', 'Guardar clave nueva'];
+    return h + '<div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="' + b[0] + '"' + (ui.busy ? ' disabled' : '') + '>' + (ui.busy ? 'Un momento…' : b[1]) + '</button></div>';
   }
   // Política de datos (Ley 1581 de 2012) y términos para clientes, negocios y la bolsa de domiciliarios.
   // Los datos del responsable vienen de config.js (legal). Textos revisados el 10-dic-2026, pendientes de revisión de abogado.
@@ -9313,7 +9318,7 @@
           '<div class="xs muted mt8">Solo la ves ahora. Si la pierdes, crea otra.</div>' +
           (d.phone ? '<a class="btn btn-green btn-block mt16" target="_blank" rel="noopener" href="' + waLink(d.phone, claveTxt(n, d.phone, d.clave, d.expira)) + '">' + ic('msg', 18) + ' Enviársela por WhatsApp</a>' : '') +
           '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cerrar</button>');
-      }, function (e) { ui.busy = false; toast(/tiene_clave/.test(String(e && e.message)) ? 'El dueño ya creó su propia clave. Si la olvidó, la recupera con su código de recuperación.' : /function|schema cache/i.test(String(e && e.message)) ? 'Falta el paso 058-clave-temporal.sql en la base de datos.' : errTxt(e)); });
+      }, function (e) { ui.busy = false; toast(/tiene_clave/.test(String(e && e.message)) ? 'El dueño ya creó su propia clave. Si la olvidó, crea una nueva en «¿Olvidaste tu clave?» con un código por SMS.' : /function|schema cache/i.test(String(e && e.message)) ? 'Falta el paso 058-clave-temporal.sql en la base de datos.' : errTxt(e)); });
     },
     recoveryNew: function () {
       if (!ONLINE || ui.busy) return;
@@ -9517,6 +9522,35 @@
       ui.busy = true;
       CLOUD.adminSet(A2.key, r.id, !r.visible).then(function () { ui.busy = false; r.visible = !r.visible; if (r.visible) (A2.recien = A2.recien || {})[r.id] = 1; render(); toast(r.visible ? r.name + ' aprobado: ya está Activo' : r.name + ' quedó oculto'); },
         function (e) { ui.busy = false; toast(errTxt(e)); });
+    },
+    claveModo: function (el) { var f = ui.clave; if (!f || ui.busy) return; f.modo = el.dataset.v; f.step = 1; f.code = ''; ui.claveMsg = ''; render(); },
+    claveSmsCambiar: function () { var f = ui.clave; if (!f || ui.busy) return; f.step = 1; f.code = ''; ui.claveMsg = ''; render(); },
+    claveSmsEnviar: function () {
+      var f = ui.clave; if (!f || ui.busy) return;
+      var ph = String(f.phone || '').replace(/\D/g, '').slice(-10);
+      if (ph.length !== 10 || ph[0] !== '3') { ui.claveMsg = 'Escribe el número del negocio: 10 números que empiezan por 3.'; render(); return; }
+      if (f.sentAt && now() - f.sentAt < 60000 && f.sentTo === ph) {
+        if (f.step === 2) ui.claveMsg = 'Ya te mandamos un código. Espera un minuto antes de pedir otro.'; else { f.step = 2; ui.claveMsg = ''; }
+        render(); return;
+      }
+      f.phone = ph; ui.claveMsg = ''; ui.busy = true; render();
+      CLOUD.claveSmsEnviar(ph).then(function () { ui.busy = false; f.step = 2; f.code = ''; f.sentAt = now(); f.sentTo = ph; render(); setTimeout(function () { var c = document.getElementById('cl2'); if (c) c.focus(); }, 50); },
+        function (e) { ui.busy = false; ui.claveMsg = codeErr(e); render(); });
+    },
+    claveSmsGuardar: function () {
+      var f = ui.clave; if (!f || ui.busy) return;
+      if (String(f.code || '').replace(/\D/g, '').length !== 6) { ui.claveMsg = 'El código tiene 6 números.'; render(); return; }
+      if (String(f.pass || '').length < 6) { ui.claveMsg = 'La clave nueva debe tener mínimo 6 letras o números.'; render(); return; }
+      ui.busy = true; ui.claveMsg = ''; render();
+      CLOUD.claveSmsGuardar(f.phone, f.code, f.pass).then(function (r) {
+        ui.busy = false;
+        if (r !== 'ok') {
+          ui.claveMsg = { no_existe: 'No hay ningún negocio que entre con ese número. Revisa el número.', vencido: 'Pasó mucho tiempo. Pide otro código.', clave_corta: 'La clave nueva debe tener mínimo 6 letras o números.' }[r] || 'No se pudo guardar. Intenta otra vez.';
+          if (r !== 'clave_corta') { f.step = 1; f.code = ''; f.sentAt = 0; }
+          render(); return;
+        }
+        ui.login = { phone: f.phone, pass: '' }; ui.clave = null; go('/rest/login'); toast('Listo. Entra con tu clave nueva.');
+      }, function (e) { ui.busy = false; ui.claveMsg = codeErr(e); render(); });
     },
     claveDo: function () {
       var f = ui.clave || {}, ph = String(f.phone || '').replace(/\D/g, '');
