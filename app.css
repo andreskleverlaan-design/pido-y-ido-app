@@ -336,6 +336,11 @@ textarea.input{min-height:76px;line-height:1.4}
 .input-ic{position:relative;display:flex;align-items:center}
 .input-ic>svg{position:absolute;left:14px;color:var(--muted);pointer-events:none}
 .input-ic .input{padding-left:44px}
+.con-ojo{position:relative;display:flex;align-items:center}
+.con-ojo .input{padding-right:52px}
+.con-ojo .input::-ms-reveal{display:none}
+.ojo{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:0;color:var(--muted);cursor:pointer;border-radius:12px}
+.ojo:focus-visible{outline:2px solid var(--green);outline-offset:-4px}
 .input-ic .pre{position:absolute;left:44px;font-weight:600;color:var(--text);pointer-events:none;font-size:15px}
 .input-ic .pre+.input{padding-left:82px}
 .input:focus{border-color:var(--orange);background:#fff;box-shadow:0 0 0 4px rgba(255,107,44,.12)}

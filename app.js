@@ -154,6 +154,7 @@
     wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
     list: '<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
     play: '<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/>',
+    eyeOff: '<path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.5 6.6A17.2 17.2 0 0 0 2 12s3.5 7 10 7a10.3 10.3 0 0 0 5.5-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/>',
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     video: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3.5v11L16 14"/>',
     vol: '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
@@ -2353,8 +2354,16 @@
       return '<div class="step' + (i < at ? ' done' : i === at ? ' on' : '') + '"><span class="n">' + (i < at ? ic('check', 12, { sw: 3.2 }) : i + 1) + '</span><span class="t">' + t + '</span></div>';
     }).join('<span class="step-line"></span>') + '</div>';
   }
+  // Ojito para ver u ocultar lo que se escribe en un campo de clave. Al cambiar de pantalla la clave vuelve a quedar oculta (render).
+  function ojoTxt(on) { return on ? 'Ocultar clave' : 'Ver clave'; }
+  function conOjo(id, input) {
+    var on = !!(ui.ojo && ui.ojo[id]);
+    return (on ? input.replace('type="password"', 'type="text" autocapitalize="none" autocorrect="off" spellcheck="false"') : input) +
+      '<button type="button" class="ojo" data-a="verClave" data-v="' + id + '" aria-controls="' + id + '" aria-label="' + ojoTxt(on) + '">' + ic(on ? 'eyeOff' : 'eye', 20) + '</button>';
+  }
   function fieldIc(id, label, icon, input, hint, prefix) {
-    return '<div class="field"><label class="label" for="' + id + '">' + label + '</label><div class="input-ic">' + ic(icon, 18) + (prefix ? '<span class="pre">' + prefix + '</span>' : '') + input + '</div>' + (hint ? '<div class="xs muted mt4">' + hint + '</div>' : '') + '</div>';
+    var clave = input.indexOf('type="password"') > 0; if (clave) input = conOjo(id, input);
+    return '<div class="field"><label class="label" for="' + id + '">' + label + '</label><div class="input-ic' + (clave ? ' con-ojo' : '') + '">' + ic(icon, 18) + (prefix ? '<span class="pre">' + prefix + '</span>' : '') + input + '</div>' + (hint ? '<div class="xs muted mt4">' + hint + '</div>' : '') + '</div>';
   }
   var SETUP_STEPS = ['Cuenta', 'Menú', 'Ubicación', 'Abrir'], SHOP_STEPS = ['Cuenta', 'Tu tienda', 'Ubicación', 'Abrir'];
   // ---------- Clave temporal (058-clave-temporal.sql) ----------
@@ -6841,6 +6850,7 @@
     var rt = parse();
     var key = location.hash;
     var same = key === ui.lastRoute;
+    if (!same) ui.ojo = null;
     var y = window.scrollY;
     var active = document.activeElement && document.activeElement.id;
     // Si una pantalla falla, no queda en blanco (parecía que la app se cerraba): mostramos cómo seguir.
@@ -8215,7 +8225,7 @@
       '<div class="small muted">El dueño del negocio te da un código de 6 números. Con tu WhatsApp y una clave entras al panel de pedidos.</div><div class="card mt16">' +
       '<div class="field"><label class="label" for="em1">Tu nombre</label><input class="input" id="em1" data-m="ui.emp.name" value="' + esc(f.name) + '" autocomplete="name"></div>' +
       '<div class="field"><label class="label" for="em2">Tu WhatsApp</label><input class="input" id="em2" data-m="ui.emp.phone" inputmode="tel" value="' + esc(f.phone) + '" placeholder="300 123 4567"></div>' +
-      '<div class="field"><label class="label" for="em3">Crea una clave</label><input class="input" id="em3" type="password" data-m="ui.emp.pass" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números"></div>' +
+      '<div class="field"><label class="label" for="em3">Crea una clave</label><div class="con-ojo">' + conOjo('em3', '<input class="input" id="em3" type="password" autocomplete="new-password" data-m="ui.emp.pass" value="' + esc(f.pass) + '" placeholder="Mínimo 6 letras o números">') + '</div></div>' +
       '<div class="field" style="margin-bottom:0"><label class="label" for="em4">Código del negocio</label><input class="input" id="em4" data-m="ui.emp.code" inputmode="numeric" maxlength="6" value="' + esc(f.code) + '" placeholder="6 números"></div></div>' +
       (f.err ? '<div class="note red mt12">' + esc(f.err) + '</div>' : '') +
       '<div class="xs muted mt12">¿Ya tienes cuenta de empleado? <a class="b orange" href="#/rest/login">Entra aquí</a> con tu WhatsApp y tu clave.</div>' +
@@ -8577,6 +8587,16 @@
     save(); render();
   }
   var A = {
+    // Cambia solo este campo, sin volver a dibujar la pantalla: no se pierde el cursor ni se cierra el teclado.
+    verClave: function (el) {
+      var id = el.dataset.v, inp = document.getElementById(id); if (!inp) return;
+      var on = inp.type === 'password', foco = document.activeElement === inp, a = inp.selectionStart, b = inp.selectionEnd;
+      ui.ojo = ui.ojo || {}; ui.ojo[id] = on;
+      if (on) { inp.setAttribute('autocapitalize', 'none'); inp.setAttribute('autocorrect', 'off'); inp.setAttribute('spellcheck', 'false'); }
+      inp.type = on ? 'text' : 'password';
+      el.innerHTML = ic(on ? 'eyeOff' : 'eye', 20); el.setAttribute('aria-label', ojoTxt(on));
+      if (foco) { inp.focus(); try { inp.setSelectionRange(a, b); } catch (e) {} }
+    },
     // ---------- Domiciliario con sus propios clientes (084) ----------
     domiReintentar: function (el) { dmCargar(el.dataset.v, true); render(); },
     domiShare: function (el) { var c = (ui.domPag || {})[el.dataset.v]; if (c && c.p) shareIt(c.p.nombre + ' en Pido y Ido', c.p.nombre + (dmPronto(c.p) ? ' te va a llevar tus pedidos. Dile dónde quieres pedir:' : ' te lleva tu pedido. Mira los negocios donde lleva:'), dmLink(c.p.slug)); },
@@ -10497,7 +10517,7 @@
         ui.fclaveMsg = 'Esa no es tu clave de facturación.'; render();
       }, function (e) { ui.busy = false; ui.fclaveMsg = errTxt(e); render(); });
     },
-    factAbrir: function () { ui.busy = false; ui.fclave = null; ui.fclaveMsg = ''; factHasta = Date.now() + FACT_MIN * 60000; render(); },
+    factAbrir: function () { ui.busy = false; ui.fclave = null; ui.ojo = null; ui.fclaveMsg = ''; factHasta = Date.now() + FACT_MIN * 60000; render(); },
     factClaveCrear: function () {
       var f = ui.fclave || {}, n = String(f.nueva || '');
       if (ui.busy) return;
@@ -13135,6 +13155,7 @@
     histBorrar: function (el) { histBorrar(el.dataset.v); },
     admEstado: function (el) { var A2 = ui.admin; if (!A2) return; CLOUD.adminEstadoOcultar(A2.key, +el.dataset.v, el.dataset.on === '1').then(function () { A2.est = null; render(); toast(el.dataset.on === '1' ? 'Estado quitado' : 'Estado visible otra vez'); }, function (e) { toast(errTxt(e)); }); }
   });
+  document.addEventListener('mousedown', function (ev) { if (ev.target.closest('.ojo')) ev.preventDefault(); }); // el campo conserva el cursor
   document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-a]');
     if (!el) return;
