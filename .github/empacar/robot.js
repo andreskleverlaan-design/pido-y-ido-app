@@ -133,7 +133,12 @@ async function claveOlvidada(p) {
   await p.evaluate(() => { location.hash = '#/rest/clave'; });
   await p.fill('#cl1', TEL.neg); if (FOTOS) await p.screenshot({ path: FOTOS + '/clave-1.png' });
   await p.click('[data-a="claveSmsEnviar"]');
-  await p.fill('#cl2', '123456'); await p.fill('#cl3', 'nueva1'); if (FOTOS) await p.screenshot({ path: FOTOS + '/clave-2.png' });
+  await p.fill('#cl2', '123456'); await p.fill('#cl3', 'nueva1');
+  // El ojito muestra la clave, sigue así si la pantalla se vuelve a dibujar, y la oculta otra vez.
+  const tipo = async (t, que) => { const x = await p.evaluate(() => { const i = document.getElementById('cl3'); return i.type + ' ' + i.value; }); if (x !== t + ' nueva1') throw new Error('ojito (' + que + '): ' + x); };
+  await tipo('password', 'al abrir'); await p.click('[data-a="verClave"][data-v="cl3"]'); await tipo('text', 'ver');
+  await p.evaluate(() => window.dispatchEvent(new Event('hashchange'))); await tipo('text', 'volver a dibujar');
+  await p.click('[data-a="verClave"][data-v="cl3"]'); await tipo('password', 'ocultar'); if (FOTOS) await p.screenshot({ path: FOTOS + '/clave-2.png' });
   await p.click('[data-a="claveSmsGuardar"]');
   await p.waitForFunction(() => location.hash === '#/rest/login');
 }
