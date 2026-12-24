@@ -240,6 +240,8 @@
     // 084: mis domiciliarios (cliente) y mi página (domiciliario). Sin ese paso: vacío.
     var dmP = acct.phone ? soft(slow('dommis', 60000, force, function () { return cust.rpc('dom_mis'); })) : null;
     var dpP = acct.phone && out.myProfile ? soft(slow('dommia', 60000, force, function () { return cust.rpc('dom_mi_pagina'); })) : null;
+    // 088: negocios que me invitan a llevar sus pedidos (también sin página).
+    var diP = out.myProfile ? soft(slow('dominv', 60000, force, function () { return cust.rpc('dom_invitaciones_mias'); })) : null;
     var pinsP = mineRows.length ? cust.from('order_pins').select('order_id,pin').in('order_id', mineRows.map(function (o) { return o.id; })) : null;
     if (pinsP) pinsP = soft(pinsP);
     out.restaurants = (await loadRests(o.town || '', (o.need || []).concat(mineRows.map(function (x) { return x.rest_id; }), [myRest]), force)).map(function (r) { return Object.assign({}, r); });
@@ -284,10 +286,14 @@
     out.myInteres = [];
     if (miP) try { var mi = await miP; if (!mi.error) out.myInteres = (mi.data || []).map(function (x) { return x.rest_id; }); } catch (e) {}
 
-    out.dom = { mis: [], proponer: [], mia: null, sol: [], eleg: [] };
+    out.dom = { mis: [], proponer: [], mia: null, sol: [], eleg: [], inv: null, bolsa: null };
     if (dmP) try { var dm = await dmP; if (!dm.error && dm.data) { out.dom.mis = dm.data.mis || []; out.dom.proponer = dm.data.proponer || []; } } catch (e) {}
     if (dpP) try { var dq = await dpP; if (!dq.error && dq.data) out.dom.mia = dq.data; } catch (e) {}
+    if (diP) try { var di = await diP; if (!di.error && di.data) out.dom.inv = di.data; } catch (e) {}
+    // 088: cuántos clientes tiene cada uno de la bolsa (si lo quiso mostrar) y cómo va mi invitación.
+    var dbP = myRest && out.restRole === 'owner' ? soft(slow('dombolsa', 60000, force, function () { return rest.rpc('dom_bolsa', { p_rest: myRest }); })) : null;
     if (myRest && out.restRole === 'owner') try { var ds = await soft(slow('domsol', 60000, force, function () { return rest.rpc('dom_interesados', { p_rest: myRest }); })); if (!ds.error) out.dom.sol = ds.data || []; } catch (e) {}
+    if (dbP) try { var db = await dbP; if (!db.error) { out.dom.bolsa = {}; (db.data || []).forEach(function (x) { out.dom.bolsa[x.id] = x; }); } } catch (e) {}
 
     // Estados de los negocios (042-estados.sql): vigentes 24 h. Sin la tabla: nada.
     out.hist = [];
@@ -828,7 +834,13 @@
     numeros: domRpc('dom_contactos_subir', function (l) { return { p_tels: l }; }),
     borrarNumeros: domRpc('dom_contactos_borrar'),
     pedir: domRpc('dom_pedir', function (r, m) { return { p_rest: r, p_msg: m }; }),
-    responder: domRpc('dom_responder', function (id, si) { return { p_rest: myRest, p_rider: id, p_si: si }; }, true)
+    responder: domRpc('dom_responder', function (id, si) { return { p_rest: myRest, p_rider: id, p_si: si }; }, true),
+    // 088-invitar-domiciliario.sql: el negocio invita, el domiciliario decide.
+    invitar: async function (id, m) { bust(); try { var q = check(await rest.rpc('dom_invitar', { p_rest: myRest, p_rider: id, p_msg: m })); if (q === 'invitado') avisarDom(rest, { dominv: myRest }); return q; } finally { bust(); } },
+    contestar: async function (r, si) { await ensureCust(); bust(); try { check(await cust.rpc('dom_invitacion_responder', { p_rest: r, p_si: si })); if (si) avisarDom(cust, { dominvok: r }); } finally { bust(); } },
+    mostrar: domRpc('dom_mostrar', function (si) { return { p_si: si }; }),
+    dePedido: async function (id) { await ensureCust(); return check(await cust.rpc('dom_de_pedido', { p_order: id })); },
+    ahoraNo: domRpc('dom_ahora_no', function (id) { return { p_order: id }; })
   };
   async function removeDomis(paths) { paths = (paths || []).filter(Boolean); if (paths.length) try { await cust.storage.from('domis').remove(paths); } catch (e) {} }
   // Documentos de un domiciliario: los abre un negocio (o él mismo).

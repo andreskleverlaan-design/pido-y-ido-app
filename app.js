@@ -2101,6 +2101,7 @@
       var badge = '';
       if (kind === 'cliente' && t[0] === 'pedidos') { var n = S.orders.filter(function (o) { return o.mine && ['recibido', 'preparando', 'listo', 'en_camino'].indexOf(o.status) >= 0; }).length; if (n) badge = '<span class="dot">' + n + '</span>'; }
       if (kind === 'dom' && t[0] === 'msgs') { var k = riderNewCount(); if (k) badge = '<span class="dot">' + k + '</span>'; }
+      if (kind === 'dom' && t[0] === 'pagina') { var iv = dmInvs().length; if (iv) badge = '<span class="dot">' + iv + '</span>'; }
       if (kind === 'rest' && t[0] === 'pedidos') { var m = S.orders.filter(function (o) { return o.restId === S.restId && o.status === 'recibido'; }).length; if (m) badge = '<span class="dot">' + m + '</span>'; }
       if (kind === 'rest' && t[0] === 'riders' && !esStaff()) { var sd = dmSol().length; if (sd) badge = '<span class="dot">' + sd + '</span>'; }
       return '<a href="#' + t[3] + '" class="' + (on ? 'on' : '') + '">' + (kind === 'rest' && t[0] === 'negocio' && !on && histMine().some(histVig) ? '<i class="own-ring">' + ic(t[1], 24, { fill: false, sw: 2 }) + '</i>' : ic(t[1], 24, { fill: false, sw: on ? 2.4 : 2 })) + badge + '<span>' + t[2] + '</span></a>';
@@ -2895,17 +2896,20 @@
       ['La página dice «Muy pronto». ¿Qué hago?', 'Todavía no hay negocios en tu municipio. Guarda a tu domiciliario y dile dónde quieres pedir. Si activas los avisos, te avisamos cuando abra el primer negocio, uno que pediste o uno donde él ya lleva. Máximo dos avisos por semana.'],
       ['¿Y si no puede?', 'Tu pedido sigue igual. El negocio te lo manda con otro domiciliario y lo ves en tu pedido.'],
       ['¿Puedo tener varios domiciliarios?', 'Sí. En cada pedido eliges quién te lo lleva, o dejas que elija el negocio.'],
+      ['¿Por qué me preguntan si quiero guardar a quien me trajo el pedido?', 'Para que lo puedas elegir la próxima vez. Si tocas «Ahora no», no te preguntamos otra vez por esa persona.'],
       ['¿Cómo quito a uno?', 'En Perfil &gt; Mis domiciliarios &gt; Quitar. No le llega ningún aviso y lo puedes agregar otra vez con su enlace.'],
       ['¿Qué ve él de mí?', 'Cuántos clientes tiene y cuántos quieren pedir en cada negocio. No ve quiénes son ni qué piden. Solo cuando lleva tu pedido ve tu nombre, tu dirección y el valor a cobrar.'],
       ['¿Por qué me preguntan si alguien es mi domiciliario?', 'Porque guardó tu número como cliente suyo. Si dices que no, no pasa nada. No guardamos tu número a la vista, nunca te escribimos por eso y a los 6 meses se borra.']
     ],
     negocios: [
       ['Un cliente eligió a un domiciliario. ¿Lo tengo que mandar con él?', 'No. El cliente dice a quién prefiere y tú decides. Puedes mandar a cualquiera de tus domiciliarios o llevarlo tú.'],
-      ['¿Y si no conozco a ese domiciliario?', 'En el pedido ves su nombre, su foto, su celular, cuántos clientes trajo y en cuántos negocios ya lleva. Lo puedes llamar antes de decidir. Con «Agregar y avisarle» queda en tu lista y le llega el pedido.'],
+      ['¿Y si no conozco a ese domiciliario?', 'En el pedido ves su nombre, su foto, su celular, cuántos clientes tiene y en cuántos negocios ya lleva. Lo puedes llamar antes de decidir. Con «Agregar y avisarle» queda en tu lista y le llega el pedido.'],
       ['¿Quién le paga?', 'Tú, como a tus otros domiciliarios. El pago lo acuerdan ustedes. Pido y Ido no lo fija ni cobra nada por eso.'],
       ['¿Pido y Ido lo revisó?', 'No. Pido y Ido no revisa documentos ni recomienda a nadie. Míralos tú antes de trabajar con alguien nuevo.'],
       ['¿Lo puedo quitar de mi lista?', 'Sí, cuando quieras, en Domiciliarios.'],
-      ['¿Qué es «Quiere llevar tus pedidos»?', 'Un domiciliario te pide que lo agregues a tu lista. Si dices «Ahora no», te lo puede pedir otra vez después de 30 días.']
+      ['¿Qué es «Quiere llevar tus pedidos»?', 'Un domiciliario te pide que lo agregues a tu lista. Si dices «Ahora no», te lo puede pedir otra vez después de 30 días.'],
+      ['¿Cómo invito a un domiciliario?', 'En Domiciliarios, abajo, está la bolsa. Toca «Invitar» y mándale un mensaje. Le llega un aviso y decide. Si acepta, queda en tu lista y tu negocio sale en su página, donde lo ven sus clientes. El pago lo acuerdan ustedes.'],
+      ['¿Qué significa «45 clientes en Pido y Ido»?', 'Cuántas personas lo guardaron como su domiciliario. Solo cuentan las que dijeron que sí. No es una calificación. Si dice «Nuevo», todavía tiene menos de 5. Si no dice nada, prefirió no mostrarlo.']
     ],
     domiciliarios: [
       ['¿Cómo consigo clientes?', 'Comparte tu página por WhatsApp, en tu estado o con tu código QR. También puedes subir los números de personas que ya son tus clientes.'],
@@ -2916,6 +2920,9 @@
       ['¿Quién me paga?', 'El negocio, como lo acuerden ustedes. Pido y Ido no te cobra nada.'],
       ['¿Quién ve mi número?', 'Solo los negocios: donde estás en la bolsa, donde pides que te agreguen y donde un cliente te elige. En tu página no sale tu número, tu apellido ni tus documentos.'],
       ['¿Qué pasa con los números que subo?', 'Solo sirven para saber si alguien que se inscribe ya era cliente tuyo, y se le pregunta. Sube solo los de tus clientes que lo saben y están de acuerdo. Nunca les escribimos y a los 6 meses se borran. Los clientes que ya te guardaron se quedan.'],
+      ['¿Qué diferencia hay entre números guardados y clientes confirmados?', 'Los guardados son los números que subiste. Uno cuenta como cliente confirmado cuando esa persona se inscribe y dice que te quiere como su domiciliario. También cuenta quien te guarda desde tu enlace o después de una entrega.'],
+      ['¿Los negocios ven cuántos clientes tengo?', 'Solo si tú quieres. Lo prendes o lo apagas en Mi página. Desde 5 clientes ven el número; antes ven «Nuevo». Nunca ven quiénes son. Si pides que un negocio te agregue o un cliente te elige, ese negocio sí ve el número.'],
+      ['Un negocio me invitó. ¿Tengo que aceptar?', 'No. Puedes decir «Ahora no» sin ninguna consecuencia. Si aceptas, quedas en su lista, el negocio sale en tu página y sigues decidiendo cada pedido. Ese negocio te puede invitar otra vez después de 30 días.'],
       ['¿Qué es «Traje a la app»?', 'Cuántas personas llegaron a Pido y Ido gracias a ti. Cada cliente cuenta para el primero que lo trajo. Es solo un número, no da dinero.'],
       ['¿Un cliente me puede quitar?', 'Sí, y también puede tener otros domiciliarios. No te llega ningún aviso.']
     ]
@@ -2944,7 +2951,7 @@
       h += sec('Quién trata tus datos', 'Responsable: ' + quien + '. Contacto para todo lo relacionado con tus datos: ' + contacto + '. Esta política cumple la Ley 1581 de 2012 y el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015).') +
         sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones, reseñas y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código por SMS vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, número de Nequi, llave Bre-B (y Daviplata, si lo diste antes) y sus domiciliarios (nombre y celular).<br><b>Domiciliarios:</b> lo que tú publicas (nombre, celular, barrio, vehículo, si trabajas tiempo completo o por horas, tu horario, tu foto y, si decides subirla, la foto de tus documentos: licencia y SOAT, o cédula), los negocios que te guardaron o que marcaron que vieron tus documentos, y los avisos a los que dijiste «Me interesa». Tu foto y tus documentos están en una carpeta privada: solo los ven los negocios, nunca otros domiciliarios ni clientes. Si borras tu perfil, borramos también las fotos.<br><b>Fallos de la app:</b> si algo falla, la app nos avisa qué pantalla fue, el error técnico, la versión y si es iPhone, Android o computador. Sin tu nombre, tu celular ni tu pedido. Lo borramos 30 días después de la última vez que pasó.') +
         sec('Para qué los usamos', 'Solo para: (1) que el negocio reciba, prepare y entregue tu pedido; (2) mostrarte el estado del pedido y tu historial; (3) el premio de cliente fiel, cuando esté activo; (4) atender reclamos; (5) calcular la comisión de los negocios, si la hay; (6) evitar fraudes y pedidos falsos: Pido y Ido revisa el historial de pedidos de cada número (entregados, cancelados, sin pagar y reclamos) y puede bloquear un número que abusa; (7) mandarte por SMS el código para confirmar tu número; (8) mandarte avisos del estado de tu pedido en la app y, si guardaste a un domiciliario y activaste los avisos, contarte cuando abre un negocio donde puedes pedir con él. No vendemos tus datos ni te enviamos publicidad sin tu permiso.') +
-        sec('Quién más los ve', 'El negocio al que le pides ve tu nombre, celular, dirección y pedido. Para cuidarse de pedidos falsos, el negocio también ve si tu número tiene pedidos sin pagar o sin recibir en Pido y Ido (solo cuántos, no en qué negocio). El domiciliario que el negocio elige ve tu nombre, dirección y el valor a cobrar. Tu reseña sale en la app con tu primer nombre. Solo los negocios ven el perfil de la bolsa; otros domiciliarios y los clientes no. Si un domiciliario crea su página, cualquiera que tenga el enlace ve su primer nombre, su foto, sus barrios, si trabaja hoy y los negocios donde lleva; nunca su celular, su apellido ni sus documentos. Si agregas a un domiciliario, él ve cuántos clientes tiene y cuántos quieren pedir en cada negocio, no tu número ni qué pides; si lo eliges en un pedido, el negocio lo ve. Si eres domiciliario y un cliente te elige, ese negocio ve tu nombre, tu celular, tu foto y cuántos clientes trajiste, aunque todavía no te tenga en su lista. Cada negocio responde por usar los datos que recibe solo para tu pedido.<br>Los datos se guardan con proveedores de tecnología (Supabase, servidores en la Unión Europea; Meta/WhatsApp, que recibe tu número para mandarte el código; Google Firebase, que entrega los avisos de la app de iPhone y Android; y GitHub para la página), que solo los guardan por encargo nuestro. Al aceptar, autorizas esa transmisión internacional.') +
+        sec('Quién más los ve', 'El negocio al que le pides ve tu nombre, celular, dirección y pedido. Para cuidarse de pedidos falsos, el negocio también ve si tu número tiene pedidos sin pagar o sin recibir en Pido y Ido (solo cuántos, no en qué negocio). El domiciliario que el negocio elige ve tu nombre, dirección y el valor a cobrar. Tu reseña sale en la app con tu primer nombre. Solo los negocios ven el perfil de la bolsa; otros domiciliarios y los clientes no. Si un domiciliario crea su página, cualquiera que tenga el enlace ve su primer nombre, su foto, sus barrios, si trabaja hoy y los negocios donde lleva; nunca su celular, su apellido ni sus documentos. Si agregas a un domiciliario, él ve cuántos clientes tiene y cuántos quieren pedir en cada negocio, no tu número ni qué pides; si lo eliges en un pedido, el negocio lo ve. Si eres domiciliario y un cliente te elige, ese negocio ve tu nombre, tu celular, tu foto y cuántos clientes tienes en Pido y Ido, aunque todavía no te tenga en su lista. Si tú lo activas, los negocios también ven ese número en la bolsa: solo la cantidad, nunca quiénes son. Si un negocio te invita, tú ves su mensaje y su WhatsApp. Cada negocio responde por usar los datos que recibe solo para tu pedido.<br>Los datos se guardan con proveedores de tecnología (Supabase, servidores en la Unión Europea; Meta/WhatsApp, que recibe tu número para mandarte el código; Google Firebase, que entrega los avisos de la app de iPhone y Android; y GitHub para la página), que solo los guardan por encargo nuestro. Al aceptar, autorizas esa transmisión internacional.') +
         sec('Números que sube un domiciliario', 'Un domiciliario puede guardar los números de personas que ya son sus clientes, si ellas lo saben y están de acuerdo. No guardamos el número: lo convertimos en un código que no muestra el número. Lo usamos solo para saber si alguien que se inscribe ya era cliente suyo, y en ese caso te preguntamos si lo quieres como tu domiciliario. <b>Nunca escribimos ni llamamos a esos números.</b> A los 6 meses los borramos solos. El domiciliario los puede borrar antes, y tú puedes pedir que borremos el tuyo.') +
         sec('En tu celular', 'La app guarda en tu celular tu carrito, tu sesión y tus preferencias, para que no tengas que escribirlas otra vez. No usamos cookies de publicidad ni de rastreo. Si nos das permiso de <b>ubicación</b>, la usamos solo para marcar tu dirección en el mapa. Si activas los <b>avisos</b>, guardamos un código de tu celular para mandarte avisos de tus pedidos; los apagas cuando quieras en la configuración del celular.') +
         sec('Tus derechos', 'Puedes eliminar tu cuenta tú mismo en <b>Perfil &gt; Eliminar mi cuenta</b> (negocios: menú de la cuenta &gt; Eliminar mi cuenta). También puedes conocer, actualizar, corregir y pedir que borremos tus datos o tu cuenta, saber cómo los usamos, revocar tu autorización y quejarte ante la Superintendencia de Industria y Comercio (SIC). Escríbenos por ' + contacto + '. Respondemos consultas en máximo 10 días hábiles y reclamos en máximo 15 días hábiles. Si pides borrar tu cuenta, la borramos en ese plazo, salvo lo que la ley nos obliga a guardar (por ejemplo, registros contables).') +
@@ -2981,7 +2988,7 @@
     } else {
       h += sec('Qué es la bolsa', 'La bolsa de domiciliarios es un tablero de anuncios gratis: publicas tu perfil y los negocios de tu municipio te escriben por WhatsApp. ' + quien + ' opera la app. <b>Pido y Ido no es tu empleador ni tu contratante: no te asigna pedidos, no te paga, no te califica y no fija tus tarifas, horarios ni zonas.</b> Al publicar tu perfil aceptas estos términos.') +
         sec('Tu acuerdo con cada negocio', 'El pago, el horario y la forma de trabajar los acuerdas directamente con cada negocio. Lo que pide la ley (por ejemplo, seguridad social) también es entre tú y el negocio. Puedes trabajar con los negocios que quieras, también fuera de Pido y Ido.') +
-        sec('Tu página y tus clientes', 'Si quieres, creas tu página y la compartes con tus clientes. Es gratis y opcional. El cliente decide si te elige, el negocio confirma y tú aceptas o no cada pedido. Un cliente te puede elegir en cualquier negocio: ese negocio ve tu nombre, tu celular y tu foto, y decide si te agrega. Pido y Ido no te promete pedidos. Usa una foto tuya y escribe la verdad. Sube solo números de personas que ya son tus clientes, que saben que usas Pido y Ido y que están de acuerdo; tú respondes por eso (Ley 1581 de 2012). Nunca les escribimos, y a los 6 meses borramos la lista. Puedes esconder tu página o borrar los números cuando quieras. Pido y Ido puede ocultar una página con datos falsos u ofensivos.') +
+        sec('Tu página y tus clientes', 'Si quieres, creas tu página y la compartes con tus clientes. Es gratis y opcional. El cliente decide si te elige, el negocio confirma y tú aceptas o no cada pedido. Un cliente te puede elegir en cualquier negocio: ese negocio ve tu nombre, tu celular y tu foto, y decide si te agrega. Los negocios te pueden invitar a llevar sus pedidos y tú decides; decir que no no tiene ninguna consecuencia. Pido y Ido no te promete pedidos ni invitaciones. Usa una foto tuya y escribe la verdad. Sube solo números de personas que ya son tus clientes, que saben que usas Pido y Ido y que están de acuerdo; tú respondes por eso (Ley 1581 de 2012). Nunca les escribimos, y a los 6 meses borramos la lista. Puedes esconder tu página o borrar los números cuando quieras. Pido y Ido puede ocultar una página con datos falsos u ofensivos.') +
         sec('Tu perfil', 'Debes ser mayor de 18 años y publicar datos reales. Para completar tu perfil subes tu foto. Subir la foto de tus documentos (licencia y SOAT si manejas moto, cédula si vas en bici) es opcional: Pido y Ido no los pide ni los revisa. Cada negocio decide qué documentos quiere ver y los revisa contigo en persona; si manejas moto, la ley exige licencia y SOAT vigentes. Solo los negocios ven tu perfil y tus documentos. Puedes cambiar o borrar tu perfil cuando quieras desde Mi perfil.') +
         sec('«Verificado por» un negocio', 'Pido y Ido no revisa documentos ni recomienda a nadie. Cada negocio que vio tus documentos originales en persona lo puede marcar, y otros negocios ven «Verificado por» ese negocio. No es una calificación ni una aprobación de Pido y Ido.') +
         sec('Negocios que buscan domiciliarios', 'Los negocios pueden publicar un aviso. Si marcas «Me interesa», ese negocio ve tu perfil y decide si te escribe. Pido y Ido no elige a nadie ni promete trabajo.') +
@@ -4656,6 +4663,7 @@
       (o.wishImg ? '<div class="row" style="justify-content:flex-end;padding-top:6px">' + wishPic(o, false) + '</div>' : '') + '</div>' +
       (o.wishLines ? wlCliente(o) : o.wish ? '' : '<div class="card mt12"><div class="t-h3">Tu pedido</div><div class="ol mt8">' + orderLines(o, true) + '</div></div>');
     if (o.status === 'entregado') {
+      h += dmGuardarCard(o);
       h += o.rating ? '<div class="card mt12 center"><div class="small muted">Tu calificación</div><div style="color:var(--orange);font-size:24px;letter-spacing:2px">' + '★★★★★'.slice(0, o.rating) + '<span style="color:#E9E3DB">' + '★★★★★'.slice(o.rating) + '</span></div></div>'
         : '<a class="btn btn-primary btn-block mt12" href="#/calificar/' + o.id + '">Calificar pedido</a>';
       h += '<button class="btn btn-outline btn-block mt12" data-a="reorder" data-id="' + o.id + '">' + ic('refresh', 18, { sw: 2.4 }) + ' Pedir lo mismo otra vez</button>' +
@@ -4685,7 +4693,7 @@
       '<div class="card mt20">' + (d ? photo(d.img, '', 'height:150px;border-radius:12px') : cover(r, '', 'height:150px;border-radius:12px')) + '<div class="t-h3 mt16">' + (shopR ? '¿Qué tal te atendieron?' : '¿Qué tal estuvo la comida?') + '</div>' +
       '<div class="stars mt8">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-a="star" data-v="' + n + '" aria-label="' + n + ' estrellas" style="color:' + (n <= ui.rate.stars ? '#FF6B2C' : '#E9E3DB') + '">' + ic('star', 34, { fill: true, sw: 1 }) + '</button>'; }).join('') + '</div>' +
       '<div class="chips mt16" style="justify-content:center">' + tags.map(function (t) { return '<button class="chip g sm' + (ui.rate.tags[t] ? ' on' : '') + '" data-a="tag" data-v="' + t + '">' + t + '</button>'; }).join('') + '</div>' +
-      '<textarea class="input mt16" id="revTxt" data-m="ui.rate.txt" rows="3" maxlength="400" placeholder="Cuéntale a otros vecinos qué tal (opcional)" style="text-align:left">' + esc(ui.rate.txt || '') + '</textarea><div class="xs muted mt4" style="text-align:left">Lo ven todos en la página de ' + esc(r.short) + ' con tu primer nombre.</div></div>' +
+      '<textarea class="input mt16" id="revTxt" data-m="ui.rate.txt" rows="3" maxlength="400" placeholder="Cuéntale a otros vecinos qué tal (opcional)" style="text-align:left">' + esc(ui.rate.txt || '') + '</textarea><div class="xs muted mt4" style="text-align:left">Lo ven todos en la página de ' + esc(r.short) + ' con tu primer nombre.</div></div>' + dmGuardarCard(o) +
       '</div><div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="sendRating" data-id="' + id + '"' + (ui.rate.stars ? '' : ' disabled') + '>Enviar calificación</button><a class="btn btn-ghost btn-block" href="#/inicio" style="height:44px">Ahora no</a></div>';
   }
   function orderRow(o, href) {
@@ -5440,19 +5448,22 @@
       if (F.moto && rd.vehicle !== 'Moto') return false;
       return true;
     });
-    var my = S.myRiders[S.restId] || [], r = R(S.restId);
+    // El orden cambia cada día y no depende de los clientes: la app no recomienda a nadie.
+    var hoyK = hoyCo(), turno = function (id) { var t = hoyK + id, h = 0; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h % 9973; };
+    list.sort(function (a, b) { return turno(a.id) - turno(b.id) || (a.id < b.id ? -1 : 1); });
+    var my = S.myRiders[S.restId] || [], r = R(S.restId), dueno = canSave && !!S.restId && !esStaff();
     return '<div class="chips mt12">' + [['noche', 'Noche'], ['finde', 'Fines de semana'], ['moto', 'Con moto'], ['completo', 'Tiempo completo']].map(function (f) { return '<button class="chip' + (F[f[0]] ? ' on' : '') + '" data-a="bf" data-v="' + f[0] + '">' + f[1] + '</button>'; }).join('') + '</div><div class="mt12">' +
       (list.length ? list.map(function (rd) {
         var c = avColor(rd.id), saved = my.indexOf(rd.id) >= 0;
         return '<div class="card" style="margin-bottom:12px"><div class="row" style="gap:10px">' + riderAv(rd, 48) + '<div class="grow"><div class="t-h3">' + esc(rd.name) + (rd.id === S.myProfile ? ' <span class="badge orange">Tú</span>' : '') + '</div><div class="small muted">' + esc(rd.vehicle) + ' · ' + esc(rd.barrio) + '</div></div></div>' +
           (horarioN(rd.horario) || rd.modalidad ? riderDatos(rd) + '<div class="chips mt8" style="gap:6px">' + docBadges(rd) + '</div>'
             : '<div class="chips mt12" style="gap:6px">' + (rd.hours || []).map(function (hh) { return '<span class="badge grey">' + hh + '</span>'; }).join('') + docBadges(rd) + '</div>') +
-          verifLine(rd.id, 'mt8') +
-          '<div class="row mt12" style="gap:8px"><a class="btn btn-green btn-sm grow" target="_blank" rel="noopener" href="' + waLink(rd.phone, canSave ? bolsaTxt(rd, r) : 'Hola ' + first(rd.name) + ', te vi en la bolsa de domiciliarios de Pido y Ido.') + '">' + ic('msg', 18) + ' Escribir por WhatsApp</a>' +
+          verifLine(rd.id, 'mt8') + (dueno ? dmBolsa(rd, saved) : '') +
+          '<div class="row mt12" style="gap:8px"><a class="btn ' + (dueno && !saved ? 'btn-outline' : 'btn-green') + ' btn-sm grow" target="_blank" rel="noopener" href="' + waLink(rd.phone, canSave ? bolsaTxt(rd, r) : 'Hola ' + first(rd.name) + ', te vi en la bolsa de domiciliarios de Pido y Ido.') + '">' + ic('msg', 18) + ' WhatsApp</a>' +
           ((rd.docs || []).length ? '<button class="btn btn-ghost btn-sm" data-a="verDocs" data-v="' + rd.id + '" aria-label="Ver documentos">' + ic('receipt', 16) + '</button>' : '') +
           (canSave ? '<button class="btn btn-sm ' + (saved ? 'btn-soft' : 'btn-outline') + '" data-a="saveRider" data-v="' + rd.id + '" aria-label="Guardar">' + ic(saved ? 'check' : 'bookmark', 18) + (saved ? ' Guardado' : ' Guardar') + '</button>' : '') + '</div></div>';
       }).join('') : '<div class="empty">Nadie con esos filtros todavía.</div>') +
-      '</div><div class="note amber">Pido y Ido no revisa documentos ni recomienda a nadie. «Verificado» lo marca cada negocio que vio los documentos en persona. Te recomendamos verlos tú también.</div>';
+      '</div>' + (dueno && list.length > 1 ? '<div class="xs muted center mb12">El orden cambia cada día. No es una calificación.</div>' : '') + '<div class="note amber">Pido y Ido no revisa documentos ni recomienda a nadie. «Verificado» lo marca cada negocio que vio los documentos en persona. Te recomendamos verlos tú también.</div>';
   }
   function scrBolsa(fromRest) {
     var canSave = !ONLINE || !!S.restId;
@@ -5667,7 +5678,7 @@
     h += domEntregas();
     if (ONLINE && prof && !custAvisosOn() && (NATIVE || pushOk())) h += '<div class="seg-ask mt12"><div class="row" style="gap:10px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Activa los avisos</div><div class="xs muted mt4">Así te enteras al instante cuando un negocio te elige o te escribe.</div></div></div><button class="btn btn-primary btn-block mt12" data-a="domAvisos">' + ic('bell', 16) + ' Activar avisos</button></div>';
     if (!ONLINE && !S.orders.some(function (o) { return o.riderId && o.riderId !== 'yo' && S.chats[o.id]; })) h += '<a class="btn btn-outline btn-block mt8" href="#/rest">Abrir panel del restaurante</a>';
-    h += riderRestsCard(prof);
+    h += dmInvCard() + riderRestsCard(prof);
     if (prof) { var nb = buscas().length; h += '<a class="card mt16 row" style="gap:10px" href="#/dom/negocios"><span class="pi">' + ic('store', 18) + '</span><div class="grow"><div class="t-h3">Negocios que buscan domiciliarios' + (nb ? ' <span class="badge orange">' + nb + '</span>' : '') + '</div><div class="small muted">' + (prof.board ? 'Marca «Me interesa» y el negocio ve tu perfil.' : 'Completa tu perfil para verlos.') + '</div></div>' + ic('right', 18) + '</a>'; }
     if (prof) h += riderHoyCard();
     h += '<div class="card mt16 row" style="background:var(--green);color:#fff"><div class="grow"><div class="t-h3">' + (prof ? 'Tu perfil está publicado' : '¿Tienes moto o bici?') + '</div><div class="small" style="opacity:.85">' + (prof ? 'Los restaurantes te pueden escribir.' : 'Publica tu perfil gratis en la bolsa.') + '</div></div><a class="btn btn-sm" style="background:#fff;color:var(--green)" href="#/dom/perfil">' + (prof ? 'Ver' : 'Empezar') + '</a></div>';
@@ -6735,7 +6746,7 @@
         return scrRest(rt.query);
       case 'domi': return scrDomi(p[1]);
       case 'domis': return scrDomis();
-      case 'dom': if (p[1] === 'pagina') return p[2] === 'editar' ? scrDomEditar() : p[2] === 'numeros' ? scrDomNumeros() : p[2] === 'negocios' ? scrDomLlevo() : scrDomPagina(); return p[1] === 'perfil' ? scrDomPerfil() : p[1] === 'negocios' ? scrDomNegocios() : p[1] === 'unirse' ? scrDomUnirse(p[2] || '') : p[1] === 'bolsa' ? scrBolsa(false) : scrDom();
+      case 'dom': if (p[1] === 'pagina') return p[2] === 'editar' ? scrDomEditar() : p[2] === 'numeros' ? scrDomNumeros() : p[2] === 'negocios' ? scrDomLlevo() : scrDomPagina(); return p[1] === 'invitaciones' ? scrDomInvita() : p[1] === 'perfil' ? scrDomPerfil() : p[1] === 'negocios' ? scrDomNegocios() : p[1] === 'unirse' ? scrDomUnirse(p[2] || '') : p[1] === 'bolsa' ? scrBolsa(false) : scrDom();
       case 'wa': return scrWa(p[1]);
       case 'legal': return scrLegal(p[1]);
       case 'preguntas': return scrPreguntas(p[1]);
@@ -8648,10 +8659,44 @@
       if (!ui.domNumAsk) { ui.domNumAsk = true; toast('Toca otra vez para borrar todos los números'); setTimeout(function () { ui.domNumAsk = false; }, 4000); return; }
       ui.domNumAsk = false; dmApi().borrarNumeros().then(function () { if (ONLINE && S.domMia) S.domMia.numeros = 0; save(); render(); toast('Números borrados'); }, function (e) { toast(errTxt(e)); });
     },
+    // ---------- Invitaciones (088) ----------
+    domMostrar: function (el) {
+      var si = el.dataset.v === '1'; if (ui.busy) return; ui.busy = true;
+      dmApi().mostrar(si).then(function () { ui.busy = false; if (ONLINE) (S.domInv = S.domInv || { lista: [] }).mostrar = si; save(); render(); toast(si ? 'Los negocios ven tu número de clientes' : 'Los negocios no ven tu número'); }, function (e) { ui.busy = false; toast(errTxt(e)); });
+    },
+    domInvAsk: function (el) {
+      var rd = S.riders[el.dataset.v], r = R(S.restId), x = ((ONLINE ? S.domBolsa : dmDemo.bolsa(S.restId)) || {})[el.dataset.v] || {}; if (!rd) return; var n = first(rd.name);
+      ui.invMsg = 'Hola, ' + n + '. Somos ' + (r.short || r.name) + '. ' + (x.aqui >= 3 ? 'Varios de tus clientes ya piden aquí. ' : '') + '¿Quieres llevar nuestros pedidos?';
+      sheet('<div class="row" style="gap:12px">' + riderAv(rd, 48) + '<div class="grow"><div class="t-h2">Invitar a ' + esc(n) + '</div><div class="small muted">Le llega un aviso. ' + esc(n) + ' decide si acepta.</div></div></div><label class="label mt16" for="invMsg">Tu mensaje</label><textarea class="input" id="invMsg" rows="3" maxlength="200" data-m="ui.invMsg">' + esc(ui.invMsg) + '</textarea>' +
+        '<div class="card mt12"><div class="b">Si acepta</div><div class="small muted">Queda en tu lista y tu negocio sale en su página, donde lo ven sus clientes.</div></div><div class="xs muted mt12">' + esc(n) + ' ve tu mensaje y tu WhatsApp. El pago por domicilio lo acuerdan ustedes. Pido y Ido no interviene.</div>' +
+        '<button class="btn btn-primary btn-xl btn-block mt12" data-a="domInvEnviar" data-v="' + rd.id + '">Enviar invitación</button><button class="btn btn-ghost btn-block" data-a="closeSheet">Cancelar</button>');
+    },
+    domInvEnviar: function (el) {
+      var id = el.dataset.v, n = first((S.riders[id] || {}).name || ''); if (ui.busy) return; ui.busy = true; el.disabled = true;
+      dmApi().invitar(id, String(ui.invMsg || '').trim()).then(function (q) {
+        ui.busy = false; sheet(null);
+        if (ONLINE) {
+          if (q === 'agregado') (S.myRiders[S.restId] = S.myRiders[S.restId] || []).push(id);
+          else (S.domBolsa = S.domBolsa || {})[id] = Object.assign({ id: id }, S.domBolsa[id], { inv: q === 'no' ? 'no' : 'nueva' });
+          sync(true);
+        }
+        save(); render(); toast(q === 'agregado' ? n + ' ya quería llevar tus pedidos: quedó en tu lista' : q === 'no' ? n + ' dijo que por ahora no' : q === 'ya' ? 'Ya lo habías invitado' : 'Invitación enviada a ' + n);
+      }, function (e) { ui.busy = false; el.disabled = false; toast(errTxt(e)); });
+    },
+    domInvSi: function (el) { dmContestar(el.dataset.v, true); },
+    domInvNo: function (el) { dmContestar(el.dataset.v, false); },
+    domGuardaSi: function (el) {
+      var o = order(el.dataset.id), c = o && (ui.domPed || {})[o.id]; if (!c || !c.p || ui.busy) return; ui.busy = true;
+      dmApi().agregar(c.p.slug).then(function (p) { ui.busy = false; c.listo = true; dmGuardado(p); render(); }, function (e) { ui.busy = false; toast(errTxt(e)); });
+    },
+    domGuardaNo: function (el) {
+      var o = order(el.dataset.id), c = o && (ui.domPed || {})[o.id]; if (!c) return;
+      c.no = true; render(); dmApi().ahoraNo(ONLINE ? o.dbId : o.id).catch(function () {});
+    },
     domPedirAsk: function (el) {
       var r = R(el.dataset.v), m = dmMia(), n = (m.piden || []).filter(function (x) { return x.rest === r.id; })[0];
       ui.domMsg = 'Hola, soy ' + m.pagina.nombre + '. ' + (n ? 'Varios de mis clientes ya piden en tu negocio y me gustaría llevárselo.' : 'Me gustaría llevar tus pedidos.');
-      sheet('<div class="t-h2">Llevar pedidos de ' + esc(r.short || r.name) + '</div><div class="small muted mt4">El negocio ve tu nombre, tu celular, tu foto y cuántos clientes trajiste. Si te agrega, tus clientes te pueden elegir ahí.</div><label class="label mt16" for="dmMsg">Tu mensaje</label><textarea class="input" id="dmMsg" rows="3" maxlength="200" data-m="ui.domMsg">' + esc(ui.domMsg) + '</textarea><button class="btn btn-primary btn-block mt12" data-a="domPedir" data-v="' + r.id + '">Enviar solicitud</button><button class="btn btn-ghost btn-block" data-a="closeSheet">Cancelar</button>');
+      sheet('<div class="t-h2">Llevar pedidos de ' + esc(r.short || r.name) + '</div><div class="small muted mt4">El negocio ve tu nombre, tu celular, tu foto y cuántos clientes tienes en Pido y Ido. Si te agrega, tus clientes te pueden elegir ahí.</div><label class="label mt16" for="dmMsg">Tu mensaje</label><textarea class="input" id="dmMsg" rows="3" maxlength="200" data-m="ui.domMsg">' + esc(ui.domMsg) + '</textarea><button class="btn btn-primary btn-block mt12" data-a="domPedir" data-v="' + r.id + '">Enviar solicitud</button><button class="btn btn-ghost btn-block" data-a="closeSheet">Cancelar</button>');
     },
     domPedir: function (el) {
       var id = el.dataset.v; if (ui.busy) return; ui.busy = true;
@@ -11391,7 +11436,7 @@
     }
     S.reward = d.reward || null;
     S.custPhone = d.custPhone || '';
-    S.misDomis = d.dom.mis; S.domProp = d.dom.proponer; S.domMia = d.dom.mia; S.domSol = d.dom.sol; S.domEleg = d.dom.eleg; if (S.domPend && S.custPhone) setTimeout(function () { dmPendiente().then(safeRender); }, 0);
+    S.misDomis = d.dom.mis; S.domProp = d.dom.proponer; S.domMia = d.dom.mia; S.domSol = d.dom.sol; S.domEleg = d.dom.eleg; S.domInv = d.dom.inv; S.domBolsa = d.dom.bolsa; dmInvAviso(); if (S.domPend && S.custPhone) setTimeout(function () { dmPendiente().then(safeRender); }, 0);
     S.hasRecovery = d.hasRecovery;
     S.claveTemp = d.claveTemp || null;
     S.restId = d.myRest; S.restRole = d.restRole || null;
@@ -11454,6 +11499,7 @@
     Object.keys(S.favs || {}).forEach(function (k) { n.push(k); });
     if (S.restId) n.push(S.restId);
     if (p[0] === 'domi') { var dp = (ui.domPag || {})[p[1]]; if (dp && dp.p) n = n.concat(dp.p.negocios || []); }
+    if (p[0] === 'dom') n = n.concat(((S.domInv || {}).lista || []).map(function (x) { return x.rest; }));
     return n.filter(function (x) { return /^[a-z0-9-]{2,80}$/.test(String(x)); }).slice(0, 40);
   }
   function safeRender() {
@@ -11587,6 +11633,9 @@
   }
   function dmVista(p, prev) {
     var c = dmCol(p), nuevo = !(p.negocios || []).length, pronto = dmPronto(p), hoyT = pronto ? 'Muy pronto en ' + esc(dmTown(p)) : dmHoyTxt(p), l = nuevo ? dmHere(p).sort(function (a, b) { return (abierto(b) ? 1 : 0) - (abierto(a) ? 1 : 0); }).slice(0, prev ? 3 : 30) : dmBizList(p), n = esc(p.nombre), lema = esc(p.lema || 'Pide y te lo llevo yo.');
+    // Negocios donde lleva hace menos de 14 días: primero y con «Nuevo». Si todos son nuevos, no se marca ninguno.
+    var nvo = (p.nuevos || []).length < (p.negocios || []).length ? p.nuevos || [] : [], tagN = function (r) { return nvo.indexOf(r.id) >= 0 ? '<span class="badge orange dm-nv">Nuevo</span>' : ''; };
+    if (nvo.length) l = l.filter(function (r) { return nvo.indexOf(r.id) >= 0; }).concat(l.filter(function (r) { return nvo.indexOf(r.id) < 0; }));
     var fondo = p.portada ? '<img src="' + esc(p.portada) + '" alt="">' : p.foto && p.diseno === 'grande' ? '<img src="' + esc(p.foto) + '" alt="">' : '<span class="dm-moto">' + ic('bike', 96, { sw: 1.4 }) + '</span>';
     var href = function (r) { return prev ? '<span class="' : '<a href="#/r/' + r.id + '" data-a="domiIr" data-v="' + r.id + '" class="'; }, fin = prev ? '</span>' : '</a>';
     var h = '<div style="--dm:' + c + '">';
@@ -11596,8 +11645,8 @@
     if (pronto) return h + dmProntoVista(p, prev) + '</div></div>';
     h += '<div class="t-h2 mt20">' + (nuevo ? 'Pide donde quieras' : 'Te lo llevo yo') + '</div><div class="small muted">' + (nuevo ? 'Elígeme al confirmar. El negocio decide si te lo puedo llevar.' : 'Pide en estos negocios y yo te lo llevo.') + '</div>';
     if (!l.length) h += '<div class="card mt12"><div class="empty">' + (ONLINE && !ui.synced ? 'Cargando…' : nuevo ? 'Todavía no hay negocios en ' + esc(dmTown(p)) + '.' : 'Cargando negocios…') + '</div></div>';
-    else if (p.diseno === 'grande') h += '<div class="dm-grid mt12">' + l.map(function (r) { return href(r) + 'card nopad">' + cover(r, '', 'height:92px;width:100%') + '<span class="dm-tx"><b class="ellipsis">' + esc(r.short || r.name) + '</b><small class="muted">' + esc(abierto(r) ? etaDe(r) || 'Abierto' : 'Cerrado ahora') + '</small></span>' + fin; }).join('') + '</div>';
-    else h += l.map(function (r) { return href(r) + 'card row dm-fila">' + cover(r, '', 'width:84px;height:72px;border-radius:12px;flex:none') + '<span class="grow" style="min-width:0"><b class="t-h3 ellipsis" style="display:block">' + esc(r.name) + '</b><span class="small muted ellipsis" style="display:block">★ ' + ratingTxt(r) + ' · ' + esc(abierto(r) ? etaDe(r) || 'Abierto' : 'Cerrado ahora') + '</span></span>' + ic('right', 18) + fin; }).join('');
+    else if (p.diseno === 'grande') h += '<div class="dm-grid mt12">' + l.map(function (r) { return href(r) + 'card nopad">' + cover(r, '', 'height:92px;width:100%') + '<span class="dm-tx"><b class="ellipsis">' + esc(r.short || r.name) + '</b><small class="muted">' + esc(abierto(r) ? etaDe(r) || 'Abierto' : 'Cerrado ahora') + '</small>' + tagN(r) + '</span>' + fin; }).join('') + '</div>';
+    else h += l.map(function (r) { return href(r) + 'card row dm-fila">' + cover(r, '', 'width:84px;height:72px;border-radius:12px;flex:none') + '<span class="grow" style="min-width:0"><b class="t-h3 ellipsis" style="display:block">' + esc(r.name) + '</b><span class="small muted ellipsis" style="display:block">★ ' + ratingTxt(r) + ' · ' + esc(abierto(r) ? etaDe(r) || 'Abierto' : 'Cerrado ahora') + '</span></span>' + (tagN(r) || ic('right', 18)) + fin; }).join('');
     if (!nuevo && !prev) h += '<div class="small muted center mt16">¿Quieres pedir en otro negocio? <a class="link b" href="#/inicio">Mira todos</a> y elígeme al confirmar.</div>';
     return h + '</div></div>';
   }
@@ -11712,10 +11761,10 @@
     return '<div class="screen has-tabs">' + topbar('Mi página') +
       (m.bloqueada ? '<div class="note amber mb12">Pido y Ido ocultó tu página por una foto o un texto. Escríbenos para arreglarlo.</div>' : m.activa ? '' : '<div class="note amber mb12">Tu página está escondida. <button class="link b" data-a="domActiva" data-v="1">Mostrarla otra vez</button></div>') +
       '<div class="card row" style="gap:12px">' + dmAv(p, 48) + '<div class="grow"><div class="t-h3">Hoy estoy disponible</div><div class="small muted">' + (disp ? dmHoyTxt(p).replace('Disponible hoy ', 'Hoy ') : 'Tus clientes ven que hoy no estás') + '<br>Sale de tu horario. Aquí lo cambias solo por hoy.</div></div><button class="toggle sm" data-a="domHoy" aria-pressed="' + disp + '" aria-label="Hoy estoy disponible" style="background:' + (disp ? 'var(--gtint)' : 'var(--track)') + ';color:' + (disp ? 'var(--green)' : 'var(--muted)') + '">' + (disp ? 'Sí' : 'No') + '<span class="tr" style="background:' + (disp ? 'var(--green)' : '#C9C1B7') + ';--k:' + (disp ? '19px' : '3px') + '"></span></button></div>' +
-      dmQuierenCard(m) + dmPasos(m) +
+      dmInvCard() + dmMisClientes(m) + dmQuierenCard(m) + dmPasos(m) +
       '<div class="qr-card mt12"><div class="t-h3">Pide y te lo llevo yo</div><div class="small muted">' + esc(p.nombre) + ' · ' + esc(dmTown(p)) + '</div><div class="qr-wrap" style="width:150px;height:150px;margin-top:14px"><canvas id="domQr" data-u="' + esc(dmLink(p.slug)) + '" style="width:150px;height:150px"></canvas><div class="qr-logo">' + logo(30, 'icon') + '</div></div><a class="small b mt12" style="display:block" href="#/domi/' + esc(p.slug) + '">' + esc(dmLink(p.slug).replace(/^https?:\/\//, '')) + '</a></div>' +
       '<button class="btn btn-green btn-block mt12" data-a="domWa">' + ic('msg', 18) + ' Mandar por WhatsApp</button><div class="row mt8" style="gap:8px"><button class="btn btn-outline btn-sm grow" data-a="domImg">' + ic('download', 16) + ' Para mi estado</button><button class="btn btn-outline btn-sm grow" data-a="domCopy">' + ic('copy', 16) + ' Copiar enlace</button></div>' +
-      '<div class="stats mt12"><div class="stat"><div class="xs muted">Mis clientes</div><div class="v">' + m.clientes + '</div></div><div class="stat"><div class="xs muted">Traje a la app</div><div class="v">' + m.trajo + '</div></div><div class="stat"><div class="xs muted">Entregas</div><div class="v">' + m.entregas + '</div></div></div>' +
+      '<div class="stats mt12" style="grid-template-columns:1fr 1fr"><div class="stat"><div class="xs muted">Traje a la app</div><div class="v">' + m.trajo + '</div></div><div class="stat"><div class="xs muted">Entregas</div><div class="v">' + m.entregas + '</div></div></div>' +
       '<div class="card mt12" style="padding:2px 14px">' + [['eye', 'Ver mi página', 'Como la ven tus clientes', '/domi/' + p.slug], ['edit', 'Editar mi página', 'Foto, color, frase y barrios', '/dom/pagina/editar'], ['users', 'Números de mis clientes', m.numeros ? m.numeros + (m.numeros === 1 ? ' número guardado' : ' números guardados') : 'Para que cuenten contigo al inscribirse', '/dom/pagina/numeros'], ['store', 'Mis negocios', (p.negocios || []).length + ' · Pídele a otro que te agregue', '/dom/pagina/negocios'], ['info', 'Preguntas frecuentes', 'Cómo te eligen y quién decide', '/preguntas/domiciliarios']].map(function (x) {
         return '<a class="menu-row" href="#' + esc(x[3]) + '"><span class="mi">' + ic(x[0], 19) + '</span><span class="grow">' + x[1] + '<span class="small muted" style="display:block;font-weight:400">' + x[2] + '</span></span>' + ((m.piden || []).length && x[0] === 'store' ? '<span class="badge orange">' + m.piden.length + '</span>' : '') + ic('right', 18) + '</a>';
       }).join('') + '</div>' + (m.activa && !m.bloqueada ? '<button class="btn btn-ghost btn-sm btn-block mt8" data-a="domActiva" data-v="0">Esconder mi página</button>' : '') + '</div>' + tabs('dom', 'pagina');
@@ -11756,7 +11805,7 @@
     var m = dmMia(), n = ui.domNum || (ui.domNum = { txt: '', ok: false }), l = dmTels(n.txt), pick = navigator.contacts && navigator.contacts.select;
     return '<div class="screen has-cta">' + topbar('Números de mis clientes', '/dom/pagina') +
       '<div class="card"><div class="t-h3">¿Para qué sirve?</div><div class="small muted mt4">Si alguien se inscribe con un número de tu lista, cuenta como cliente tuyo aunque no haya abierto tu enlace. En su app le preguntamos si te quiere como su domiciliario.</div><div class="small mt8 b">No les escribimos ni los llamamos. A los 6 meses borramos la lista.</div></div>' +
-      (m.numeros ? '<div class="card mt12 row"><div class="grow"><div class="t-h3">' + m.numeros + (m.numeros === 1 ? ' número guardado' : ' números guardados') + '</div><div class="small muted">Guardamos solo una huella de cada número. Nadie los puede leer, por eso no te los mostramos.</div></div><button class="link small" style="color:#A1291B" data-a="domNumBorrar">Borrar</button></div>' : '') +
+      (m.numeros ? '<div class="card mt12 row"><div class="grow"><div class="t-h3">' + dmDos(m) + '</div><div class="small muted">Un número cuenta como cliente cuando esa persona se inscribe y dice que sí. Guardamos solo una huella de cada número. Nadie los puede leer, por eso no te los mostramos.</div></div><button class="link small" style="color:#A1291B" data-a="domNumBorrar">Borrar</button></div>' : '') +
       '<label class="label mt16" for="dmNum">Pega aquí los números</label><textarea class="input" id="dmNum" rows="5" data-m="ui.domNum.txt" data-nc="domNumLive" placeholder="310 123 4567&#10;320 765 4321">' + esc(n.txt) + '</textarea>' +
       '<div class="row mt8" style="gap:8px">' + (pick ? '<button class="btn btn-outline btn-sm grow" data-a="domNumElegir">' + ic('users', 16) + ' Elegir contactos</button>' : '') + '<label class="btn btn-outline btn-sm grow dm-up">' + ic('download', 16) + ' Subir archivo<input type="file" accept=".vcf,.csv,.txt,text/vcard,text/csv,text/plain" data-file="domNums"></label></div>' +
       '<button class="radio-row check mt12' + (n.ok ? ' on' : '') + '" data-a="domNumOk"><span class="ring">' + (n.ok ? ic('check', 14, { sw: 3 }) : '') + '</span><span class="small grow">Son mis clientes, saben que uso Pido y Ido y están de acuerdo con esto.</span></button></div>' +
@@ -11772,9 +11821,9 @@
       '<div class="t-h3 mt20">Otros negocios de ' + esc(dmTown(m.pagina)) + '</div><div class="small muted">Tú preguntas, el negocio decide.</div><input class="input mt8" id="dmQ" data-m="ui.domQ" data-nc="domQLive" value="' + esc(ui.domQ || '') + '" placeholder="Busca un negocio"><div id="dmOtros">' + dmOtros() + '</div></div>' + tabs('dom', 'pagina');
   }
   function dmFilaNeg(r, n) {
-    var s = (dmMia().solicitudes || {})[r.id];
+    var s = (dmMia().solicitudes || {})[r.id], inv = dmInvs().some(function (x) { return x.rest === r.id; });
     return '<div class="card mt12"><div class="row" style="gap:12px">' + cover(r, 'thumb s44') + '<div class="grow" style="min-width:0"><div class="t-h3 ellipsis">' + esc(r.name) + '</div>' + (n ? '<div class="small dmc-n">' + n + ' de tus clientes ya pidieron aquí</div>' : '<div class="small muted ellipsis">' + esc(r.sub || kindOf(r).t) + '</div>') + '</div></div>' +
-      (s === 'nueva' ? '<div class="btn btn-soft btn-sm btn-block mt12" style="pointer-events:none">' + ic('check', 16, { sw: 3 }) + ' Solicitud enviada · esperando</div>' : s === 'no' ? '<div class="small muted mt8">Por ahora dijo que no. Le puedes preguntar otra vez en unas semanas.</div>' : '<button class="btn btn-' + (n ? 'primary' : 'outline') + ' btn-sm btn-block mt12" data-a="domPedirAsk" data-v="' + r.id + '">Quiero llevar sus pedidos</button>') + '</div>';
+      (inv ? '<a class="btn btn-primary btn-sm btn-block mt12" href="#/dom/invitaciones">Te invitó · Ver invitación</a>' : s === 'nueva' ? '<div class="btn btn-soft btn-sm btn-block mt12" style="pointer-events:none">' + ic('check', 16, { sw: 3 }) + ' Solicitud enviada · esperando</div>' : s === 'no' ? '<div class="small muted mt8">Por ahora dijo que no. Le puedes preguntar otra vez en unas semanas.</div>' : '<button class="btn btn-' + (n ? 'primary' : 'outline') + ' btn-sm btn-block mt12" data-a="domPedirAsk" data-v="' + r.id + '">Quiero llevar sus pedidos</button>') + '</div>';
   }
   function dmOtros() {
     var m = dmMia(), sol = m.solicitudes || {}, q = normTxt(ui.domQ || ''), ids = (m.piden || []).map(function (x) { return x.rest; }).concat(m.pagina.negocios || []);
@@ -11782,7 +11831,68 @@
     l.sort(function (a, b) { return (sol[b.id] === 'nueva' ? 1 : 0) - (sol[a.id] === 'nueva' ? 1 : 0); });
     return l.slice(0, 20).map(function (r) { return dmFilaNeg(r, 0); }).join('') || '<div class="empty">' + (dmPronto(m.pagina) ? 'Todavía no hay negocios en ' + esc(dmTown(m.pagina)) + '. <a class="link b" href="#/embajadores">Invita a los primeros</a>' : 'No encontramos ese negocio.') + '</div>';
   }
+  // ----- Invitaciones: el negocio invita, el domiciliario decide (088-invitar-domiciliario.sql) -----
+  function dmInv() { return (ONLINE ? S.domInv : dmDemo.inv()) || { lista: [], mostrar: null }; }
+  function dmInvs() { return dmInv().lista || []; }
+  function dmInvAviso() {
+    var l = dmInvs(), k = l.map(function (x) { return x.rest + '|' + x.at; }), v = S.invSeen || [], n = l.filter(function (x, i) { return v.indexOf(k[i]) < 0; });
+    if (!n.length && k.length === v.length) return;
+    S.invSeen = k; if (n.length) toast(n[0].nombre + ' te invita a llevar sus pedidos');
+  }
+  function dmInvCard() {
+    var l = dmInvs(); if (!l.length) return '';
+    return '<a class="card mt12 row dm-invc" style="gap:12px" href="#/dom/invitaciones"><span class="pi">' + ic('store', 18) + '</span><div class="grow" style="min-width:0"><div class="t-h3">' + (l.length === 1 ? '1 negocio te invita' : l.length + ' negocios te invitan') + '</div><div class="small muted ellipsis">' + esc(yList(l.slice(0, 3).map(function (x) { return x.nombre; }))) + '</div></div>' + ic('right', 18) + '</a>';
+  }
+  function scrDomInvita() {
+    var l = dmInvs(), pag = (dmMia() || {}).pagina;
+    if (ONLINE && !ui.synced) return scrLoading('Te invitan');
+    return '<div class="screen has-tabs">' + topbar('Negocios que te invitan', pag ? '/dom/pagina' : '/dom') + '<div class="small muted" style="margin-top:-8px">Quieren que lleves sus pedidos. Tú decides.</div>' +
+      (l.length ? l.map(function (x) {
+        var r = R(x.rest);
+        return '<div class="card mt12 dm-sol nopad" style="overflow:hidden">' + (r.id ? cover(r, '', 'height:120px;width:100%') : '') + '<div style="padding:14px"><div class="t-h3">' + esc(x.nombre) + '</div><div class="small muted">' + esc([r.address, 'te invitó ' + ago(Date.parse(x.at))].filter(Boolean).join(' · ')) + '</div>' +
+          (x.mensaje ? '<div class="small mt8">«' + esc(x.mensaje) + '»</div>' : '') + (x.n ? '<div class="dm-aqui mt12">' + x.n + ' de tus clientes ya pidieron aquí</div>' : '') +
+          '<button class="btn btn-primary btn-block mt12" data-a="domInvSi" data-v="' + esc(x.rest) + '"' + (ui.busy ? ' disabled' : '') + '>' + (pag ? 'Aceptar y agregarlo a mi página' : 'Aceptar') + '</button><div class="row mt4" style="gap:8px">' +
+          (x.phone ? '<a class="btn btn-ghost btn-sm grow" target="_blank" rel="noopener" href="' + waLink(x.phone, 'Hola ' + x.nombre + ', soy ' + first((S.riders[S.myProfile] || {}).name || '') + '. Vi su invitación en Pido y Ido.') + '">Escribirle</a>' : '') +
+          '<button class="btn btn-ghost btn-sm grow" data-a="domInvNo" data-v="' + esc(x.rest) + '">Ahora no</button></div></div></div>';
+      }).join('') + '<div class="note grey mt12">Puedes decir que no sin ninguna consecuencia. Si aceptas, quedas en su lista y tú sigues decidiendo cada pedido. El pago lo acuerdas con cada negocio: Pido y Ido no lo fija ni te cobra nada.</div>'
+        : '<div class="card mt12"><div class="empty">Ahora no tienes invitaciones.' + (pag ? ' Comparte tu página: los negocios de la bolsa pueden ver cuántos clientes tienes.' : '') + '</div>' + (pag ? '<a class="btn btn-outline btn-block" href="#/dom/pagina">Ir a mi página</a>' : '<a class="btn btn-outline btn-block" href="#/dom">Volver a Entregas</a>') + '</div>') + '</div>' + tabs('dom', pag ? 'pagina' : 'msgs');
+  }
+  // Los dos números, siempre aparte: los que guardó y los que ya dijeron que sí.
+  function dmDos(m) { return m.numeros + (m.numeros === 1 ? ' número guardado' : ' números guardados') + ' · ' + m.clientes + (m.clientes === 1 ? ' cliente confirmado' : ' clientes confirmados'); }
+  function dmMisClientes(m) {
+    var q = dmInv().mostrar, on = q === true, enBolsa = !!(S.riders[S.myProfile] || {}).board;
+    return '<div class="dm-hero mt12" style="--dm:' + dmCol(m.pagina) + '"><div class="row" style="gap:14px">' + dmAv(m.pagina, 60, '3px solid #fff') + '<div class="grow"><b class="num">' + m.clientes + '</b><div>' + (m.clientes === 1 ? 'cliente confirmado' : 'clientes confirmados') + '</div></div></div>' +
+      (m.numeros ? '<a class="dm-hl" href="#/dom/pagina/numeros"><b>' + m.numeros + (m.numeros === 1 ? ' número guardado' : ' números guardados') + '</b><span>Cuentan cuando se inscriben y dicen que sí.</span></a>' : '<div class="small mt12">Trae a tus clientes. Aquí te siguen eligiendo a ti.</div>') + '</div>' +
+      (ONLINE && !S.domInv ? '' : q == null ? '<div class="card mt12"><div class="t-h3">¿Los negocios pueden ver cuántos clientes tienes?</div><div class="small muted mt4">Sale en la bolsa de domiciliarios desde 5 clientes. Así te pueden invitar. Ven solo el número de confirmados, nunca quiénes son.' + (enBolsa ? '' : ' Para salir en la bolsa, completa tu perfil.') + '</div><div class="row mt12" style="gap:8px"><button class="btn btn-ghost btn-sm grow" data-a="domMostrar" data-v="0">No, gracias</button><button class="btn btn-primary btn-sm grow" data-a="domMostrar" data-v="1">Sí, mostrarlo</button></div></div>'
+        : '<div class="card mt12 row" style="gap:12px"><div class="grow"><div class="t-h3">Mostrar mi número de clientes</div><div class="small muted">' + (on ? (m.clientes < 5 ? 'Los negocios ven «Nuevo» hasta que tengas 5 clientes.' : 'Los negocios ven «' + m.clientes + ' clientes». Nunca quiénes son.') : 'Los negocios no ven cuántos clientes tienes.') + '</div></div><button class="toggle sm" data-a="domMostrar" data-v="' + (on ? 0 : 1) + '" aria-pressed="' + on + '" aria-label="Mostrar mi número de clientes a los negocios" style="background:' + (on ? 'var(--gtint)' : 'var(--track)') + ';color:' + (on ? 'var(--green)' : 'var(--muted)') + '">' + (on ? 'Sí' : 'No') + '<span class="tr" style="background:' + (on ? 'var(--green)' : '#C9C1B7') + ';--k:' + (on ? '19px' : '3px') + '"></span></button></div>');
+  }
+  // En la bolsa (negocio): su número si lo quiso mostrar, y mi invitación.
+  function dmBolsa(rd, saved) {
+    var M = ONLINE ? S.domBolsa : dmDemo.bolsa(S.restId); if (!M) return '';
+    var x = M[rd.id] || {}, n = esc(first(rd.name)), h = '';
+    if (x.clientes) h += dmFicha(x); else if (x.nuevo) h += '<div class="small mt12"><span class="badge green">Nuevo</span> Está empezando a compartir su página con sus clientes.</div>';
+    if (saved || rd.id === S.myProfile) return h;
+    if (x.inv === 'nueva') return h + '<div class="btn btn-soft btn-block mt12" style="pointer-events:none">' + ic('check', 16, { sw: 3 }) + ' Invitación enviada · ' + n + ' decide</div>';
+    if (x.inv === 'no') return h + '<div class="note grey mt12">' + n + ' dijo que por ahora no. Lo puedes invitar otra vez en unas semanas.</div>';
+    return h + '<button class="btn btn-primary btn-block mt12" data-a="domInvAsk" data-v="' + rd.id + '">Invitar a ' + n + '</button>';
+  }
+  // Cliente: después de la entrega, guardar a quien se lo llevó. La base de datos dice si se puede ofrecer (dom_de_pedido).
+  function dmGuardarCard(o) {
+    if (o.status !== 'entregado' || !o.mine || o.mode !== 'dom' || !o.riderId || o.riderId === 'yo' || (ONLINE && !S.custPhone)) return '';
+    if (now() - (o.deliveredAt || o.createdAt || 0) > 7 * 86400000) return '';
+    var c = (ui.domPed = ui.domPed || {})[o.id];
+    if (c && c.listo) return '<div class="dm-box mt12 row" style="gap:12px;text-align:left">' + dmAv(c.p, 44) + '<div class="grow"><b>' + esc(c.p.nombre) + ' quedó guardado</b><div class="small muted">Lo eliges al confirmar tu próximo pedido.</div></div>' + ic('check', 20, { sw: 3 }) + '</div>';
+    if ((S.misDomis || []).some(function (p) { return p.id === o.riderId; })) return '';
+    if (!c) {
+      c = ui.domPed[o.id] = { p: null };
+      dmApi().dePedido(ONLINE ? o.dbId : o.id).then(function (p) { c.p = p || null; if (p) safeRender(); }, function () {});
+    }
+    if (!c.p || c.no) return '';
+    var n = esc(c.p.nombre);
+    return '<div class="dm-box mt12" style="text-align:left"><div class="row" style="gap:12px">' + dmAv(c.p, 52) + '<div class="grow"><div class="t-h3">¿Quieres guardar a ' + n + ' para la próxima?</div><div class="small muted">Te llevó este pedido. Si lo guardas, lo puedes elegir cuando vuelvas a pedir.</div></div></div><div class="row mt12" style="gap:8px"><button class="btn btn-ghost btn-sm grow" data-a="domGuardaNo" data-id="' + o.id + '">Ahora no</button><button class="btn btn-primary btn-sm grow" data-a="domGuardaSi" data-id="' + o.id + '">Guardar a ' + n + '</button></div></div>';
+  }
   // ----- Negocio -----
+  function dmStCli(x, st) { var c = x.clientes == null ? x.trajo : x.clientes; return st(c, c === 1 ? 'cliente en Pido y Ido' : 'clientes en Pido y Ido'); }
   function dmSol() { return ONLINE ? S.domSol || [] : dmDemo.sol(S.restId); }
   function dmSolSec() {
     var l = dmSol(); if (!l.length || esStaff()) return '';
@@ -11805,7 +11915,9 @@
   }
   function dmFicha(x) {
     var st = function (n, t) { return '<div><b>' + n + '</b><small class="muted">' + t + '</small></div>'; };
-    return '<div class="dm-cif mt12">' + st(x.trajo, 'clientes trajo a Pido y Ido') + st(x.aqui, 'ya pidieron en tu negocio') + st(x.negocios, x.negocios === 1 ? 'negocio donde ya lleva' : 'negocios donde ya lleva') + '</div>';
+    // En la bolsa, «aqui» llega en 0 cuando son menos de 3: no se muestra.
+    var sin = !x.nombre && !x.aqui;
+    return '<div class="dm-cif mt12"' + (sin ? ' style="grid-template-columns:1fr 1fr"' : '') + '>' + dmStCli(x, st) + (sin ? '' : st(x.aqui, 'ya pidieron en tu negocio')) + st(x.negocios, x.negocios === 1 ? 'negocio donde ya lleva' : 'negocios donde ya lleva') + '</div>';
   }
   function dmNuevoCard(o) {
     var x = dmNuevo(o); if (!x) return '';
@@ -11863,7 +11975,7 @@
   // Con internet: Supabase. En la demo: todo en este celular.
   function dmApi() { return ONLINE ? CLOUD.dom : dmDemo.api; }
   var dmDemo = {
-    d: function () { return S.demoDom || (S.demoDom = { pag: { andrea: { diseno: 'portada', color: '#5B2A86', lema: 'Puntual y con casco, siempre.', barrios: ['El Centro', 'Los Libertadores'], foto: '', portada: '', hoyDia: hoyCo(), hoyVal: true, compartida: true, activa: true } }, sol: {}, nums: {}, cli: {} }); },
+    d: function () { return S.demoDom || (S.demoDom = { pag: { andrea: { diseno: 'portada', color: '#5B2A86', lema: 'Puntual y con casco, siempre.', barrios: ['El Centro', 'Los Libertadores'], foto: '', portada: '', hoyDia: hoyCo(), hoyVal: true, compartida: true, activa: true } }, sol: {}, nums: {}, cli: { andrea: 45 }, mostrar: { andrea: true } }); },
     slug: function (id) { return normTxt(first((S.riders[id] || {}).name || '')).replace(/[^a-z0-9]/g, '') || 'domi'; },
     json: function (id) {
       var g = this.d().pag[id], rd = S.riders[id]; if (!g || !rd) return null;
@@ -11878,13 +11990,27 @@
     },
     ficha: function (id, rest) {
       var d = this.d(), rd = S.riders[id], p = this.json(id); if (!rd || !p) return null;
-      return { id: id, nombre: rd.name, phone: rd.phone, vehiculo: rd.vehicle, barrio: rd.barrio, modalidad: rd.modalidad, foto: p.foto, trajo: d.cli[id] || 0, aqui: ((d.piden || []).filter(function (x) { return x.rest === rest; })[0] || { n: 0 }).n, negocios: p.negocios.length };
+      return { id: id, nombre: rd.name, phone: rd.phone, vehiculo: rd.vehicle, barrio: rd.barrio, modalidad: rd.modalidad, foto: p.foto, clientes: d.cli[id] || 0, trajo: d.cli[id] || 0, aqui: ((d.piden || []).filter(function (x) { return x.rest === rest; })[0] || { n: 0 }).n, negocios: p.negocios.length };
     },
     sol: function (rest) {
       var d = this.d(), l = d.sol[rest] || {};
       return Object.keys(l).filter(function (id) { return l[id].estado === 'nueva' && dmDemo.ficha(id, rest); }).map(function (id) { return Object.assign(dmDemo.ficha(id, rest), { mensaje: l[id].msg }); });
     },
+    inv: function () {
+      var d = this.d(), v = d.inv || {}, id = S.myProfile;
+      return { mostrar: id && d.mostrar && d.mostrar[id] != null ? d.mostrar[id] : null, lista: Object.keys(v).filter(function (k) { return id && v[k][id] && v[k][id].estado === 'nueva' && R(k).id; }).map(function (k) { return { rest: k, nombre: R(k).name, mensaje: v[k][id].msg, at: v[k][id].at, phone: '', n: 0 }; }) };
+    },
+    bolsa: function (rest) {
+      var d = this.d(), v = (d.inv || {})[rest] || {}, out = {};
+      Object.keys(S.riders).forEach(function (id) { var f = (d.mostrar || {})[id] && dmDemo.ficha(id, rest), x = f ? f.clientes < 5 ? { nuevo: true } : f : {}; if (v[id]) x.inv = v[id].estado; if (f || v[id]) out[id] = x; });
+      return out;
+    },
     api: {
+      invitar: function (id, msg) { var d = dmDemo.d(), v = d.inv = d.inv || {}; (v[S.restId] = v[S.restId] || {})[id] = { msg: msg, estado: 'nueva', at: new Date(now()).toISOString() }; save(); return Promise.resolve('invitado'); },
+      contestar: function (rest, si) { var v = (dmDemo.d().inv || {})[rest] || {}, id = S.myProfile; if (v[id]) v[id].estado = si ? 'si' : 'no'; if (si) (S.myRiders[rest] = S.myRiders[rest] || []).push(id); save(); return Promise.resolve(); },
+      mostrar: function (si) { var d = dmDemo.d(); (d.mostrar = d.mostrar || {})[S.myProfile] = si; save(); return Promise.resolve(si); },
+      dePedido: function (id) { var o = order(id); return Promise.resolve(o && !(dmDemo.d().no || {})[o.riderId] ? dmDemo.json(o.riderId) : null); },
+      ahoraNo: function (id) { var o = order(id), d = dmDemo.d(); if (o) (d.no = d.no || {})[o.riderId] = 1; save(); return Promise.resolve(); },
       pagina: function (slug) { var id = dmDemo.find(slug), p = id && dmDemo.json(id); return Promise.resolve(p && dmDemo.d().pag[id].activa !== false ? Object.assign(p, { mio: id === S.myProfile }) : null); },
       agregar: function (slug) { var id = dmDemo.find(slug), d = dmDemo.d(); d.cli[id] = (d.cli[id] || 0) + 1; return Promise.resolve(dmDemo.json(id)); },
       quitar: function () { return Promise.resolve(); },
@@ -11902,6 +12028,23 @@
       ui.busy = false; if (ONLINE) { S.domSol = dmSol().filter(function (y) { return y.id !== id; }); sync(true); }
       save(); render(); toast(si ? first(x ? x.nombre : '') + ' ya está en tus domiciliarios' : 'Listo, no lo agregamos');
     }, function (e) { ui.busy = false; toast(errTxt(e)); });
+  }
+  function dmContestar(rest, si) {
+    if (ui.busy) return; ui.busy = true;
+    var x = dmInvs().filter(function (y) { return y.rest === rest; })[0], pag = (dmMia() || {}).pagina;
+    dmApi().contestar(rest, si).then(function () {
+      ui.busy = false; ui.domPag = {};
+      if (ONLINE) {
+        S.domInv = Object.assign({}, S.domInv, { lista: dmInvs().filter(function (y) { return y.rest !== rest; }) });
+        if (si && pag && pag.negocios.indexOf(rest) < 0) pag.negocios.push(rest);
+        // Lo aceptó él mismo: que no salga después «te guardó como domiciliario».
+        if (si) S.riderSeen = (S.riderSeen || []).concat([rest]);
+        if (si && S.riderRests && !S.riderRests.some(function (y) { return y.restId === rest; })) S.riderRests.push({ restId: rest, name: x ? x.nombre : '', town: '', since: now(), verificado: false });
+        sync(true);
+      }
+      save(); if (!dmInvs().length) go(pag ? '/dom/pagina' : '/dom'); else render();
+      toast(si ? 'Listo: ahora llevas pedidos de ' + (x ? x.nombre : 'este negocio') : 'Listo, le avisamos que ahora no');
+    }, function (e) { ui.busy = false; render(); toast(/not_found/.test(String(e && e.message)) ? 'Esa invitación ya no está' : errTxt(e)); });
   }
   // Foto pública de la página (la foto del perfil sigue privada).
   function dmSubir(file, k) {

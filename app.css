@@ -1767,6 +1767,13 @@ body.hv-open{overflow:hidden}
 .dm-sw.on{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--c)}
 .dmc-n{color:#1D4E89;font-weight:600}
 .dm-sol{border:2px solid #1D4E89}
+.dm-invc{border:2px solid var(--orange)}
+.dm-aqui{background:#EAF1F9;color:#1D4E89;font-weight:600;font-size:14px;border-radius:12px;padding:10px 12px}
+.dm-hero{background:var(--dm,#1D4E89);color:#fff;border-radius:18px;padding:16px}
+.dm-hero .num{display:block;font-family:Poppins,sans-serif;font-size:34px;line-height:1.1;color:#fff}
+.dm-hl{display:block;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.25);color:#fff;font-size:13px}
+.dm-hl span{display:block;opacity:.85}
+.dm-nv{align-self:center;flex:none}
 .dm-cif{display:grid;grid-template-columns:repeat(3,1fr);background:#EAF1F9;border-radius:14px;padding:12px 6px;text-align:center}
 .dm-cif>div+div{border-left:1px solid #C9D8E8}
 .dm-cif b{display:block;font-family:Poppins,sans-serif;font-size:22px;color:#1D4E89}

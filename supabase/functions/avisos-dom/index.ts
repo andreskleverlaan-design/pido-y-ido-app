@@ -3,6 +3,8 @@
 //   { domi: <pedido> }     el negocio eligió domiciliario (o cambió la hora): aviso al celular del domiciliario.
 //   { domchat: <pedido> }  mensaje nuevo en un chat: aviso al otro lado (cliente, domiciliario o negocio).
 //   { domresp: <pedido> }  el domiciliario aceptó, dijo que no puede o recogió: aviso al negocio.
+//   { dominv: <negocio> }  el negocio invitó a uno o varios domiciliarios (088): aviso a cada uno, una sola vez.
+//   { dominvok: <negocio> } un domiciliario aceptó la invitación (088): aviso al negocio, una sola vez.
 // Usa las mismas claves que avisos-push: VAPID en Vault «pyi_vapid», Firebase en FCM_SERVICE_ACCOUNT o Vault «pyi_fcm».
 import webpush from "npm:web-push@3.6.7";
 import postgres from "npm:postgres@3.4.5";
@@ -179,6 +181,23 @@ async function domresp(id: number) {
   if (ok === "si") return await alNegocio(o.rest_id, dom + " aceptó el pedido " + num(o.id) + " ✅", "Ya sabe que tiene que pasar por él.", tag);
   return await alNegocio(o.rest_id, dom + " no puede llevar el " + num(o.id), "Elige a otra persona para este pedido.", tag);
 }
+// Invitaciones (088-invitar-domiciliario.sql): se marcan en el mismo paso en que se leen, así nadie recibe dos avisos.
+async function dominv(restId: string) {
+  const l = await sql`update public.dom_invitaciones i set avisado_at = now() from public.riders rd, public.restaurants r
+    where i.rest_id = ${restId} and i.estado = 'nueva' and i.avisado_at is null and i.created_at > now() - interval '1 day' and rd.id = i.rider_id and r.id = i.rest_id
+    returning rd.owner as uid, coalesce(nullif(r.short, ''), r.name) as rest`;
+  let sent = 0;
+  for (const x of l) sent += await aPersona(x.uid, x.rest + " te invita a llevar sus pedidos", "Mira la invitación. Tú decides.", "/#/dom/invitaciones", "pyi-inv-" + restId);
+  return sent;
+}
+async function dominvok(restId: string) {
+  const l = await sql`update public.dom_invitaciones i set resp_avisado_at = now() from public.riders rd
+    where i.rest_id = ${restId} and i.estado = 'si' and i.resp_avisado_at is null and i.respondida_at > now() - interval '1 day' and rd.id = i.rider_id
+    returning rd.name`;
+  let sent = 0;
+  for (const x of l) sent += await alNegocio(restId, uno(x.name, "El domiciliario") + " aceptó tu invitación ✅", "Ya está en Mis domiciliarios.", "pyi-inv-" + restId);
+  return sent;
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -188,6 +207,8 @@ Deno.serve(async (req) => {
     if (a) return json({ sent: await domi(a) });
     if (b) return json({ sent: await domchat(b) });
     if (c) return json({ sent: await domresp(c) });
+    if (typeof body.dominv === "string" && body.dominv) return json({ sent: await dominv(body.dominv) });
+    if (typeof body.dominvok === "string" && body.dominvok) return json({ sent: await dominvok(body.dominvok) });
     return json({ error: "id" }, 400);
   } catch (e) {
     console.error(e);
