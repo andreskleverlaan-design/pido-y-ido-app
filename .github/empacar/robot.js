@@ -29,6 +29,7 @@ async function abrir(b, base, quien) {
   // Como un celular que ya usó la app: cada quien entra con su propia sesión.
   if (quien === 'negocio') guardado['pyi-rest'] = sesion('neg');
   await c.addInitScript(g => { if (localStorage.getItem('robot')) return; localStorage.setItem('robot', '1'); for (const k in g) localStorage.setItem(k, typeof g[k] === 'string' ? g[k] : JSON.stringify(g[k])); }, guardado);
+  await c.addInitScript(() => { window.PYI_FALLOS_PRUEBA = 1; }); // aquí no es pidoyido.co: sin esto la app no reporta fallos
   const p = await c.newPage();
   p.setDefaultTimeout(ESPERA);
   p.on('pageerror', e => anota(quien, 'error de JavaScript: ' + e.message));
@@ -60,6 +61,21 @@ async function mirar(p, quien, ruta) {
 
 const limpio = p => p.evaluate(() => { document.querySelectorAll('.big-alert').forEach(x => x.remove()); });
 async function toca(p, sel) { await limpio(p); await p.locator(sel).first().click(); }
+
+// La app debe avisar sola cuando algo falla (086), y sin datos personales.
+async function avisaFallos(base, p) {
+  donde.robot = 'aviso de fallos';
+  // Lo que la app reportó durante el recorrido es un error de verdad (menos lo que solo le falta a la base de datos de mentira).
+  base.fallos.filter(f => !/^PGRST20/.test(f.mensaje)).forEach(f => anota('robot', 'la app reportó un fallo: ' + f.tipo + ' en ' + f.pantalla + ': ' + f.mensaje));
+  base.fallos.length = 0;
+  await p.evaluate(() => { location.hash = '#/pedido/0101'; });
+  await p.evaluate(() => { localStorage.removeItem('pyi-fallos'); window.PYI_FALLO('pantalla', new TypeError('prueba "Marta Pérez" ana@correo.co 3001234567')); });
+  for (let i = 0; i < 30 && !base.fallos.length; i++) await new Promise(r => setTimeout(r, 100));
+  const f = base.fallos[0], t = JSON.stringify(Object.assign({}, f, { cel: '', version: '' }));
+  if (!f) throw new Error('la app no avisó el fallo de prueba');
+  if (/Marta|ana@|300123|0101/.test(t)) throw new Error('el aviso de fallo lleva datos personales: ' + t);
+  if (f.pantalla !== 'pedido/…' || !f.version) throw new Error('al aviso de fallo le falta la pantalla o la versión: ' + t);
+}
 
 // Un pedido completo. Los tres están abiertos a la vez y comparten la base de datos de mentira.
 async function pedido(base, cli, neg, dom) {
@@ -103,6 +119,7 @@ async function pedido(base, cli, neg, dom) {
       }
     }));
     if (!errores.length) await pedido(base, pags.cliente, pags.negocio, pags.domiciliario).catch(e => anota('robot', e.message));
+    if (!errores.length) await avisaFallos(base, pags.cliente).catch(e => anota('robot', e.message));
   } finally { await b.close(); }
   if (faltan.size) console.log('Aviso: la app pidió esto y el robot no lo tiene (agrégalo en supabase-falso.js): ' + [...faltan].join(', '));
   const n = Object.values(PANTALLAS).reduce((a, l) => a + l.filter(x => x[0] === '#').length, 0);

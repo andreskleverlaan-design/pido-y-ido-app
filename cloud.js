@@ -4,6 +4,49 @@
   'use strict';
   var cfg = window.PYI_CONFIG || {};
   var forceDemo = /[?&]demo\b/.test(location.search);
+
+  // ---------- La app avisa cuando falla (086-fallos-app.sql) ----------
+  // tipo: pantalla (se cae) · carga (los datos no llegan) · base (la base de datos rechaza algo) · js (error suelto) · lento (se queda cargando).
+  // Nunca manda datos personales: ni números, ni correos, ni claves de enlaces, ni textos escritos por la gente. Sin internet no cuenta como fallo.
+  // Solo desde pidoyido.co y las apps; en la demo y en pruebas no manda nada.
+  var FALLO = (function () {
+    var host = location.hostname, on = !!(cfg.supabaseUrl && cfg.supabaseKey) && !forceDemo && (window.PYI_NATIVE || /(^|\.)pidoyido\.(co|com)$/.test(host) || window.PYI_FALLOS_PRUEBA);
+    var ver = ((document.currentScript && document.currentScript.src || '').match(/[?&]v=([\w.-]+)/) || [])[1] || '', n = 0, KF = 'pyi-fallos';
+    var RED = /Failed to fetch|NetworkError|Load failed|network|sesion_red|fetch failed|timeout|abort|conexi[oó]n/i;
+    // El nombre de la pantalla, sin el número del pedido ni el negocio: #/entrega/107-clave → entrega/…
+    function pantalla() {
+      var p = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
+      return p.length ? p.map(function (x, i) { return i === 0 || /^[a-z]{2,14}$/.test(x) && ['rest', 'dom', 'admin', 'legal', 'pedido', 'entrega'].indexOf(p[0]) >= 0 ? x.replace(/[^a-z]/g, '') : '…'; }).join('/') : 'inicio';
+    }
+    function limpio(e) {
+      var m = String((e && e.message) || e || ''), cod = e && e.code ? String(e.code) + ' ' : '';
+      // Errores del navegador: el texto es técnico, pero puede citar un dato («… "Marta" is not valid JSON»).
+      m = m.replace(/[^\s@]+@[^\s@]+/g, '…').replace(/=\([^)]*\)/g, '=(…)').replace(/(["'«“])([^"'»”]*)(["'»”])/g, function (t, a, q, b) { return /^[A-Za-z_$][\w$.]{0,40}$/.test(q) && !/JSON|token|invalid|invalido/i.test(m) ? t : a + '…' + b; }).replace(/\d{3,}/g, '#');
+      return (cod + (e && e.name && e.name !== 'Error' && m.indexOf(e.name) !== 0 ? e.name + ': ' : '') + m).slice(0, 200);
+    }
+    function lugar(e) { var m = String((e && e.stack) || '').match(/([\w-]+\.js)[^\s:)]*:(\d+):(\d+)/); return m ? m[1] + ':' + m[2] + ':' + m[3] : ''; }
+    function aparato() { var u = navigator.userAgent; return (window.PYI_NATIVE ? 'app ' : 'web ') + (/iPhone|iPad|iPod/.test(u) ? 'iPhone' : /Android/.test(u) ? 'Android' : 'computador'); }
+    function manda(tipo, e) {
+      try {
+        if (!on || n >= 8 || navigator.onLine === false) return;
+        var m = limpio(e); if (!m || (tipo !== 'pantalla' && !(e && e.code) && RED.test(m))) return;
+        var k = tipo + '|' + m + '|' + (tipo === 'pantalla' || tipo === 'lento' ? pantalla() : ''), ya = {}, t = Date.now();
+        try { ya = JSON.parse(localStorage.getItem(KF) || '{}') || {}; } catch (x) {}
+        // El mismo fallo se cuenta como mucho cada 6 horas por celular.
+        if (ya[k] && t - ya[k] < 216e5) return;
+        Object.keys(ya).forEach(function (x) { if (x !== 'cel' && t - ya[x] > 216e5) delete ya[x]; });
+        ya[k] = t; ya.cel = ya.cel || Math.random().toString(36).slice(2, 12); n++;
+        try { localStorage.setItem(KF, JSON.stringify(ya)); } catch (x) {}
+        fetch(cfg.supabaseUrl + '/rest/v1/rpc/app_fallo', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseKey },
+          body: JSON.stringify({ p: { tipo: tipo, pantalla: pantalla(), mensaje: m, donde: lugar(e), version: ver, plataforma: aparato(), cel: ya.cel } }) }).catch(function () {});
+      } catch (x) {}
+    }
+    // Errores sueltos: solo los de nuestros archivos (no extensiones del navegador ni «Script error»).
+    window.addEventListener('error', function (ev) { if (ev && ev.error && /\/(app|app-panel|cloud|native|config)\.js/.test(ev.filename || '')) manda('js', ev.error); });
+    window.addEventListener('unhandledrejection', function (ev) { var r = ev && ev.reason; if (r && r.stack && /\/(app|app-panel|cloud|native)\.js/.test(r.stack) && !/NotAllowedError|AbortError|NotSupportedError/.test(r.name || '')) manda('js', r); });
+    return manda;
+  })();
+  window.PYI_FALLO = FALLO;
   if (!cfg.supabaseUrl || !cfg.supabaseKey || forceDemo || !window.supabase) { window.PYI_CLOUD = null; return; }
 
   // Two separate sessions on one phone: the customer (automatic, no sign-up) and the restaurant (phone + password).
@@ -18,7 +61,9 @@
   function phoneEmail(phone) { return 'r' + String(phone).replace(/\D/g, '').slice(-10) + '@pidoyido.app'; }
   function ms(t) { return t ? new Date(t).getTime() : null; }
   function pad(id) { return String(id).padStart(4, '0'); }
-  function check(r) { if (r.error) { var e = new Error(r.error.message || 'error'); e.code = r.error.code; e.raw = r.error; throw e; } return r.data; }
+  // Errores que son culpa nuestra (falta una columna, una función o un permiso, un dato que la tabla no acepta), no respuestas normales como «cerrado».
+  function deBase(c) { return /^(42\w{3}|22\w{3}|23502|23503|23514|PGRST20\d)$/.test(String(c || '')); }
+  function check(r) { if (r.error) { var e = new Error(r.error.message || 'error'); e.code = r.error.code; e.raw = r.error; if (deBase(e.code)) FALLO('base', e); throw e; } return r.data; }
 
   async function ensureCust() {
     if (custUid) return custUid;
@@ -835,6 +880,9 @@
   async function factPagos() { if (!restUid) throw new Error('no_rest'); return check(await rest.from('factura_pagos').select('*').eq('rest_id', myRest)) || []; }
   async function factPagar(ym, metodo, monto, ref) { return check(await rest.rpc('rest_factura_pagada', { p_mes: ym, p_metodo: metodo, p_monto: monto, p_ref: ref || '' })); }
   // Operación en vivo para #/admin (038-operacion.sql): pedidos de los últimos días + negocios + domiciliarios (solo cifras).
+  // 086: fallos de la app para la administración.
+  async function adminFallos(key) { await ensureAdm(); return check(await adm.rpc('admin_fallos', { p_key: key })) || []; }
+  async function adminFalloListo(key, id) { await ensureAdm(); return check(await adm.rpc('admin_fallo_listo', { p_key: key, p_id: id })); }
   async function adminSinAvisos(key) { await ensureAdm(); return check(await adm.rpc('admin_sin_avisos', { p_key: key })) || []; }
   async function adminOperacion(key, dias) { await ensureAdm(); return check(await adm.rpc('admin_operacion', { p_key: key, p_dias: dias || 30 })); }
   async function adminFacturas(key) { await ensureAdm(); return check(await adm.rpc('admin_facturas', { p_key: key })); }
@@ -910,7 +958,7 @@
     deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
     restLogin: restLogin, factClaveEstado: factClaveEstado, factClaveCrear: factClaveCrear, factClaveOk: factClaveOk, factClaveCambiar: factClaveCambiar, factClaveOlvido: factClaveOlvido, adminFactClaveBorrar: adminFactClaveBorrar, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone, reclMsg: reclMsg, reclVisto: reclVisto, reclSol: reclSol, reclResp: reclResp, reclFotoUp: reclFotoUp, adminReclamos: adminReclamos, adminReclMsg: adminReclMsg, adminReclCerrar: adminReclCerrar,
     addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
-    restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminSinAvisos: adminSinAvisos, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminEntrar: adminEntrar, adminEntregar: adminEntregar, adminSesion: adminSesion, adminCodigo: adminCodigo, adminConCodigo: adminConCodigo, adminSalir: adminSalir, admIdle: admIdle, admVencer: admVencer, soporteSalir: soporteSalir, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
+    restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminSinAvisos: adminSinAvisos, adminFallos: adminFallos, adminFalloListo: adminFalloListo, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminEntrar: adminEntrar, adminEntregar: adminEntregar, adminSesion: adminSesion, adminCodigo: adminCodigo, adminConCodigo: adminConCodigo, adminSalir: adminSalir, admIdle: admIdle, admVencer: admVencer, soporteSalir: soporteSalir, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
     newRecoveryCode: newRecoveryCode, vendAyudaMarcar: vendAyudaMarcar, vendAprobado: vendAprobado, claveEstado: claveEstado, clavePropia: clavePropia, adminClaveTemporal: adminClaveTemporal, resetClave: resetClave, adminList: adminList, adminSet: adminSet, adminSetKind: adminSetKind, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
@@ -926,7 +974,7 @@
   };
   // Solo lectura: no tocan lo guardado. Todo lo demás (pedir, aceptar, guardar el menú, entrar, salir…) sí.
   var LEEN = ['duenoLista', 'duenoCodigo', 'duenoActivo', 'duenoCodigoVer', 'duenoUnir', 'duenoRenovar', 'duenoQuitar', 'fetchAll', 'live', 'restUid', 'myRest', 'orderContact', 'orderForRider', 'domiUrls', 'listUrl', 'restMonth', 'factPagos', 'promoOrders', 'restReviews', 'restCifras', 'staffList', 'joinInfo', 'pushKey', 'riderHoy', 'domPedidos', 'domChatNd', 'domAvisar', 'domResp', 'bizCounts', 'prontoMeta', 'alcaldeRanking', 'bizExtra', 'prontoLink', 'logInvite', 'adminPronto', 'uploadPhoto', 'uploadList', 'uploadDomi', 'histUpload', 'leerCarta', 'adminLeerCarta',
-    'adminList', 'adminSettings', 'adminClientes', 'adminCliente', 'adminFacturas', 'adminOperacion', 'adminSinAvisos', 'adminMenus', 'adminEstados', 'adminDomis', 'probarAviso', 'adminPushSave', 'avisarPush', 'avisarAgregar', 'avisarCliente', 'avisarSeguidores', 'histVisto', 'restVisto', 'novMarca', 'adminNovedades', 'adminNovedad', 'adminNovUpload', 'adminNovBorraArchivo', 'adminNovAvisar'];
+    'adminList', 'adminSettings', 'adminClientes', 'adminCliente', 'adminFacturas', 'adminOperacion', 'adminSinAvisos', 'adminFallos', 'adminFalloListo', 'adminMenus', 'adminEstados', 'adminDomis', 'probarAviso', 'adminPushSave', 'avisarPush', 'avisarAgregar', 'avisarCliente', 'avisarSeguidores', 'histVisto', 'restVisto', 'novMarca', 'adminNovedades', 'adminNovedad', 'adminNovUpload', 'adminNovBorraArchivo', 'adminNovAvisar'];
   Object.keys(API).forEach(function (k) {
     var f = API[k];
     if (typeof f !== 'function' || LEEN.indexOf(k) >= 0) return;

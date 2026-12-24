@@ -2487,6 +2487,22 @@
       L.map(function (r) { return '<div class="row between mt8" style="gap:8px"><span class="small b">' + esc(r.name || '') + (r.open ? '' : ' <span class="xs muted">· cerrado</span>') + '</span>' +
         (r.phone ? '<span class="row" style="gap:6px"><a class="btn btn-ghost btn-sm" href="tel:' + esc(String(r.phone).replace(/[^\d+]/g, '')) + '">Llamar</a><a class="btn btn-green btn-sm" target="_blank" rel="noopener" href="' + esc(waLink(r.phone, txt)) + '">WhatsApp</a></span>' : '') + '</div>'; }).join('') + '</div>';
   }
+  // 086: fallos de la app que siguen abiertos. Sin ese paso en la base de datos: nada.
+  var FALLO_T = { pantalla: 'Una pantalla falla', carga: 'Los datos no cargan', base: 'La base de datos rechaza algo', js: 'Error en la app', lento: 'Se queda cargando' };
+  function admFallos(A2) {
+    if (CLOUD && CLOUD.adminFallos && !A2.faLoading && now() - (A2.faAt || 0) > 60000) {
+      A2.faLoading = true;
+      CLOUD.adminFallos(A2.key).then(function (d) { A2.faLoading = false; A2.fa = d; A2.faAt = now(); safeRender(); }, function () { A2.faLoading = false; A2.faAt = now(); });
+    }
+    if (!A2.fa) return '';
+    if (!A2.fa.length) return '<div class="note green mt12">La app funciona bien: ningún fallo sin revisar.</div>';
+    return '<div class="note red mt12" id="admFallos"><b>' + A2.fa.length + (A2.fa.length === 1 ? ' fallo' : ' fallos') + ' de la app sin revisar</b><div class="xs mt4">Pásaselo a Claude para arreglarlo. No trae datos de clientes.</div>' +
+      A2.fa.slice(0, 10).map(function (f) {
+        return '<div class="mt12"><div class="small b">' + esc(FALLO_T[f.tipo] || f.tipo) + (f.pantalla ? ' · ' + esc(f.pantalla) : '') + '</div><div class="xs mt4" style="overflow-wrap:anywhere">' + esc(f.mensaje) + '</div>' +
+          '<div class="xs muted mt4">' + f.celulares + (f.celulares === 1 ? ' celular' : ' celulares') + ' · ' + f.veces + (f.veces === 1 ? ' vez' : ' veces') + ' · ' + ago(vt(f.ultima)) + ' · ' + esc(f.plataforma) + '</div>' +
+          '<div class="row mt8" style="gap:6px"><button class="btn btn-ghost btn-sm" data-a="admFalloCopy" data-v="' + f.id + '">Copiar</button><button class="btn btn-green btn-sm" data-a="admFalloListo" data-v="' + f.id + '">Ya se arregló</button></div></div>';
+      }).join('') + '</div>';
+  }
   function admVivo(A2) {
     var t = now();
     if ((!A2.op || t - (A2.opAt || 0) > 30000) && !A2.opLoading) {
@@ -2497,7 +2513,7 @@
     if (!A2.op) return A2.opErr ? '<div class="note red mt12">' + esc(A2.opErr) + '</div>' : '<div class="empty">Cargando la operación…</div>';
     var D = A2.op, per = A2.opPer || 'hoy', hoy = coDay(t), desde = per === 'hoy' ? hoy : per === '7' ? hoy - 6 : hoy - 29;
     var NEG = {}; (D.negocios || []).forEach(function (r) { NEG[r.id] = r; });
-    var avisoAdm = S.adminPush ? '' : '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avísame si un negocio no responde</div><div class="xs muted mt4">Si un pedido lleva 5 minutos sin respuesta, te suena este celular para que llames al negocio.</div><button class="btn btn-green btn-sm mt8" data-a="adminPushOn">Activar en este celular</button></div></div>';
+    var avisoAdm = S.adminPush ? '' : '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Avísame si algo va mal</div><div class="xs muted mt4">Te suena este celular si un pedido lleva 5 minutos sin respuesta o si la app falla.</div><button class="btn btn-green btn-sm mt8" data-a="adminPushOn">Activar en este celular</button></div></div>';
     var todos = D.pedidos || [];
     var act = todos.filter(function (o) { return VIVO_ACT.indexOf(o.status) >= 0; });
     var ps = todos.filter(function (o) { return coDay(vt(o.created_at)) >= desde; });
@@ -2508,7 +2524,7 @@
     var h = '<div class="row between mt12" style="gap:8px;flex-wrap:nowrap"><div class="chips" style="flex-wrap:nowrap">' + [['hoy', 'Hoy'], ['7', '7 días'], ['30', '30 días']].map(function (x) {
       return '<button class="chip' + (per === x[0] ? ' on' : '') + '" data-a="admVivoPer" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<button class="link xs" style="white-space:nowrap" data-a="admVivoAct">' + (A2.opLoading ? 'Actualizando…' : horaCo(A2.opAt || t)) + ' ↻</button></div>';
-    h += avisoAdm + admSinAvisos(A2);
+    h += admFallos(A2) + avisoAdm + admSinAvisos(A2);
     // Versión grande para el computador (beheer/): misma clave, más detalle (13-12).
     h += '<a class="btn btn-outline btn-sm btn-block mt12" target="_blank" rel="noopener" href="' + (location.pathname.indexOf('/live/') >= 0 ? '../' : '') + 'beheer/' + (A2.key ? '#k=' + encodeURIComponent(A2.key) : '') + '">' + ic('right', 15) + ' Abrir en el computador (versión completa)</a>';
     // Números grandes
@@ -2921,7 +2937,7 @@
       '<div class="chips scroll mt4">' + tabsL.map(function (t) { return '<a class="chip' + (t[0] === which ? ' on' : '') + '" href="#/legal/' + t[0] + '">' + t[1] + '</a>'; }).join('') + '</div>';
     if (which === 'privacidad') {
       h += sec('Quién trata tus datos', 'Responsable: ' + quien + '. Contacto para todo lo relacionado con tus datos: ' + contacto + '. Esta política cumple la Ley 1581 de 2012 y el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015).') +
-        sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones, reseñas y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código por SMS vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, número de Nequi, llave Bre-B (y Daviplata, si lo diste antes) y sus domiciliarios (nombre y celular).<br><b>Domiciliarios:</b> lo que tú publicas (nombre, celular, barrio, vehículo, si trabajas tiempo completo o por horas, tu horario, tu foto y, si decides subirla, la foto de tus documentos: licencia y SOAT, o cédula), los negocios que te guardaron o que marcaron que vieron tus documentos, y los avisos a los que dijiste «Me interesa». Tu foto y tus documentos están en una carpeta privada: solo los ven los negocios, nunca otros domiciliarios ni clientes. Si borras tu perfil, borramos también las fotos.') +
+        sec('Qué datos guardamos', '<b>Clientes:</b> nombre, celular, dirección de entrega, el punto que marcas en el mapa, tus pedidos, calificaciones, reseñas y reclamos. Si confirmas tu número, guardamos que lo confirmaste y cuándo (el código por SMS vence en minutos y no lo guardamos). No pedimos cédula ni correo. No guardamos datos de tarjetas: el pago es en efectivo o por transferencia directa al negocio.<br><b>Negocios:</b> nombre, WhatsApp, dirección, ubicación, menú, fotos, horario, número de Nequi, llave Bre-B (y Daviplata, si lo diste antes) y sus domiciliarios (nombre y celular).<br><b>Domiciliarios:</b> lo que tú publicas (nombre, celular, barrio, vehículo, si trabajas tiempo completo o por horas, tu horario, tu foto y, si decides subirla, la foto de tus documentos: licencia y SOAT, o cédula), los negocios que te guardaron o que marcaron que vieron tus documentos, y los avisos a los que dijiste «Me interesa». Tu foto y tus documentos están en una carpeta privada: solo los ven los negocios, nunca otros domiciliarios ni clientes. Si borras tu perfil, borramos también las fotos.<br><b>Fallos de la app:</b> si algo falla, la app nos avisa qué pantalla fue, el error técnico, la versión y si es iPhone, Android o computador. Sin tu nombre, tu celular ni tu pedido. Lo borramos 30 días después de la última vez que pasó.') +
         sec('Para qué los usamos', 'Solo para: (1) que el negocio reciba, prepare y entregue tu pedido; (2) mostrarte el estado del pedido y tu historial; (3) el premio de cliente fiel, cuando esté activo; (4) atender reclamos; (5) calcular la comisión de los negocios, si la hay; (6) evitar fraudes y pedidos falsos: Pido y Ido revisa el historial de pedidos de cada número (entregados, cancelados, sin pagar y reclamos) y puede bloquear un número que abusa; (7) mandarte por SMS el código para confirmar tu número; (8) mandarte avisos del estado de tu pedido en la app y, si guardaste a un domiciliario y activaste los avisos, contarte cuando abre un negocio donde puedes pedir con él. No vendemos tus datos ni te enviamos publicidad sin tu permiso.') +
         sec('Quién más los ve', 'El negocio al que le pides ve tu nombre, celular, dirección y pedido. Para cuidarse de pedidos falsos, el negocio también ve si tu número tiene pedidos sin pagar o sin recibir en Pido y Ido (solo cuántos, no en qué negocio). El domiciliario que el negocio elige ve tu nombre, dirección y el valor a cobrar. Tu reseña sale en la app con tu primer nombre. Solo los negocios ven el perfil de la bolsa; otros domiciliarios y los clientes no. Si un domiciliario crea su página, cualquiera que tenga el enlace ve su primer nombre, su foto, sus barrios, si trabaja hoy y los negocios donde lleva; nunca su celular, su apellido ni sus documentos. Si agregas a un domiciliario, él ve cuántos clientes tiene y cuántos quieren pedir en cada negocio, no tu número ni qué pides; si lo eliges en un pedido, el negocio lo ve. Si eres domiciliario y un cliente te elige, ese negocio ve tu nombre, tu celular, tu foto y cuántos clientes trajiste, aunque todavía no te tenga en su lista. Cada negocio responde por usar los datos que recibe solo para tu pedido.<br>Los datos se guardan con proveedores de tecnología (Supabase, servidores en la Unión Europea; Meta/WhatsApp, que recibe tu número para mandarte el código; Google Firebase, que entrega los avisos de la app de iPhone y Android; y GitHub para la página), que solo los guardan por encargo nuestro. Al aceptar, autorizas esa transmisión internacional.') +
         sec('Números que sube un domiciliario', 'Un domiciliario puede guardar los números de personas que ya son sus clientes, si ellas lo saben y están de acuerdo. No guardamos el número: lo convertimos en un código que no muestra el número. Lo usamos solo para saber si alguien que se inscribe ya era cliente suyo, y en ese caso te preguntamos si lo quieres como tu domiciliario. <b>Nunca escribimos ni llamamos a esos números.</b> A los 6 meses los borramos solos. El domiciliario los puede borrar antes, y tú puedes pedir que borremos el tuyo.') +
@@ -6791,6 +6807,16 @@
     beep('ok'); setTimeout(function () { beep('ok'); }, 700);
     bigAlert('¡' + (rr ? rr.short || rr.name : 'El negocio') + ' aceptó tu pedido!', 'Ya lo están preparando.', 'si');
   }
+  // 086-fallos-app.sql: la app avisa a Pido y Ido cuando algo falla (cloud.js, sin datos personales).
+  function fallo(tipo, e) { if (window.PYI_FALLO) window.PYI_FALLO(tipo, e); }
+  // Una pantalla que sigue en «Cargando…» después de 25 s, con internet y la app a la vista.
+  var lentoT = null;
+  function vigilaCarga() {
+    clearTimeout(lentoT);
+    if (!ONLINE || !document.querySelector('#app .skel')) return;
+    var h = location.hash;
+    lentoT = setTimeout(function () { if (location.hash === h && !document.hidden && document.querySelector('#app .skel')) fallo('lento', 'Sigue cargando después de 25 segundos'); }, 25000);
+  }
   function render() {
     ui.pendingRender = false;
     try { avisoAceptado(); } catch (e) {}
@@ -6807,6 +6833,7 @@
       // Mientras llega, esta pantalla dice «Cargando…» y se vuelve a dibujar sola.
       if (e && e.pyiCargando) { html = scrLoading(); } else {
       console.error('render', e);
+      fallo('pantalla', e);
       html = '<div class="screen"><div class="empty" style="padding-top:80px"><div class="t-h2">Algo no cargó bien</div><div class="small muted mt8">Tu sesión sigue abierta. Vuelve a intentarlo.</div>' +
         '<button class="btn btn-primary mt16" onclick="location.reload()">Volver a cargar</button><div class="mt12"><a class="link" href="#/' + (S.role === 'rest' && S.restId ? 'rest' : '') + '">Ir al inicio</a></div></div></div>';
       }
@@ -6818,6 +6845,7 @@
     // Modo soporte (060): Pido y Ido está dentro del panel de un negocio. Barra fija arriba con «Salir».
     if (ONLINE && S.soporte && rt.parts[0] === 'rest') html = '<div class="soporte-bar" style="position:sticky;top:0;z-index:60;background:#FF6B2C;color:#fff;padding:calc(8px + var(--safe-t, 0px)) 14px 8px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600">' + ic('users', 16) + '<span style="flex:1;min-width:0">Modo soporte: estás viendo <b>' + esc(S.soporte.name || '') + '</b></span><button class="btn btn-sm" style="background:#fff;color:#1F4D3A" data-a="soporteSalir">Salir</button></div>' + html;
     document.getElementById('app').innerHTML = html;
+    vigilaCarga();
     document.getElementById('app').classList.toggle('alert-on', !!document.getElementById('newAlert'));
     var nav = document.querySelector('#app .tabbar'), nk = nav ? (nav.className.match(/tb-(?!desk)(\w+)/) || [])[1] || 'x' : '';
     document.body.className = document.body.className.replace(/\bnav-\w+\b/g, '').trim();
@@ -9052,8 +9080,16 @@
       }, function () { sheet(null); toast('No se pudo enviar la prueba. Revisa tu internet.'); });
     },
     pushTestOk: function () { S.pushTest = S.restId; save(); sheet(null); render(); toast('Perfecto: así te avisamos cada pedido'); },
+    admFalloCopy: function (el) {
+      var f = ((ui.admin || {}).fa || []).filter(function (x) { return String(x.id) === el.dataset.v; })[0]; if (!f) return;
+      copyTxt('Fallo de la app #' + f.id + '\n' + (FALLO_T[f.tipo] || f.tipo) + ' · ' + f.pantalla + '\n' + f.mensaje + '\n' + [f.donde, f.version, f.plataforma].filter(Boolean).join(' · ') + '\n' + f.celulares + ' celulares, ' + f.veces + ' veces, desde ' + f.primera, 'Copiado');
+    },
+    admFalloListo: function (el) {
+      var A2 = ui.admin || {}, id = +el.dataset.v; el.disabled = true;
+      CLOUD.adminFalloListo(A2.key, id).then(function () { A2.fa = (A2.fa || []).filter(function (x) { return x.id !== id; }); render(); toast('Listo. Si vuelve a pasar, te avisamos otra vez.'); }, function (e) { el.disabled = false; toast(errTxt(e)); });
+    },
     adminPushOn: function () {
-      var A2 = ui.admin || {}, ok = function () { S.adminPush = 1; save(); render(); toast('Listo: te avisamos si un negocio no responde en 5 minutos'); }, mal = function (e) { console.warn('admin push', e); pushFail(e); };
+      var A2 = ui.admin || {}, ok = function () { S.adminPush = 1; save(); render(); toast('Listo: te avisamos si un negocio no responde o si la app falla'); }, mal = function (e) { console.warn('admin push', e); pushFail(e); };
       if (!pushOk()) { pushFail(new Error(/iPhone|iPad/.test(navigator.userAgent) ? 'ios' : 'no_push')); return; }
       Promise.resolve(Notification.permission === 'granted' ? 'granted' : Notification.requestPermission()).then(function (p) {
         if (p !== 'granted') throw new Error('denied');
@@ -11367,6 +11403,7 @@
       if (sig !== lastSig || force || first || ui.pendingRender) { lastSig = sig; applyCloud(d); safeRender(); }
     }, function (e) {
       console.warn('sync', e);
+      fallo('carga', e);
       if (!ui.offline) { ui.offline = true; toast(errTxt(e)); }
     }).then(function () {
       var again = syncing && syncing.again; syncing = null;
