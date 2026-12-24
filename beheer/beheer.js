@@ -696,7 +696,13 @@ async function admVencer() {
   return false;
 }
 setInterval(async () => { if (!$('main').hidden && await admVencer()) location.reload(); }, 30000);
+// Het e-mailadres wordt op dit toestel onthouden (alleen het adres, nooit de code). Zelfde sleutel als #/admin in de app.
+const mailOnthoud = em => { if (em) try { localStorage.setItem('pyi-adm-em', em); } catch (e) {} };
+const mailBekend = () => { try { return localStorage.getItem('pyi-adm-em') || ''; } catch (e) { return ''; } };
 async function start() {
+  const s0 = (await db.auth.getSession()).data.session;
+  if (s0 && s0.user && !s0.user.is_anonymous) mailOnthoud(s0.user.email);
+  if (!$('loginM').value) $('loginM').value = mailBekend();
   const vencida = await admVencer();
   try { await loadOp(); }
   catch (e) {
@@ -730,7 +736,7 @@ $('loginF').onsubmit = async e => {
     const ok = await db.rpc('admin_puede', { p_email: em }); if (ok.error) throw ok.error; if (!ok.data) return loginErr(L('Dit e-mailadres heeft geen toegang.'));
     const s0 = (await db.auth.getSession()).data.session; if (s0 && s0.user && s0.user.is_anonymous) await db.auth.signOut({ scope: 'local' });
     const r = await db.auth.signInWithOtp({ email: em, options: { shouldCreateUser: true } }); if (r.error) throw r.error;
-    MAIL = em; $('loginT2').hidden = false; $('loginC').hidden = false; $('loginK').value = ''; $('loginK').focus(); toast(L('Code gestuurd naar ') + em);
+    MAIL = em; mailOnthoud(em); $('loginT2').hidden = false; $('loginC').hidden = false; $('loginK').value = ''; $('loginK').focus(); toast(L('Code gestuurd naar ') + em);
   } catch (er) { const m = String(er && er.message); loginErr(/rate|seconds|security purposes/i.test(m) ? L('Wacht een minuut voor je een nieuwe code vraagt.') : L('Er ging iets mis: ') + m); }
 };
 $('loginC').onsubmit = async e => {
