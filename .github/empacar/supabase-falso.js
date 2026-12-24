@@ -56,13 +56,21 @@ function crear() {
   db.order_pins = db.orders.map(o => ({ order_id: o.id, pin: '4321' }));
   const ped = id => db.orders.find(o => o.id === +id), neg = id => db.restaurants.find(r => r.id === id);
   const domMio = (o, key, uid) => o && (o.rider_key === key || db.riders.some(r => r.owner === uid && r.id === o.rider_id));
+  Object.assign(db, { inv: {}, mostrar: null, guardado: false });
+  const PAG = () => ({ id: DOM, slug: 'robot', nombre: 'Robot', vehiculo: 'Moto', diseno: 'portada', color: '#1D4E89', lema: 'Siempre con cambio.', barrios: ['El Centro'], municipio: 'Villanueva', foto: '', portada: '', mano: false, turnos: ['18:00-22:00'], hoy: true, negocios: db.rest_riders.filter(x => x.rider_id === DOM).map(x => x.rest_id), nuevos: db.rest_riders.filter(x => x.rider_id === DOM && x.rest_id !== NEG).map(x => x.rest_id) });
   const PEND = ['preparando', 'listo', 'en_camino'];
   // Funciones de la base de datos que usa el robot. Las que no están aquí contestan «no existe», como si faltara pegar el SQL.
   const fallos = []; // lo que la app reporta sola (086): el robot lo cuenta como error
   const rpc = {
     rest_clave_sms: b => (String(b.p_pass || '').length < 6 ? 'clave_corta' : 'ok'),
     app_fallo: a => { fallos.push(a.p); return null; },
-    close_stale: () => 0, my_reward: () => null, recl_visto: () => ({}), novedades_cliente: () => [], novedades_negocio: () => [], dom_mis: () => ({ mis: [], proponer: [] }), dom_mi_pagina: () => null, dom_interesados: () => [], dom_reclamar: () => 0,
+    close_stale: () => 0, my_reward: () => null, recl_visto: () => ({}), novedades_cliente: () => [], novedades_negocio: () => [], dom_mis: () => ({ mis: [], proponer: [] }), dom_mi_pagina: (b, uid) => (uid === UID.dom ? { pagina: PAG(), activa: true, compartida: true, clientes: 12, trajo: 9, numeros: 40, entregas: 3, elegido: 1, solicitudes: {}, piden: [], quieren: [] } : null),
+    // 088: el negocio invita al otro domiciliario; Pizza Robot invitó al domiciliario del robot; el cliente puede guardar a quien le llevó el pedido.
+    dom_bolsa: () => [Object.assign({ id: DOM2, clientes: 45, aqui: 8, negocios: 2 }, db.inv[DOM2] ? { inv: 'nueva', inv_at: iso(Date.now()) } : {})],
+    dom_invitar: b => { db.inv[b.p_rider] = b.p_msg; return 'invitado'; },
+    dom_invitaciones_mias: (b, uid) => ({ lista: uid === UID.dom && !db.rest_riders.some(x => x.rest_id === 'robot-pizza') && !db.dijoNo ? [{ rest: 'robot-pizza', nombre: 'Pizza Robot', mensaje: 'Hola, Robot. ¿Quieres llevar nuestros pedidos?', at: iso(t - HORA), phone: '3000000009', n: 8 }] : [], mostrar: db.mostrar }),
+    dom_invitacion_responder: b => { if (b.p_si) db.rest_riders.push({ rest_id: b.p_rest, rider_id: DOM, created_at: iso(Date.now()), hoy: null, nota: '', alias: '', verificado: false }); else db.dijoNo = true; return null; },
+    dom_mostrar: b => (db.mostrar = b.p_si), dom_de_pedido: b => (ped(b.p_order).rider_id === DOM && !db.guardado ? PAG() : null), dom_ahora_no: () => null, dom_agregar: () => { db.guardado = true; return PAG(); }, dom_pagina: () => PAG(), dom_interesados: () => [], dom_reclamar: () => 0,
     dom_elegidos: () => [{ id: DOM2, nombre: 'Otro Domi', slug: 'otro', foto: '', trajo: 3, aqui: 1, negocios: 2 }], has_recovery_code: () => true, rest_clave_estado: () => null, rest_seguidores: () => ({ n: 4 }), rest_terminos: () => null,
     my_rest_role: () => null, fact_clave_estado: () => true, fact_clave_ok: () => ({ ok: true }), order_contact: () => ({}), rest_reviews: () => [{ id: 1, stars: 5, review: 'Muy rico', reply: '', at: iso(t - DIA), nombre: 'Robot', tags: [] }], rider_hoy: () => [],
     pronto_meta: () => ({}), pronto_extra: () => [], pronto_counts: () => [], alcalde_ranking: () => [], rest_embajador: () => null, dom_chat_nd: () => [],

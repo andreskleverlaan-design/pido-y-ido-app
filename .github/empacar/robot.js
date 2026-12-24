@@ -10,7 +10,7 @@ const PANTALLAS = {
     '#/calificar/0102', '#/reclamo/0105', '#/perfil', '#/cuenta', '#/domis', '#/pueblo', '#/sugerir', '#/legal', '#/preguntas', '#/confirmar', '#/promo', '#/embajadores', '#/alcalde'],
   negocio: ['#/rest', '#/rest?t=preparando', '#/rest/menu', '#/rest/menu/dia', '#/rest/menu/desayuno', '#/rest/negocio', '#/rest/negocio/fotos', '#/rest/negocio/datos', '#/rest/negocio/domicilios', '#/rest/negocio/promocion', '#/rest/negocio/costos', '#/rest/negocio/horario', '#/rest/negocio/estado',
     '#/rest/domiciliarios', '#/rest/enviar/0106', '#/rest/chat/0107/nd', '#/rest/reclamo/0105', '#/rest/novedades', '#/rest/resenas', '#/rest/cifras', '#/rest/equipo', '#/rest/qr', '#/kit/' + NEG, '#/hoja/' + NEG, '#/rest/facturacion', '@factura', '#/rest/facturacion', '#/rest/mes'],
-  domiciliario: ['#/dom', '#/dom/perfil', '#/dom/negocios', '#/dom/pagina', '#/entrega/107-clave107', '#/entrega/107/chat/cd', '#/perfil', '#/inicio']
+  domiciliario: ['#/dom', '#/dom/perfil', '#/dom/negocios', '#/dom/pagina', '#/dom/pagina/numeros', '#/dom/pagina/negocios', '#/dom/invitaciones', '#/entrega/107-clave107', '#/entrega/107/chat/cd', '#/perfil', '#/inicio']
 };
 const errores = [], faltan = new Set();
 const donde = {};
@@ -107,6 +107,26 @@ async function pedido(base, cli, neg, dom) {
   await paso('el cliente lo ve entregado', async () => { await refresca(cli, '#/pedido/' + num); await cli.waitForFunction(() => /entregad|recib|califica/i.test(document.getElementById('app').innerText)); });
 }
 
+// 088: el negocio invita desde la bolsa, el domiciliario acepta y muestra su número, y el cliente lo guarda después de la entrega.
+async function invitar(base, cli, neg, dom) {
+  const foto = (p, n) => (FOTOS ? p.screenshot({ path: FOTOS + '/inv-' + n + '.png' }) : null);
+  const hasta = async (f, t) => { for (let i = 0; i < 40; i++) { if (f()) return; await new Promise(r => setTimeout(r, 150)); } throw new Error(t); };
+  donde.robot = donde.negocio = 'invitar a un domiciliario';
+  await neg.evaluate(() => { location.hash = '#/rest/domiciliarios'; }); await limpio(neg);
+  await neg.locator('[data-a="domInvAsk"]').first().scrollIntoViewIfNeeded(); await foto(neg, '1-bolsa');
+  await toca(neg, '[data-a="domInvAsk"]'); await neg.waitForTimeout(400); await foto(neg, '2-mensaje');
+  await toca(neg, '[data-a="domInvEnviar"]'); await hasta(() => Object.keys(base.db.inv).length === 1, 'la invitación no se guardó'); await neg.waitForTimeout(400); await foto(neg, '2b-enviada');
+  donde.robot = donde.domiciliario = 'aceptar una invitación';
+  await dom.evaluate(() => { location.hash = '#/dom/pagina'; }); await dom.waitForTimeout(500); await limpio(dom); await foto(dom, '4a-pagina');
+  await toca(dom, '[data-a="domMostrar"][data-v="1"]'); await hasta(() => base.db.mostrar === true, 'no se guardó «mostrar mi número»');
+  await dom.evaluate(() => { location.hash = '#/dom/invitaciones'; }); await dom.waitForTimeout(400); await foto(dom, '3-invitacion');
+  await toca(dom, '[data-a="domInvSi"]'); await hasta(() => base.db.rest_riders.length === 2, 'la invitación aceptada no quedó'); await dom.waitForTimeout(3500); await foto(dom, '4-pagina');
+  donde.robot = donde.cliente = 'guardar al domiciliario';
+  await cli.evaluate(() => { location.hash = '#/pedido/0102'; }); await cli.waitForSelector('[data-a="domGuardaSi"]'); await foto(cli, '5-guardar');
+  await toca(cli, '[data-a="domGuardaSi"]'); await hasta(() => base.db.guardado, 'el domiciliario no quedó guardado');
+  await cli.evaluate(() => { location.hash = '#/domi/robot'; }); await cli.waitForTimeout(700); await foto(cli, '6-su-pagina');
+}
+
 // El dueño olvidó su clave: SMS al número del negocio, código y clave nueva. Termina en «Iniciar sesión».
 async function claveOlvidada(p) {
   donde.cliente = '#/rest/clave';
@@ -130,6 +150,7 @@ async function claveOlvidada(p) {
       }
     }));
     if (!errores.length) await pedido(base, pags.cliente, pags.negocio, pags.domiciliario).catch(e => anota('robot', e.message));
+    if (!errores.length) await invitar(base, pags.cliente, pags.negocio, pags.domiciliario).catch(e => anota('robot', e.message));
     if (!errores.length) await claveOlvidada(pags.cliente).catch(e => anota('cliente', 'clave olvidada: ' + e.message));
     if (!errores.length) await avisaFallos(base, pags.cliente).catch(e => anota('robot', e.message));
   } finally { await b.close(); }
