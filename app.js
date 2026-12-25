@@ -2075,7 +2075,7 @@
   function loadGmaps(ok, no) {
     var key = window.PYI_CONFIG && window.PYI_CONFIG.googleMapsKey;
     if (!key || gmEstado === 3) return no();
-    if (gmEstado === 2 && window.google && google.maps) return ok();
+    if (gmEstado === 2 && window.google && window.google.maps) return ok();
     gmCola.push([ok, no]); if (gmEstado === 1) return;
     gmEstado = 1;
     var fin = function (st) { gmEstado = st; var q = gmCola; gmCola = []; q.forEach(function (p) { p[st === 2 ? 0 : 1](); }); };
@@ -2136,9 +2136,9 @@
     loadGmaps(function () {
       var el = document.getElementById('pmap'); if (!el || ui.mapPick !== opts) return;
       var st = opts.start || TOWN, sat = !!opts.sat;
-      var m = new google.maps.Map(el, { center: { lat: st.lat, lng: st.lng }, zoom: opts.start ? 18 : 15, mapTypeId: sat ? 'hybrid' : 'roadmap', styles: GM_STYLE, disableDefaultUI: true, zoomControl: true,
+      var G = window.google.maps, m = new G.Map(el, { center: { lat: st.lat, lng: st.lng }, zoom: opts.start ? 18 : 15, mapTypeId: sat ? 'hybrid' : 'roadmap', styles: GM_STYLE, disableDefaultUI: true, zoomControl: true,
         gestureHandling: 'greedy', clickableIcons: false, keyboardShortcuts: false, backgroundColor: '#F4EFE8', tilt: 0 });
-      if (opts.zone && hasLoc(opts.zone)) new google.maps.Circle({ map: m, center: { lat: opts.zone.lat, lng: opts.zone.lng }, radius: (opts.zone.radius || 3) * 1000, strokeColor: '#1F4D3A', strokeOpacity: .8, strokeWeight: 2, fillColor: '#1F4D3A', fillOpacity: sat ? .04 : .08, clickable: false });
+      if (opts.zone && hasLoc(opts.zone)) new G.Circle({ map: m, center: { lat: opts.zone.lat, lng: opts.zone.lng }, radius: (opts.zone.radius || 3) * 1000, strokeColor: '#1F4D3A', strokeOpacity: .8, strokeWeight: 2, fillColor: '#1F4D3A', fillOpacity: sat ? .04 : .08, clickable: false });
       var upd = function () {
         var msg = document.getElementById('mapMsg'); if (!msg || !opts.zone) return;
         var c = m.getCenter(), d = tooFar(opts.zone, { lat: c.lat(), lng: c.lng() });
