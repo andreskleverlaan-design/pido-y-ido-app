@@ -152,6 +152,33 @@ async function claveOlvidada(p) {
   await p.waitForFunction(() => location.hash === '#/rest/login');
 }
 
+// Mucha gente a la vez: Supabase rechaza la cuenta anónima (429). El cliente igual ve los negocios, confirma su número y pide.
+async function visita(b, base, pags) {
+  donde.cliente = 'visita sin cuenta anónima';
+  // Solo el negocio escucha en vivo: con todos los clientes conectados la base de datos se atascaba.
+  if (pags.cliente.context().enVivo || pags.domiciliario.context().enVivo) throw new Error('un cliente o domiciliario abrió conexión en vivo');
+  if (!pags.negocio.context().enVivo) throw new Error('el negocio no abrió conexión en vivo');
+  const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  let intentos = 0;
+  await c.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  await conectar(c, base, faltan);
+  await c.route(/\/auth\/v1\/signup/, r => { if (r.request().method() === 'POST') intentos++; return r.fulfill({ status: 429, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: '{"code":429,"error_code":"over_request_rate_limit","msg":"Request rate limit reached"}' }); });
+  await c.addInitScript(() => { localStorage.setItem('pyi-town', 'Villanueva'); });
+  const p = await c.newPage(); p.setDefaultTimeout(ESPERA);
+  p.on('pageerror', e => anota('cliente', 'error de JavaScript: ' + e.message));
+  await p.goto(URL0 + '/#/inicio');
+  await p.waitForFunction(() => /Asadero Robot/.test(document.getElementById('app').innerText)).catch(() => { throw new Error('la visita no ve los negocios'); });
+  if (FOTOS) await p.screenshot({ path: FOTOS + '/visita-1.png' });
+  await p.evaluate(h => { location.hash = h; }, '#/r/' + NEG); await toca(p, '[data-a="add"][data-d="carne"]');
+  await p.evaluate(() => { location.hash = '#/confirmar'; });
+  await p.fill('#ph', TEL.cli); await toca(p, '[data-a="datosTel"]');
+  await p.fill('#dCode', '123456'); await p.waitForSelector('#dCode', { state: 'detached' });
+  if (FOTOS) await p.screenshot({ path: FOTOS + '/visita-2.png' });
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem('pyi-cust') || '{}').access_token);
+  if (intentos > 1) throw new Error('la visita pidió ' + intentos + ' cuentas anónimas en vez de 1');
+  await c.close();
+}
+
 (async () => {
   const b = await chromium.launch();
   const base = crear(), pags = {};
@@ -163,6 +190,7 @@ async function claveOlvidada(p) {
         await mirar(pags[q], q, r).catch(e => anota(q, e.message));
       }
     }));
+    if (!errores.length) await visita(b, base, pags).catch(e => anota('cliente', e.message));
     if (!errores.length) await pedido(base, pags.cliente, pags.negocio, pags.domiciliario).catch(e => anota('robot', e.message));
     if (!errores.length) await invitar(base, pags.cliente, pags.negocio, pags.domiciliario).catch(e => anota('robot', e.message));
     if (!errores.length) await claveOlvidada(pags.cliente).catch(e => anota('cliente', 'clave olvidada: ' + e.message));

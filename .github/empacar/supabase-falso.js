@@ -126,7 +126,7 @@ const quienEs = req => { try { return JSON.parse(Buffer.from((req.headers().auth
 
 // Conecta una página del navegador con esta base de datos. faltan = funciones que la app pidió y aquí no existen.
 async function conectar(ctx, base, faltan) {
-  await ctx.routeWebSocket(/./, () => {}); // avisos en vivo: conectado, pero callado
+  ctx.enVivo = 0; await ctx.routeWebSocket(/./, () => { ctx.enVivo++; }); // avisos en vivo: conectado, pero callado
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
   await ctx.route(/^https:\/\/[a-z0-9]+\.supabase\.co\//, async route => {
     const req = route.request(), u = new URL(req.url()), met = req.method(), uid = quienEs(req);

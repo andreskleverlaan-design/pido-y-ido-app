@@ -65,13 +65,29 @@
   function deBase(c) { return /^(42\w{3}|22\w{3}|23502|23503|23514|PGRST20\d)$/.test(String(c || '')); }
   function check(r) { if (r.error) { var e = new Error(r.error.message || 'error'); e.code = r.error.code; e.raw = r.error; if (deBase(e.code)) FALLO('base', e); throw e; } return r.data; }
 
-  async function ensureCust() {
-    if (custUid) return custUid;
+  // Supabase limita las cuentas anónimas nuevas por hora y por red (wifi o datos móviles compartidos). Si la rechaza,
+  // el cliente sigue como visita: ve los negocios y puede confirmar su número. Se reintenta en 1 o 2 minutos.
+  var custP = null, anonHasta = 0;
+  function anonLleno() { return new Error('anon_lleno'); }
+  function ensureCust() {
+    if (custUid) return Promise.resolve(custUid);
+    // Una sola cuenta aunque varias pantallas la pidan a la vez.
+    if (!custP) custP = entraCust().then(function (u) { custP = null; return u; }, function (e) { custP = null; throw e; });
+    return custP;
+  }
+  async function entraCust() {
     var s = (await cust.auth.getSession()).data.session;
-    if (!s) s = check(await cust.auth.signInAnonymously()).session;
-    custUid = s.user.id;
+    if (!s) {
+      if (Date.now() < anonHasta) throw anonLleno();
+      var r = await cust.auth.signInAnonymously();
+      if (r.error && r.error.status >= 400) { anonHasta = Date.now() + 60000 + Math.random() * 60000; console.warn('anon', r.error.message); throw anonLleno(); }
+      s = check(r).session;
+    }
+    if (!custUid) custUid = s.user.id;
     return custUid;
   }
+  // true = hay cuenta; false = visita. Sin red sigue fallando como siempre.
+  async function custOVisita() { try { await ensureCust(); return true; } catch (e) { if (e.message === 'anon_lleno') return false; throw e; } }
   // Cuenta del cliente con número confirmado por WhatsApp (019-cuenta-whatsapp.sql).
   // phone = 10 dígitos si el número está confirmado, si no ''.
   async function custAccount() {
@@ -82,9 +98,8 @@
   function e164(phone) { return '57' + String(phone).replace(/\D/g, '').slice(-10); }
   var ticket = null;
   async function sendCode(phone) {
-    await ensureCust();
     // Vale para pasar lo de este celular (pedidos, sellos) a la cuenta del número. Solo si hoy es anónimo.
-    try { var t = await cust.rpc('cust_ticket'); if (!t.error && t.data) ticket = t.data; } catch (e) {}
+    if (await custOVisita()) try { var t = await cust.rpc('cust_ticket'); if (!t.error && t.data) ticket = t.data; } catch (e) {}
     check(await cust.auth.signInWithOtp({ phone: e164(phone), options: { shouldCreateUser: true } }));
   }
   async function verifyCode(phone, code) {
@@ -211,17 +226,17 @@
   async function fetchAll(o) {
     o = o || {};
     var force = !!o.force;
-    await ensureCust();
+    var visita = !(await custOVisita()), nada = { data: null, error: null };
     await restSession();
     // Snelheid (2026-12-19): lo que no depende de nada va en paralelo, en vez de una petición tras otra.
     // Cerrar pedidos colgados corre al mismo tiempo; si cierra uno, se ve en el siguiente sync (10 s).
-    var staleP = closeStale().catch(function () {});
+    var staleP = visita ? null : closeStale().catch(function () {});
     var acct = await custAccount();
     var out = { custPhone: acct.phone, custUid: custUid, restUid: restUid, myRest: null, restaurants: [], orders: [], riders: {}, myRiders: [], myProfile: null, reward: null };
     var q = [
-      cust.from('orders').select('*').eq('customer_uid', custUid).order('created_at', { ascending: false }).limit(50),
+      visita ? { data: [] } : cust.from('orders').select('*').eq('customer_uid', custUid).order('created_at', { ascending: false }).limit(50),
       // 031-domiciliarios.sql: la bolsa solo la ven negocios. Con la sesión de cliente solo traigo mi propio perfil.
-      slow('perfil', 60000, force, async function () { return check(await cust.from('riders').select('*').eq('owner', custUid).order('board', { ascending: false }).limit(5)); })
+      visita ? [] : slow('perfil', 60000, force, async function () { return check(await cust.from('riders').select('*').eq('owner', custUid).order('board', { ascending: false }).limit(5)); })
     ];
     // Una cuenta puede tener varios negocios (p. ej. los que Pido y Ido prepara antes de entregarlos): o.want elige cuál abrir (modo soporte).
     if (restUid) q.push(slow('mirest', 300000, force, async function () { return check(await rest.from('restaurants').select('id').eq('owner', restUid).order('created_at').limit(100)); }));
@@ -231,8 +246,8 @@
     myRest = restUid ? ((o.want && res[2].some(function (x) { return x.id === o.want; }) ? { id: o.want } : res[2][0]) || {}).id || null : null;
     // Ya se pueden pedir a la vez: premio, bolsa, estados, códigos de mis pedidos y mis datos de domiciliario.
     var soft = function (pr) { return Promise.resolve(pr).then(function (v) { return v; }, function (e) { return { error: e }; }); };
-    var rwP = soft(slow('premio', 120000, force, function () { return cust.rpc('my_reward'); }));
-    var buP = soft(slow('buscas', 120000, force, function () { return cust.from('rest_busca').select('*').eq('activo', true); }));
+    var rwP = visita ? nada : soft(slow('premio', 120000, force, function () { return cust.rpc('my_reward'); }));
+    var buP = visita ? nada : soft(slow('buscas', 120000, force, function () { return cust.from('rest_busca').select('*').eq('activo', true); }));
     var hsP = soft(slow('estados', 60000, force, function () { return cust.from('estados').select('*').gt('expires_at', new Date().toISOString()).eq('oculto', false).order('created_at'); }));
     var ncP = soft(slow('novcli|' + (o.town || ''), 120000, force, function () { return cust.rpc('novedades_cliente', { p_town: o.town || '' }); }));
     var rnP = out.myProfile ? soft(slow('rneg', 60000, force, function () { return cust.rpc('rider_negocios'); })) : null;
@@ -972,20 +987,17 @@
   async function adminVendSet(key, accion, restId, codigo) { await ensureAdm(); return check(await adm.rpc('admin_vend_set', { p_key: key, p_accion: accion, p_rest: restId || '', p_codigo: codigo || '' })); }
 
   // ---------- live updates ----------
-  // Eén live-verbinding per celular (belastingtest 19-12-2026: Supabase cuenta cada conexión; antes abríamos 2 por celular).
-  // Con sesión de negocio: solo la del negocio (ve sus pedidos). Sin ella: solo la del cliente / domiciliario.
-  // Los pedidos propios como cliente en un celular de negocio se siguen viendo con el sync de cada 10 s.
-  var liveCb = null, liveOn = null, liveCh = null;
+  // Solo los negocios escuchan en vivo. Con todos los celulares conectados la base de datos revisaba cada cambio para
+  // cada uno y se atascaba (prueba de carga del 19-12-2026: 120 pedidos/min con unas 250 conexiones).
+  // Clientes y domiciliarios se actualizan con el sync de app.js (cadaCuanto) y con los avisos.
+  var liveCb = null, liveCh = null;
   function liveSync() {
     if (!liveCb) return;
-    var want = restUid ? 'rest' : 'cust';
-    if (liveOn === want && liveCh) return;
+    if (!restUid) { if (liveCh) { try { rest.removeChannel(liveCh); } catch (e) {} liveCh = null; } return; }
+    if (liveCh) return;
     var poke = liveCb;
-    if (liveCh) { try { (liveOn === 'rest' ? rest : cust).removeChannel(liveCh); } catch (e) {} liveCh = null; }
-    liveOn = want;
-    var c = want === 'rest' ? rest : cust;
     try {
-      liveCh = c.channel('pyi-' + want)
+      liveCh = rest.channel('pyi-rest')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, poke)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurants' }, function () { restDirty = true; poke(); })
         .subscribe();
