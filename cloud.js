@@ -842,6 +842,28 @@
     dePedido: async function (id) { await ensureCust(); return check(await cust.rpc('dom_de_pedido', { p_order: id })); },
     ahoraNo: domRpc('dom_ahora_no', function (id) { return { p_order: id }; })
   };
+  // ---------- 089-propinas.sql ----------
+  // Lecturas sin bust(): no cambian nada guardado. avisar = aviso al celular (avisos-dom), una sola vez por propina.
+  function propLee(fn, arg) { return async function () { await ensureCust(); return check(await cust.rpc(fn, arg ? arg.apply(null, arguments) : {})); }; }
+  var prop = {
+    avisar: function (b) { avisarDom(cust, b); },
+    cambio: domRpc('prop_cambio_poner', function (id) { return { p_order: id, p_si: true }; }),
+    dePedido: propLee('prop_de_pedido', function (id) { return { p_order: id }; }),
+    enPedido: propLee('prop_en_pedido', function (id, key) { return { p_id: id, p_key: key || '' }; }),
+    cliente: propLee('prop_cliente'), mias: propLee('prop_mias'),
+    metaDe: propLee('prop_meta_de', function (id) { return { p_rider: id }; }),
+    dar: domRpc('prop_dar', function (id, v, medio, meta) { return { p_order: id, p_valor: v, p_medio: medio, p_meta: !!meta }; }),
+    visto: domRpc('prop_visto', function (id) { return { p_order: id }; }),
+    reportar: domRpc('prop_reportar', function (id) { return { p_order: id }; }),
+    metaVisto: domRpc('prop_meta_visto', function (id) { return { p_meta: id }; }),
+    llave: domRpc('prop_llave', function (t) { return { p_llave: t }; }),
+    apartar: domRpc('prop_apartar', function (id, v) { return { p_id: id, p_valor: v }; }),
+    quitar: domRpc('prop_quitar', function (id, si) { return { p_id: id, p_si: si }; }),
+    gracias: domRpc('prop_gracias', function (id, t) { return { p_id: id, p_texto: t }; }),
+    metaGuardar: domRpc('prop_meta_guardar', function (t, v, i, q) { return { p_texto: t, p_valor: v, p_inicial: i, p_porque: q }; }),
+    metaCumplida: domRpc('prop_meta_cumplida', function (f, t) { return { p_foto: f, p_mensaje: t }; })
+  };
+  async function adminPropinas(key, lista) { await ensureAdm(); return check(await adm.rpc(lista ? 'admin_propinas_guardar' : 'admin_propinas', lista ? { p_key: key, p_lista: lista } : { p_key: key })); }
   async function removeDomis(paths) { paths = (paths || []).filter(Boolean); if (paths.length) try { await cust.storage.from('domis').remove(paths); } catch (e) {} }
   // Documentos de un domiciliario: los abre un negocio (o él mismo).
   async function domiUrls(paths) {
@@ -985,7 +1007,7 @@
     deliver: deliver, orderForRider: orderForRider, riderPicked: riderPicked, riderAnswer: riderAnswer, confirmReceived: confirmReceived,
     restLogin: restLogin, factClaveEstado: factClaveEstado, factClaveCrear: factClaveCrear, factClaveOk: factClaveOk, factClaveCambiar: factClaveCambiar, factClaveOlvido: factClaveOlvido, adminFactClaveBorrar: adminFactClaveBorrar, restSignup: restSignup, createRest: createRest, restLogout: restLogout, updateRest: updateRest, updateOrder: updateOrder, payOk: payOk, notDelivered: notDelivered, reportIssue: reportIssue, issueDone: issueDone, reclMsg: reclMsg, reclVisto: reclVisto, reclSol: reclSol, reclResp: reclResp, reclFotoUp: reclFotoUp, adminReclamos: adminReclamos, adminReclMsg: adminReclMsg, adminReclCerrar: adminReclCerrar,
     addMyRider: addMyRider, uploadDomi: uploadDomi, removeDomis: removeDomis, domiUrls: domiUrls, riderVerif: riderVerif, saveBusca: saveBusca, interes: interes, interesQuitar: interesQuitar, joinInfo: joinInfo, joinRider: joinRider, uploadPhoto: uploadPhoto, uploadList: uploadList, listUrl: listUrl, priceOrder: priceOrder, linkRider: linkRider, unlinkRider: unlinkRider,
-    restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminSinAvisos: adminSinAvisos, adminFallos: adminFallos, adminFalloListo: adminFalloListo, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminEntrar: adminEntrar, adminEntregar: adminEntregar, adminSesion: adminSesion, adminCodigo: adminCodigo, adminConCodigo: adminConCodigo, adminSalir: adminSalir, admIdle: admIdle, admVencer: admVencer, soporteSalir: soporteSalir, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
+    prop: prop, adminPropinas: adminPropinas, restVisto: restVisto, saveProfile: saveProfile, deleteProfile: deleteProfile, ensurePromoter: ensurePromoter, promoOrders: promoOrders, restMonth: restMonth, factPagos: factPagos, factPagar: factPagar, adminFacturas: adminFacturas, adminOperacion: adminOperacion, adminSinAvisos: adminSinAvisos, adminFallos: adminFallos, adminFalloListo: adminFalloListo, adminFacturaSet: adminFacturaSet, voteBiz: voteBiz, bizCounts: bizCounts, logInvite: logInvite, setVecino: setVecino, prontoLink: prontoLink, prontoMeta: prontoMeta, alcaldeRanking: alcaldeRanking, adminPronto: adminPronto, adminProntoSet: adminProntoSet, adminProntoKind: adminProntoKind, adminDomis: adminDomis, adminBorrar: adminBorrar, adminEntrar: adminEntrar, adminEntregar: adminEntregar, adminSesion: adminSesion, adminCodigo: adminCodigo, adminConCodigo: adminConCodigo, adminSalir: adminSalir, admIdle: admIdle, admVencer: admVencer, soporteSalir: soporteSalir, adminProntoName: adminProntoName, adminSetName: adminSetName, adminSetReto: adminSetReto, suggestBiz: suggestBiz, bizExtra: bizExtra,
     newRecoveryCode: newRecoveryCode, vendAyudaMarcar: vendAyudaMarcar, vendAprobado: vendAprobado, claveEstado: claveEstado, clavePropia: clavePropia, adminClaveTemporal: adminClaveTemporal, resetClave: resetClave, claveSmsEnviar: claveSmsEnviar, claveSmsGuardar: claveSmsGuardar, adminList: adminList, adminSet: adminSet, adminSetKind: adminSetKind, adminSettings: adminSettings, adminSetAuto: adminSetAuto,
     adminClientes: adminClientes, adminCliente: adminCliente, adminBlock: adminBlock, adminSetNeedPhone: adminSetNeedPhone, sendCode: sendCode, verifyCode: verifyCode, custLogout: custLogout,
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
@@ -1001,7 +1023,7 @@
   };
   // Solo lectura: no tocan lo guardado. Todo lo demás (pedir, aceptar, guardar el menú, entrar, salir…) sí.
   var LEEN = ['duenoLista', 'duenoCodigo', 'duenoActivo', 'duenoCodigoVer', 'duenoUnir', 'duenoRenovar', 'duenoQuitar', 'fetchAll', 'live', 'restUid', 'myRest', 'orderContact', 'orderForRider', 'domiUrls', 'listUrl', 'restMonth', 'factPagos', 'promoOrders', 'restReviews', 'restCifras', 'staffList', 'joinInfo', 'pushKey', 'riderHoy', 'domPedidos', 'domChatNd', 'domAvisar', 'domResp', 'bizCounts', 'prontoMeta', 'alcaldeRanking', 'bizExtra', 'prontoLink', 'logInvite', 'adminPronto', 'uploadPhoto', 'uploadList', 'uploadDomi', 'histUpload', 'leerCarta', 'adminLeerCarta',
-    'adminList', 'adminSettings', 'adminClientes', 'adminCliente', 'adminFacturas', 'adminOperacion', 'adminSinAvisos', 'adminFallos', 'adminFalloListo', 'adminMenus', 'adminEstados', 'adminDomis', 'probarAviso', 'adminPushSave', 'avisarPush', 'avisarAgregar', 'avisarCliente', 'avisarSeguidores', 'histVisto', 'restVisto', 'novMarca', 'adminNovedades', 'adminNovedad', 'adminNovUpload', 'adminNovBorraArchivo', 'adminNovAvisar'];
+    'adminList', 'adminSettings', 'adminClientes', 'adminCliente', 'adminFacturas', 'adminOperacion', 'adminSinAvisos', 'adminFallos', 'adminFalloListo', 'adminMenus', 'adminEstados', 'adminDomis', 'adminPropinas', 'probarAviso', 'adminPushSave', 'avisarPush', 'avisarAgregar', 'avisarCliente', 'avisarSeguidores', 'histVisto', 'restVisto', 'novMarca', 'adminNovedades', 'adminNovedad', 'adminNovUpload', 'adminNovBorraArchivo', 'adminNovAvisar'];
   Object.keys(API).forEach(function (k) {
     var f = API[k];
     if (typeof f !== 'function' || LEEN.indexOf(k) >= 0) return;

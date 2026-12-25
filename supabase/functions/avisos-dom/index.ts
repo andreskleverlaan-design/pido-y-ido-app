@@ -5,6 +5,9 @@
 //   { domresp: <pedido> }  el domiciliario aceptó, dijo que no puede o recogió: aviso al negocio.
 //   { dominv: <negocio> }  el negocio invitó a uno o varios domiciliarios (088): aviso a cada uno, una sola vez.
 //   { dominvok: <negocio> } un domiciliario aceptó la invitación (088): aviso al negocio, una sola vez.
+//   { propina: <pedido> }   el cliente dio una propina (089): aviso al domiciliario, una sola vez.
+//   { propgracias: <propina> } el domiciliario dio las gracias (089): aviso al cliente, una sola vez.
+//   { propmeta: <meta> }    el domiciliario cumplió o cambió su meta (089): aviso a quienes le ayudaron, una sola vez.
 // Usa las mismas claves que avisos-push: VAPID en Vault «pyi_vapid», Firebase en FCM_SERVICE_ACCOUNT o Vault «pyi_fcm».
 import webpush from "npm:web-push@3.6.7";
 import postgres from "npm:postgres@3.4.5";
@@ -199,6 +202,41 @@ async function dominvok(restId: string) {
   return sent;
 }
 
+// Propinas (089-propinas.sql). El negocio nunca recibe estos avisos.
+const pesos = (n: number) => "$" + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+const baja = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+async function propina(id: number) {
+  const l = await sql`update public.propinas p set avisado_at = now() from public.orders o
+    where p.order_id = ${id} and o.id = p.order_id and p.avisado_at is null and p.created_at > now() - interval '1 day'
+    returning p.id, p.dom_uid, p.valor, p.medio, p.para_meta, o.customer->>'name' as name, (select m.texto from public.prop_metas m where m.id = p.meta_id) as meta`;
+  let sent = 0;
+  for (const x of l) {
+    const cli = uno(x.name, "Un cliente");
+    sent += await aPersona(x.dom_uid, cli + (x.medio === "cambio" ? " te dejó el cambio: " : " te dio ") + pesos(x.valor), x.para_meta && x.meta ? "Es para tu meta: " + baja(x.meta) + ". Dale las gracias." : "Es tu propina. Dale las gracias.", "/#/dom/propinas/" + x.id, "pyi-prop" + id);
+  }
+  return sent;
+}
+async function propgracias(id: number) {
+  const l = await sql`update public.propinas p set gracias_avisado_at = now()
+    where p.id = ${id} and p.gracias_at is not null and p.gracias_avisado_at is null and p.reportada_at is null and p.gracias_at > now() - interval '1 day'
+    returning p.uid, p.order_id, p.gracias, (select rd.name from public.riders rd where rd.owner = p.dom_uid order by rd.created_at limit 1) as dom`;
+  let sent = 0;
+  for (const x of l) sent += await aPersona(x.uid, uno(x.dom, "Tu domiciliario") + " te mandó las gracias", x.gracias, "/#/propina/" + String(x.order_id).padStart(4, "0"), "pyi-grac" + id);
+  return sent;
+}
+async function propmeta(id: number) {
+  const l = await sql`update public.prop_metas m set avisado_at = now()
+    where m.id = ${id} and m.estado <> 'activa' and m.avisado_at is null and m.cerrada_at > now() - interval '1 day'
+    returning m.id, m.texto, m.nueva, m.estado, m.mensaje, (select rd.name from public.riders rd where rd.owner = m.uid order by rd.created_at limit 1) as dom`;
+  let sent = 0;
+  for (const m of l) {
+    const dom = uno(m.dom, "Tu domiciliario"), ok = m.estado === "cumplida";
+    const a = await sql`select uid from public.prop_meta_publico(${id})`;
+    for (const x of a) sent += await aPersona(x.uid, ok ? dom + " ya cumplió su meta: " + baja(m.texto) : dom + " cambió su meta: " + baja(m.nueva), m.mensaje || (ok ? "¡Gracias por ayudarle!" : "Tu ayuda le sigue sirviendo."), "/#/inicio", "pyi-meta" + id);
+  }
+  return sent;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -209,6 +247,10 @@ Deno.serve(async (req) => {
     if (c) return json({ sent: await domresp(c) });
     if (typeof body.dominv === "string" && body.dominv) return json({ sent: await dominv(body.dominv) });
     if (typeof body.dominvok === "string" && body.dominvok) return json({ sent: await dominvok(body.dominvok) });
+    const p = Number(body.propina), g = Number(body.propgracias), m = Number(body.propmeta);
+    if (p) return json({ sent: await propina(p) });
+    if (g) return json({ sent: await propgracias(g) });
+    if (m) return json({ sent: await propmeta(m) });
     return json({ error: "id" }, 400);
   } catch (e) {
     console.error(e);
