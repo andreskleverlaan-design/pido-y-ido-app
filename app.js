@@ -1975,7 +1975,8 @@
   }
   function cartCount() { if (cartShop()) return wishHas() ? 1 : 0; var r = R(S.cart.restId); return cartLines().reduce(function (a, l) { return a + (g5Key(r, l.id) ? 1 : l.qty); }, 0); }
   function cartSubtotal() { return cartLines().reduce(function (a, l) { return a + l.qty * l.price; }, 0); }
-  function cartFee() { if (!S.cart.restId || S.cart.mode !== 'dom') return 0; var r = R(S.cart.restId), z = zonaFee(r); return z == null ? r.fee : z; }
+  function cartFeeDe(r) { var z = porKm(r) ? null : zonaFee(r); return z == null ? feeDom(r) : z; }
+  function cartFee() { if (!S.cart.restId || S.cart.mode !== 'dom') return 0; var r = R(S.cart.restId), z = porKm(r) ? null : zonaFee(r); return z == null ? feeDom(r) : z; }
   // «Costos adicionales» del negocio (icopor, bolsa, vaso…), 050-gastos.sql: r.gastos = [{n, p, a, on}], a = 'plato' | 'bebida' | 'pedido'.
   // Los paga el cliente, salen aparte en la cuenta y el recibo y NO cuentan para la comisión (orders.empaque, no el subtotal).
   // La sección del plato se decide igual que en el servidor (pyi_gasto_sec): sec guardada o, si no hay, por el nombre.
@@ -2013,6 +2014,49 @@
   // null = fine (or unknown), otherwise distance in km beyond the restaurant's zone
   function tooFar(r, g) { if (!hasLoc(r) || !g) return null; var d = km(r, g); return d > (r.radius || 3) ? d : null; }
   function kmTxt(d) { return (Math.round(d * 10) / 10).toString().replace('.', ',') + ' km'; }
+  // ---------- 090 · Domicilio según la distancia (por la vía, en moto) ----------
+  // KM_ON: la base ya tiene fee_km (090). Sin eso todo sigue como antes.
+  var KM_ON = !ONLINE || !!(window.PYI_CONFIG && window.PYI_CONFIG.domicilioPorKm);
+  function kmNum(d) { return String(Math.round(d * 10) / 10).replace('.', ','); }
+  // Igual que pyi_fee_km en la base: base + km de más, redondeado a $500, con tope.
+  function feeKmCalc(fee, feeKm, base, tope, d) { var v = Math.round(((+fee || 0) + Math.max(d - (base == null ? 2 : +base), 0) * (+feeKm || 0)) / 500) * 500; return tope != null ? Math.min(v, +tope) : v; }
+  function porKm(r) { return KM_ON && r && r.feeKm != null && r.feeKm !== ''; }
+  // Ruta de un negocio hasta la dirección elegida: { m, s, est }. Sin respuesta de la función: línea recta × 1,3 y 25 km/h.
+  function rutaKey(g) { return g ? Math.round(g.lat * 10000) + ',' + Math.round(g.lng * 10000) : ''; }
+  function rutaDe(r, g) {
+    g = g || miGeo(); if (!hasLoc(r) || !g) return null;
+    var c = ui.rutas && ui.rutas.k === rutaKey(g) && ui.rutas.r && ui.rutas.r[r.id];
+    if (c) return c;
+    var d = km(r, g); return { m: Math.round(d * 1300), s: Math.round(d * 1.3 / 25 * 3600), est: true };
+  }
+  // Dirección con pin que el cliente tiene elegida ahora.
+  function miGeo() { return S.co && S.co.geo && typeof S.co.geo.lat === 'number' ? S.co.geo : null; }
+  // Precio del domicilio de este negocio hasta la dirección elegida. Sin pin todavía: el precio base.
+  function feeDom(r, g) {
+    if (!porKm(r)) return +r.fee || 0;
+    var rt = rutaDe(r, g); return rt ? feeKmCalc(r.fee, r.feeKm, r.feeBaseKm, r.feeTope, rt.m / 1000) : +r.fee || 0;
+  }
+  function llega(r, g) { g = g || miGeo(); return !(hasLoc(r) && g && tooFar(r, g)); }
+  // Pide las rutas de la dirección elegida (una vez por dirección) y vuelve a pintar.
+  function rutasCargar() {
+    var g = miGeo(), k = rutaKey(g); if (!ONLINE || !KM_ON || !g || !CLOUD || !CLOUD.rutas) return;
+    if (ui.rutas && ui.rutas.k === k) return;
+    ui.rutas = { k: k, r: null, busy: true };
+    CLOUD.rutas(g).then(function (d) { if (!ui.rutas || ui.rutas.k !== k) return; ui.rutas = { k: k, r: d.r || {}, vereda: d.vereda || '', municipio: d.municipio || '' }; render(); },
+      function () { if (ui.rutas && ui.rutas.k === k) ui.rutas.busy = false; });
+  }
+  // «4,6 km por la vía · unos 13 min en moto · Vereda Caracolí»
+  function kmNota(r, g) {
+    var rt = rutaDe(r, g); if (!rt) return '';
+    var v = ui.rutas && ui.rutas.k === rutaKey(g) && ui.rutas.vereda;
+    return '<div class="note green mt8">' + ic('bike', 16) + ' <span>Domicilio <b>' + (feeDom(r, g) ? fmt(feeDom(r, g)) : 'gratis') + '</b> · ' + (rt.est ? 'unos ' : '') + kmNum(rt.m / 1000) + ' km por la vía' + (v ? ' · Vereda ' + esc(v) : '') + '</span></div>';
+  }
+  function kmEjemplo(r, f) {
+    var fee = +String(f.fee || 0).replace(/\D/g, ''), fk = +String(f.feeKm || 0).replace(/\D/g, ''), rad = +String(f.radius || 3).replace(',', '.') || 3, base = r.feeBaseKm || 2;
+    var L = [1, 3, 5, 8, 12].filter(function (d) { return d <= rad * 1.3 + .5; }).slice(0, 4);
+    return '<div class="field"><div class="label">Así lo ve tu cliente</div><div class="card flat" style="padding:10px 14px">' + L.map(function (d) {
+      return '<div class="row between small" style="padding:4px 0"><span>A ' + d + ' km por la vía</span><b>' + (feeKmCalc(fee, fk, base, r.feeTope, d) ? fmt(feeKmCalc(fee, fk, base, r.feeTope, d)) : 'Gratis') + '</b></div>'; }).join('') + '</div></div>';
+  }
   function mapsLink(g) { return 'https://www.google.com/maps/search/?api=1&query=' + g.lat + ',' + g.lng; }
   function loadLeaflet(cb) {
     if (window.L) return cb();
@@ -3026,16 +3070,17 @@
 
   // ---------- Customer ----------
   function restCard(r) {
-    var open = abierto(r);
-    return '<a class="rest-card' + (open ? '' : ' closed') + '" href="#/r/' + r.id + (ui.cat && !enTiendas(r) && catRe(ui.cat) ? '?cat=' + encodeURIComponent(ui.cat) : '') + '"><div style="position:relative">' + cover(r, '', 'height:168px;width:100%') +
+    var open = abierto(r), g = miGeo(), fee = feeDom(r), no = !!g && !llega(r), gratis = fee === 0 && !no;
+    return '<a class="rest-card' + (open ? '' : ' closed') + (no ? ' lejos' : '') + '" href="#/r/' + r.id + (ui.cat && !enTiendas(r) && catRe(ui.cat) ? '?cat=' + encodeURIComponent(ui.cat) : '') + '"><div style="position:relative">' + cover(r, '', 'height:168px;width:100%') +
       (enTiendas(r) ? '<span class="over kind-over">' + ic(kindOf(r).icon, 14, { sw: 2.2 }) + kindOf(r).t + '</span>' : '') +
-      (r.fee === 0 ? '<span class="over" style="left:12px;top:12px;background:var(--green);color:#fff">Domicilio gratis</span>' : '') +
-      (promoOn(r) ? '<span class="over promo-over" style="left:12px;' + (r.fee === 0 ? 'top:44px' : 'top:12px') + '">' + ic('gift', 13, { sw: 2.4 }) + esc(promoTxt(r, true)) + '</span>' : dtoMax(r) ? '<span class="over promo-over" style="left:12px;' + (r.fee === 0 ? 'top:44px' : 'top:12px') + '">' + ic('gift', 13, { sw: 2.4 }) + 'Hasta -' + dtoMax(r) + '% en ' + (isCatalog(r) ? 'productos' : 'platos') + '</span>' : bienvOn(r) && primerPedido(r) ? '<span class="over promo-over" style="left:12px;' + (r.fee === 0 ? 'top:44px' : 'top:12px') + '">' + ic('gift', 13, { sw: 2.4 }) + esc(bienvTxt(r, true)) + ' · 1er pedido</span>' : '') +
+      (gratis ? '<span class="over" style="left:12px;top:12px;background:var(--green);color:#fff">Domicilio gratis</span>' : '') +
+      (promoOn(r) ? '<span class="over promo-over" style="left:12px;' + (gratis ? 'top:44px' : 'top:12px') + '">' + ic('gift', 13, { sw: 2.4 }) + esc(promoTxt(r, true)) + '</span>' : dtoMax(r) ? '<span class="over promo-over" style="left:12px;' + (gratis ? 'top:44px' : 'top:12px') + '">' + ic('gift', 13, { sw: 2.4 }) + 'Hasta -' + dtoMax(r) + '% en ' + (isCatalog(r) ? 'productos' : 'platos') + '</span>' : bienvOn(r) && primerPedido(r) ? '<span class="over promo-over" style="left:12px;' + (gratis ? 'top:44px' : 'top:12px') + '">' + ic('gift', 13, { sw: 2.4 }) + esc(bienvTxt(r, true)) + ' · 1er pedido</span>' : '') +
       '<span class="over open-over" style="right:12px;bottom:12px;background:#fff">' + (open ? '<i class="dot-on"></i>Abierto' : etaDe(r)) + '</span>'  /* «Abierto» en la foto (persona 15-12) */ + histOver(r) +
       (open ? '' : '<div class="closed-veil"><span>' + (estadoTxt(r).indexOf('abre ') > 0 ? capi(estadoTxt(r).replace('Cerrado · ', '')) : progOn() ? 'Cerrado · puedes programar' : 'Cerrado ahora') + '</span></div>') +
       '</div><div style="padding:12px 14px"><div class="row between"><div class="t-h3 ellipsis">' + r.name + '</div><div class="small b" style="flex:none"><span style="color:var(--orange)">★</span> ' + ratingTxt(r) + '</div></div>' +
-      '<div class="small muted mt4">' + (enTiendas(r) ? '' : '<span class="kp">' + esc(kindOf(r).t) + '</span>') + esc(r.sub || kindOf(r).t) + (r.min && !enTiendas(r) ? ' · Mín. ' + fmt(r.min) : '') + (r.fee ? ' · Domicilio ' + fmt(r.fee) : '') + '</div>' +
-      (open && etaDe(r) ? '<div class="xs mt4 row eta-line" style="gap:5px">' + ic('bike', 13) + 'Llega en ' + esc(String(etaDe(r)).replace(/\s*min$/, ' minutos')) + '</div>' : '') +  /* tiempo de entrega, aparte de «Abierto» (persona 15-12) */
+      '<div class="small muted mt4">' + (enTiendas(r) ? '' : '<span class="kp">' + esc(kindOf(r).t) + '</span>') + esc(r.sub || kindOf(r).t) + (r.min && !enTiendas(r) ? ' · Mín. ' + fmt(r.min) : '') + (no ? ' · <b>Solo para recoger</b>' : fee ? ' · Domicilio ' + fmt(fee) + (porKm(r) && !g ? ' o más' : '') : '') + '</div>' +
+      (no ? '<div class="xs mt4 row muted" style="gap:5px">' + ic('pin', 13) + 'No llega hasta tu dirección (' + kmTxt(km(r, g)) + ')</div>' : '') +
+      (open && etaDe(r) && !no ? '<div class="xs mt4 row eta-line" style="gap:5px">' + ic('bike', 13) + 'Llega en ' + esc(String(etaDe(r)).replace(/\s*min$/, ' minutos')) + '</div>' : '') +  /* tiempo de entrega, aparte de «Abierto» (persona 15-12) */
       (r.horario && open ? '<div class="xs mt4 row open-line" style="gap:5px">' + ic('clock', 12) + estadoTxt(r) + '</div>' : '') + (enTiendas(r) ? '' : mdLinea(r)) + dmLinea(r) + '</div></a>';
   }
   function cartBar(above) {
@@ -3066,10 +3111,12 @@
     var fk = !tiendas && ui.fk ? kindOf({ kind: ui.fk }) : null;
     var list = base.filter(function (r) { return tiendas ? (!ui.kind || r.kind === ui.kind) : (!ui.cat || catsOf(r).indexOf(ui.cat) >= 0) && (!fk || (r.kind || 'restaurante') === fk.id); });
     var openN = (fk ? base.filter(function (r) { return (r.kind || 'restaurante') === fk.id; }) : base).filter(abierto).length;
-    list.sort(function (a, b) { return (abierto(b) ? 1 : 0) - (abierto(a) ? 1 : 0); });
+    // 090: con la dirección marcada, los que no llegan hasta allá van al final («Solo para recoger»).
+    rutasCargar();
+    list.sort(function (a, b) { return (llega(b) ? 2 : 0) + (abierto(b) ? 1 : 0) - (llega(a) ? 2 : 0) - (abierto(a) ? 1 : 0); });
     var nAll = list.length; if (!tiendas) list = filtrar(list);
     var h = '<div class="screen has-tabs' + (cartCount() ? ' has-cta' : '') + '">' +
-      '<div class="row">' + (novP('cli') || logo(40, 'mark')) + '<button class="grow" style="text-align:left" data-a="editAddress"><div class="xs muted">Entregar en</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + (S.user.address ? esc(S.user.address.split(',')[0]) + ', ' + esc(myTown()) : esc(myTown()) + ' · Agrega tu dirección') + '</span>' + ic('down', 16) + '</div></button>' +
+      '<div class="row">' + (novP('cli') || logo(40, 'mark')) + '<button class="grow" style="text-align:left" data-a="editAddress"><div class="xs muted">Entregar en</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + (S.user.address ? addrEtq() + esc(S.user.address.split(',')[0]) + ', ' + esc(myTown()) : esc(myTown()) + ' · Agrega tu dirección') + '</span>' + ic('down', 16) + '</div></button>' +
       '<a class="icon-btn" href="#/confirmar" aria-label="Carrito" style="position:relative">' + ic('bag', 20) + (cartCount() ? '<span style="position:absolute;top:-2px;right:-2px;background:var(--cta);color:#fff;border-radius:999px;min-width:18px;height:18px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">' + cartCount() + '</span>' : '') + '</a></div>' +
       '<h1 class="t-title mt16" style="font-size:25px">' + (S.user.name ? esc(first(S.user.name)) + ', ' + (tiendas ? '¿qué necesitas hoy?' : '¿qué se te antoja hoy?') : (tiendas ? '¿Qué necesitas hoy?' : '¿Qué se te antoja hoy?')) + '</h1>' +
       '<a class="search mt16" href="#/buscar">' + ic('search', 20) + '<span class="muted">' + (tiendas ? 'Busca droguerías, minimercados…' : 'Busca empanadas, pizza, arepas…') + '</span></a>' + (ui.cat || fk ? '' : histRow()) + (tiendas || ui.cat || fk ? '' : dmInicio()) + (tiendas || ui.cat || fk ? '' : retoCard(myTown())) +
@@ -4125,21 +4172,22 @@
     var short = shop ? 0 : r.min - sub;
     if (co.cash !== 'exact' && co.cash !== 'bills') co.cash = 'exact';
     var cashVal = co.cash === 'bills' && billsSum() ? billsSum() : total;
-    var far = S.cart.mode === 'dom' && tooFar(r, co.geo);
+    var far = S.cart.mode === 'dom' && tooFar(r, co.geo); rutasCargar();
     var h = '<div class="screen has-cta">' + topbar('Confirmar pedido', '/r/' + r.id, r.name);
     var ag = ui.again && ui.again.rest === r.id && !ui.again.shop ? ui.again : null;
     if (ag) h += '<div class="note green row mb12" style="gap:10px;align-items:flex-start">' + ic('refresh', 18, { sw: 2.4 }) + '<span><b>Repetimos tu pedido.</b> Con la misma dirección y forma de pago. Revisa y toca el botón naranja.' +
       (ag.gone && ag.gone.length ? '<br><b>Ya no está en el menú:</b> ' + esc(ag.gone.join(', ')) + '.' : '') + (ag.changed ? '<br>Algunos precios cambiaron desde la última vez.' : '') + '</span></div>';
     if (datosOn()) h += datosResumen();
     // Domicilio o recoger también aquí: muchos buscan «Lo recojo yo» al final, no arriba en la página del negocio.
-    if (!S.cart.addTo) { var feeDom = zonaFee(r); feeDom = feeDom == null ? r.fee : feeDom;
-      h += '<div class="card mb12"><div class="t-h3">¿Cómo lo quieres?</div><div class="seg mt12 co-mode"><button class="' + (S.cart.mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">' + ic('bike', 18) + '<span class="co-m-t">Te lo llevamos</span><span class="co-m-s">Domicilio ' + (feeDom ? fmt(feeDom) : 'gratis') + '</span></button><button class="' + (S.cart.mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">' + ic('store', 18) + '<span class="co-m-t">Lo recojo yo</span><span class="co-m-s">Listo en ' + esc(pickupDe(r)) + ' · gratis</span></button></div></div>'; }
+    if (!S.cart.addTo) { var feeD = cartFeeDe(r);
+      h += '<div class="card mb12"><div class="t-h3">¿Cómo lo quieres?</div><div class="seg mt12 co-mode"><button class="' + (S.cart.mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">' + ic('bike', 18) + '<span class="co-m-t">Te lo llevamos</span><span class="co-m-s">Domicilio ' + (feeD ? fmt(feeD) : 'gratis') + '</span></button><button class="' + (S.cart.mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">' + ic('store', 18) + '<span class="co-m-t">Lo recojo yo</span><span class="co-m-s">Listo en ' + esc(pickupDe(r)) + ' · gratis</span></button></div></div>'; }
     if (S.cart.mode === 'dom') {
       h += '<div class="card"><div class="row b" style="gap:8px"><span class="orange">' + ic('pin', 18) + '</span>¿Dónde te lo llevamos?</div>' +
         '<textarea class="input mt12" id="addr" data-m="user.address" rows="2" placeholder="Barrio, calle y cómo llegar (ej.: dos casas después de la iglesia, puerta azul)">' + esc(S.user.address) + '</textarea>' +
         '<button class="dashed-btn mt8' + (co.geo ? ' done' : '') + (ONLINE && !co.geo ? ' need' : '') + '" data-a="geo">' + ic(co.geo ? 'check' : 'map', 18) + (co.geo ? 'Casa marcada en el mapa · cambiar' : ONLINE ? 'Marca tu casa en el mapa' : 'Poner pin en el mapa (opcional)') + '</button>' +
         (far ? '<div class="note amber mt8">Estás a ' + kmTxt(km(r, co.geo)) + ' y ' + esc(r.short) + ' entrega hasta ' + kmTxt(r.radius || 3) + '. Puedes elegir <b>Recoger</b>.</div>' : '') +
-        ((r.zonas || []).length ? '<label class="label mt12" for="zona">Tu barrio</label><select class="input" id="zona" data-a-change="zona"><option value="">Otro barrio · domicilio ' + (r.fee ? fmt(r.fee) : 'gratis') + '</option>' + r.zonas.map(function (z) { return '<option value="' + esc(z.n) + '"' + (co.zona === z.n ? ' selected' : '') + '>' + esc(z.n) + ' · domicilio ' + (+z.fee ? fmt(z.fee) : 'gratis') + '</option>'; }).join('') + '</select>' : '') +
+        (porKm(r) && co.geo && !far ? kmNota(r, co.geo) : '') +
+        ((r.zonas || []).length && !porKm(r) ? '<label class="label mt12" for="zona">Tu barrio</label><select class="input" id="zona" data-a-change="zona"><option value="">Otro barrio · domicilio ' + (r.fee ? fmt(r.fee) : 'gratis') + '</option>' + r.zonas.map(function (z) { return '<option value="' + esc(z.n) + '"' + (co.zona === z.n ? ' selected' : '') + '>' + esc(z.n) + ' · domicilio ' + (+z.fee ? fmt(z.fee) : 'gratis') + '</option>'; }).join('') + '</select>' : '') +
         (datosOn() ? '' : '<div class="row mt12" style="gap:10px"><div class="grow"><label class="label" for="nm">Tu nombre</label><input class="input" id="nm" data-m="user.name" value="' + esc(S.user.name) + '" autocomplete="name"></div>' +
         '<div class="grow">' + phoneField(true) + '</div></div>' + cuentaNote()) +
         '<label class="label mt12" for="note">' + (shop || isCatalog(r) ? 'Nota para la tienda' : 'Nota para la cocina') + '</label><input class="input" id="note" data-m="co.note" value="' + esc(co.note) + '" placeholder="' + (shop ? 'Ej.: si no hay, me llaman' : isCatalog(r) ? 'Ej.: la pechuga en filetes, la carne molida dos veces' : 'Ej.: carne término medio, sin ají') + '"></div>';
@@ -6045,11 +6093,11 @@
     if (kind === 'dish') { var il = document.getElementById('dIlus'); if (il && ui.dish) ui.dish.ilus = il.checked; var w = document.getElementById('dishPh'); if (w) w.innerHTML = dishPick(); }
     else render();
   }
-  var RM_KEYS = ['catalogo', 'name', 'sub', 'address', 'phone', 'nequi', 'davi', 'llave', 'licencia', 'fee', 'min', 'eta', 'pickup', 'img', 'logo', 'cats', 'lat', 'lng', 'radius', 'kind', 'tipo', 'abre', 'cierra', 'hor'];
+  var RM_KEYS = ['catalogo', 'name', 'sub', 'address', 'phone', 'nequi', 'davi', 'llave', 'licencia', 'fee', 'feeKm', 'min', 'eta', 'pickup', 'img', 'logo', 'cats', 'lat', 'lng', 'radius', 'kind', 'tipo', 'abre', 'cierra', 'hor'];
   // Horario por día solo cuando la base de datos ya tiene el paso 012-horario.sql.
   function horOn() { return !ONLINE || RESTAURANTS.some(function (r) { return r.horOk; }); }
   function horDe(r) { return r.hor !== undefined ? r.hor : r.horario ? JSON.parse(JSON.stringify(r.horario)) : DIAS.map(function () { return [abreDe(r), cierraDe(r)]; }); }
-  function rmVal(r, k) { var v = k === 'radius' ? +(r.radius || 3) : k === 'fee' || k === 'min' ? +(r[k] || 0) : k === 'eta' ? etaOf(r) : k === 'pickup' ? (r.pkA != null ? (+r.pkA === +r.pkB ? +r.pkA : (+r.pkA || 0) + '–' + (+r.pkB || 0)) + ' min' : r.pickup || '15 min') : k === 'kind' ? (r.kind || 'restaurante') : k === 'abre' ? abreDe(r) : k === 'cierra' ? cierraDe(r) : k === 'hor' ? (horOn() ? horDe(r) : '') : k === 'davi' ? payNum(r, 'davi') : k === 'catalogo' ? !!r.catalogo && catOk(r) : r[k]; return JSON.stringify(v == null ? '' : v); }
+  function rmVal(r, k) { var v = k === 'radius' ? +(r.radius || 3) : k === 'feeKm' ? (r.feeKm == null || r.feeKm === '' ? '' : +String(r.feeKm).replace(/\D/g, '')) : k === 'fee' || k === 'min' ? +(r[k] || 0) : k === 'eta' ? etaOf(r) : k === 'pickup' ? (r.pkA != null ? (+r.pkA === +r.pkB ? +r.pkA : (+r.pkA || 0) + '–' + (+r.pkB || 0)) + ' min' : r.pickup || '15 min') : k === 'kind' ? (r.kind || 'restaurante') : k === 'abre' ? abreDe(r) : k === 'cierra' ? cierraDe(r) : k === 'hor' ? (horOn() ? horDe(r) : '') : k === 'davi' ? payNum(r, 'davi') : k === 'catalogo' ? !!r.catalogo && catOk(r) : r[k]; return JSON.stringify(v == null ? '' : v); }
   function madeRest(r) { return !real(r) || !!r.open || !!(S.made && S.made[r.id]) || S.orders.some(function (o) { return o.restId === r.id; }); }
   // Revisa y guarda los datos del negocio. then() corre al guardar bien.
   // Revisa y guarda los datos del negocio. then() corre al guardar bien. auto = guardado automático (sin avisos).
@@ -6067,6 +6115,10 @@
     if (!(pa >= 5 && pb >= pa && pb <= 120)) { fail('Tiempo para recoger: por ejemplo de 15 a 20 minutos'); return; }
     var fields = { name: f.name.trim(), short: shortName(f.name), sub: String(f.sub || '').trim(), address: String(f.address || '').trim(),
       phone: String(f.phone || '').replace(/\D/g, ''), nequi: String(f.nequi || '').trim(), fee: fee, min: min, eta: ea + '–' + eb + ' min', pickup: (pa === pb ? pa : pa + '–' + pb) + ' min', img: f.img, cats: f.cats.slice(), radius_km: rad };
+    // 090: precio por km. Vacío = precio fijo como antes.
+    var fkm = String(f.feeKm == null ? '' : f.feeKm).replace(/\D/g, '');
+    if (fkm !== '' && +fkm > 20000) { fail('Cada km de más: máximo $20.000'); return; }
+    if (KM_ON) fields.fee_km = fkm === '' ? null : +fkm;
     if (horOn()) {
       var hErr = horCheck(f.hor);
       if (hErr) { fail(hErr); return; }
@@ -6094,7 +6146,7 @@
     ui.busy = true; ui.autoMsg = '';
     if (auto) { var sb0 = document.getElementById('saveBar'); if (sb0) sb0.innerHTML = '<button class="btn btn-block save-done" disabled>' + ic('refresh', 18) + 'Guardando…</button>'; } else render();
     var ok = function () {
-      ui.busy = false; var rr = R(S.restId); Object.assign(rr, fields, { radius: fields.radius_km }); if (!ONLINE) save();
+      ui.busy = false; var rr = R(S.restId); Object.assign(rr, fields, { radius: fields.radius_km }); if ('fee_km' in fields) rr.feeKm = fields.fee_km; if (!ONLINE) save();
       if (auto) { var sb = document.getElementById('saveBar'); if (sb) sb.innerHTML = saveBtn(rmDirty(rr, ui.rm)); } else { ui.rm = null; render(); }
       if (then) then(); else if (!auto) toast('Datos guardados');
       if (!auto) sync();
@@ -6349,7 +6401,7 @@
   }
   function scrRestMenu(part, sub) {
     var r = R(S.restId);
-    var f = ui.rm && ui.rm.id === r.id ? ui.rm : (ui.rm = { id: r.id, catalogo: !!r.catalogo, licencia: r.licencia || '', kind: r.kind || 'restaurante', tipo: r.tipo || '', name: r.name, sub: r.sub, address: r.address, phone: r.phone, nequi: r.nequi, davi: payNum(r, 'davi'), llave: r.llave || '', fee: r.fee, min: r.min, eta: r.eta, etaA: etaParts(r.eta)[0], etaB: etaParts(r.eta)[1], pkA: pkParts(r.pickup)[0], pkB: pkParts(r.pickup)[1], img: r.img, logo: r.logo || '', cats: r.cats.slice(), lat: r.lat, lng: r.lng, radius: r.radius || 3, abre: abreDe(r), cierra: cierraDe(r), hor: horOn() ? horDe(r) : undefined });
+    var f = ui.rm && ui.rm.id === r.id ? ui.rm : (ui.rm = { id: r.id, catalogo: !!r.catalogo, licencia: r.licencia || '', kind: r.kind || 'restaurante', tipo: r.tipo || '', name: r.name, sub: r.sub, address: r.address, phone: r.phone, nequi: r.nequi, davi: payNum(r, 'davi'), llave: r.llave || '', fee: r.fee, min: r.min, eta: r.eta, etaA: etaParts(r.eta)[0], etaB: etaParts(r.eta)[1], pkA: pkParts(r.pickup)[0], pkB: pkParts(r.pickup)[1], img: r.img, logo: r.logo || '', cats: r.cats.slice(), lat: r.lat, lng: r.lng, radius: r.radius || 3, feeKm: r.feeKm == null ? '' : r.feeKm, abre: abreDe(r), cierra: cierraDe(r), hor: horOn() ? horDe(r) : undefined });
     var shop = isShop(f), cat = isCatalog(f), k = kindOf(f), word = shop || cat ? 'tienda' : 'restaurante';
     var dirty = rmDirty(r, f), made = madeRest(r);
     var cIntro = (made ? '' : '<div class="note green mt16 row" style="gap:10px;align-items:flex-start">' + ic('store', 18) + '<span>Llena los datos de tu ' + word + (shop ? '' : cat ? ', agrega tus productos' : ', agrega tu menú') + ' y al final toca <b>Crear mi negocio</b>. Puedes guardar en cualquier momento con el botón verde de abajo.</span></div>') +
@@ -6400,8 +6452,12 @@
       }).join('') : '<div class="card mt12"><div class="empty" style="padding:22px 8px"><div class="ic">' + ic('fire', 24) + '</div>Aún no hay platos. Agrega el primero: con foto y precio se vende más.</div></div>') +
       '<button class="dashed-btn mt12" data-a="dishForm">' + ic('plus', 18) + ' Agregar un plato</button>') + '';
     var cDom = '<h2 class="t-h2 mt24" id="rmDom">Domicilios</h2><div class="card mt12">' +
-      numField('rmR', 'radius', '¿Hasta dónde entregas?', f.radius, 'km', '', [2, 3, 5, 8], function (v) { return v + ' km'; }, 'Desde tu ' + word + ' en línea recta. Más lejos no te pueden pedir.') +
-      numField('rmF', 'fee', 'Precio del domicilio', f.fee, '', '$', [0, 2000, 3000, 4000, 5000], function (v) { return v ? fmt(v) : 'Gratis'; }, '0 = domicilio gratis.') +
+      (KM_ON ? '<div class="label">¿Cómo cobras el domicilio?</div><div class="seg"><button class="' + (f.feeKm === '' ? 'on' : '') + '" data-a="rmSet" data-k="feeKm" data-v="">Precio fijo</button><button class="' + (f.feeKm === '' ? '' : 'on') + '" data-a="rmSet" data-k="feeKm" data-v="' + (f.feeKm === '' ? 1000 : esc(f.feeKm)) + '">Según la distancia</button></div>' +
+        '<div class="xs muted mt4" style="margin-bottom:14px">' + (f.feeKm === '' ? 'Todos pagan lo mismo, vivan cerca o lejos.' : 'La app mide el camino en moto hasta la casa del cliente y le muestra el precio antes de pedir.') + '</div>' : '') +
+      numField('rmF', 'fee', f.feeKm === '' ? 'Precio del domicilio' : 'Precio base (hasta ' + kmNum(r.feeBaseKm || 2) + ' km)', f.fee, '', '$', f.feeKm === '' ? [0, 2000, 3000, 4000, 5000] : [2000, 3000, 4000, 5000], function (v) { return v ? fmt(v) : 'Gratis'; }, f.feeKm === '' ? '0 = domicilio gratis.' : 'Lo que cobras cerca de tu ' + word + '.') +
+      (f.feeKm === '' ? '' : numField('rmK', 'feeKm', 'Cada km de más', f.feeKm, '', '$', [500, 1000, 1500, 2000], function (v) { return fmt(v); }, 'Por la vía, en moto. El precio se redondea a $500.')) +
+      numField('rmR', 'radius', f.feeKm === '' ? '¿Hasta dónde entregas?' : 'Llego hasta', f.radius, 'km', '', [2, 3, 5, 8], function (v) { return v + ' km'; }, 'Desde tu ' + word + ' en línea recta. Más lejos solo pueden recoger.') +
+      (f.feeKm === '' ? '' : kmEjemplo(r, f)) +
       (shop ? '' : numField('rmM', 'min', 'Pedido mínimo', f.min, '', '$', [0, 10000, 15000, 20000], function (v) { return v ? fmt(v) : 'Sin mínimo'; }, '0 = sin mínimo.')) +
       '<div class="field" style="margin-bottom:0"><div class="label">Tiempo de entrega</div><div class="row" style="gap:8px;align-items:center">' +
       '<div class="input-ic num-in grow"><span class="pre">de</span><input class="input" id="rmEa" data-m="ui.rm.etaA" data-dirty="1" inputmode="numeric" value="' + esc(f.etaA) + '" aria-label="Mínimo de minutos"></div>' +
@@ -8525,18 +8581,28 @@
       '<button class="town-row mt8" data-a="goPueblo" style="border-bottom:0"><span class="town-ic live">' + ic('pin', 20, { sw: 2.2 }) + '</span><span class="grow"><span class="xs muted" style="display:block">Municipio</span><span class="b">' + esc(townLabel(myTown())) + '</span></span><span class="link b">Cambiar</span></button>' +
       (l.length ? '<div class="label mt8">Tus direcciones</div>' + l.map(function (a, i) {
         var on = a.address === cur;
-        return '<div class="addr-row' + (on ? ' on' : '') + '"><button class="grow row" style="gap:10px;text-align:left" data-a="addrPick" data-v="' + i + '"><span class="pi">' + ic(a.label === 'Casa' ? 'home' : a.label === 'Trabajo' ? 'store' : 'pin', 16) + '</span><span class="grow" style="min-width:0"><span class="b" style="display:block">' + esc(a.label || 'Dirección') + '</span><span class="xs muted ellipsis" style="display:block">' + esc(a.address) + '</span></span>' + (on ? ic('check', 16, { sw: 3 }) : '') + '</button>' +
+        return '<div class="addr-row' + (on ? ' on' : '') + '"><button class="grow row" style="gap:10px;text-align:left" data-a="addrPick" data-v="' + i + '"><span class="pi">' + ic(a.label === 'Casa' ? 'home' : a.label === 'Trabajo' ? 'store' : 'pin', 16) + '</span><span class="grow" style="min-width:0"><span class="b" style="display:block">' + esc(a.label || 'Dirección') + (a.geo || !ONLINE ? '' : ' <span class="xs" style="color:var(--amber-t);font-weight:600">· falta el pin</span>') + '</span><span class="xs muted ellipsis" style="display:block">' + esc(a.address) + '</span></span>' + (on ? ic('check', 16, { sw: 3 }) : '') + '</button>' +
           '<button class="icon-btn" style="width:34px;height:34px;box-shadow:none" data-a="addrDel" data-v="' + i + '" aria-label="Borrar">' + ic('x', 15) + '</button></div>';
       }).join('') : '') +
       '<label class="label mt12" for="addrS">' + (l.length ? 'Otra dirección' : 'Dirección en ' + esc(myTown())) + '</label><textarea class="input" id="addrS" rows="2" placeholder="Calle, número y barrio">' + esc(l.some(function (a) { return a.address === cur; }) ? '' : cur) + '</textarea>' +
       '<div class="label mt8">Guardarla como</div><div class="chips" id="addrLbl">' + ['Casa', 'Trabajo', 'Otra'].map(function (t) { return '<button class="chip sm' + ((ui.addrLbl || 'Casa') === t ? ' on' : '') + '" data-a="addrLbl" data-v="' + t + '">' + t + '</button>'; }).join('') + '</div>' +
-      '<button class="btn btn-primary btn-block mt12" data-a="saveAddrSheet">Guardar dirección</button>';
+      (ui.addrLbl === 'Otra' ? '<input class="input mt8" id="addrNom" maxlength="24" placeholder="Ponle un nombre: Donde mi mamá, La finca…" value="' + esc(ui.addrNom || '') + '">' : '') +
+      '<button class="btn btn-primary btn-block mt12" data-a="saveAddrSheet">' + (ONLINE ? 'Guardar y marcar en el mapa' : 'Guardar dirección') + '</button>' +
+      (ONLINE ? '<div class="xs muted center mt8">Pones el pin una sola vez. Con eso te mostramos el domicilio y el tiempo de cada negocio.</div>' : '');
+  }
+  // «Casa · » delante de la dirección elegida (090).
+  function addrEtq() { var c = (S.user.address || '').trim(), x = addrList().filter(function (a) { return a.address === c; })[0]; return x && x.label && x.label !== 'Otra' ? '<b>' + esc(x.label) + '</b> · ' : ''; }
+  // Pin de una dirección guardada: abre el mapa y la deja elegida.
+  function addrPin(address, label, start) {
+    openMap({ title: '¿Dónde queda' + (label && label !== 'Otra' ? ' ' + esc(label) : '') + '?', sub: 'Mueve el mapa hasta que el pin quede encima de la puerta.', start: start || null, sat: true, okTxt: 'Sí, es aquí',
+      onPick: function (g) { S.user.address = address; S.co.geo = g; addrSave(address, label, g); save(); render(); toast('Dirección guardada'); } });
   }
   function addrSave(address, label, geo) {
     address = String(address || '').trim(); if (!address) return;
-    S.addrs = addrList().filter(function (a) { return a.address !== address && (label === 'Otra' || a.label !== label); });
+    var fijo = label === 'Casa' || label === 'Trabajo';
+    S.addrs = addrList().filter(function (a) { return a.address !== address && !(fijo && a.label === label); });
     S.addrs.unshift({ label: label || 'Casa', address: address, geo: geo || null });
-    S.addrs = S.addrs.slice(0, 6);
+    S.addrs = S.addrs.slice(0, 8);
   }
 
   // ---------- Cliente: «Para ti» (según lo que ya pediste) ----------
@@ -9746,7 +9812,7 @@
       if (ONLINE) {
         var r = R(S.cart.restId);
         openMap({ title: '¿Dónde está tu casa?', sub: 'Mueve el mapa hasta que el pin quede encima de tu casa.', start: S.co.geo || (hasLoc(r) ? r : null),
-          zone: hasLoc(r) ? r : null, onPick: function (g) { S.co.geo = g; save(); render(); toast('Casa marcada'); } });
+          zone: hasLoc(r) ? r : null, sat: true, onPick: function (g) { S.co.geo = g; var ad = (S.user.address || '').trim(), x = addrList().filter(function (a) { return a.address === ad; })[0]; if (ad) addrSave(ad, x ? x.label : (addrList().some(function (a) { return a.label === 'Casa'; }) ? 'Otra' : 'Casa'), g); save(); render(); toast('Casa marcada'); } });
         return;
       }
       if (!navigator.geolocation) { toast('Tu celular no permite ubicación'); return; }
@@ -9907,10 +9973,17 @@
         '<label class="label mt8" for="addrS">Dirección en ' + esc(myTown()) + '</label><textarea class="input" id="addrS" rows="3" placeholder="Calle, número y barrio">' + esc(S.user.address) + '</textarea><button class="btn btn-primary btn-block mt12" data-a="saveAddrSheet">Guardar dirección</button>');
     },
     editAddress: function () { ui.addrLbl = addrList().some(function (a) { return a.label === 'Casa'; }) ? 'Otra' : 'Casa'; sheet(addrSheet()); },
-    saveAddrSheet: function () { var v = document.getElementById('addrS').value.trim(); if (v) { S.user.address = v; S.co.geo = null; addrSave(v, ui.addrLbl || 'Casa', null); save(); toast('Dirección guardada'); } sheet(null); render(); },
-    addrPick: function (el) { var a = addrList()[+el.dataset.v]; if (!a) return; S.user.address = a.address; S.co.geo = a.geo || null; save(); sheet(null); render(); toast('Te lo llevamos a ' + (a.label || 'esa dirección').toLowerCase()); },
+    saveAddrSheet: function () {
+      var v = document.getElementById('addrS').value.trim(), nm = document.getElementById('addrNom'), lbl = ui.addrLbl || 'Casa';
+      if (lbl === 'Otra' && nm && nm.value.trim()) lbl = nm.value.replace(/\s+/g, ' ').trim().slice(0, 24);
+      if (!v) { sheet(null); render(); return; }
+      S.user.address = v; S.co.geo = null; addrSave(v, lbl, null); ui.addrNom = ''; save();
+      if (ONLINE) { addrPin(v, lbl, null); return; }
+      toast('Dirección guardada'); sheet(null); render();
+    },
+    addrPick: function (el) { var a = addrList()[+el.dataset.v]; if (!a) return; S.user.address = a.address; S.co.geo = a.geo || null; save(); if (ONLINE && !a.geo) { addrPin(a.address, a.label, null); return; } sheet(null); render(); toast('Te lo llevamos a ' + (a.label || 'esa dirección').toLowerCase()); },
     addrDel: function (el) { var l = addrList(); l.splice(+el.dataset.v, 1); S.addrs = l; save(); sheet(addrSheet()); },
-    addrLbl: function (el) { ui.addrLbl = el.dataset.v; var v = document.getElementById('addrS'), keep = v ? v.value : ''; sheet(addrSheet()); var n = document.getElementById('addrS'); if (n) n.value = keep; },
+    addrLbl: function (el) { var nm0 = document.getElementById('addrNom'); if (nm0) ui.addrNom = nm0.value; ui.addrLbl = el.dataset.v; var v = document.getElementById('addrS'), keep = v ? v.value : ''; sheet(addrSheet()); var n = document.getElementById('addrS'); if (n) n.value = keep; },
     saveProfile: function () { save(); render(); toast('Datos guardados'); },
     // Eliminar mi cuenta (lo piden Apple y Google; también Ley 1581). 030-app-movil.sql
     cuentaAsk: function () {
@@ -10649,7 +10722,7 @@
       var rp = R(S.restId); if (rp && rp.phone) S.lastRestPhone = String(rp.phone).replace(/\D/g, '').slice(-10);
       CLOUD.restLogout().then(function () { S.restId = null; S.role = null; S.myRiders = {}; S.orders = S.orders.filter(function (o) { return o.mine; }); ui.rm = null; ui.dish = null; ui.ia = null; ui.upBusy = null; ui.rolePick = null; ui.fact = null; ui.mes = null; save(); sheet(null); go('/'); toast('Cerraste sesión. ¡Hasta pronto!'); sync(true); });
     },
-    rmSet: function (el) { var k = el.dataset.k; ui.rm[k] = (k === 'fee' || k === 'min' || k === 'radius') ? +el.dataset.v : k === 'catalogo' ? el.dataset.v === '1' : el.dataset.v; render(); },
+    rmSet: function (el) { var k = el.dataset.k; ui.rm[k] = k === 'feeKm' ? el.dataset.v : (k === 'fee' || k === 'min' || k === 'radius') ? +el.dataset.v : k === 'catalogo' ? el.dataset.v === '1' : el.dataset.v; render(); },
     rmCatAdd: function () {
       var f = ui.rm, t = String(f.catNew || '').replace(/\s+/g, ' ').trim().slice(0, 20);
       if (t.length < 3) { toast('Escribe la categoría (mínimo 3 letras)'); return; }

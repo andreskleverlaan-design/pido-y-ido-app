@@ -1838,3 +1838,6 @@ body.hv-open{overflow:hidden}
 @keyframes prSube{from{opacity:0;transform:translateY(10px)}}
 @media (prefers-reduced-motion:reduce){.pr-esc *,.pr-esc{animation:none!important}}
 @media (min-width:700px){.pr-paisaje{max-height:62vh}}
+
+/* 090 · negocio que no llega hasta la dirección del cliente */
+.rest-card.lejos{opacity:.72}
