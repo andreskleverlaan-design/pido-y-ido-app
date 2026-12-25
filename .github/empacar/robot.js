@@ -124,7 +124,9 @@ async function invitar(base, cli, neg, dom) {
   // 089: el cliente da propina para la meta, el domiciliario da las gracias y ahí el cliente lo guarda.
   donde.robot = donde.cliente = 'dar propina';
   await cli.evaluate(() => { location.hash = '#/propina/0102'; }); await toca(cli, '[data-a="propVal"][data-v="2000"]'); await toca(cli, '[data-a="propMeta"]'); await foto(cli, '7-propina');
-  await toca(cli, '#prBtn2'); await hasta(() => base.db.prop && base.db.prop.valor === 2000 && base.db.prop.para_meta, 'la propina no se guardó'); await cli.waitForSelector('.pr-esc [data-listo]'); await cli.waitForTimeout(2600); await foto(cli, '8-animacion'); await toca(cli, '[data-listo]');
+  // Copia la llave, sale al banco y vuelve: la app pregunta si ya la envió.
+  await toca(cli, '#prBtn'); await cli.waitForTimeout(3200); await cli.evaluate(() => { location.hash = '#/inicio'; }); await cli.reload(); await cli.waitForSelector('[data-a="propYa"]'); await foto(cli, '7b-volver');
+  await toca(cli, '[data-a="propYa"]'); await hasta(() => base.db.prop && base.db.prop.valor === 2000 && base.db.prop.para_meta && base.db.prop.medio === 'llave', 'la propina no se guardó'); await cli.waitForSelector('.pr-esc [data-listo]'); await cli.waitForTimeout(2600); await foto(cli, '8-animacion'); await toca(cli, '[data-listo]');
   donde.robot = donde.domiciliario = 'dar las gracias';
   await dom.evaluate(() => { location.hash = '#/dom/propinas'; }); await dom.reload(); await dom.evaluate(() => { location.hash = '#/dom/propinas/1'; });
   await toca(dom, '[data-a="propFrase"][data-v="0"]'); await foto(dom, '9-gracias'); await toca(dom, '[data-a="propGracias"]'); await hasta(() => base.db.prop.gracias, 'las gracias no se guardaron');

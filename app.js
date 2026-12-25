@@ -8744,12 +8744,14 @@
       if (a) { a.disabled = v < 100; a.textContent = prBtnTxt(d, v); } if (b) b.disabled = v < 100;
     },
     propMeta: function () { if (ui.prF) { ui.prF.meta = !ui.prF.meta; render(); } },
-    propCopiar: function (el) { var o = order(el.dataset.id), d = o && prDe(o).d, f = ui.prF; if (!d || !f || !d.llave) return; if (prValor(f) < 100 || prValor(f) > 200000) { toast('Revisa el valor'); return; } copyTxt(d.llave, 'Llave copiada: ' + d.llave); f.copio = true; render(); },
+    propCopiar: function (el) { var o = order(el.dataset.id), d = o && prDe(o).d, f = ui.prF; if (!d || !f || !d.llave) return; if (prValor(f) < 100 || prValor(f) > 200000) { toast('Revisa el valor'); return; } copyTxt(d.llave, 'Llave copiada: ' + d.llave); f.copio = true; S.propOut = { id: o.id, v: prValor(f), meta: !!f.meta, dom: d.dom.nombre, at: now(), n: 0 }; save(); render(); },
+    propYa: function (el) { var x = S.propOut; sheet(null); if (!x) return; ui.prF = prFormOut(x); A.propDar(el); },
+    propAun: function () { sheet(null); },
     propDar: function (el) {
       var o = order(el.dataset.id), f = ui.prF, v = f && prValor(f); if (!o || !v) return; if (v < 100 || v > 200000) { toast('Revisa el valor'); return; }
-      prHaz(function () { return prApi().dar(prId(o), v, el.dataset.v, f.meta); }, function (d) { ui.prop[o.id] = { d: d, at: now() }; S.propDada = 1; ui.prF = null; ui.propM = null; save(); render(); prEscena(o, d); if (ONLINE) CLOUD.prop.avisar({ propina: o.dbId }); });
+      prHaz(function () { return prApi().dar(prId(o), v, el.dataset.v, f.meta); }, function (d) { ui.prop[o.id] = { d: d, at: now() }; S.propDada = 1; S.propOut = null; ui.prF = null; ui.propM = null; save(); render(); prEscena(o, d); if (ONLINE) CLOUD.prop.avisar({ propina: o.dbId }); });
     },
-    propNo: function (el) { S.propNo = (S.propNo || []).concat([el.dataset.id]).slice(-50); save(); if (parse().parts[0] === 'propina') go('/pedido/' + el.dataset.id); else render(); },
+    propNo: function (el) { if (S.propOut && S.propOut.id === el.dataset.id) S.propOut = null; S.propNo = (S.propNo || []).concat([el.dataset.id]).slice(-50); save(); if (parse().parts[0] === 'propina') go('/pedido/' + el.dataset.id); else render(); },
     propReportar: function (el) { var o = order(el.dataset.id), c = o && (ui.prop || {})[o.id]; if (!c || !c.d) return; prHaz(function () { return prApi().reportar(prId(o)); }, function () { c.d.propina.reportada = true; c.d.propina.gracias = ''; render(); toast('Gracias por avisarnos. Lo vamos a revisar.'); }); },
     propMetaVista: function (el) { var c = ui.propC, id = +el.dataset.v; if (c && c.d) c.d.metas = c.d.metas.filter(function (m) { return m.id !== id; }); prApi().metaVisto(id).catch(function () {}); render(); },
     propLlaveEd: function () { ui.prLlave = ((ui.propD || {}).d || {}).llave || ''; render(); var i = document.getElementById('prLl'); if (i) i.focus(); },
@@ -12009,6 +12011,7 @@
     return '<a class="card mt12 row" style="gap:12px;text-align:left" href="' + ir + '">' + dmAv(p, 44) + '<div class="grow"><b>' + (t.medio === 'cambio' ? 'El cambio fue para ' + n : 'Le diste ' + fmt(t.valor) + ' a ' + n) + '</b><div class="small muted">¡Gracias! ' + n + ' ya lo sabe.</div></div>' + ic('heart', 20) + '</a>' + (now() - (o.deliveredAt || 0) > 86400000 ? dmGuardarCard(o) : '');
   }
   function prForm(o) { if (!ui.prF || ui.prF.id !== o.id) ui.prF = { id: o.id, v: 0, otra: false, txt: '', meta: false, copio: false }; return ui.prF; }
+  function prFormOut(x) { return { id: x.id, v: x.v, otra: false, txt: '', meta: x.meta, copio: true }; }
   function prValor(f) { return f.otra ? +String(f.txt || '').replace(/\D/g, '') || 0 : f.v; }
   function prBtnTxt(d, v) { return !v ? 'Elige un valor' : d.llave ? 'Copiar su llave y dar ' + fmt(v) : 'Le di ' + fmt(v) + ' en efectivo'; }
   // Cliente: #/propina/<pedido>
@@ -12059,6 +12062,17 @@
     document.body.appendChild(w);
     w.addEventListener('click', function (e) { if (!e.target.closest('[data-listo]')) return; w.classList.add('out'); setTimeout(function () { w.remove(); }, 260); go('/pedido/' + o.id); });
     setTimeout(confetti, 1500); if (navigator.vibrate) try { navigator.vibrate([40, 60, 90]); } catch (e) {}
+  }
+  // Al volver del banco después de copiar la llave: preguntar si ya la envió. Máximo 3 veces y solo el mismo día.
+  function propBack() {
+    var x = S.propOut, ruta = parse().parts[0]; if (!x || now() - x.at < 3000) return;
+    var o = order(x.id), c = o && prDe(o);
+    if (!o || prNo(o) || x.n >= 3 || now() - x.at > 86400000 || (c.d && c.d.propina)) { S.propOut = null; save(); return; }
+    if (['rest', 'dom', 'entrega', 'admin'].indexOf(ruta) >= 0 || document.querySelector('#sheet-root .sheet, .pr-esc')) return;
+    x.n++; save(); ui.prF = prFormOut(x); if (parse().path === '/propina/' + x.id) render();
+    var p = c.d && c.d.dom, n = esc(x.dom);
+    preguntaEn('/propina/' + x.id, '<div class="center">' + (p ? '<div style="display:flex;justify-content:center">' + dmAv(p, 84) + '</div>' : '') + '<div class="t-h2 mt12">¿Ya le enviaste los ' + fmt(x.v) + ' a ' + n + '?</div><div class="muted mt4">Así ' + n + ' sabe que fue de tu parte y te puede dar las gracias.</div></div>' +
+      '<button class="btn btn-green btn-block btn-xl mt16" data-a="propYa" data-id="' + x.id + '" data-v="llave">' + ic('check', 18) + ' Sí, ya la envié</button><button class="btn btn-ghost btn-block mt8" data-a="propAun">Todavía no</button>');
   }
   // Lo nuevo para el cliente: gracias sin leer y metas cumplidas o cambiadas.
   function prCliente() {
@@ -13583,15 +13597,17 @@
     function fallback() { var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) { toast(txt); } t.remove(); }
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, fallback); else fallback();
   }
+  // Abre una pregunta sobre otra pantalla. Al cambiar de ruta, render() cierra la hoja: por eso se abre después.
+  function preguntaEn(ruta, html) { if (parse().path === ruta) sheet(html); else { go(ruta); setTimeout(function () { if (parse().path === ruta) sheet(html); }, 200); } }
   // Al volver de Nequi / Bre-B: preguntar si ya transfirió.
   function payBack() {
     var po = S.payOut; if (!po || now() - po.at > 30 * 60000 || now() - po.at < 3000) return;
     var o = order(po.id); if (!o || o.paidClaimAt || o.payOk === true || ['preparando', 'listo', 'en_camino'].indexOf(o.status) < 0) { S.payOut = null; save(); return; }
-    if (parse().path !== '/pedido/' + o.id) go('/pedido/' + o.id);
-    sheet('<div class="center"><div class="big-check" style="margin-top:0">' + ic('wallet', 36) + '</div><div class="t-h2 mt12">¿Ya transferiste ' + fmt(o.total) + '?</div><div class="muted mt4">Así le avisamos a ' + esc(R(o.restId).short) + ' para que lo revise.</div></div>' +
+    preguntaEn('/pedido/' + o.id, '<div class="center"><div class="big-check" style="margin-top:0">' + ic('wallet', 36) + '</div><div class="t-h2 mt12">¿Ya transferiste ' + fmt(o.total) + '?</div><div class="muted mt4">Así le avisamos a ' + esc(R(o.restId).short) + ' para que lo revise.</div></div>' +
       '<button class="btn btn-green btn-block btn-xl mt16" data-a="markPaid" data-id="' + o.id + '">' + ic('check', 18) + ' Sí, ya transferí</button><button class="btn btn-ghost btn-block mt8" data-a="payNotYet">Todavía no</button>');
   }
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(payBack, 400); });
+  function volverPago() { if (S.payOut) payBack(); else propBack(); }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(volverPago, 400); });
   window.addEventListener('hashchange', render);
   if (!ONLINE) window.addEventListener('storage', function (e) { if (e.key === KEY) { S = load(); render(); } });
   if (ONLINE) {
@@ -13638,5 +13654,5 @@
   })();
   render();
   sync();
-  setTimeout(payBack, 2500);
+  setTimeout(volverPago, 2500);
 })();
