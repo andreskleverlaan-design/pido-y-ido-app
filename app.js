@@ -2049,7 +2049,7 @@
   function kmNota(r, g) {
     var rt = rutaDe(r, g); if (!rt) return '';
     var v = ui.rutas && ui.rutas.k === rutaKey(g) && ui.rutas.vereda;
-    return '<div class="note green mt8">' + ic('bike', 16) + ' <span>Domicilio <b>' + (feeDom(r, g) ? fmt(feeDom(r, g)) : 'gratis') + '</b> · ' + (rt.est ? 'unos ' : '') + kmNum(rt.m / 1000) + ' km por la vía' + (v ? ' · Vereda ' + esc(v) : '') + '</span></div>';
+    return '<div class="note green mt8">' + ic('bike', 16) + ' <span>Domicilio <b>' + (feeDom(r, g) ? fmt(feeDom(r, g)) : 'gratis') + '</b> · ' + (rt.est ? 'unos ' : '') + kmNum(rt.m / 1000) + ' km por la vía' + (rt.s >= 120 ? ', ' + Math.round(rt.s / 60) + ' min en moto' : '') + (v ? ' · Vereda ' + esc(v) : '') + '</span></div>';
   }
   // Texto corto del precio para este cliente: «$6.500», «desde $4.000» (aún sin pin) o «gratis».
   function domTxt(r) { var f = feeDom(r); return (porKm(r) && !miGeo() ? 'desde ' : '') + (f ? fmt(f) : 'gratis'); }
