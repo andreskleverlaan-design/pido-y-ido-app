@@ -1,5 +1,5 @@
 // Pido y Ido: distancia por la vía (en moto) de los negocios a la casa del cliente, y la vereda del punto.
-// Body: { geo: { lat, lng } }. Responde { r: { <restId>: { m, s, est? } }, vereda, municipio }.
+// Body: { geo: { lat, lng }, rest? } (rest = incluir también ese negocio aunque aún no esté aprobado). Responde { r: { <restId>: { m, s, est? } }, vereda, municipio }.
 // Solo consulta a Google los negocios que cobran por km (fee_km) y que llegan hasta ese punto; lo demás es estimado.
 // Lo consultado queda en public.rutas: place_order cobra con eso y la misma dirección no se vuelve a pagar.
 // Secretos: GOOGLE_ROUTES_KEY (clave de servidor, solo Routes API). Opcionales: RUTAS_MODO (TWO_WHEELER), RUTAS_TOPE_DIA (3000).
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     if (!(g.lat > -4.5 && g.lat < 13.5 && g.lng > -82 && g.lng < -66.5)) return json({ error: "geo" }, 400);
     const la = Math.round(g.lat * 10000), lo = Math.round(g.lng * 10000);
     const rs = await sql`select id, lat::float8 as lat, lng::float8 as lng, fee_km from public.restaurants
-      where aprobado and lat is not null and lng is not null and public.km_between(lat, lng, ${g.lat}, ${g.lng}) <= radius_km limit 80`;
+      where (aprobado or id = ${String(body?.rest || "")}) and lat is not null and lng is not null and public.km_between(lat, lng, ${g.lat}, ${g.lng}) <= radius_km limit 80`;
     const out: Record<string, { m: number; s: number; est?: boolean }> = {};
     const ya = rs.length ? await sql`select rest_id, m, s from public.rutas where la = ${la} and lo = ${lo} and rest_id in ${sql(rs.map((r: any) => r.id))}` : [];
     for (const c of ya) out[c.rest_id] = { m: c.m, s: c.s };
