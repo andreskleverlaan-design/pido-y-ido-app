@@ -2051,6 +2051,8 @@
     var v = ui.rutas && ui.rutas.k === rutaKey(g) && ui.rutas.vereda;
     return '<div class="note green mt8">' + ic('bike', 16) + ' <span>Domicilio <b>' + (feeDom(r, g) ? fmt(feeDom(r, g)) : 'gratis') + '</b> · ' + (rt.est ? 'unos ' : '') + kmNum(rt.m / 1000) + ' km por la vía' + (v ? ' · Vereda ' + esc(v) : '') + '</span></div>';
   }
+  // Texto corto del precio para este cliente: «$6.500», «desde $4.000» (aún sin pin) o «gratis».
+  function domTxt(r) { var f = feeDom(r); return (porKm(r) && !miGeo() ? 'desde ' : '') + (f ? fmt(f) : 'gratis'); }
   function kmEjemplo(r, f) {
     var fee = +String(f.fee || 0).replace(/\D/g, ''), fk = +String(f.feeKm || 0).replace(/\D/g, ''), rad = +String(f.radius || 3).replace(',', '.') || 3, base = r.feeBaseKm || 2;
     var L = [1, 3, 5, 8, 12].filter(function (d) { return d <= rad * 1.3 + .5; }).slice(0, 4);
@@ -2062,6 +2064,28 @@
     if (window.L) return cb();
     var c = document.createElement('link'); c.rel = 'stylesheet'; c.href = BASE + 'vendor/leaflet/leaflet.css'; document.head.appendChild(c);
     var sc = document.createElement('script'); sc.src = BASE + 'vendor/leaflet/leaflet.js'; sc.onload = cb; sc.onerror = function () { toast('No se pudo abrir el mapa. Revisa tu internet.'); }; document.head.appendChild(sc);
+  }
+  // Mapa de Google (090). Estilo propio: solo calles, verde y agua, en los colores de la app.
+  var GM_STYLE = [{ featureType: 'poi', stylers: [{ visibility: 'off' }] }, { featureType: 'transit', stylers: [{ visibility: 'off' }] }, { featureType: 'road', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+    { elementType: 'geometry', stylers: [{ color: '#F4EFE8' }] }, { featureType: 'landscape.natural', elementType: 'geometry', stylers: [{ color: '#E7EEDD' }] }, { featureType: 'poi.park', elementType: 'geometry', stylers: [{ visibility: 'on' }, { color: '#CFE5CB' }] },
+    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#BDE0EA' }] }, { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#FFFFFF' }] }, { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#DDD2C4' }] },
+    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#FFDFC4' }] }, { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#EFB487' }] },
+    { elementType: 'labels.text.fill', stylers: [{ color: '#5A5046' }] }, { elementType: 'labels.text.stroke', stylers: [{ color: '#FFFFFF' }, { weight: 3 }] }];
+  var gmEstado = 0, gmCola = []; // 0 sin cargar · 1 cargando · 2 listo · 3 no sirve aquí
+  function loadGmaps(ok, no) {
+    var key = window.PYI_CONFIG && window.PYI_CONFIG.googleMapsKey;
+    if (!key || gmEstado === 3) return no();
+    if (gmEstado === 2 && window.google && google.maps) return ok();
+    gmCola.push([ok, no]); if (gmEstado === 1) return;
+    gmEstado = 1;
+    var fin = function (st) { gmEstado = st; var q = gmCola; gmCola = []; q.forEach(function (p) { p[st === 2 ? 0 : 1](); }); };
+    // Google avisa aquí si la clave no vale para esta dirección web (p. ej. dentro de la app del celular): queda el mapa de antes.
+    window.gm_authFailure = function () { gmEstado = 3; if (ui.mapPick) { var o = ui.mapPick; ui.map = null; openMap(o); } };
+    window.__pyiGm = function () { fin(2); };
+    var sc = document.createElement('script'); sc.async = true; sc.onerror = function () { fin(3); };
+    sc.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&v=weekly&language=es&region=CO&loading=async&callback=__pyiGm';
+    document.head.appendChild(sc);
+    setTimeout(function () { if (gmEstado === 1) fin(3); }, 8000);
   }
   // Dirección -> punto en el mapa (OpenStreetMap Nominatim). Las direcciones colombianas («Calle 10 # 8-24») casi nunca
   // salen exactas: probamos la dirección, luego solo la calle y al final el municipio. Devuelve { lat, lng, level }.
@@ -2082,7 +2106,7 @@
   // opts: { title, sub, start, zone: {lat,lng,radius}, addr: {value, town}, confirm, okTxt, onPick(pos, address) }
   function openMap(opts) {
     sheet('<div class="t-h2">' + opts.title + '</div><div class="small muted mt4">' + (opts.sub || 'Mueve el mapa hasta que el pin quede encima.') + '</div>' +
-      '<div class="map-wrap mt12"><div id="pmap"></div><div class="map-pin">' + ic('pin', 40, { fill: true, sw: 1.5 }) + '</div></div>' +
+      '<div class="map-wrap mt12"><div id="pmap"></div><div class="map-pin">' + ic('pin', 40, { fill: true, sw: 1.5 }) + '</div><button class="map-tipo" id="mapTipo" data-a="mapTipo" hidden></button></div>' +
       '<div id="mapMsg" class="small mt8 center muted"></div>' +
       (opts.addr ? '<div class="field mt12" style="margin-bottom:0"><label class="label" for="mapAddr">Dirección</label><div class="row" style="gap:8px"><input class="input grow" id="mapAddr" data-enter="mapFind" value="' + esc(opts.addr.value || '') + '" placeholder="Calle 10 # 8-24, El Centro" autocomplete="street-address">' +
         '<button class="btn btn-green btn-sm" style="height:48px" data-a="mapFind">' + ic('search', 16) + 'Buscar</button></div><div class="xs muted mt4">Escribe la dirección y te llevamos al sitio. Después mueve el mapa si el pin no quedó justo encima.</div></div>' : '') +
@@ -2090,7 +2114,9 @@
       (opts.confirm ? '<div class="map-confirm mt12">' + ic('pin', 16) + '<span>' + opts.confirm + '</span></div>' : '') +
       '<button class="btn btn-primary btn-block mt8" data-a="mapOk">' + (opts.okTxt || 'Confirmar aquí') + '</button>');
     ui.mapPick = opts;
-    loadLeaflet(function () {
+    // 090: mapa de Google con nuestros colores y foto satelital para poner el pin. Si Google no carga (sin clave, sin permiso
+    // para esta dirección web o sin internet) queda el mapa de antes (Leaflet + OpenStreetMap).
+    var conLeaflet = function () { loadLeaflet(function () {
       var el = document.getElementById('pmap'); if (!el || !window.L) return;
       var st = opts.start || TOWN;
       var m = L.map(el, { zoomControl: true, attributionControl: true }).setView([st.lat, st.lng], opts.start ? 17 : 15);
@@ -2106,7 +2132,26 @@
       setTimeout(function () { m.invalidateSize(); }, 200);
       // Sin ubicación todavía pero con dirección escrita: buscarla de una vez.
       if (opts.addr && !opts.start && String(opts.addr.value || '').trim().length >= 5) setTimeout(function () { A.mapFind(); }, 300);
-    });
+    }); };
+    loadGmaps(function () {
+      var el = document.getElementById('pmap'); if (!el || ui.mapPick !== opts) return;
+      var st = opts.start || TOWN, sat = !!opts.sat;
+      var m = new google.maps.Map(el, { center: { lat: st.lat, lng: st.lng }, zoom: opts.start ? 18 : 15, mapTypeId: sat ? 'hybrid' : 'roadmap', styles: GM_STYLE, disableDefaultUI: true, zoomControl: true,
+        gestureHandling: 'greedy', clickableIcons: false, keyboardShortcuts: false, backgroundColor: '#F4EFE8', tilt: 0 });
+      if (opts.zone && hasLoc(opts.zone)) new google.maps.Circle({ map: m, center: { lat: opts.zone.lat, lng: opts.zone.lng }, radius: (opts.zone.radius || 3) * 1000, strokeColor: '#1F4D3A', strokeOpacity: .8, strokeWeight: 2, fillColor: '#1F4D3A', fillOpacity: sat ? .04 : .08, clickable: false });
+      var upd = function () {
+        var msg = document.getElementById('mapMsg'); if (!msg || !opts.zone) return;
+        var c = m.getCenter(), d = tooFar(opts.zone, { lat: c.lat(), lng: c.lng() });
+        msg.innerHTML = d ? '<b style="color:#B02E1D">Fuera de la zona de entrega (' + kmTxt(d) + ')</b>' : '';
+      };
+      m.addListener('idle', upd);
+      var bt = document.getElementById('mapTipo'), pinta = function () { if (bt) { bt.hidden = false; bt.innerHTML = ic(m.getMapTypeId() === 'roadmap' ? 'camera' : 'map', 15) + (m.getMapTypeId() === 'roadmap' ? 'Satélite' : 'Mapa'); } };
+      pinta();
+      // Misma forma que el mapa de Leaflet, para que GPS, «Buscar» y «Confirmar» sirvan igual.
+      ui.map = { gm: m, setView: function (c, z) { m.setCenter({ lat: c[0], lng: c[1] }); if (z) m.setZoom(z); }, getCenter: function () { var c = m.getCenter(); return { lat: c.lat(), lng: c.lng() }; }, remove: function () {},
+        tipo: function () { m.setMapTypeId(m.getMapTypeId() === 'roadmap' ? 'hybrid' : 'roadmap'); pinta(); } };
+      if (opts.addr && !opts.start && String(opts.addr.value || '').trim().length >= 5) setTimeout(function () { A.mapFind(); }, 300);
+    }, conLeaflet);
   }
 
   // ---------- UI helpers ----------
@@ -2235,7 +2280,7 @@
       var l = lineOf(r, lineKey(i.id, i.o, (i.x || []).map(function (x) { return x.id; }), i.n));
       if (l && !agotado(l.d) && !l.off) { ok.push({ id: l.key, qty: i.qty, name: l.name, img: l.d.img }); sub += l.price * i.qty; } else gone.push(i.name + (l ? ' (agotado hoy)' : ''));
     });
-    var fee = o.mode === 'dom' ? r.fee || 0 : 0, old = o.items.reduce(function (a, i) { return a + i.price * i.qty; }, 0);
+    var fee = o.mode === 'dom' ? (porKm(r) && o.fee != null ? o.fee : r.fee || 0) : 0, old = o.items.reduce(function (a, i) { return a + i.price * i.qty; }, 0);
     return { ok: ok, gone: gone, sub: sub, total: sub + fee + itemsEmp(r, ok), changed: !gone.length && sub !== old };
   }
   function againCard(o) {
@@ -3508,7 +3553,7 @@
       (promoOn(r) ? '<div class="promo-note mt12">' + ic('gift', 16, { sw: 2.2 }) + '<span><b>' + esc(promoTxt(r, true)) + '</b> ' + esc(promoTxt(r).slice(promoTxt(r, true).length)) + '</span></div>' : '') +
       bienvNota(r) + histPill(r) +
       (extraMin(r) && abierto(r) ? '<div class="xs muted mt8">' + ic('clock', 12) + ' Hoy tienen mucho trabajo: tardan un poco más de lo normal.</div>' : '') +
-      (S.cart.addTo && S.cart.restId === r.id ? '<div class="add-banner mt12">' + ic('plus', 18, { sw: 2.6 }) + '<span class="grow"><b>Agregando a tu pedido #' + esc(S.cart.addTo) + '</b><span class="xs" style="display:block">Lo que elijas se suma al mismo pedido.</span></span><button class="link b small" data-a="addQuit">Cancelar</button></div>' : '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + (r.fee ? fmt(r.fee) : 'gratis') + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + pickupDe(r) + '</button></div>') +
+      (S.cart.addTo && S.cart.restId === r.id ? '<div class="add-banner mt12">' + ic('plus', 18, { sw: 2.6 }) + '<span class="grow"><b>Agregando a tu pedido #' + esc(S.cart.addTo) + '</b><span class="xs" style="display:block">Lo que elijas se suma al mismo pedido.</span></span><button class="link b small" data-a="addQuit">Cancelar</button></div>' : '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + domTxt(r) + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + pickupDe(r) + '</button></div>') +
       horarioLine(r) + dmLinea(r) +
       (open ? '' : '<div class="note amber mt12"><b>' + punto(estadoTxt(r)) + '</b> ' + (progOn() ? 'Puedes pedir y programarlo para más tarde.' : 'Puedes mirar el menú, pero no recibe pedidos.') + '</div>') +
       (S.ref && S.ref.restId === r.id ? '<div class="note green mt12">Llegaste con el enlace de un vecino que recomienda este restaurante.</div>' : '') +
@@ -3558,7 +3603,7 @@
       '<a class="icon-btn back" href="#/inicio" aria-label="Volver">' + ic('back', 22) + '</a>' + favBtn(r) + '<button class="icon-btn share-btn" data-a="shareRest" data-r="' + r.id + '" aria-label="Compartir">' + ic('share', 19) + '</button></div>' +
       '<div class="card raised info-card"><span class="badge green">' + ic(k.icon, 13, { sw: 2.4 }) + ' ' + k.t + '</span><h1 class="t-title mt8" style="font-size:24px">' + esc(r.name) + '</h1><div class="small muted mt4"><span style="color:var(--orange)">★</span> ' + ratingTxt(r) + ' · ' + r.eta + (r.sub ? ' · ' + esc(r.sub) : '') + '</div>' +
       bienvNota(r) +
-      '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + (r.fee ? fmt(r.fee) : 'gratis') + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + pickupDe(r) + '</button></div>' +
+      '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + domTxt(r) + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + pickupDe(r) + '</button></div>' +
       horarioLine(r) + dmLinea(r) +
       (open ? '' : '<div class="note amber mt12"><b>' + punto(estadoTxt(r)) + '</b> ' + (progOn() ? 'Puedes enviar tu lista y programarla para más tarde.' : 'No recibe pedidos en este momento.') + '</div>') +
       (S.ref && S.ref.restId === r.id ? '<div class="note green mt12">Llegaste con el enlace de un vecino que recomienda esta tienda.</div>' : '') +
@@ -3653,7 +3698,7 @@
       '<div class="tienda-st mt8"><span class="st-pill ' + (open ? 'on' : 'off') + '">' + (open ? 'Abierto' : 'Cerrado') + '</span><span class="small muted"><span style="color:var(--orange)">★</span> ' + ratingTxt(r) + ' · ' + etaDe(r) + '</span></div>' +
       (r.sub ? '<div class="small muted mt8">' + esc(r.sub) + '</div>' : '') +
       bienvNota(r) +
-      '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + (r.fee ? fmt(r.fee) : 'gratis') + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + pickupDe(r) + '</button></div>' +
+      '<div class="seg mt12"><button class="' + (mode === 'dom' ? 'on' : '') + '" data-a="mode" data-v="dom" data-r="' + r.id + '">Domicilio · ' + domTxt(r) + '</button><button class="' + (mode === 'rec' ? 'on' : '') + '" data-a="mode" data-v="rec" data-r="' + r.id + '">Recoger · ' + pickupDe(r) + '</button></div>' +
       horarioLine(r) + dmLinea(r) +
       (open ? '' : '<div class="note amber mt12"><b>' + punto(estadoTxt(r)) + '</b> ' + (progOn() ? 'Puedes pedir y programarlo para más tarde.' : 'Puedes mirar los productos, pero no recibe pedidos.') + '</div>') +
       (S.ref && S.ref.restId === r.id ? '<div class="note green mt12">Llegaste con el enlace de un vecino que recomienda esta tienda.</div>' : '') + '</div>';
@@ -6219,6 +6264,8 @@
 
   // ---------- Menú: barrios, promoción, días cerrados (se guardan al tocar, sin el botón verde) ----------
   function zonasCard(r, word) {
+    // 090: cobrando según la distancia no hacen falta los barrios con otro precio.
+    if (KM_ON && ((ui.rm && ui.rm.id === r.id) ? ui.rm.feeKm !== '' && ui.rm.feeKm != null : porKm(r))) return '';
     var z = r.zonas || [], f = ui.zn || (ui.zn = { n: '', fee: '' });
     return '<div class="card mt12"><div class="b">Barrios con otro precio de domicilio</div><div class="xs muted mt4">Opcional. Para barrios o veredas más lejos. El cliente elige su barrio al pedir; los demás pagan ' + (r.fee ? fmt(r.fee) : 'domicilio gratis') + '.</div>' +
       (z.length ? '<div class="mt8">' + z.map(function (x, i) { return '<div class="row between small" style="padding:6px 0;border-bottom:1px solid var(--divider)"><span class="b">' + esc(x.n) + '</span><span class="row" style="gap:8px">' + (+x.fee ? fmt(x.fee) : 'Gratis') + '<button class="icon-btn" style="width:30px;height:30px;box-shadow:none" data-a="zonaDel" data-v="' + i + '" aria-label="Quitar">' + ic('x', 14) + '</button></span></div>'; }).join('') + '</div>' : '') +
@@ -6331,7 +6378,7 @@
         (esStaff() ? '' : row('/rest/negocio/avisos', 'bell', 'Avisos de pedidos <span class="badge-new">Nuevo</span>', avdHub())) +
         row('/rest/negocio/datos', 'store', 'Datos ' + (enTiendas(f) ? 'de la tienda' : 'del restaurante'), esc([r.address, r.phone ? 'WhatsApp ' + phoneFmt(r.phone) : ''].filter(Boolean).join(' · ') || 'Nombre, dirección, WhatsApp, Nequi')) +
         (catOk(r) ? row('/rest/negocio/datos', isCatalog(r) ? 'camera' : 'list', 'Cómo te piden' + (isCatalog(r) ? '' : ' <span class="badge-new">Nuevo</span>'), isCatalog(r) ? 'Con tu catálogo de fotos' : 'El cliente te escribe su lista · ahora puedes tener un catálogo con fotos') : '') +
-        row('/rest/negocio/domicilios', 'bike', 'Domicilios y tiempos', 'Hasta ' + String(r.radius || 3).replace('.', ',') + ' km · ' + (r.fee ? fmt(r.fee) : 'domicilio gratis') + (shop || !r.min ? '' : ' · mínimo ' + fmt(r.min)) + ' · ' + esc(r.eta || '') + ' · recoger ' + esc(r.pickup || '15 min') + (z ? ' · ' + z + (z === 1 ? ' barrio' : ' barrios') + ' con otro precio' : ''), !hasLoc(r)) +
+        row('/rest/negocio/domicilios', 'bike', 'Domicilios y tiempos', 'Hasta ' + String(r.radius || 3).replace('.', ',') + ' km · ' + (porKm(r) ? fmt(r.fee || 0) + ' + ' + fmt(r.feeKm) + ' por km' : r.fee ? fmt(r.fee) : 'domicilio gratis') + (shop || !r.min ? '' : ' · mínimo ' + fmt(r.min)) + ' · ' + esc(r.eta || '') + ' · recoger ' + esc(r.pickup || '15 min') + (z ? ' · ' + z + (z === 1 ? ' barrio' : ' barrios') + ' con otro precio' : ''), !hasLoc(r)) +
         row('/rest/negocio/horario', 'clock', 'Horarios y días cerrados', (hoy ? 'Hoy ' + rangoTxt(hoy, ' a ') : 'Hoy no abres') + (cd ? ' · ' + cd + (cd === 1 ? ' día cerrado' : ' días cerrados') : '')) +
         (shop ? '' : row('/rest/negocio/costos', 'bag', 'Costos adicionales <span class="badge-new">Nuevo</span>', (function () { var g = gastosOf(r); return g.length ? esc(g.map(function (x) { return x.n + ' ' + fmt(x.p); }).join(' · ')) : 'Icopor, bolsa, vaso… se suman solos a cada pedido'; })())) +
         (shop || !(r.gemOk || !ONLINE) ? '' : row('/rest/negocio/promocion', 'gift', 'Promoción', promoOn(r) ? '<b style="color:var(--green)">Activa:</b> ' + esc(promoTxt(r)) : 'Ninguna. Atrae clientes nuevos con un descuento')) +
@@ -10606,6 +10653,7 @@
       navigator.geolocation.getCurrentPosition(function (p) { if (ui.map) ui.map.setView([p.coords.latitude, p.coords.longitude], 18); },
         function () { toast('No pudimos ver tu ubicación. Mueve el mapa con el dedo.'); }, { enableHighAccuracy: true, timeout: 10000 });
     },
+    mapTipo: function () { if (ui.map && ui.map.tipo) ui.map.tipo(); },
     mapFind: function () {
       var ad = document.getElementById('mapAddr'), msg = document.getElementById('mapMsg'), o = ui.mapPick;
       if (!ad || !o || !ui.map) return;
