@@ -1640,6 +1640,14 @@
 
   // ---------- Admin: domiciliarios (043-admin-domiciliarios.sql). Solo información:
   // cada negocio guarda y escoge los suyos; Pido y Ido no asigna, no paga ni califica.
+  // Los tres valores que ve el cliente en «¿Le das las gracias a…?» y los mensajes reportados (089). No se ven propinas de nadie.
+  function admPropinas(A2) {
+    if (!A2.prop && !A2.propLoad) { A2.propLoad = true; CLOUD.adminPropinas(A2.key).then(function (d) { A2.prop = d; render(); }, function () {}); }
+    if (!A2.prop) return '';
+    var v = A2.propV || (A2.propV = A2.prop.opciones.map(String));
+    return '<div class="card mt12"><div class="t-h3">Valores de la propina</div><div class="small muted mt4">Los ve el cliente después de la entrega. «Otra» siempre está. No mostramos un valor si pasa del 10 % del pedido.</div><div class="row mt12" style="gap:8px">' + v.map(function (x, i) { return '<input class="input grow" style="min-width:0" inputmode="numeric" maxlength="6" data-m="ui.admin.propV.' + i + '" value="' + esc(x) + '" aria-label="Valor ' + (i + 1) + '">'; }).join('') + '</div><button class="btn btn-green btn-sm btn-block mt12" data-a="admProp">Guardar valores</button></div>' +
+      (A2.prop.reportes.length ? '<div class="card mt12"><div class="t-h3">Mensajes reportados</div>' + A2.prop.reportes.map(function (x) { return '<div class="small mt8"><b>' + esc(x.dom) + '</b> · pedido #' + String(x.order).padStart(4, '0') + '<br>«' + esc(x.texto) + '»</div>'; }).join('') + '</div>' : '');
+  }
   function admDomis(A2) {
     if (!A2.domis && !A2.domLoading) {
       A2.domLoading = true;
@@ -1653,7 +1661,7 @@
     if (f === 'bolsa') rows = rows.filter(function (d) { return d.bolsa; });
     if (f === 'zaak') rows = rows.filter(function (d) { return (d.negocios || []).length; });
     if (f === 'geen') rows = rows.filter(function (d) { return !(d.negocios || []).length; });
-    var h = (A2.domErr ? '<div class="note red mt12">' + esc(A2.domErr) + '</div>' : '') +
+    var h = (A2.domErr ? '<div class="note red mt12">' + esc(A2.domErr) + '</div>' : '') + admPropinas(A2) +
       '<div class="kpi mt12"><div><b>' + L.length + '</b><span>registrados</span></div><div><b>' + L.filter(function (d) { return d.bolsa; }).length + '</b><span>en la bolsa</span></div><div><b>' + conNeg.length + '</b><span>con un negocio</span></div></div>' +
       '<input class="input mt12" data-m="ui.admin.domQ" data-enter="adminFind" value="' + esc(A2.domQ || '') + '" placeholder="Buscar por nombre, número o barrio">' +
       '<div class="fch mt12">' + [['', 'Todos'], ['bolsa', 'En la bolsa'], ['zaak', 'Con negocio'], ['geen', 'Sin negocio']].map(function (c) { return '<button class="' + (f === c[0] ? 'on' : '') + '" data-a="admDomF" data-v="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>';
@@ -2903,6 +2911,9 @@
       ['¿Necesito una cuenta?', 'Sí, para guardarlo y para pedir. Confirmas tu celular una sola vez con un código por SMS y él queda guardado solo, sin abrir el enlace otra vez.'],
       ['¿Lo puedo elegir en cualquier negocio?', 'Sí. Lo eliges al confirmar el pedido, en «Tu domiciliario». Si el negocio todavía no trabaja con él, le preguntamos. El negocio decide.'],
       ['La página dice «Muy pronto». ¿Qué hago?', 'Todavía no hay negocios en tu municipio. Guarda a tu domiciliario y dile dónde quieres pedir. Si activas los avisos, te avisamos cuando abra el primer negocio, uno que pediste o uno donde él ya lleva. Máximo dos avisos por semana.'],
+      ['¿Le puedo dar propina a mi domiciliario?', 'Sí, si quieres. Es opcional y toda es para esa persona. Si pagas en efectivo, le puedes dejar el cambio. Si no, después de la entrega eliges un valor y se la das en efectivo o a su llave Bre-B. Pido y Ido no recibe ese dinero y el negocio no la ve.'],
+      ['¿Qué es la meta de mi domiciliario?', 'Algo para lo que está ahorrando, como un casco nuevo. Si quieres, tu propina va para eso. Es su dinero: lo guarda y decide cómo usarlo. Si lo guardaste en la app ves cómo avanza, sin montos.'],
+      ['¿Cómo pago el domicilio?', 'Si no es gratis, va en el total del pedido, aparte de los productos. En efectivo le pagas todo al domiciliario cuando llega. Por transferencia le pagas todo al negocio.'],
       ['¿Y si no puede?', 'Tu pedido sigue igual. El negocio te lo manda con otro domiciliario y lo ves en tu pedido.'],
       ['¿Puedo tener varios domiciliarios?', 'Sí. En cada pedido eliges quién te lo lleva, o dejas que elija el negocio.'],
       ['¿Por qué me preguntan si quiero guardar a quien me trajo el pedido?', 'Para que lo puedas elegir la próxima vez. Si tocas «Ahora no», no te preguntamos otra vez por esa persona.'],
@@ -2913,7 +2924,7 @@
     negocios: [
       ['Un cliente eligió a un domiciliario. ¿Lo tengo que mandar con él?', 'No. El cliente dice a quién prefiere y tú decides. Puedes mandar a cualquiera de tus domiciliarios o llevarlo tú.'],
       ['¿Y si no conozco a ese domiciliario?', 'En el pedido ves su nombre, su foto, su celular, cuántos clientes tiene y en cuántos negocios ya lleva. Lo puedes llamar antes de decidir. Con «Agregar y avisarle» queda en tu lista y le llega el pedido.'],
-      ['¿Quién le paga?', 'Tú, como a tus otros domiciliarios. El pago lo acuerdan ustedes. Pido y Ido no lo fija ni cobra nada por eso.'],
+      ['¿Quién le paga?', 'El domicilio lo paga el cliente: va aparte en el total. Si paga en efectivo, el domiciliario recibe todo al entregar. Si paga por transferencia, te llega a ti. Si ofreces domicilio gratis, lo pagas tú. Acuerden antes cuánto es para él y cómo hacen cuentas. Pido y Ido no lo fija ni cobra nada por eso.'],
       ['¿Pido y Ido lo revisó?', 'No. Pido y Ido no revisa documentos ni recomienda a nadie. Míralos tú antes de trabajar con alguien nuevo.'],
       ['¿Lo puedo quitar de mi lista?', 'Sí, cuando quieras, en Domiciliarios.'],
       ['¿Qué es «Quiere llevar tus pedidos»?', 'Un domiciliario te pide que lo agregues a tu lista. Si dices «Ahora no», te lo puede pedir otra vez después de 30 días.'],
@@ -2926,7 +2937,7 @@
       ['Todavía no llevo pedidos de ningún negocio. ¿Sirve compartir?', 'Sí. Tus clientes ven todos los negocios del municipio y te pueden elegir en cualquiera. El negocio ve tu perfil y decide si te agrega. Así entras con tu primer pedido.'],
       ['En mi municipio todavía no hay negocios. ¿Por dónde empiezo?', 'Primero los negocios: invita a 3 o 5 que conozcas. Tu página dice «Muy pronto», tus clientes te guardan y te cuentan dónde quieren pedir. Tú lo ves en Mi página («8 clientes quieren Donde Liz») y los invitas con un toque. Cuando uno abre, les avisamos a tus clientes que activaron los avisos.'],
       ['¿Cuándo es mío el pedido?', 'Cuando el cliente te elige, el negocio te lo manda y tú tocas «Acepto». Puedes decir «No puedo» sin ninguna consecuencia. Pido y Ido no asigna ni promete pedidos.'],
-      ['¿Quién me paga?', 'El negocio, como lo acuerden ustedes. Pido y Ido no te cobra nada.'],
+      ['¿Quién me paga?', 'El domicilio lo paga el cliente. Si paga en efectivo, recibes todo al entregar. Si paga por transferencia, le llega al negocio. Si el domicilio es gratis para el cliente, te lo paga el negocio. Acuerda antes con el negocio cuánto es para ti y cómo hacen cuentas. Pido y Ido no te cobra nada.'],
       ['¿Quién ve mi número?', 'Solo los negocios: donde estás en la bolsa, donde pides que te agreguen y donde un cliente te elige. En tu página no sale tu número, tu apellido ni tus documentos.'],
       ['¿Qué pasa con los números que subo?', 'Solo sirven para saber si alguien que se inscribe ya era cliente tuyo, y se le pregunta. Sube solo los de tus clientes que lo saben y están de acuerdo. Nunca les escribimos y a los 6 meses se borran. Los clientes que ya te guardaron se quedan.'],
       ['¿Qué diferencia hay entre números guardados y clientes confirmados?', 'Los guardados son los números que subiste. Uno cuenta como cliente confirmado cuando esa persona se inscribe y dice que te quiere como su domiciliario. También cuenta quien te guarda desde tu enlace o después de una entrega.'],
@@ -3984,8 +3995,16 @@
     if (!sum) return h + '<div class="xs muted mt8">Así ' + (shop ? 'la tienda' : 'el domiciliario') + ' lleva el cambio exacto.</div>';
     if (shop) return h + '<div class="note green mt12 row between b"><span>Pagas con ' + billsTxt(b) + '</span><span>' + fmt(sum) + '</span></div>';
     if (sum < total) return h + '<div class="note amber mt12 row between b"><span>Te faltan</span><span>' + fmt(total - sum) + '</span></div>';
-    return h + '<div class="note green mt12"><div class="row between"><span>Pagas con</span><b>' + fmt(sum) + '</b></div><div class="row between b mt4"><span>Tu cambio</span><span>' + fmt(sum - total) + '</span></div></div>';
+    return h + '<div class="note green mt12"><div class="row between"><span>Pagas con</span><b>' + fmt(sum) + '</b></div><div class="row between b mt4"><span>Tu cambio</span><span>' + fmt(sum - total) + '</span></div></div>' + prCambio(sum - total);
   }
+  // «El cambio es para Juan» (089): si lo lleva el mismo negocio, le devuelven el cambio como siempre. Con más de $10.000 de cambio no se ofrece, por si fue sin querer.
+  function prCambio(v) {
+    if (S.cart.mode !== 'dom' || S.cart.addTo || v < 50 || v > 10000) return '';
+    var p = dmElegido(R(S.cart.restId)), on = !!S.co.propina;
+    return '<button class="pr-camb' + (on ? ' on' : '') + '" data-a="cambioProp" role="switch" aria-checked="' + on + '">' + (p ? dmAv(p, 44) : '<span class="pi">' + ic('heart', 18) + '</span>') + '<span class="grow"><b>El cambio es para ' + (p ? esc(p.nombre) : 'el domiciliario') + '</b><span class="small muted" style="display:block">' + (p ? 'Los ' + fmt(v) + ' son su propina.' : 'Los ' + fmt(v) + ' son propina para quien te lo lleve.') + '</span></span><span class="pr-sw"></span></button>';
+  }
+  // Se anota aparte del pedido: el negocio no lo ve.
+  function prCambioPon(o) { S.propCambio = (S.propCambio || []).concat([o.id]).slice(-30); prApi().cambio(prId(o)).then(function () { S.propDada = 1; save(); }, function () { S.propCambio = S.propCambio.filter(function (x) { return x !== o.id; }); save(); safeRender(); toast('No pudimos anotar la propina. Se la puedes dar al recibir.'); }); }
   // "¿Para cuándo?": lo antes posible o programado (hoy / mañana, dentro del horario del negocio).
   function whenCard(r) {
     if (!progOn()) return '';
@@ -4666,13 +4685,13 @@
     h += '<div class="card mt12 small">' + (o.discount ? '<div class="row between green b" style="padding:3px 0"><span>Premio 5º pedido (ya descontado)</span><span>−' + fmt(o.discount) + '</span></div>' : '') +
       (o.bonoDesc ? '<div class="row between green b" style="padding:3px 0"><span>Descuento por tu reclamo (ya descontado)</span><span>−' + fmt(o.bonoDesc) + '</span></div>' : '') +
       (o.promoDesc ? '<div class="row between green b" style="padding:3px 0"><span>' + esc(o.promoTxt || 'Promoción') + ' (ya descontado)</span><span>−' + fmt(o.promoDesc) + '</span></div>' : '') + (unpriced(o) ? '<div class="row between" style="padding:3px 0"><span class="muted">Total</span><span class="b">Por confirmar</span></div>' : o.pay === 'ef' ? '<div class="row between" style="padding:3px 0"><span class="muted">Pagas en efectivo</span><span class="b">' + fmt(o.total) + '</span></div>' +
-      (o.cashGiven > o.total ? '<div class="row between" style="padding:3px 0"><span class="muted">Ten listo</span><span class="b" style="text-align:right">' + (o.cashBills ? esc(o.cashBills) : fmt(o.cashGiven)) + ' · cambio ' + fmt(o.cashGiven - o.total) + '</span></div>' : '') : '<div class="row between" style="padding:3px 0"><span class="muted">Total</span><span class="b">' + fmt(o.total) + '</span></div>') +
+      (o.cashGiven > o.total ? '<div class="row between" style="padding:3px 0"><span class="muted">Ten listo</span><span class="b" style="text-align:right">' + (o.cashBills ? esc(o.cashBills) : fmt(o.cashGiven)) + ((S.propCambio || []).indexOf(o.id) >= 0 ? ' · el cambio es para tu domiciliario' : ' · cambio ' + fmt(o.cashGiven - o.total)) + '</span></div>' : '') : '<div class="row between" style="padding:3px 0"><span class="muted">Total</span><span class="b">' + fmt(o.total) + '</span></div>') +
       '<div class="row between" style="padding:3px 0"><span class="muted">' + (o.mode === 'rec' ? 'Recoges en' : 'Entrega') + '</span><span class="b" style="text-align:right;max-width:65%">' + esc(o.mode === 'rec' ? r.address : o.customer.address) + '</span></div>' +
       (o.wish && !o.wishLines ? '<div class="row between" style="padding:3px 0"><span class="muted">Pediste</span><span style="text-align:right;max-width:65%;white-space:pre-line">' + esc(o.wish === '(Ver la foto)' ? 'Lista en foto' : o.wish) + '</span></div>' : '') +
       (o.wishImg ? '<div class="row" style="justify-content:flex-end;padding-top:6px">' + wishPic(o, false) + '</div>' : '') + '</div>' +
       (o.wishLines ? wlCliente(o) : o.wish ? '' : '<div class="card mt12"><div class="t-h3">Tu pedido</div><div class="ol mt8">' + orderLines(o, true) + '</div></div>');
     if (o.status === 'entregado') {
-      h += dmGuardarCard(o);
+      h += prCard(o);
       h += o.rating ? '<div class="card mt12 center"><div class="small muted">Tu calificación</div><div style="color:var(--orange);font-size:24px;letter-spacing:2px">' + '★★★★★'.slice(0, o.rating) + '<span style="color:#E9E3DB">' + '★★★★★'.slice(o.rating) + '</span></div></div>'
         : '<a class="btn btn-primary btn-block mt12" href="#/calificar/' + o.id + '">Calificar pedido</a>';
       h += '<button class="btn btn-outline btn-block mt12" data-a="reorder" data-id="' + o.id + '">' + ic('refresh', 18, { sw: 2.4 }) + ' Pedir lo mismo otra vez</button>' +
@@ -4702,7 +4721,7 @@
       '<div class="card mt20">' + (d ? photo(d.img, '', 'height:150px;border-radius:12px') : cover(r, '', 'height:150px;border-radius:12px')) + '<div class="t-h3 mt16">' + (shopR ? '¿Qué tal te atendieron?' : '¿Qué tal estuvo la comida?') + '</div>' +
       '<div class="stars mt8">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-a="star" data-v="' + n + '" aria-label="' + n + ' estrellas" style="color:' + (n <= ui.rate.stars ? '#FF6B2C' : '#E9E3DB') + '">' + ic('star', 34, { fill: true, sw: 1 }) + '</button>'; }).join('') + '</div>' +
       '<div class="chips mt16" style="justify-content:center">' + tags.map(function (t) { return '<button class="chip g sm' + (ui.rate.tags[t] ? ' on' : '') + '" data-a="tag" data-v="' + t + '">' + t + '</button>'; }).join('') + '</div>' +
-      '<textarea class="input mt16" id="revTxt" data-m="ui.rate.txt" rows="3" maxlength="400" placeholder="Cuéntale a otros vecinos qué tal (opcional)" style="text-align:left">' + esc(ui.rate.txt || '') + '</textarea><div class="xs muted mt4" style="text-align:left">Lo ven todos en la página de ' + esc(r.short) + ' con tu primer nombre.</div></div>' + dmGuardarCard(o) +
+      '<textarea class="input mt16" id="revTxt" data-m="ui.rate.txt" rows="3" maxlength="400" placeholder="Cuéntale a otros vecinos qué tal (opcional)" style="text-align:left">' + esc(ui.rate.txt || '') + '</textarea><div class="xs muted mt4" style="text-align:left">Lo ven todos en la página de ' + esc(r.short) + ' con tu primer nombre.</div></div>' + prCard(o) +
       '</div><div class="cta-wrap"><button class="btn btn-primary btn-xl btn-block" data-a="sendRating" data-id="' + id + '"' + (ui.rate.stars ? '' : ' disabled') + '>Enviar calificación</button><a class="btn btn-ghost btn-block" href="#/inicio" style="height:44px">Ahora no</a></div>';
   }
   function orderRow(o, href) {
@@ -5684,7 +5703,7 @@
     var prof = S.myProfile && S.riders[S.myProfile];
     var h = '<div class="screen has-tabs">' + topbar('Entregas', null, 'Domiciliario') +
       '<div class="small muted" style="margin-top:-8px">Los pedidos te llegan aquí, con un aviso en tu celular. Toca <b>Acepto</b>, <b>Ya lo recogí</b> y <b>Entregado</b> con el código de 4 números del cliente.</div>';
-    h += domEntregas();
+    h += prAviso() + domEntregas();
     if (ONLINE && prof && !custAvisosOn() && (NATIVE || pushOk())) h += '<div class="seg-ask mt12"><div class="row" style="gap:10px;align-items:flex-start"><span class="pi">' + ic('bell', 18) + '</span><div class="grow"><div class="b">Activa los avisos</div><div class="xs muted mt4">Así te enteras al instante cuando un negocio te elige o te escribe.</div></div></div><button class="btn btn-primary btn-block mt12" data-a="domAvisos">' + ic('bell', 16) + ' Activar avisos</button></div>';
     if (!ONLINE && !S.orders.some(function (o) { return o.riderId && o.riderId !== 'yo' && S.chats[o.id]; })) h += '<a class="btn btn-outline btn-block mt8" href="#/rest">Abrir panel del restaurante</a>';
     h += dmInvCard() + riderRestsCard(prof);
@@ -6437,14 +6456,16 @@
     if (!i) return h + '<div class="skel" style="height:120px"></div><div class="skel mt12" style="height:150px"></div></div></div>';
     if (i.missing) return h + '<div class="card center"><div class="t-h3">No encontramos este pedido</div><div class="small muted mt4">' + (e.msg ? esc(e.msg) : 'Ábrelo desde «Entregas» en la app, con la cuenta del celular que registró el negocio.') + '</div></div>' + entVolver() + '</div></div>';
     var cg = +i.cash_given || 0;
-    var cobrar = i.pay === 'ef' ? '<b>Cobrar ' + fmt(i.total) + ' en efectivo</b>' + (cg > i.total ? '<br>Paga con ' + fmt(cg) + ' · lleva ' + fmt(cg - i.total) + ' de cambio' : cg === i.total ? '<br>Paga con el valor exacto: no necesita cambio' : '') : i.pay_ok === false ? 'El pago por ' + payName(i.pay) + ' no ha llegado. Habla con el restaurante antes de entregar.' : i.pay ? 'Ya pagó por ' + payName(i.pay) + ' · no cobrar' : '';
+    // Solo después de recoger: así nadie escoge pedidos por la propina.
+    if (i.picked_at && cg > i.total && e.cambio == null) { e.cambio = false; prApi().enPedido(e.id, e.key).then(function (si) { e.cambio = !!si; if (si) safeRender(); }, function () {}); }
+    var cobrar = i.pay === 'ef' ? '<b>Cobrar ' + fmt(i.total) + ' en efectivo</b>' + (cg > i.total ? '<br>Paga con ' + fmt(cg) + (e.cambio ? '<br><b>El cambio es para ti: ' + fmt(cg - i.total) + ' de propina</b>' : ' · lleva ' + fmt(cg - i.total) + ' de cambio') : cg === i.total ? '<br>Paga con el valor exacto: no necesita cambio' : '') : i.pay_ok === false ? 'El pago por ' + payName(i.pay) + ' no ha llegado. Habla con el restaurante antes de entregar.' : i.pay ? 'Ya pagó por ' + payName(i.pay) + ' · no cobrar' : '';
     h += '<div class="card"><div class="row between"><span class="badge dark">Domicilio #' + String(i.id).padStart(4, '0') + '</span>' + (i.total ? '<span class="b">' + fmt(i.total) + '</span>' : '') + '</div>' +
       '<div class="route mt12"><div class="route-row"><span class="rdot from">' + ic('store', 14) + '</span><div><div class="xs muted">Recoger en</div><div class="b">' + esc(i.rest) + '</div></div></div>' +
       '<div class="route-row"><span class="rdot to">' + ic('pin', 14) + '</span><div><div class="xs muted">Entregar a ' + esc(i.name) + '</div><div class="b">' + esc(i.address) + '</div></div></div></div>' +
       (cobrar ? '<div class="note ' + (i.pay === 'ef' || i.pay_ok === false ? 'amber' : 'green') + ' mt12">' + cobrar + '</div>' : '') + '</div>' + entChats(ref, e);
     if (e.done || i.status === 'entregado') {
       var por = e.done ? '' : i.delivered_by === 'cliente' ? 'El cliente confirmó que lo recibió.' : i.delivered_by === 'negocio' ? 'El restaurante lo confirmó.' : i.delivered_by === 'auto' ? 'Se cerró solo después de ' + AUTO_H + ' horas.' : '';
-      return h + '<div class="card mt12 center"><div class="big-check pop">' + ic('check', 44, { sw: 2.6 }) + '</div><div class="t-h2 mt12">¡Pedido entregado!</div><div class="small muted mt4">' + (por ? por + ' ' : '') + 'Gracias. El restaurante ya lo ve como entregado.</div></div>' + entVolver() + '</div></div>';
+      return h + '<div class="card mt12 center"><div class="big-check pop">' + ic('check', 44, { sw: 2.6 }) + '</div><div class="t-h2 mt12">¡Pedido entregado!</div><div class="small muted mt4">' + (por ? por + ' ' : '') + 'Gracias. El restaurante ya lo ve como entregado.</div></div>' + (e.cambio ? '<a class="card mt12 row pr-verde" style="gap:12px" href="#/dom/propinas">' + ic('heart', 24) + '<div class="grow"><div class="t-h3">' + esc(i.name) + ' te dejó ' + fmt(cg - i.total) + '</div><div class="small">Dale las gracias.</div></div>' + ic('right', 18) + '</a>' : '') + entVolver() + '</div></div>';
     }
     if (['preparando', 'listo', 'en_camino'].indexOf(i.status) < 0) return h + '<div class="note amber mt12">Este pedido ya no está activo (' + esc(STATUS_TXT[i.status] || i.status) + ').</div>' + entVolver() + '</div></div>';
     var picked = i.picked_at ? new Date(i.picked_at).getTime() : 0;
@@ -6724,6 +6745,7 @@
       case 'confirmar': return scrConfirmar();
       case 'pedido': return p[2] === 'chat' ? scrDchCli(p[1]) : scrPedido(p[1]);
       case 'calificar': return scrCalificar(p[1]);
+      case 'propina': return scrPropina(p[1]);
       case 'reclamo': return scrReclamo(p[1], 'cli');
       case 'entrega': return p[2] === 'chat' ? scrDchDom(p[1], p[3]) : scrEntrega(p[1]);
       case 'rest':
@@ -6755,7 +6777,7 @@
         return scrRest(rt.query);
       case 'domi': return scrDomi(p[1]);
       case 'domis': return scrDomis();
-      case 'dom': if (p[1] === 'pagina') return p[2] === 'editar' ? scrDomEditar() : p[2] === 'numeros' ? scrDomNumeros() : p[2] === 'negocios' ? scrDomLlevo() : scrDomPagina(); return p[1] === 'invitaciones' ? scrDomInvita() : p[1] === 'perfil' ? scrDomPerfil() : p[1] === 'negocios' ? scrDomNegocios() : p[1] === 'unirse' ? scrDomUnirse(p[2] || '') : p[1] === 'bolsa' ? scrBolsa(false) : scrDom();
+      case 'dom': if (p[1] === 'pagina') return p[2] === 'editar' ? scrDomEditar() : p[2] === 'numeros' ? scrDomNumeros() : p[2] === 'negocios' ? scrDomLlevo() : scrDomPagina(); if (p[1] === 'propinas') return p[2] === 'meta' ? scrDomMeta() : p[2] === 'lograda' ? scrDomLograda() : p[2] ? scrDomPropina(p[2]) : scrDomPropinas(); return p[1] === 'invitaciones' ? scrDomInvita() : p[1] === 'perfil' ? scrDomPerfil() : p[1] === 'negocios' ? scrDomNegocios() : p[1] === 'unirse' ? scrDomUnirse(p[2] || '') : p[1] === 'bolsa' ? scrBolsa(false) : scrDom();
       case 'wa': return scrWa(p[1]);
       case 'legal': return scrLegal(p[1]);
       case 'preguntas': return scrPreguntas(p[1]);
@@ -8713,6 +8735,47 @@
       var o = order(el.dataset.id), c = o && (ui.domPed || {})[o.id]; if (!c) return;
       c.no = true; render(); dmApi().ahoraNo(ONLINE ? o.dbId : o.id).catch(function () {});
     },
+    // ---------- Propina y meta (089) ----------
+    cambioProp: function () { S.co.propina = !S.co.propina; save(); render(); },
+    propVal: function (el) { var f = ui.prF, v = el.dataset.v; if (!f) return; f.copio = false; f.otra = v === 'otra'; if (!f.otra) f.v = +v; render(); if (f.otra) { var i = document.getElementById('prOtra'); if (i) i.focus(); } },
+    propLive: function () {
+      var f = ui.prF, o = f && order(f.id), d = o && prDe(o).d, v = f && prValor(f), a = document.getElementById('prBtn'), b = document.getElementById('prBtn2'); if (!d) return;
+      if (f.copio) { f.copio = false; }
+      if (a) { a.disabled = v < 100; a.textContent = prBtnTxt(d, v); } if (b) b.disabled = v < 100;
+    },
+    propMeta: function () { if (ui.prF) { ui.prF.meta = !ui.prF.meta; render(); } },
+    propCopiar: function (el) { var o = order(el.dataset.id), d = o && prDe(o).d, f = ui.prF; if (!d || !f || !d.llave) return; if (prValor(f) < 100 || prValor(f) > 200000) { toast('Revisa el valor'); return; } copyTxt(d.llave, 'Llave copiada: ' + d.llave); f.copio = true; S.propOut = { id: o.id, v: prValor(f), meta: !!f.meta, dom: d.dom.nombre, at: now(), n: 0 }; save(); render(); },
+    propYa: function (el) { var x = S.propOut; sheet(null); if (!x) return; ui.prF = prFormOut(x); A.propDar(el); },
+    propAun: function () { sheet(null); },
+    propDar: function (el) {
+      var o = order(el.dataset.id), f = ui.prF, v = f && prValor(f); if (!o || !v) return; if (v < 100 || v > 200000) { toast('Revisa el valor'); return; }
+      prHaz(function () { return prApi().dar(prId(o), v, el.dataset.v, f.meta); }, function (d) { ui.prop[o.id] = { d: d, at: now() }; S.propDada = 1; S.propOut = null; ui.prF = null; ui.propM = null; save(); render(); prEscena(o, d); if (ONLINE) CLOUD.prop.avisar({ propina: o.dbId }); });
+    },
+    propNo: function (el) { if (S.propOut && S.propOut.id === el.dataset.id) S.propOut = null; S.propNo = (S.propNo || []).concat([el.dataset.id]).slice(-50); save(); if (parse().parts[0] === 'propina') go('/pedido/' + el.dataset.id); else render(); },
+    propReportar: function (el) { var o = order(el.dataset.id), c = o && (ui.prop || {})[o.id]; if (!c || !c.d) return; prHaz(function () { return prApi().reportar(prId(o)); }, function () { c.d.propina.reportada = true; c.d.propina.gracias = ''; render(); toast('Gracias por avisarnos. Lo vamos a revisar.'); }); },
+    propMetaVista: function (el) { var c = ui.propC, id = +el.dataset.v; if (c && c.d) c.d.metas = c.d.metas.filter(function (m) { return m.id !== id; }); prApi().metaVisto(id).catch(function () {}); render(); },
+    propLlaveEd: function () { ui.prLlave = ((ui.propD || {}).d || {}).llave || ''; render(); var i = document.getElementById('prLl'); if (i) i.focus(); },
+    propLlave: function () { var t = String(ui.prLlave || '').trim(); if (t && t.length < 5) { toast('Revisa tu llave'); return; } prHaz(function () { return prApi().llave(t); }, function (d) { prPon(d); ui.prLlave = null; render(); toast(t ? 'Llave guardada' : 'Quitamos tu llave'); }); },
+    propApartar: function (el) {
+      var g = ui.prG, v = el.dataset.v, id = el.dataset.id; if (!g) return;
+      if (v === 'abrir') { g.otro = true; render(); var i = document.getElementById('prAp'); if (i) i.focus(); return; }
+      if (v === '0') { g.no = true; render(); return; }
+      v = v === 'otro' ? prNum(g.v) : +v; if (!v) { toast('Escribe el valor'); return; }
+      prHaz(function () { return prApi().apartar(+id, v); }, function (d) { prPon(d); render(); toast('Anotado para tu meta'); });
+    },
+    propQuitar: function (el) { var si = el.dataset.v === '1'; prHaz(function () { return prApi().quitar(+el.dataset.id, si); }, function (d) { prPon(d); render(); toast(si ? 'Quitada. Ya no cuenta.' : 'Listo, cuenta otra vez'); }); },
+    propFrase: function (el) { var g = ui.prG, d = (ui.propD || {}).d; if (!g || !d) return; var x = d.lista.filter(function (y) { return y.id === g.id; })[0]; g.f = +el.dataset.v; g.t = '¡Gracias, ' + x.nombre + '! ' + prFrases(d)[g.f] + '.'; render(); },
+    propGracias: function (el) {
+      var g = ui.prG, t = String((g || {}).t || '').trim(), id = +el.dataset.id; if (!t) { toast('Escribe tu mensaje'); return; }
+      prHaz(function () { return prApi().gracias(id, t); }, function (d) { prPon(d); ui.prG = null; ui.prop = null; render(); toast('Enviado. Le llega con tu foto.'); if (ONLINE) CLOUD.prop.avisar({ propgracias: id }); });
+    },
+    propMetaT: function (el) { (ui.prM = ui.prM || {}).t = el.dataset.v; render(); },
+    propMetaOk: function () {
+      var f = ui.prM || {}, t = String(f.t || '').trim(), v = prNum(f.v); if (t.length < 3) { toast('Escribe tu meta'); return; } if (v < 1000 || v > 20000000) { toast('Escribe cuánto cuesta'); return; }
+      prHaz(function () { return prApi().metaGuardar(t, v, prNum(f.ini), String(f.por || '').trim()); }, function (d) { var c = d.cerrada; prPon(d); ui.prM = null; ui.propM = null; go('/dom/propinas'); toast('Tu meta quedó guardada'); if (ONLINE && c) CLOUD.prop.avisar({ propmeta: c }); });
+    },
+    propLograda: function () { var f = ui.prL; if (!f) return; prHaz(function () { return prApi().metaCumplida(f.foto, String(f.t || '').trim()); }, function (d) { var c = d.cerrada; prPon(d); ui.prL = null; ui.propM = null; go('/dom/propinas'); toast('¡Felicitaciones! Ya les contamos.'); setTimeout(confetti, 200); if (ONLINE && c) CLOUD.prop.avisar({ propmeta: c }); }); },
+    admProp: function () { var A2 = ui.admin, l = (A2.propV || []).map(prNum); prHaz(function () { return CLOUD.adminPropinas(A2.key, l); }, function (d) { A2.prop = d; A2.propV = null; render(); toast('Valores guardados'); }); },
     domPedirAsk: function (el) {
       var r = R(el.dataset.v), m = dmMia(), n = (m.piden || []).filter(function (x) { return x.rest === r.id; })[0];
       ui.domMsg = 'Hola, soy ' + m.pagina.nombre + '. ' + (n ? 'Varios de mis clientes ya piden en tu negocio y me gustaría llevárselo.' : 'Me gustaría llevar tus pedidos.');
@@ -9714,7 +9777,7 @@
       var sub = cartSubtotal(), fee = cartFee(), emp = cartEmp(), disc = cartDiscount(), prm = cartPromo(), bonoO = bonoDe(S.cart.restId), bono = cartBono(sub + fee + emp - disc - prm), total = Math.max(sub + fee + emp - disc - prm - bono, 0);
       var bills = S.co.pay === 'ef' && S.co.cash === 'bills' ? billsSum() : 0;
       if (bills && !shop && bills < total) { toast('Con esos billetes te faltan ' + fmt(total - bills)); return; }
-      var domi = dmElegido(r);
+      var domi = dmElegido(r), cambioP = !!S.co.propina && S.co.pay === 'ef' && !shop && S.cart.mode === 'dom' && bills - total >= 50 && bills - total <= 10000;
       if (domi && S.domPend && !o0) { ui.busy = true; render(); dmPendiente().then(function () { ui.busy = false; A.placeOrder(true); }); return; }
       var o = {
         id: String(S.nextId++).padStart(4, '0'), restId: r.id, mine: true,
@@ -9731,7 +9794,7 @@
       var finish = function () {
         if (o.mode === 'dom' && o.customer.address) addrSave(o.customer.address, (addrList().filter(function (a) { return a.address === o.customer.address; })[0] || {}).label || (addrList().some(function (a) { return a.label === 'Casa'; }) ? 'Otra' : 'Casa'), o.geo);
         if (bono && bonoO) bonoO.bonoUsado = o.dbId || o.id;
-        S.orders.unshift(o); ui.again = null; S.co.codigo = ''; S.co.domi = null;
+        S.orders.unshift(o); if (cambioP) prCambioPon(o); S.co.propina = false; ui.again = null; S.co.codigo = ''; S.co.domi = null;
         if (o.domElegido) { var el0 = dmById(o.domElegido); if (el0) S.misDomis = [el0].concat((S.misDomis || []).filter(function (x) { return x.id !== el0.id; })); }
         S.cart = { restId: null, items: {}, mode: 'dom' }; S.co.note = ''; S.co.cash = 'exact'; S.co.bills = {}; S.co.later = false; S.co.when = null; S.co.day = 0; if (!ONLINE) S.co.geo = null;
         save(); go('/pedido/' + o.id); celebrate(o, 'placed'); custPush(true);
@@ -10920,7 +10983,7 @@
       ui.busy = true; render();
       riderApi().deliver(e.id, v, false, e.key).then(function (res) {
         ui.busy = false;
-        if (res === 'ok' || res === 'ya_entregado') { e.done = true; e.msg = ''; } else e.msg = PIN_TXT[res] || 'No se pudo confirmar.';
+        if (res === 'ok' || res === 'ya_entregado') { e.done = true; e.msg = ''; ui.propD = null; if (!ONLINE) prDemo.entrega(demoRiderOrder(e.id)); } else e.msg = PIN_TXT[res] || 'No se pudo confirmar.';
         render();
       }, function (err) { ui.busy = false; e.msg = errTxt(err); render(); });
     },
@@ -11118,6 +11181,8 @@
     if (/sesion_red|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Sin conexión por un momento. Seguimos intentando; tu sesión sigue abierta.';
     if (/dom_max/.test(m)) return 'Llegaste al máximo por ahora. Intenta más tarde.';
     if (/no_page|no_rider/.test(m)) return 'Esta página ya no está disponible.';
+    if (/meta_max/.test(m)) return 'Cambiaste tu meta muchas veces hoy. Intenta mañana.';
+    if (/no_meta/.test(m)) return 'Primero pon tu meta.';
     if (/dchat_cerrado/.test(m)) return 'Este chat ya está cerrado.';
     if (/dchat_/.test(m)) return 'No se pudo enviar el mensaje. Intenta de nuevo.';
     if (/recl_cerrado/.test(m)) return 'Este reclamo ya está cerrado.';
@@ -11602,6 +11667,7 @@
     var prop = (S.domProp || [])[0], l = dmMis(), h = '';
     if (prop) h += '<div class="dm-box mt16"><div class="row" style="gap:12px">' + dmAv(prop, 48) + '<div class="grow"><div class="t-h3">¿' + esc(prop.nombre) + ' te lleva tus pedidos?</div><div class="small muted">Te tiene entre sus clientes. Si dices que sí, lo puedes elegir al pedir.</div></div></div>' +
       '<div class="row mt12" style="gap:8px"><button class="btn btn-ghost btn-sm grow" data-a="domiNo" data-v="' + esc(prop.id) + '">No es el mío</button><button class="btn btn-primary btn-sm grow" data-a="domiSi" data-v="' + esc(prop.slug) + '">Sí, me lleva</button></div></div>';
+    h = prInicio() + h;
     if (!l.length) return h;
     var uno = l.length === 1 ? l[0] : null, here = shownHere().filter(function (r) { return dmDe(r.id).length; });
     here.sort(function (a, b) { return (abierto(b) ? 1 : 0) - (abierto(a) ? 1 : 0); });
@@ -11720,7 +11786,7 @@
     if (!p) return '<div class="screen">' + topbar('Domiciliario', '/inicio') + '<div class="card center"><div class="t-h3">' + (c.err ? 'No pudimos abrir esta página' : 'Esta página ya no está') + '</div><div class="small muted mt4">' + (c.err ? esc(c.err) : 'Revisa el enlace o pídeselo otra vez a tu domiciliario.') + '</div>' + (c.err ? '<button class="btn btn-primary btn-block mt12" data-a="domiReintentar" data-v="' + esc(slug) + '">Intentar otra vez</button>' : '') + '<a class="btn btn-ghost btn-block mt8" href="#/inicio">Ver los negocios</a></div></div>';
     var mio = p.mio, ya = (S.misDomis || []).some(function (x) { return x.id === p.id; }), pr = dmPronto(p);
     var avisa = ONLINE ? !custAvisosOn() && !!(NATIVE || pushOk()) && !('Notification' in window && Notification.permission === 'denied') : !S.demoAvisos;
-    return '<div class="screen flush has-cta" style="padding-bottom:calc(150px + var(--safe-b))"><a class="icon-btn dm-back" href="#' + (mio ? '/dom/pagina' : '/inicio') + '" aria-label="Volver">' + ic('back', 22) + '</a><button class="icon-btn dm-share" data-a="domiShare" data-v="' + esc(slug) + '" aria-label="Compartir">' + ic('share', 20) + '</button>' + dmVista(p) + '</div>' +
+    return '<div class="screen flush has-cta" style="padding-bottom:calc(150px + var(--safe-b))"><a class="icon-btn dm-back" href="#' + (mio ? '/dom/pagina' : '/inicio') + '" aria-label="Volver">' + ic('back', 22) + '</a><button class="icon-btn dm-share" data-a="domiShare" data-v="' + esc(slug) + '" aria-label="Compartir">' + ic('share', 20) + '</button>' + (ya || mio ? dmVista(p).replace('<div class="t-h2 mt20">', function (x) { return prMetaDe(p) + x; }) : dmVista(p)) + '</div>' +
       '<div class="cta-wrap">' + (mio ? '<a class="btn btn-primary btn-xl btn-block" href="#/dom/pagina/editar">Editar mi página</a><div class="xs muted center mt8">Así la ven tus clientes.</div>'
         : ya ? '<div class="dm-ya">' + ic('check', 18, { sw: 3 }) + esc(p.nombre) + ' es tu domiciliario</div>' + (!pr ? '<a class="btn btn-primary btn-block mt8" href="#/inicio">Ver qué pedir</a>' : avisa ? '<button class="btn btn-primary btn-block mt8" data-a="domiAvisos">' + ic('bell', 18) + ' Avísame cuando pueda pedir</button>' : '<button class="btn btn-outline btn-block mt8" data-a="domiShare" data-v="' + esc(slug) + '">' + ic('share', 18) + ' Contarle a un vecino</button>')
         : '<button class="btn btn-block btn-xl" style="background:' + dmCol(p) + ';color:#fff;font-size:17px" data-a="domiAgregar" data-v="' + esc(slug) + '">' + ic('check', 20, { sw: 2.8 }) + 'Quiero que ' + esc(p.nombre) + ' me lo lleve</button><div class="xs muted center mt8">' + (pr ? 'Guárdalo ahora y pides apenas abra el primer negocio.' : 'Tú eliges. Lo puedes cambiar en cada pedido.') + '</div>') + '</div>';
@@ -11785,7 +11851,7 @@
       '<div class="qr-card mt12"><div class="t-h3">Pide y te lo llevo yo</div><div class="small muted">' + esc(p.nombre) + ' · ' + esc(dmTown(p)) + '</div><div class="qr-wrap" style="width:150px;height:150px;margin-top:14px"><canvas id="domQr" data-u="' + esc(dmLink(p.slug)) + '" style="width:150px;height:150px"></canvas><div class="qr-logo">' + logo(30, 'icon') + '</div></div><a class="small b mt12" style="display:block" href="#/domi/' + esc(p.slug) + '">' + esc(dmLink(p.slug).replace(/^https?:\/\//, '')) + '</a></div>' +
       '<button class="btn btn-green btn-block mt12" data-a="domWa">' + ic('msg', 18) + ' Mandar por WhatsApp</button><div class="row mt8" style="gap:8px"><button class="btn btn-outline btn-sm grow" data-a="domImg">' + ic('download', 16) + ' Para mi estado</button><button class="btn btn-outline btn-sm grow" data-a="domCopy">' + ic('copy', 16) + ' Copiar enlace</button></div>' +
       '<div class="stats mt12" style="grid-template-columns:1fr 1fr"><div class="stat"><div class="xs muted">Traje a la app</div><div class="v">' + m.trajo + '</div></div><div class="stat"><div class="xs muted">Entregas</div><div class="v">' + m.entregas + '</div></div></div>' +
-      '<div class="card mt12" style="padding:2px 14px">' + [['eye', 'Ver mi página', 'Como la ven tus clientes', '/domi/' + p.slug], ['edit', 'Editar mi página', 'Foto, color, frase y barrios', '/dom/pagina/editar'], ['users', 'Números de mis clientes', m.numeros ? m.numeros + (m.numeros === 1 ? ' número guardado' : ' números guardados') : 'Para que cuenten contigo al inscribirse', '/dom/pagina/numeros'], ['store', 'Mis negocios', (p.negocios || []).length + ' · Pídele a otro que te agregue', '/dom/pagina/negocios'], ['info', 'Preguntas frecuentes', 'Cómo te eligen y quién decide', '/preguntas/domiciliarios']].map(function (x) {
+      '<div class="card mt12" style="padding:2px 14px">' + [['heart', 'Mis propinas', 'Lo que te dan tus clientes y tu meta', '/dom/propinas'], ['eye', 'Ver mi página', 'Como la ven tus clientes', '/domi/' + p.slug], ['edit', 'Editar mi página', 'Foto, color, frase y barrios', '/dom/pagina/editar'], ['users', 'Números de mis clientes', m.numeros ? m.numeros + (m.numeros === 1 ? ' número guardado' : ' números guardados') : 'Para que cuenten contigo al inscribirse', '/dom/pagina/numeros'], ['store', 'Mis negocios', (p.negocios || []).length + ' · Pídele a otro que te agregue', '/dom/pagina/negocios'], ['info', 'Preguntas frecuentes', 'Cómo te eligen y quién decide', '/preguntas/domiciliarios']].map(function (x) {
         return '<a class="menu-row" href="#' + esc(x[3]) + '"><span class="mi">' + ic(x[0], 19) + '</span><span class="grow">' + x[1] + '<span class="small muted" style="display:block;font-weight:400">' + x[2] + '</span></span>' + ((m.piden || []).length && x[0] === 'store' ? '<span class="badge orange">' + m.piden.length + '</span>' : '') + ic('right', 18) + '</a>';
       }).join('') + '</div>' + (m.activa && !m.bloqueada ? '<button class="btn btn-ghost btn-sm btn-block mt8" data-a="domActiva" data-v="0">Esconder mi página</button>' : '') + '</div>' + tabs('dom', 'pagina');
   }
@@ -11911,6 +11977,237 @@
     var n = esc(c.p.nombre);
     return '<div class="dm-box mt12" style="text-align:left"><div class="row" style="gap:12px">' + dmAv(c.p, 52) + '<div class="grow"><div class="t-h3">¿Quieres guardar a ' + n + ' para la próxima?</div><div class="small muted">Te llevó este pedido. Si lo guardas, lo puedes elegir cuando vuelvas a pedir.</div></div></div><div class="row mt12" style="gap:8px"><button class="btn btn-ghost btn-sm grow" data-a="domGuardaNo" data-id="' + o.id + '">Ahora no</button><button class="btn btn-primary btn-sm grow" data-a="domGuardaSi" data-id="' + o.id + '">Guardar a ' + n + '</button></div></div>';
   }
+  // ---------- Propina y meta del domiciliario (089-propinas.sql) ----------
+  // Voluntaria y directa: efectivo, el cambio o su llave Bre-B. Pido y Ido no recibe el dinero, los negocios no la ven y no hay ranking.
+  function prApi() { return ONLINE ? CLOUD.prop : prDemo.api; }
+  function prId(o) { return ONLINE ? o.dbId : +o.id; }
+  // Lo que se le puede ofrecer al cliente después de la entrega. Mientras carga, o si no aplica, d = null.
+  function prDe(o, force) {
+    if (!o || o.status !== 'entregado' || !o.mine || o.mode !== 'dom' || !o.riderId || o.riderId === 'yo' || (ONLINE && !S.custPhone)) return { d: null };
+    var m = ui.prop = ui.prop || {}, c = m[o.id];
+    if (c && !force && (c.busy || now() - c.at < 30000)) return c;
+    c = m[o.id] = { d: c ? c.d : null, at: now(), busy: true };
+    var antes = JSON.stringify(c.d);
+    prApi().dePedido(prId(o)).then(function (d) {
+      c.busy = false; c.at = now(); c.d = d && d.dom ? d : null;
+      if (c.d && c.d.propina) S.propDada = 1;
+      if (ONLINE && c.d && c.d.propina && c.d.propina.medio === 'cambio' && !c.d.propina.gracias) CLOUD.prop.avisar({ propina: o.dbId });
+      if (JSON.stringify(c.d) !== antes || force) safeRender();
+    }, function () { c.busy = false; c.at = now(); });
+    return c;
+  }
+  function prNo(o) { return (S.propNo || []).indexOf(o.id) >= 0; }
+  function prFrase(p) { return p >= 100 ? 'ya llegó a su meta' : p >= 90 ? 'casi llega' : p > 60 ? 'ya pasó de la mitad' : p >= 45 ? 'va por la mitad' : p >= 15 ? 'va avanzando' : 'apenas empieza'; }
+  function prMetaTxt(t) { t = String(t || ''); return esc(t.charAt(0).toLowerCase() + t.slice(1)); }
+  // «Un casco nuevo» → «su casco nuevo» · «Arreglar la moto» → «arreglar la moto».
+  function prSu(t, su) { return prMetaTxt(t).replace(/^una? /, su + ' ').replace(/^un[oa]s /, su + 's '); }
+  function prLinea(p) { return '<div class="pr-linea"><i style="width:' + Math.max(3, p) + '%"></i></div>'; }
+  // En el pedido y al calificar: dar propina, ver sus gracias o guardarlo. Una sola pregunta a la vez.
+  function prCard(o) {
+    var c = prDe(o), d = c.d; if (!d) return c.busy ? '' : dmGuardarCard(o);
+    var p = d.dom, n = esc(p.nombre), t = d.propina, ir = '#/propina/' + o.id;
+    if (!t) return prNo(o) ? dmGuardarCard(o) : '<div class="card mt12" style="text-align:left"><div class="row" style="gap:12px">' + dmAv(p, 52) + '<div class="grow"><div class="t-h3">¿Le das las gracias a ' + n + '?</div><div class="small muted">Te llevó este pedido. La propina es opcional y toda es para ' + n + '.</div></div></div><div class="row mt12" style="gap:8px"><button class="btn btn-ghost btn-sm grow" data-a="propNo" data-id="' + o.id + '">Ahora no</button><a class="btn btn-primary btn-sm grow" href="' + ir + '">Dar propina</a></div></div>';
+    if (t.gracias) return '<a class="card mt12 row" style="gap:12px;text-align:left" href="' + ir + '">' + dmAv(p, 52) + '<div class="grow" style="min-width:0"><div class="t-h3">' + n + ' te mandó las gracias</div><div class="small muted ellipsis">«' + esc(t.gracias) + '»</div></div>' + ic('right', 18) + '</a>';
+    return '<a class="card mt12 row" style="gap:12px;text-align:left" href="' + ir + '">' + dmAv(p, 44) + '<div class="grow"><b>' + (t.medio === 'cambio' ? 'El cambio fue para ' + n : 'Le diste ' + fmt(t.valor) + ' a ' + n) + '</b><div class="small muted">¡Gracias! ' + n + ' ya lo sabe.</div></div>' + ic('heart', 20) + '</a>' + (now() - (o.deliveredAt || 0) > 86400000 ? dmGuardarCard(o) : '');
+  }
+  function prForm(o) { if (!ui.prF || ui.prF.id !== o.id) ui.prF = { id: o.id, v: 0, otra: false, txt: '', meta: false, copio: false }; return ui.prF; }
+  function prFormOut(x) { return { id: x.id, v: x.v, otra: false, txt: '', meta: x.meta, copio: true }; }
+  function prValor(f) { return f.otra ? +String(f.txt || '').replace(/\D/g, '') || 0 : f.v; }
+  function prBtnTxt(d, v) { return !v ? 'Elige un valor' : d.llave ? 'Copiar su llave y dar ' + fmt(v) : 'Le di ' + fmt(v) + ' en efectivo'; }
+  // Cliente: #/propina/<pedido>
+  function scrPropina(id) {
+    var o = order(id), c = prDe(o), d = c.d, volver = '/pedido/' + id;
+    if (!d) return c.busy ? scrLoading('Propina') : '<div class="screen has-tabs">' + topbar('Propina', volver) + '<div class="empty">Para este pedido no hay propina.</div></div>' + tabs('cliente', 'pedidos');
+    if (d.propina) return scrPropinaDada(o, d);
+    var p = d.dom, n = esc(p.nombre), f = prForm(o), v = prValor(f), ops = (d.opciones || []).filter(function (x) { return x <= d.max; });
+    var chip = function (t, on, val) { return '<button class="pr-op' + (on ? ' on' : '') + '" data-a="propVal" data-v="' + val + '" aria-pressed="' + on + '">' + t + '</button>'; };
+    var h = '<div class="screen has-tabs">' + topbar('', volver) + '<div class="center"><div style="display:flex;justify-content:center">' + dmAv(p, 92) + '</div><h1 class="t-title mt12" style="font-size:25px">¿Le das las gracias a ' + n + '?</h1><div class="small muted mt4">Es opcional y toda es para ' + n + '.</div></div>' +
+      '<div class="card mt16"><div class="row" style="gap:8px">' + ops.map(function (x) { return chip(fmt(x), !f.otra && f.v === x, x); }).join('') + chip('Otra', f.otra, 'otra') + '</div>' +
+      (f.otra ? '<input class="input mt12" id="prOtra" inputmode="numeric" maxlength="7" data-m="ui.prF.txt" data-nc="propLive" value="' + esc(f.txt) + '" placeholder="Escribe el valor" aria-label="Valor de la propina">' : '') +
+      (d.meta ? '<button class="pr-meta mt12' + (f.meta ? ' on' : '') + '" data-a="propMeta" role="switch" aria-checked="' + f.meta + '">' + dmAv(p, 44) + '<span class="grow"><b>Para ' + prSu(d.meta.texto, 'su') + '</b><span class="small muted" style="display:block">Es la meta de ' + n + '.</span></span><span class="pr-sw"></span></button>' : '') + '</div>';
+    if (f.copio) h += '<div class="note green mt12">Copiamos la llave de ' + n + ': <b>' + esc(d.llave) + '</b>. Pégala en tu banco o billetera, envía ' + fmt(v) + ' y vuelve aquí.</div><button class="btn btn-primary btn-block btn-xl mt12" data-a="propDar" data-id="' + o.id + '" data-v="llave"' + (ui.busy ? ' disabled' : '') + '>Ya la envié</button><button class="btn btn-outline btn-block mt8" data-a="propCopiar" data-id="' + o.id + '">Copiar la llave otra vez</button>';
+    else h += '<button class="btn btn-primary btn-block btn-xl mt16" id="prBtn" data-a="' + (d.llave ? 'propCopiar' : 'propDar') + '" data-id="' + o.id + '" data-v="efectivo"' + (v && !ui.busy ? '' : ' disabled') + '>' + prBtnTxt(d, v) + '</button>' +
+      (d.llave ? '<button class="btn btn-outline btn-block mt8" id="prBtn2" data-a="propDar" data-id="' + o.id + '" data-v="efectivo"' + (v && !ui.busy ? '' : ' disabled') + '>Se la di en efectivo</button>' : '');
+    return h + '<button class="btn btn-ghost btn-block mt4" data-a="propNo" data-id="' + o.id + '">Ahora no</button><div class="xs muted center mt4">Va directo a ' + n + '. Pido y Ido no recibe este dinero.</div></div>' + tabs('cliente', 'pedidos');
+  }
+  function prMetaCli(d) {
+    var m = d.propina.meta; if (!m || !d.propina.para_meta) return '';
+    if (m.estado === 'cambiada') return '<div class="card mt12"><div class="small muted">' + esc(d.dom.nombre) + ' cambió su meta</div><div class="b mt4">Antes: ' + prMetaTxt(m.texto) + '. Tu ayuda le sigue sirviendo.</div></div>';
+    return '<div class="card mt12"><div class="small muted">La meta de ' + esc(d.dom.nombre) + '</div><div class="t-h3 mt4">' + esc(m.texto) + '</div>' + prLinea(m.pct) + '<div class="b mt12 green">' + esc(d.dom.nombre) + ' ' + prFrase(m.pct) + '.</div></div>';
+  }
+  function scrPropinaDada(o, d) {
+    var p = d.dom, n = esc(p.nombre), t = d.propina, h = '<div class="screen has-tabs">' + topbar('', '/pedido/' + o.id), ya = (S.misDomis || []).some(function (x) { return x.id === p.id; });
+    if (t.gracias && !t.visto) { t.visto = 1; prApi().visto(prId(o)).catch(function () {}); if (ui.propC && ui.propC.d) ui.propC.d.gracias = (ui.propC.d.gracias || []).filter(function (x) { return x.order !== prId(o); }); }
+    if (!t.gracias) return h + '<div class="center"><div style="display:flex;justify-content:center">' + dmAv(p, 104) + '</div><h1 class="t-title mt16" style="font-size:26px">¡Gracias, ' + esc(first(o.customer.name)) + '!</h1><div class="muted mt4">' + (t.reportada ? 'Escondimos su mensaje y lo vamos a revisar.' : n + ' ya sabe que ' + (t.medio === 'cambio' ? 'le dejaste el cambio.' : 'le diste una propina.')) + '</div></div>' + prMetaCli(d) + '<a class="btn btn-primary btn-block btn-xl mt16" href="#/inicio">Listo</a></div>' + tabs('cliente', 'pedidos');
+    return h + '<div class="card center" style="padding:26px 20px"><div style="display:flex;justify-content:center">' + dmAv(p, 120) + '</div><h1 class="t-title mt16" style="font-size:22px;line-height:1.35">«' + esc(t.gracias) + '»</h1><div class="small muted mt8">' + n + (t.gracias_at ? ' · ' + hora(Date.parse(t.gracias_at)) : '') + '</div></div>' + prMetaCli(d) +
+      (ya ? '<a class="btn btn-primary btn-block btn-xl mt16" href="#/inicio">Pedir otra vez</a>' : dmGuardarCard(o)) + '<button class="btn btn-ghost btn-sm btn-block mt8" data-a="propReportar" data-id="' + o.id + '">Reportar este mensaje</button></div>' + tabs('cliente', 'pedidos');
+  }
+  // ----- «Juan avanza»: la escena después de dar. Va encima de la app para que nada la reinicie. -----
+  function prIcono(t) {
+    if (/casco/i.test(t)) return '<svg width="58" viewBox="10 4 190 164"><path fill="#EA5B1D" d="M22 100C16 46 56 12 106 12c52 0 84 38 84 88l-5 36c-2 15-12 23-26 23H64c-18 0-29-11-33-27Z"/><path d="M52 34c22-15 62-20 92-3" stroke="#fff" stroke-opacity=".45" stroke-width="9" stroke-linecap="round" fill="none"/><path fill="#17332a" d="M20 74c34-12 68-12 96-4 9 3 12 9 10 18l-4 18c-2 9-8 13-17 13H27c-7-14-9-31-7-45Z"/></svg>';
+    return '<span style="color:#EA5B1D;display:flex">' + ic(/celular|tel[eé]fono|m[oó]vil/i.test(t) ? 'phone' : /moto|bici|freno|llanta/i.test(t) ? 'bike' : /regalo/i.test(t) ? 'gift' : 'star', 44) + '</span>';
+  }
+  function prEscena(o, d) {
+    var p = d.dom, t = d.propina, m = t.para_meta && t.meta, n = esc(p.nombre), x = m ? 118 + Math.round(Math.min(100, m.pct) * 1.72) : 214, y = 222 - Math.max(0, x - 214) * .16, id = 'prC' + now();
+    var cara = p.foto ? '<clipPath id="' + id + '"><circle r="34"/></clipPath><image href="' + esc(p.foto) + '" x="-34" y="-34" width="68" height="68" clip-path="url(#' + id + ')" preserveAspectRatio="xMidYMid slice"/>' : '<circle r="34" fill="' + dmCol(p) + '"/><text y="10" font-size="28" font-weight="700" fill="#fff" text-anchor="middle">' + initials(p.nombre) + '</text>';
+    var w = document.createElement('div'); w.className = 'pr-esc'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-live', 'polite');
+    w.innerHTML = '<div class="pr-top"><h1>¡Gracias, ' + esc(first(o.customer.name)) + '!</h1><div>' + (m ? 'Le diste un empujón a ' + n + '.' : 'Le alegraste el día a ' + n + '.') + '</div></div>' +
+      '<svg class="pr-paisaje" viewBox="0 0 460 420" preserveAspectRatio="xMidYMax meet"><circle class="pr-sol" cx="372" cy="52" r="30" fill="#FFC24B"/><g class="pr-nube" fill="#fff" fill-opacity=".85"><path d="M40 20h96a20 20 0 0 0-4-39 32 32 0 0 0-60-8 24 24 0 0 0-32 24 12 12 0 0 0 0 23Z"/><path d="M262-62h76a16 16 0 0 0-3-31 26 26 0 0 0-48-6 19 19 0 0 0-25 19 9 9 0 0 0 0 18Z"/></g><path d="M-400 190C-200 60 -60 210 0 190 70 110 130 130 190 170 250 90 350 80 460 180 560 90 700 120 860 190V430H-400Z" fill="#A9D8BE"/><path d="M-400 225C-200 180 -100 250 0 235 110 180 190 215 270 205 350 195 400 200 460 225 600 190 700 210 860 225V430H-400Z" fill="#7FC09D"/><path d="M-400 290C-200 330 -100 300 0 300 120 268 230 330 460 262 600 230 700 270 860 280V430H-400Z" fill="#1F6E4A"/>' +
+      '<g fill="none"><path d="M-400 330C-250 370 -120 352 -10 336 120 304 230 366 470 298 600 262 720 300 860 310" stroke="#38423e" stroke-width="46"/><path class="pr-raya" d="M-400 330C-250 370 -120 352 -10 336 120 304 230 366 470 298 600 262 720 300 860 310" stroke="#fff" stroke-opacity=".75" stroke-width="4" stroke-dasharray="20 16"/></g>' +
+      (m ? '<path d="M404 306V150" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path class="pr-band" d="M404 150h-54l12 17-12 17h54Z" fill="#FF6B2C"/><g transform="translate(404 300)"><circle r="44" fill="#fff"/><foreignObject x="-29" y="-26" width="58" height="52"><div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;justify-content:center;align-items:center;height:52px">' + prIcono(m.texto) + '</div></foreignObject></g>' : '') +
+      '<g transform="translate(' + x + ' ' + y + ')"><g class="pr-juan">' + (m ? '<path class="pr-estela" pathLength="100" d="M-186 104C-150 98 -110 98 -74 104" stroke="#FF6B2C" stroke-width="16" stroke-linecap="round" fill="none"/>' : '') +
+      '<g class="pr-aire" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M-158 26h54M-170 46h48M-150 8h34"/></g><g class="pr-moto"><g class="pr-rueda"><circle cx="-48" cy="92" r="22" fill="#1a1a1a"/><circle cx="-48" cy="92" r="10" fill="#d9d9d9"/><circle cx="54" cy="92" r="22" fill="#1a1a1a"/><circle cx="54" cy="92" r="10" fill="#d9d9d9"/></g><path d="M-60 72q10-22 34-20l34 2q8 20 24 20l8-34h12l10 50h-16l-4-14-8 24h-66q-16 0-28-28Z" fill="#FF6B2C"/><path d="M36 38l20-8" stroke="#1a1a1a" stroke-width="7" stroke-linecap="round"/><path d="M-26 54q-4-34 18-36 22 0 26 16l24 10-4 10-32-8-2 26h-22Z" fill="#1F4D3A"/><path d="M-70 58h34" stroke="#1a1a1a" stroke-width="6" stroke-linecap="round"/><rect x="-84" y="8" width="50" height="48" rx="9" fill="#1F6E4A"/><text x="-59" y="41" font-size="25" font-weight="800" fill="#fff" text-anchor="middle">P</text><g transform="translate(4 -20)"><circle r="38" fill="#fff"/>' + cara + '</g></g>' +
+      (m ? '<g class="pr-tu"><rect x="-190" y="132" width="116" height="34" rx="17" fill="#FF6B2C"/><text x="-132" y="155" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">Tu aporte</text></g>' : '<g class="pr-cor" fill="#FF6B2C"><path d="M70 -40c-8-14 12-20 16-8 6-12 26-4 16 10l-16 16Z"/><path d="M104 -86c-6-11 9-16 13-6 5-9 20-3 12 8l-13 12Z"/></g>') + '</g></g></svg>' +
+      '<div class="pr-pie"><h2>' + (m ? n + ' ' + prFrase(m.pct) : n + ' ya lo sabe') + '</h2><div>' + (m ? 'Su meta: ' + prMetaTxt(m.texto) + '.' : 'Tu propina le llega completa.') + '</div><button class="btn btn-primary btn-block btn-xl mt16" data-listo="1">Listo</button></div>';
+    document.body.appendChild(w);
+    w.addEventListener('click', function (e) { if (!e.target.closest('[data-listo]')) return; w.classList.add('out'); setTimeout(function () { w.remove(); }, 260); go('/pedido/' + o.id); });
+    setTimeout(confetti, 1500); if (navigator.vibrate) try { navigator.vibrate([40, 60, 90]); } catch (e) {}
+  }
+  // Al volver del banco después de copiar la llave: preguntar si ya la envió. Máximo 3 veces y solo el mismo día.
+  function propBack() {
+    var x = S.propOut, ruta = parse().parts[0]; if (!x || now() - x.at < 3000) return;
+    var o = order(x.id), c = o && prDe(o);
+    if (!o || prNo(o) || x.n >= 3 || now() - x.at > 86400000 || (c.d && c.d.propina)) { S.propOut = null; save(); return; }
+    if (['rest', 'dom', 'entrega', 'admin'].indexOf(ruta) >= 0 || document.querySelector('#sheet-root .sheet, .pr-esc')) return;
+    x.n++; save(); ui.prF = prFormOut(x); if (parse().path === '/propina/' + x.id) render();
+    var p = c.d && c.d.dom, n = esc(x.dom);
+    preguntaEn('/propina/' + x.id, '<div class="center">' + (p ? '<div style="display:flex;justify-content:center">' + dmAv(p, 84) + '</div>' : '') + '<div class="t-h2 mt12">¿Ya le enviaste los ' + fmt(x.v) + ' a ' + n + '?</div><div class="muted mt4">Así ' + n + ' sabe que fue de tu parte y te puede dar las gracias.</div></div>' +
+      '<button class="btn btn-green btn-block btn-xl mt16" data-a="propYa" data-id="' + x.id + '" data-v="llave">' + ic('check', 18) + ' Sí, ya la envié</button><button class="btn btn-ghost btn-block mt8" data-a="propAun">Todavía no</button>');
+  }
+  // Lo nuevo para el cliente: gracias sin leer y metas cumplidas o cambiadas.
+  function prCliente() {
+    if (!S.propDada && !(S.misDomis || []).length || (ONLINE && !S.custPhone)) return { gracias: [], metas: [] };
+    var c = ui.propC || (ui.propC = { d: null, at: 0 });
+    if (!c.busy && now() - c.at > 60000) { c.busy = true; prApi().cliente().then(function (d) { var a = JSON.stringify(c.d); c.busy = false; c.at = now(); c.d = d; if (JSON.stringify(d) !== a) safeRender(); }, function () { c.busy = false; c.at = now(); }); }
+    return c.d || { gracias: [], metas: [] };
+  }
+  function prInicio() {
+    var c = prCliente(), g = (c.gracias || [])[0], m = (c.metas || [])[0], h = '';
+    if (g) h += '<a class="card mt16 row" style="gap:12px" href="#/propina/' + String(g.order).padStart(4, '0') + '">' + dmAv(g.dom, 48) + '<div class="grow" style="min-width:0"><div class="t-h3">' + esc(g.dom.nombre) + ' te mandó las gracias</div><div class="small muted ellipsis">«' + esc(g.texto) + '»</div></div>' + ic('right', 18) + '</a>';
+    if (m && m.estado === 'cumplida') h += '<div class="card mt16" style="padding:0;overflow:hidden">' + (m.foto ? '<img src="' + esc(m.foto) + '" alt="" style="width:100%;height:240px;object-fit:cover;display:block">' : '') + '<div style="padding:16px"><div class="row" style="gap:12px">' + dmAv(m.dom, 44) + '<div class="grow"><div class="b">' + esc(m.dom.nombre) + ' ya cumplió su meta</div><div class="small muted">' + esc(m.texto) + '</div></div></div>' + (m.mensaje ? '<div class="t-title mt12" style="font-size:21px;line-height:1.3">«' + esc(m.mensaje) + '»</div>' : '') + prLinea(100) + '<button class="btn btn-outline btn-sm btn-block mt12" data-a="propMetaVista" data-v="' + m.id + '">¡Qué bueno!</button></div></div>';
+    else if (m) h += '<div class="card mt16"><div class="row" style="gap:12px">' + dmAv(m.dom, 44) + '<div class="grow"><div class="b">' + esc(m.dom.nombre) + ' cambió su meta: ' + prMetaTxt(m.nueva) + '</div>' + (m.mensaje ? '<div class="small muted mt4">«' + esc(m.mensaje) + '»</div>' : '') + '</div></div><button class="btn btn-outline btn-sm btn-block mt12" data-a="propMetaVista" data-v="' + m.id + '">Entendido</button></div>';
+    return h;
+  }
+  // En la página de Juan, solo para quien lo guardó: la línea, nunca un monto.
+  function prMetaDe(p) {
+    var a = ui.propM = ui.propM || {}, c = a[p.id];
+    if (!c || (!c.busy && now() - c.at > 60000)) { c = a[p.id] = { m: c ? c.m : null, at: now(), busy: true }; prApi().metaDe(p.id).then(function (m) { c.busy = false; var x = JSON.stringify(c.m); c.m = m; if (JSON.stringify(m) !== x) safeRender(); }, function () { c.busy = false; }); }
+    var m = c.m, n = esc(p.nombre); if (!m) return '';
+    return '<div class="card mt12"><div class="small muted">La meta de ' + n + '</div><div class="t-h3 mt4">' + esc(m.texto) + '</div>' + prLinea(m.pct) + '<div class="b mt12 green">' + n + ' ' + prFrase(m.pct) + '.</div>' + (m.ayudas ? '<div class="small muted mt4">Tú le ayudaste ' + (m.ayudas === 1 ? 'una vez' : m.ayudas + ' veces') + '. ¡Gracias!</div>' : '') + '</div>';
+  }
+
+  // ----- Domiciliario: Mis propinas -----
+  function prMias(force) {
+    var c = ui.propD || (ui.propD = { d: null, at: 0 });
+    if (!S.myProfile || (ONLINE && !S.custPhone)) return null;
+    if (!c.busy && (force || now() - c.at > 20000)) { c.busy = true; prApi().mias().then(function (d) { var a = JSON.stringify(c.d); c.busy = false; c.at = now(); c.d = d; if (JSON.stringify(d) !== a || force) safeRender(); }, function () { c.busy = false; c.at = now(); }); }
+    return c.d;
+  }
+  function prPon(d) { (ui.propD = ui.propD || {}).d = d; ui.propD.at = now(); }
+  function prPara(x) { return x.medio === 'cambio' ? 'te dejó el cambio' : 'te dio'; }
+  // En Entregas: las propinas nuevas que todavía no agradece.
+  function prAviso() {
+    var d = prMias(), l = d ? d.lista.filter(function (x) { return !x.gracias && !x.quitada && now() - Date.parse(x.at) < 3 * 86400000; }) : [];
+    if (!l.length) return '';
+    var x = l[0]; return '<a class="card mt12 row pr-verde" style="gap:12px" href="#/dom/propinas/' + x.id + '">' + ic('heart', 24) + '<div class="grow"><div class="t-h3">' + esc(x.nombre) + ' ' + prPara(x) + (x.medio === 'cambio' ? ': ' : ' ') + fmt(x.valor) + '</div><div class="small">' + (l.length > 1 ? 'Y ' + (l.length - 1) + (l.length === 2 ? ' propina más. ' : ' propinas más. ') : '') + 'Dale las gracias.</div></div>' + ic('right', 18) + '</a>';
+  }
+  function prMetaCard(m) {
+    return '<div class="card mt12"><div class="row between"><div class="t-h3">Mi meta: ' + prMetaTxt(m.texto) + '</div><a class="link small b" href="#/dom/propinas/meta">Cambiar</a></div>' + prLinea(Math.min(100, m.apartado * 100 / m.valor)) + '<div class="small muted mt8">Has apartado ' + fmt(m.apartado) + ' de ' + fmt(m.valor) + '. Tus clientes ven la línea, sin montos.</div>' + (m.apartado >= m.valor ? '<a class="btn btn-green btn-block mt12" href="#/dom/propinas/lograda">¡Ya lo tengo! Contarles</a>' : '<a class="link small mt8" style="display:inline-block" href="#/dom/propinas/lograda">Ya lo compré</a>') + '</div>';
+  }
+  function scrDomPropinas() {
+    var d = prMias(), prof = S.myProfile && S.riders[S.myProfile];
+    if (!prof || (ONLINE && !S.custPhone)) return dmFalta('Mis propinas');
+    if (!d) return ui.propD && ui.propD.busy ? scrLoading('Mis propinas') : '<div class="screen has-tabs">' + topbar('Mis propinas', '/dom/pagina') + '<div class="note amber">Todavía no está listo. Intenta en un rato.</div></div>' + tabs('dom', 'pagina');
+    var l = d.lista, ed = ui.prLlave != null;
+    return '<div class="screen has-tabs">' + topbar('Mis propinas', '/dom/pagina') +
+      '<div class="pr-total"><div class="small b">' + capi(new Date(now()).toLocaleDateString('es-CO', { month: 'long', timeZone: 'America/Bogota' })) + '</div><div class="num">' + fmt(d.mes.total) + '</div><div>' + (d.mes.n ? 'te dieron en ' + d.mes.n + (d.mes.n === 1 ? ' entrega' : ' entregas') : 'Aquí ves lo que te dan tus clientes') + '</div></div>' +
+      (d.meta ? prMetaCard(d.meta) : '<div class="card mt12"><div class="t-h3">¿Para qué estás ahorrando?</div><div class="small muted mt4">Pon una meta, como un casco nuevo. Tus clientes pueden darte la propina para eso y ven cómo avanzas, sin montos.</div><a class="btn btn-primary btn-block mt12" href="#/dom/propinas/meta">Poner mi meta</a></div>') +
+      '<div class="card mt12"><div class="row between"><div class="b">Mi llave Bre-B</div>' + (ed ? '' : '<button class="link small b" data-a="propLlaveEd">' + (d.llave ? 'Cambiar' : 'Poner') + '</button>') + '</div>' +
+      (ed ? '<input class="input mt8" id="prLl" maxlength="92" data-m="ui.prLlave" data-enter="propLlave" value="' + esc(ui.prLlave) + '" placeholder="@tullave o tu celular" autocapitalize="none"><button class="btn btn-green btn-block mt8" data-a="propLlave">Guardar</button>' : '<div class="mt4">' + (d.llave ? esc(d.llave) : '<span class="muted">Sin llave solo te pueden dar en efectivo.</span>') + '</div>') + '<div class="small muted mt8">Solo la ve un cliente cuando ya le entregaste.</div></div>' +
+      (l.length ? '<div class="t-h3 mt20">Últimas propinas</div><div class="card mt8" style="padding:4px 14px">' + l.slice(0, 20).map(function (x) {
+        return '<a class="list-row" href="#/dom/propinas/' + x.id + '"><div class="grow"><div class="row between"><span class="b">' + esc(x.nombre) + '</span><span class="b' + (x.quitada ? ' muted' : '') + '"' + (x.quitada ? ' style="text-decoration:line-through"' : '') + '>' + fmt(x.valor) + '</span></div><div class="small muted">' + (x.quitada ? 'No te llegó' : (x.para_meta ? 'Para tu meta' : x.medio === 'cambio' ? 'Te dejó el cambio' : x.medio === 'llave' ? 'A tu llave' : 'En efectivo') + ' · ' + (x.gracias ? 'le diste las gracias' : '<b class="green">dale las gracias</b>')) + '</div></div></a>';
+      }).join('') + '</div>' : '') +
+      '<div class="note grey mt12">Los negocios no ven tus propinas. Pido y Ido no cobra nada de ellas ni guarda el dinero.</div></div>' + tabs('dom', 'pagina');
+  }
+  function prFrases(d) { return ['Me alegraste el día', 'Nos vemos en el próximo pedido'].concat(d.meta ? ['Cada vez falta menos para ' + (d.meta.texto.charAt(0).toLowerCase() + d.meta.texto.slice(1)).replace(/^una? /, 'mi ').replace(/^un[oa]s /, 'mis ')] : []); }
+  function scrDomPropina(id) {
+    var d = prMias(), x = d && d.lista.filter(function (y) { return String(y.id) === String(id); })[0];
+    if (!x) return ui.propD && ui.propD.busy ? scrLoading('Propina') : scrDomPropinas();
+    var m = d.meta, n = esc(x.nombre), g = ui.prG && ui.prG.id === x.id ? ui.prG : (ui.prG = { id: x.id, t: '¡Gracias, ' + x.nombre + '! ', f: -1, otro: false, v: '', no: false });
+    var h = '<div class="screen has-tabs">' + topbar('Propina', '/dom/propinas') + '<div class="pr-total center"><div class="b">' + n + ' ' + prPara(x) + '</div><div class="num">' + fmt(x.valor) + '</div><div class="b">' + (x.para_meta && x.activa && m ? 'para ' + prSu(m.texto, 'tu') : x.medio === 'cambio' ? 'No tienes que devolverlo' : x.medio === 'llave' ? 'Revisa tu cuenta' : 'en efectivo') + '</div></div>';
+    if (x.quitada) return h + '<div class="card mt12"><div class="t-h3">Dijiste que no te llegó</div><div class="small muted mt4">Ya no cuenta en tu mes ni en tu meta.</div><button class="btn btn-outline btn-block mt12" data-a="propQuitar" data-id="' + x.id + '" data-v="0">Sí me llegó</button></div></div>' + tabs('dom', 'pagina');
+    if (m && x.activa) {
+      if (x.apartado) h += '<div class="card mt12"><div class="t-h3">Mi meta: ' + prMetaTxt(m.texto) + '</div>' + prLinea(Math.min(100, m.apartado * 100 / m.valor)) + '<div class="small muted mt8">Ya sumamos ' + fmt(x.apartado) + '. Llevas ' + fmt(m.apartado) + ' de ' + fmt(m.valor) + '.</div></div>';
+      else if (!g.no) h += '<div class="card mt12"><div class="t-h3">¿Apartas algo para ' + prSu(m.texto, 'tu') + '?</div><div class="small muted mt4">El dinero lo guardas tú, en efectivo o en tu cuenta. Aquí solo lo anotas.</div>' + (g.otro ? '<div class="row mt12" style="gap:8px"><input class="input grow" id="prAp" inputmode="numeric" maxlength="7" data-m="ui.prG.v" value="' + esc(g.v) + '" placeholder="Valor" aria-label="Valor para apartar"><button class="btn btn-green" data-a="propApartar" data-id="' + x.id + '" data-v="otro">Apartar</button></div>' : '<button class="btn btn-green btn-block mt12" data-a="propApartar" data-id="' + x.id + '" data-v="' + x.valor + '">Apartar ' + fmt(x.valor) + '</button><div class="row mt4" style="gap:8px"><button class="btn btn-ghost btn-sm grow" data-a="propApartar" data-id="' + x.id + '" data-v="abrir">Otro valor</button><button class="btn btn-ghost btn-sm grow" data-a="propApartar" data-id="' + x.id + '" data-v="0">Esta vez no</button></div>') + '</div>';
+    }
+    if (x.gracias) h += '<div class="card mt12"><div class="small muted">Ya le diste las gracias</div><div class="t-h3 mt4">«' + esc(x.gracias) + '»</div></div>';
+    else h += '<div class="t-h2 mt20">Dale las gracias</div><div class="small muted">Elige una frase o escribe la tuya.</div><div class="mt12" style="display:flex;flex-wrap:wrap;gap:8px">' + prFrases(d).map(function (t, i) { return '<button class="chip g sm' + (g.f === i ? ' on' : '') + '" data-a="propFrase" data-v="' + i + '">' + esc(t) + '</button>'; }).join('') + '</div>' +
+      '<label class="label mt16" for="prGr">Tu mensaje</label><textarea class="input" id="prGr" rows="3" maxlength="140" data-m="ui.prG.t">' + esc(g.t) + '</textarea><div class="xs muted mt4">Le llega con tu foto. Lo puedes cambiar antes de enviar.</div><button class="btn btn-primary btn-block btn-xl mt12" data-a="propGracias" data-id="' + x.id + '"' + (ui.busy ? ' disabled' : '') + '>Enviar</button>';
+    return h + (x.medio === 'cambio' ? '' : '<div class="small center mt16"><span class="muted">¿No te llegó el dinero?</span> <button class="link b" data-a="propQuitar" data-id="' + x.id + '" data-v="1">Quitar</button></div>') + '</div>' + tabs('dom', 'pagina');
+  }
+  function scrDomMeta() {
+    var d = prMias(); if (!d) return scrDomPropinas();
+    var m = d.meta, f = ui.prM || (ui.prM = { t: '', v: '', ini: '', por: '' });
+    return '<div class="screen has-tabs">' + topbar(m ? 'Cambiar mi meta' : 'Mi meta', '/dom/propinas') +
+      (m ? '<div class="card"><div class="small muted">Tu meta ahora</div><div class="t-h3 mt4">' + esc(m.texto) + '</div>' + prLinea(Math.min(100, m.apartado * 100 / m.valor)) + '<div class="small muted mt8">Has apartado ' + fmt(m.apartado) + ' de ' + fmt(m.valor) + '.</div></div>' : '') +
+      '<label class="label mt16" for="prMt">' + (m ? 'Mi nueva meta' : '¿Para qué estás ahorrando?') + '</label><input class="input" id="prMt" maxlength="40" data-m="ui.prM.t" value="' + esc(f.t) + '" placeholder="Un casco nuevo">' + (m || f.t ? '' : '<div class="chips mt8" style="gap:6px">' + ['Un casco nuevo', 'Arreglar la moto', 'Un celular'].map(function (t) { return '<button class="chip g sm" data-a="propMetaT" data-v="' + t + '">' + t + '</button>'; }).join('') + '</div>') +
+      '<label class="label mt12" for="prMv">¿Cuánto cuesta más o menos?</label><input class="input" id="prMv" inputmode="numeric" maxlength="10" data-m="ui.prM.v" value="' + esc(f.v) + '" placeholder="150.000"><div class="xs muted mt4">Solo lo ves tú.</div>' +
+      '<label class="label mt12" for="prMi">¿Ya tienes algo ahorrado? <span class="muted" style="font-weight:400">(opcional)</span></label><input class="input" id="prMi" inputmode="numeric" maxlength="10" data-m="ui.prM.ini" value="' + esc(f.ini) + '" placeholder="0">' +
+      (m ? '<label class="label mt12" for="prMp">Cuéntales por qué <span class="muted" style="font-weight:400">(opcional)</span></label><textarea class="input" id="prMp" rows="2" maxlength="140" data-m="ui.prM.por" placeholder="Se me dañó el freno y sin moto no puedo llevar pedidos.">' + esc(f.por) + '</textarea><div class="note grey mt12">A quienes te ayudaron les llega: «' + esc(first((S.riders[S.myProfile] || {}).name || '')) + ' cambió su meta».</div>' : '<div class="note grey mt12">El dinero lo guardas tú y lo usas cuando quieras. Pido y Ido no lo guarda. ¿Usas Nequi? El Colchón te ayuda a no gastarlo sin querer.</div>') +
+      '<button class="btn btn-primary btn-block btn-xl mt16" data-a="propMetaOk"' + (ui.busy ? ' disabled' : '') + '>' + (m ? 'Guardar y avisar' : 'Poner mi meta') + '</button></div>' + tabs('dom', 'pagina');
+  }
+  function scrDomLograda() {
+    var d = prMias(); if (!d || !d.meta) return scrDomPropinas();
+    var f = ui.prL || (ui.prL = { foto: '', t: '¡Lo logré, gracias a ustedes!' });
+    return '<div class="screen has-tabs">' + topbar('¡Lo lograste!', '/dom/propinas') + '<div class="card" style="padding:0;overflow:hidden">' + (f.foto ? '<img src="' + esc(f.foto) + '" alt="" style="width:100%;height:240px;object-fit:cover;display:block">' : '') + '<div style="padding:16px"><div class="t-h3">' + esc(d.meta.texto) + '</div>' + prLinea(100) + '<label class="btn btn-outline btn-sm btn-block mt12 dm-up">' + ic('camera', 16) + (ui.upBusy === 'propFoto' ? 'Subiendo…' : f.foto ? 'Cambiar foto' : 'Poner una foto (opcional)') + '<input type="file" accept="image/*" data-file="propFoto"></label></div></div>' +
+      '<label class="label mt16" for="prLt">Tu mensaje</label><textarea class="input" id="prLt" rows="2" maxlength="140" data-m="ui.prL.t">' + esc(f.t) + '</textarea><div class="xs muted mt4">Les llega a quienes te ayudaron y a los clientes que te guardaron.</div><button class="btn btn-primary btn-block btn-xl mt12" data-a="propLograda"' + (ui.busy || ui.upBusy ? ' disabled' : '') + '>Contarles</button></div>' + tabs('dom', 'pagina');
+  }
+  // Demo: todo en este celular, con las mismas respuestas que 089-propinas.sql.
+  var prDemo = {
+    d: function () { return S.demoProp || (S.demoProp = { sig: 10, llave: { andrea: '@andreamartinez' }, metas: [{ id: 1, rd: 'andrea', texto: 'Un casco nuevo', valor: 150000, ini: 73000, estado: 'activa' }], l: [], cambio: {}, vistas: {} }); },
+    meta: function (rd) { return this.d().metas.filter(function (m) { return m.rd === rd && m.estado === 'activa'; })[0] || null; },
+    ap: function (m) { return m.ini + this.d().l.reduce(function (s, p) { return s + (p.mid === m.id && !p.quitada ? p.apartado : 0); }, 0); },
+    pct: function (m) { return m.estado === 'cumplida' ? 100 : Math.min(100, Math.floor(this.ap(m) * 20 / m.valor) * 5); },
+    dom: function (rd) { var p = dmDemo.json(rd), r = S.riders[rd] || {}; return { id: rd, nombre: first(r.name || ''), slug: p ? p.slug : '', foto: p ? p.foto : '', color: p ? p.color : '' }; },
+    deO: function (id) { return this.d().l.filter(function (p) { return p.order === +id; })[0] || null; },
+    dar: function (o, v, medio, para) {
+      var d = this.d(), m = para && this.meta(o.riderId); if (this.deO(o.id)) return;
+      d.l.unshift({ id: ++d.sig, order: +o.id, rd: o.riderId, nombre: first(o.customer.name), valor: v, medio: medio, para_meta: !!m, mid: m ? m.id : 0, apartado: m ? v : 0, quitada: false, gracias: '', at: new Date(now()).toISOString() }); save();
+    },
+    // Al entregar: el cambio que dejó el cliente.
+    entrega: function (o) { if (o && this.d().cambio[+o.id] && o.pay === 'ef' && o.cashGiven > o.total && o.riderId && o.riderId !== 'yo') this.dar(o, o.cashGiven - o.total, 'cambio', false); },
+    api: {
+      cambio: function (id) { prDemo.d().cambio[+id] = 1; save(); return Promise.resolve(); },
+      enPedido: function (id) { var o = demoRiderOrder(id); return Promise.resolve(!!(o && o.pickedAt && prDemo.d().cambio[+id] && o.cashGiven > o.total)); },
+      dePedido: function (id) {
+        var o = order(String(id).padStart(4, '0')), D = prDemo, d = D.d(); if (!o || !o.riderId || !S.riders[o.riderId]) return Promise.resolve(null);
+        if (o.status === 'entregado') D.entrega(o);
+        var t = D.deO(id), m = D.meta(o.riderId), mp = t && t.para_meta ? d.metas.filter(function (x) { return x.id === t.mid; })[0] : null;
+        return Promise.resolve({ dom: D.dom(o.riderId), max: Math.floor(o.total * .1), opciones: [1000, 2000, 3000], llave: d.llave[o.riderId] || '', meta: m ? { texto: m.texto } : null,
+          propina: t ? { id: t.id, valor: t.valor, medio: t.medio, para_meta: t.para_meta, gracias: t.rep ? '' : t.gracias, gracias_at: t.gat, reportada: !!t.rep, meta: mp ? { texto: mp.texto, estado: mp.estado, pct: D.pct(mp) } : null } : null });
+      },
+      dar: function (id, v, medio, meta) { prDemo.dar(order(String(id).padStart(4, '0')), v, medio, meta); return this.dePedido(id); },
+      visto: function (id) { var t = prDemo.deO(id); if (t) { t.visto = 1; save(); } return Promise.resolve(); },
+      reportar: function (id) { var t = prDemo.deO(id); if (t) { t.rep = 1; save(); } return Promise.resolve(); },
+      metaDe: function (rd) { var D = prDemo, m = D.meta(rd); return Promise.resolve(m ? { texto: m.texto, pct: D.pct(m), ayudas: D.d().l.filter(function (p) { return p.mid === m.id && p.para_meta && !p.quitada; }).length } : null); },
+      cliente: function () { var D = prDemo, d = D.d(); return Promise.resolve({ gracias: d.l.filter(function (p) { return p.gracias && !p.visto && !p.rep; }).map(function (p) { return { order: p.order, dom: D.dom(p.rd), texto: p.gracias }; }), metas: d.metas.filter(function (m) { return m.estado !== 'activa' && !d.vistas[m.id]; }).map(function (m) { return Object.assign({ dom: D.dom(m.rd) }, m); }) }); },
+      metaVisto: function (id) { prDemo.d().vistas[id] = 1; save(); return Promise.resolve(); },
+      mias: function () {
+        var D = prDemo, d = D.d(), rd = S.myProfile, m = D.meta(rd), l = d.l.filter(function (p) { return p.rd === rd; }), si = l.filter(function (p) { return !p.quitada; });
+        return Promise.resolve({ llave: d.llave[rd] || '', meta: m ? { id: m.id, texto: m.texto, valor: m.valor, apartado: D.ap(m) } : null, mes: { total: si.reduce(function (s, p) { return s + p.valor; }, 0), n: si.length }, lista: l.map(function (p) { return Object.assign({ activa: !p.mid || !!(m && m.id === p.mid) }, p); }) });
+      },
+      llave: function (t) { prDemo.d().llave[S.myProfile] = String(t).replace(/[^A-Za-z0-9@._+-]/g, ''); save(); return this.mias(); },
+      en: function (id, f) { prDemo.d().l.forEach(function (p) { if (p.id === +id) f(p); }); save(); return this.mias(); },
+      apartar: function (id, v) { var m = prDemo.meta(S.myProfile); return this.en(id, function (p) { p.apartado = Math.min(p.valor, v); p.mid = v ? m.id : 0; }); },
+      quitar: function (id, si) { return this.en(id, function (p) { p.quitada = si; }); },
+      gracias: function (id, t) { return this.en(id, function (p) { p.gracias = t; p.gat = new Date(now()).toISOString(); }); },
+      metaGuardar: function (t, v, ini, por) { var D = prDemo, d = D.d(), a = D.meta(S.myProfile); if (a) { a.estado = 'cambiada'; a.nueva = t; a.mensaje = por; } d.metas.push({ id: ++d.sig, rd: S.myProfile, texto: t, valor: v, ini: ini, estado: 'activa' }); save(); return this.mias(); },
+      metaCumplida: function (foto, t) { var a = prDemo.meta(S.myProfile); if (a) { a.estado = 'cumplida'; a.foto = foto; a.mensaje = t; } save(); return this.mias(); }
+    }
+  };
+  function prNum(t) { return +String(t || '').replace(/\D/g, '') || 0; }
+  function prHaz(p, ok) { if (ui.busy) return; ui.busy = true; p().then(function (d) { ui.busy = false; ok(d); }, function (e) { ui.busy = false; render(); toast(errTxt(e)); }); }
+
   // ----- Negocio -----
   function dmStCli(x, st) { var c = x.clientes == null ? x.trajo : x.clientes; return st(c, c === 1 ? 'cliente en Pido y Ido' : 'clientes en Pido y Ido'); }
   function dmSol() { return ONLINE ? S.domSol || [] : dmDemo.sol(S.restId); }
@@ -12069,8 +12366,9 @@
   // Foto pública de la página (la foto del perfil sigue privada).
   function dmSubir(file, k) {
     if (upOcupado()) return; ui.upBusy = k; render();
+    if (k === 'propFoto' && !ui.prL) return;
     shrinkPhoto(file, k === 'domFoto' ? 'logo' : 'cover').then(function (x) { return ONLINE ? conTiempo(CLOUD.dom.foto(x.blob)) : x.dataUrl; }).then(function (u) {
-      ui.upBusy = null; var f = dmForm(); if (k === 'domFoto') f.foto = u; else f.portada = u; render();
+      ui.upBusy = null; if (k === 'propFoto') { if (ui.prL) ui.prL.foto = u; render(); return; } var f = dmForm(); if (k === 'domFoto') f.foto = u; else f.portada = u; render();
     }, function (e) { ui.upBusy = null; render(); toast(fotoErr(e)); });
   }
   function dmLeerNums(file) {
@@ -13199,7 +13497,7 @@
     if (t.dataset.file === 'dchFoto' && t.files && t.files[0]) { var dq = t.dataset.q, did = t.dataset.id, dc = t.dataset.c; toast('Subiendo foto…'); reclSubirFoto(t.files[0], function (u) { if (u) dchAdd(dq, did, dc, { de: dq, foto: u, at: now() }); }, dq === 'neg' ? 'neg' : 'cli'); return; }
     if (t.dataset.file === 'reclFoto' && t.files && t.files[0]) { var rid = t.dataset.id, rq = t.dataset.q; toast('Subiendo foto…'); reclSubirFoto(t.files[0], function (u, path) { var ro = reclOrden(rid, rq); if (!u || !ro) return; reclAdd(ro, { de: rq, foto: u, at: now() }); if (ONLINE) reclPush(rq === 'pyi' ? CLOUD.adminReclMsg(ui.admin.key, ro.dbId, '', u) : CLOUD.reclMsg(ro.dbId, rq, '', u), rq); }, rq); t.value = ''; return; }
     if (t.dataset.nf && t.files && t.files[0]) { A[t.dataset.nf](t.files[0]); t.value = ''; return; }
-    if ((t.dataset.file === 'domFoto' || t.dataset.file === 'domPortada') && t.files && t.files[0]) { dmSubir(t.files[0], t.dataset.file); t.value = ''; return; }
+    if ((t.dataset.file === 'domFoto' || t.dataset.file === 'domPortada' || t.dataset.file === 'propFoto') && t.files && t.files[0]) { dmSubir(t.files[0], t.dataset.file); t.value = ''; return; }
     if (t.dataset.file === 'domNums' && t.files && t.files[0]) { dmLeerNums(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'histVideo' && t.files && t.files[0]) { histPickVideo(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'histFoto' && t.files && t.files[0]) { histPickFoto(t.files[0]); t.value = ''; return; }
@@ -13299,15 +13597,17 @@
     function fallback() { var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) { toast(txt); } t.remove(); }
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, fallback); else fallback();
   }
+  // Abre una pregunta sobre otra pantalla. Al cambiar de ruta, render() cierra la hoja: por eso se abre después.
+  function preguntaEn(ruta, html) { if (parse().path === ruta) sheet(html); else { go(ruta); setTimeout(function () { if (parse().path === ruta) sheet(html); }, 200); } }
   // Al volver de Nequi / Bre-B: preguntar si ya transfirió.
   function payBack() {
     var po = S.payOut; if (!po || now() - po.at > 30 * 60000 || now() - po.at < 3000) return;
     var o = order(po.id); if (!o || o.paidClaimAt || o.payOk === true || ['preparando', 'listo', 'en_camino'].indexOf(o.status) < 0) { S.payOut = null; save(); return; }
-    if (parse().path !== '/pedido/' + o.id) go('/pedido/' + o.id);
-    sheet('<div class="center"><div class="big-check" style="margin-top:0">' + ic('wallet', 36) + '</div><div class="t-h2 mt12">¿Ya transferiste ' + fmt(o.total) + '?</div><div class="muted mt4">Así le avisamos a ' + esc(R(o.restId).short) + ' para que lo revise.</div></div>' +
+    preguntaEn('/pedido/' + o.id, '<div class="center"><div class="big-check" style="margin-top:0">' + ic('wallet', 36) + '</div><div class="t-h2 mt12">¿Ya transferiste ' + fmt(o.total) + '?</div><div class="muted mt4">Así le avisamos a ' + esc(R(o.restId).short) + ' para que lo revise.</div></div>' +
       '<button class="btn btn-green btn-block btn-xl mt16" data-a="markPaid" data-id="' + o.id + '">' + ic('check', 18) + ' Sí, ya transferí</button><button class="btn btn-ghost btn-block mt8" data-a="payNotYet">Todavía no</button>');
   }
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(payBack, 400); });
+  function volverPago() { if (S.payOut) payBack(); else propBack(); }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(volverPago, 400); });
   window.addEventListener('hashchange', render);
   if (!ONLINE) window.addEventListener('storage', function (e) { if (e.key === KEY) { S = load(); render(); } });
   if (ONLINE) {
@@ -13354,5 +13654,5 @@
   })();
   render();
   sync();
-  setTimeout(payBack, 2500);
+  setTimeout(volverPago, 2500);
 })();

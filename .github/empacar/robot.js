@@ -10,7 +10,7 @@ const PANTALLAS = {
     '#/calificar/0102', '#/reclamo/0105', '#/perfil', '#/cuenta', '#/domis', '#/pueblo', '#/sugerir', '#/legal', '#/preguntas', '#/confirmar', '#/promo', '#/embajadores', '#/alcalde'],
   negocio: ['#/rest', '#/rest?t=preparando', '#/rest/menu', '#/rest/menu/dia', '#/rest/menu/desayuno', '#/rest/negocio', '#/rest/negocio/fotos', '#/rest/negocio/datos', '#/rest/negocio/domicilios', '#/rest/negocio/promocion', '#/rest/negocio/costos', '#/rest/negocio/horario', '#/rest/negocio/estado',
     '#/rest/domiciliarios', '#/rest/enviar/0106', '#/rest/chat/0107/nd', '#/rest/reclamo/0105', '#/rest/novedades', '#/rest/resenas', '#/rest/cifras', '#/rest/equipo', '#/rest/qr', '#/kit/' + NEG, '#/hoja/' + NEG, '#/rest/facturacion', '@factura', '#/rest/facturacion', '#/rest/mes'],
-  domiciliario: ['#/dom', '#/dom/perfil', '#/dom/negocios', '#/dom/pagina', '#/dom/pagina/numeros', '#/dom/pagina/negocios', '#/dom/invitaciones', '#/entrega/107-clave107', '#/entrega/107/chat/cd', '#/perfil', '#/inicio']
+  domiciliario: ['#/dom', '#/dom/perfil', '#/dom/negocios', '#/dom/pagina', '#/dom/pagina/numeros', '#/dom/pagina/negocios', '#/dom/invitaciones', '#/dom/propinas', '#/dom/propinas/meta', '#/dom/propinas/lograda', '#/entrega/107-clave107', '#/entrega/107/chat/cd', '#/perfil', '#/inicio']
 };
 const errores = [], faltan = new Set();
 const donde = {};
@@ -121,8 +121,17 @@ async function invitar(base, cli, neg, dom) {
   await toca(dom, '[data-a="domMostrar"][data-v="1"]'); await hasta(() => base.db.mostrar === true, 'no se guardó «mostrar mi número»');
   await dom.evaluate(() => { location.hash = '#/dom/invitaciones'; }); await dom.waitForTimeout(400); await foto(dom, '3-invitacion');
   await toca(dom, '[data-a="domInvSi"]'); await hasta(() => base.db.rest_riders.length === 2, 'la invitación aceptada no quedó'); await dom.waitForTimeout(3500); await foto(dom, '4-pagina');
+  // 089: el cliente da propina para la meta, el domiciliario da las gracias y ahí el cliente lo guarda.
+  donde.robot = donde.cliente = 'dar propina';
+  await cli.evaluate(() => { location.hash = '#/propina/0102'; }); await toca(cli, '[data-a="propVal"][data-v="2000"]'); await toca(cli, '[data-a="propMeta"]'); await foto(cli, '7-propina');
+  // Copia la llave, sale al banco y vuelve: la app pregunta si ya la envió.
+  await toca(cli, '#prBtn'); await cli.waitForTimeout(3200); await cli.evaluate(() => { location.hash = '#/inicio'; }); await cli.reload(); await cli.waitForSelector('[data-a="propYa"]'); await foto(cli, '7b-volver');
+  await toca(cli, '[data-a="propYa"]'); await hasta(() => base.db.prop && base.db.prop.valor === 2000 && base.db.prop.para_meta && base.db.prop.medio === 'llave', 'la propina no se guardó'); await cli.waitForSelector('.pr-esc [data-listo]'); await cli.waitForTimeout(2600); await foto(cli, '8-animacion'); await toca(cli, '[data-listo]');
+  donde.robot = donde.domiciliario = 'dar las gracias';
+  await dom.evaluate(() => { location.hash = '#/dom/propinas'; }); await dom.reload(); await dom.evaluate(() => { location.hash = '#/dom/propinas/1'; });
+  await toca(dom, '[data-a="propFrase"][data-v="0"]'); await foto(dom, '9-gracias'); await toca(dom, '[data-a="propGracias"]'); await hasta(() => base.db.prop.gracias, 'las gracias no se guardaron');
   donde.robot = donde.cliente = 'guardar al domiciliario';
-  await cli.evaluate(() => { location.hash = '#/pedido/0102'; }); await cli.waitForSelector('[data-a="domGuardaSi"]'); await foto(cli, '5-guardar');
+  await cli.evaluate(() => { location.hash = '#/propina/0102'; }); await cli.reload(); await cli.waitForSelector('[data-a="domGuardaSi"]'); await foto(cli, '5-guardar');
   await toca(cli, '[data-a="domGuardaSi"]'); await hasta(() => base.db.guardado, 'el domiciliario no quedó guardado');
   await cli.evaluate(() => { location.hash = '#/domi/robot'; }); await cli.waitForTimeout(700); await foto(cli, '6-su-pagina');
 }

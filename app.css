@@ -1790,3 +1790,51 @@ body.hv-open{overflow:hidden}
 .preg summary::-webkit-details-marker { display: none; }
 .preg details[open] summary svg { transform: rotate(180deg); }
 .preg details > div { padding: 0 0 14px; line-height: 1.5; }
+
+/* Propina y meta del domiciliario (089) */
+.pr-op{flex:1;min-width:0;height:58px;border-radius:16px;border:2px solid #E6E0D6;background:#fff;font-weight:700;font-size:16px;padding:0 2px}
+.pr-op.on{background:var(--green);border-color:var(--green);color:#fff}
+.pr-meta{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-radius:16px;border:2px solid #E6E0D6;background:#fff;padding:12px;transition:background .2s,border-color .2s}
+.pr-meta.on{border-color:var(--green);background:var(--gsoft)}
+.pr-sw{flex:none;width:52px;height:31px;border-radius:99px;background:#CFC9C0;position:relative;transition:background .2s}
+.pr-sw::after{content:"";position:absolute;top:3px;left:3px;width:25px;height:25px;border-radius:99px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.pr-meta.on .pr-sw,.pr-camb.on .pr-sw{background:var(--green)}
+.pr-meta.on .pr-sw::after,.pr-camb.on .pr-sw::after{transform:translateX(21px)}
+.pr-camb{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:10px;border-radius:16px;border:2px solid #E6E0D6;background:#fff;padding:12px}
+.pr-camb.on{border-color:var(--green);background:var(--gsoft)}
+.pr-linea{height:12px;border-radius:99px;background:var(--track);overflow:hidden;margin-top:12px}
+.pr-linea i{display:block;height:100%;border-radius:99px;background:var(--green)}
+.pr-total{background:var(--green);color:#fff;border-radius:20px;padding:20px}
+.pr-total .num{font-size:44px;line-height:1.15}
+.pr-verde{background:var(--green);color:#fff}
+.pr-esc{position:fixed;inset:0;z-index:9000;background:linear-gradient(#CFE9F3 0,#EAF5F1 60%,#1F6E4A 60%);display:flex;flex-direction:column;overflow:hidden;color:#1A1A1A;animation:prIn .25s ease}
+.pr-esc.out{opacity:0;transition:opacity .25s}
+.pr-top{padding:calc(56px + var(--safe-t,0px)) 24px 0;text-align:center;color:#3C5A50;font-size:16px}
+.pr-top h1{font:700 32px/1.2 Poppins,"Poppins Fallback",sans-serif;color:#1A1A1A;margin:0 0 6px}
+.pr-paisaje{flex:1;min-height:0;width:100%;display:block;overflow:visible}
+.pr-pie{background:var(--bg);border-radius:28px 28px 0 0;padding:24px 24px calc(24px + var(--safe-b,0px));text-align:center;color:#6B6B6B;margin-top:-24px;position:relative}
+.pr-pie h2{font:700 24px/1.25 Poppins,"Poppins Fallback",sans-serif;color:#1A1A1A;margin:0 0 4px}
+.pr-esc~.confetti{z-index:9001}
+.pr-pie .btn{max-width:440px;margin-left:auto;margin-right:auto}
+.pr-juan{animation:prRide 1.9s cubic-bezier(.45,.05,.3,1) .35s both}
+.pr-moto{animation:prSalto .28s ease-in-out .35s 7;transform-box:fill-box;transform-origin:center bottom}
+.pr-estela{stroke-dasharray:100;animation:prEstela 1.3s ease-out 1s both}
+.pr-raya{animation:prRaya 1.9s cubic-bezier(.45,.05,.3,1) .35s both}
+.pr-aire{animation:prAire 2s ease-out .35s both}
+.pr-nube{animation:prNube 9s linear}
+.pr-tu{animation:prPop .4s cubic-bezier(.2,1.5,.5,1) 2.15s both;transform-box:fill-box;transform-origin:center}
+.pr-cor{animation:prPop .5s cubic-bezier(.2,1.5,.5,1) 1.7s both;transform-box:fill-box;transform-origin:center}
+.pr-band{animation:prBand 1.2s ease-in-out .3s 3;transform-box:fill-box;transform-origin:right center}
+.pr-pie h2,.pr-pie>div{animation:prSube .45s ease 1.9s both}
+@keyframes prIn{from{opacity:0}}
+@keyframes prRide{from{transform:translateX(-230px)}}
+@keyframes prSalto{50%{transform:translateY(-3px) rotate(-1.2deg)}}
+@keyframes prEstela{from{stroke-dashoffset:-100}}
+@keyframes prRaya{from{stroke-dashoffset:-144}}
+@keyframes prAire{0%{opacity:0}30%{opacity:1}100%{opacity:.35}}
+@keyframes prNube{from{transform:translateX(40px)}}
+@keyframes prPop{from{opacity:0;transform:scale(.4)}}
+@keyframes prBand{50%{transform:scaleX(.86) skewY(4deg)}}
+@keyframes prSube{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){.pr-esc *,.pr-esc{animation:none!important}}
+@media (min-width:700px){.pr-paisaje{max-height:62vh}}
