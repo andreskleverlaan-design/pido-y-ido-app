@@ -11178,6 +11178,7 @@
   var PIN_TXT = { incorrecto: 'Código incorrecto. Revisa con el cliente.', bloqueado: 'Demasiados intentos con el código. Llama al cliente y pídele que toque «Ya lo recibí» en su pedido.', cerrado: 'Este pedido ya no está en camino.', no_existe: 'No encontramos este pedido.' };
   function errTxt(e) {
     var m = String((e && (e.message || e.error_description)) || e || '');
+    if (/anon_lleno/.test(m)) return 'Hay mucha gente entrando ahora. Confirma tu número en Perfil o intenta en unos minutos.';
     if (/sesion_red|Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Sin conexión por un momento. Seguimos intentando; tu sesión sigue abierta.';
     if (/dom_max/.test(m)) return 'Llegaste al máximo por ahora. Intenta más tarde.';
     if (/no_page|no_rider/.test(m)) return 'Esta página ya no está disponible.';
@@ -13612,7 +13613,15 @@
   if (!ONLINE) window.addEventListener('storage', function (e) { if (e.key === KEY) { S = load(); render(); } });
   if (ONLINE) {
     CLOUD.live(function () { sync(); });
-    setInterval(function () { if (document.visibilityState !== 'hidden') sync(); }, 10000);
+    // Cada cuánto se actualiza la pantalla (ms): chat 5 s, pedido en curso / negocio / domiciliario 10 s, solo mirando 45 s.
+    var cadaCuanto = function () {
+      var p = parse().parts;
+      if (p[0] === 'reclamo' || p.indexOf('chat') >= 0) return 5000;
+      if (S.restId || S.role === 'rest' || S.role === 'dom' || S.myProfile || p[0] === 'pedido' || p[0] === 'entrega') return 10000;
+      return myActive().length ? 10000 : 45000;
+    };
+    var ultimoSync = now();
+    setInterval(function () { if (document.visibilityState !== 'hidden' && now() - ultimoSync >= cadaCuanto() - 500) { ultimoSync = now(); sync(); } }, 2500);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { sync(); keepAwake(parse().parts[0] === 'rest' && !!S.restId); } });
     window.addEventListener('online', function () { sync(); });
   }
