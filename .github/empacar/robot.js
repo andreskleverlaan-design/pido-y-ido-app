@@ -39,7 +39,7 @@ async function abrir(b, base, quien) {
     const t = m.text();
     // «sync» = no se pudieron traer los datos: la pantalla se queda en «Cargando…» (22 dic 2026, panel del negocio).
     if (/^sync\b/.test(t)) anota(quien, 'los datos no cargan: ' + t.slice(5));
-    else if (m.type() === 'error' && !/Failed to load resource|net::|ERR_|WebSocket/.test(t)) anota(quien, t);
+    else if (m.type() === 'error' && !/Failed to load resource|net::|ERR_|WebSocket|Blocked call to navigator\.vibrate/.test(t)) anota(quien, t);
   });
   donde[quien] = 'abrir la app';
   await p.goto(URL0 + '/#/' + { cliente: 'inicio', negocio: 'rest', domiciliario: 'dom' }[quien]);
