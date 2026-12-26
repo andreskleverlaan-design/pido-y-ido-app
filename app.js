@@ -3373,16 +3373,11 @@
   function iaEj(p) { return !ejOn() || p.sinFoto ? '' : ejAuto(p.nombre, p.seccion); }
   function iaFoto(p, i) {
     var k = iaEj(p), ig = p.sinFoto && ejOn() && ejAuto(p.nombre, p.seccion);
-    return '<button type="button" class="ia-f" id="iaF' + i + '" data-a="iaFotoNo" data-v="' + i + '"' + (k || ig ? '' : ' disabled') + ' aria-label="' + (k ? 'Quitar' : 'Poner') + ' foto de ejemplo">' + (k ? photo(ejUrl(k), '', 'width:56px;height:56px;border-radius:12px', 200) : '<span>' + (ig ? 'Poner foto' : 'Sin foto') + '</span>') + '</button>';
+    return '<button type="button" class="ia-f' + (k ? '' : ' no') + '" id="iaF' + i + '" data-a="iaFotoNo" data-v="' + i + '"' + (k || ig ? '' : ' disabled') + ' aria-label="' + (k ? 'Quitar' : 'Poner') + ' foto de ejemplo">' + (k ? photo(ejUrl(k), '', 'width:100%;height:100%;border-radius:0', 400) : ic('camera', 20)) + '</button>';
   }
-  function iaFotosTxt() {
-    var on = ui.ia.platos.filter(function (p) { return p.on; }), n = on.filter(iaEj).length;
-    return n ? '<b>' + n + ' de ' + on.length + ' platos ya tienen foto de ejemplo.</b> Los clientes ven «Foto de ejemplo». Toca una foto si no se parece a tu plato; después las cambias por fotos tuyas.' : 'Ningún plato lleva foto de ejemplo. Después puedes poner fotos a cada plato.';
-  }
-  function iaFotosN() { var e = document.getElementById('iaFn'); if (e && ui.ia) e.innerHTML = iaFotosTxt(); }
   document.addEventListener('input', function (e) {
     var m = e.target && /^iaN(\d+)$/.exec(e.target.id || ''), p = m && ui.ia && ui.ia.platos[+m[1]], b = p && document.getElementById('iaF' + m[1]); if (!b) return;
-    var antes = iaEj(p); p.nombre = e.target.value.trim(); if (iaEj(p) !== antes) { b.outerHTML = iaFoto(p, +m[1]); iaFotosN(); }
+    var antes = iaEj(p); p.nombre = e.target.value.trim(); if (iaEj(p) !== antes) { b.outerHTML = iaFoto(p, +m[1]); }
   });
   function ejDe(d) { return !!(d && d.ej && d.img && (d.img === ejUrl(d.ej) || d.img === ejPx(d.ej))); }
   function ejSugInner(name) {
@@ -7947,7 +7942,7 @@
       '<button class="toggle sm" data-a="mdOffDia" style="background:' + (dd.off ? 'var(--track)' : 'var(--gtint)') + ';color:' + (dd.off ? 'var(--muted)' : 'var(--green)') + '">' + (dd.off ? 'No hay ' + T.com : 'Hay ' + T.com) + '<span class="tr" style="background:' + (dd.off ? '#C9C1B7' : 'var(--green)') + ';--k:' + (dd.off ? '3px' : '19px') + '"></span></button></div>' +
       (dd.off ? '<div class="empty" style="padding:18px 8px">Los ' + MD_DIAS[i] + (i === 6 || i === 0 ? 's' : '') + ' no das ' + T.nom.toLowerCase() + '. Tu menú normal sigue igual.</div>'
         : (dd.ia ? '<div class="note amber mt12 small">' + ic('check', 14) + ' <b>Leído de tu foto.</b> Revisa lo amarillo y corrige si algo quedó mal.' + (ui.mdIaDudas ? ' <span class="muted">' + esc(ui.mdIaDudas) + '</span>' : '') + '</div>'
-            : des ? '' : '<label class="md-ia mt12"><span class="md-ia-ic">' + ic(ui.upBusy === 'mdia' ? 'refresh' : 'camera', 22) + '</span><span class="grow"><b>' + (ui.upBusy === 'mdia' ? 'Leyendo tu menú…' : 'Subir foto del menú') + '</b><span class="xs" style="display:block">Tómale foto al tablero o al papel. La IA llena el ' + MD_DIAS[i] + ' por ti.</span></span><input type="file" accept="image/*" data-file="mdIA" style="position:absolute;inset:0;opacity:0"' + (ui.upBusy ? ' disabled' : '') + '></label>') +
+            : des ? '' : '<label class="md-ia mt12"><span class="md-ia-ic">' + ic(ui.upBusy === 'mdia' ? 'refresh' : 'camera', 22) + '</span><span class="grow"><b>' + (ui.upBusy === 'mdia' ? 'Leyendo tu menú…' : 'Subir foto del menú') + '</b><span class="xs" style="display:block">Tómale foto al tablero o al papel. Pido llena el ' + MD_DIAS[i] + ' por ti.</span></span><input type="file" accept="image/*" data-file="mdIA" style="position:absolute;inset:0;opacity:0"' + (ui.upBusy ? ' disabled' : '') + '></label>') +
           '<div class="label mt12">Foto del ' + MD_DIAS[i] + '</div><div class="md-fdia">' + ((dd.img || c.img) ? photo(dd.img || c.img, '', 'width:64px;height:48px;border-radius:10px;flex:none;object-fit:cover', 200) : '<span class="md-fdia-none">' + ic('camera', 16) + '</span>') +
           '<div class="grow" style="min-width:0"><div class="b small">' + (dd.img ? 'Foto solo del ' + MD_DIAS[i] : 'La misma de todos los días') + '</div><div class="xs muted">' + (esEj(dd.img || c.img) ? 'Foto de ejemplo' : (dd.img || c.img) ? 'Tu foto' : 'Sin foto') + '</div></div>' +
           '<button class="btn btn-soft btn-sm" data-a="mdFoto" data-v="dia">Cambiar</button></div>' +
@@ -8425,13 +8420,12 @@
     var n = (r.menuFotos || []).length, busy = ui.upBusy === 'ia';
     var fin = '<input type="file" accept="image/*" multiple data-file="menuIA" style="position:absolute;inset:0;opacity:0"' + (busy ? ' disabled' : '') + '>';
     var docIn = '<input type="file" accept="' + DOC_ACCEPT + '" data-file="menuDoc" style="position:absolute;inset:0;opacity:0"' + (busy ? ' disabled' : '') + '>';
-    var ia = '<div class="card mt12 row" style="gap:12px;align-items:flex-start;border:2px solid var(--orange)"><span class="pi">' + ic(busy ? 'refresh' : 'star', 18) + '</span><div class="grow">' +
-      (busy ? '<div class="b">Leyendo tu carta…</div><div class="xs muted mt4">La IA está sacando los platos y precios. Puede tardar hasta 1 minuto; no cierres la app.</div>'
-        : '<div class="b">Sube tu carta: foto, PDF o Excel</div><div class="xs muted mt4">La IA lee los platos y precios en un minuto. Tú revisas todo antes de que salga en tu menú.</div>' +
+    if (busy) return '<div class="ia-lee mt12"><img src="' + BASE + 'img/pido.svg" alt=""><div class="grow"><div class="t-h3">Pido está leyendo tu carta…</div><div class="small mt4">Saca los platos y los precios, y les busca foto. Puede tardar hasta 1 minuto; no cierres la app.</div></div></div>';
+    var ia = '<div class="card mt12 row" style="gap:12px;align-items:flex-start;border:2px solid var(--orange)"><span class="pi">' + ic('star', 18) + '</span><div class="grow">' +
+      '<div class="b">Sube tu carta: foto, PDF o Excel</div><div class="xs muted mt4">Pido lee los platos y precios en un minuto. Tú revisas todo antes de que salga en tu menú.</div>' +
           '<label class="btn btn-primary btn-sm mt8" style="position:relative;overflow:hidden">' + ic('camera', 15) + ' Subir foto de la carta' + fin + '</label>' +
           '<label class="btn btn-outline btn-sm mt8" style="position:relative;overflow:hidden">' + ic('list', 15) + ' Subir PDF o Excel' + docIn + '</label>' +
-          '<div class="xs muted mt8">Puedes subir hasta 6 fotos a la vez (una por página), o tu carta en PDF o Excel.</div>') + '</div></div>';
-    if (busy) return ia;
+          '<div class="xs muted mt8">Puedes subir hasta 6 fotos a la vez (una por página), o tu carta en PDF o Excel.</div>' + '</div></div>';
     var wl = (window.PYI_CONFIG || {}).soporteMenuLink || 'https://wa.me/message/GBW3YSWHVORYB1';
     var wa = '<a class="btn btn-outline btn-block mt12" href="' + esc(wl) + '" target="_blank" rel="noopener">' + ic('msg', 18) + ' Envíanos la foto de tu menú</a>' +
       '<div class="xs muted mt4 center">Se abre WhatsApp con servicio al cliente. Nuestro equipo monta tu menú.</div>';
@@ -8463,8 +8457,8 @@
     img: 'No pudimos abrir esa foto. Prueba con otra (JPG o PNG), o tómale una captura de pantalla y sube la captura.',
     foto_pesada: 'Esa foto es muy pesada. Prueba con otra foto o con una captura de pantalla.',
     tiempo: 'La subida tardó mucho. Revisa tu internet e inténtalo otra vez.',
-    ia_limite: 'Ya usaste la lectura con IA 10 veces hoy. Inténtalo mañana, o mándanos la foto y lo hace nuestro equipo.',
-    ia_no: 'La IA no encontró platos con precio en la foto. Prueba con una foto más cerca, derecha y con buena luz.',
+    ia_limite: 'Ya usaste la lectura de cartas 10 veces hoy. Inténtalo mañana, o mándanos la foto y lo hace nuestro equipo.',
+    ia_no: 'Pido no encontró platos con precio en la foto. Prueba con una foto más cerca, derecha y con buena luz.',
     sin_fotos: 'No llegó la foto. Inténtalo otra vez.',
     muy_grande: 'El archivo es muy pesado (máximo 8 MB). Prueba con un PDF más liviano, o sube fotos de la carta.',
     xls_viejo: 'Ese Excel es de un formato viejo (.xls). Ábrelo y guárdalo como .xlsx, o sube un PDF o fotos de la carta.',
@@ -8608,20 +8602,22 @@
       '<a class="btn btn-ghost btn-block mt8" href="' + esc((window.PYI_CONFIG || {}).soporteMenuLink || 'https://wa.me/message/GBW3YSWHVORYB1') + '" target="_blank" rel="noopener">' + ic('msg', 16) + ' Envíanos la foto de tu menú</a>';
   }
   function iaSheet() {
-    var ia = ui.ia, on = ia.platos.filter(function (p) { return p.on; }).length;
-    return '<h2 class="t-h2">La IA leyó ' + ia.platos.length + ' platos</h2><p class="small muted mt4">Revisa nombres y precios. Quita la marca de lo que no quieras agregar.</p>' +
-      (ejOn() ? '<div class="note amber mt8 small" id="iaFn">' + iaFotosTxt() + '</div>' : '') +
-      (ia.dudas ? '<div class="note amber mt8 small">' + esc(ia.dudas) + '</div>' : '') +
-      '<div class="ia-list mt12">' + ia.platos.map(function (p, i) {
-        return '<div class="ia-row' + (p.on ? '' : ' off') + '"><label class="ia-chk"><input type="checkbox" data-ia="' + i + '"' + (p.on ? ' checked' : '') + ' aria-label="Agregar ' + esc(p.nombre) + '"></label>' + (ejOn() ? iaFoto(p, i) : '') +
-          '<div class="grow"><input class="input ia-n" id="iaN' + i + '" value="' + esc(p.nombre) + '" maxlength="60" aria-label="Nombre">' +
-          '<div class="row mt4" style="gap:8px;align-items:center"><span class="small muted">$</span><input class="input ia-p" id="iaP' + i + '" inputmode="numeric" value="' + esc(String(p.precio)) + '" aria-label="Precio">' +
-          '<span class="xs muted">' + esc(SEC_TXT[p.seccion] || p.seccion) + '</span></div>' +
-          (p.descripcion ? '<div class="xs muted mt4">' + esc(p.descripcion) + '</div>' : '') + '</div></div>';
-      }).join('') + '</div>' +
-      '<div class="note red mt8 small" id="iaErr" style="display:none"></div>' +
-      '<button class="btn btn-primary btn-xl btn-block mt16" data-a="iaAdd" id="iaGo"' + (on ? '' : ' disabled') + '>Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú</button>' +
-      '<button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>';
+    var ia = ui.ia, on = ia.platos.filter(function (p) { return p.on; }).length, secs = [];
+    ia.platos.forEach(function (p) { if (secs.indexOf(p.seccion) < 0) secs.push(p.seccion); });
+    return '<div class="ia-top"><img src="' + BASE + 'img/pido.svg" alt=""><h2 class="t-h2 grow">Pido leyó ' + ia.platos.length + ' platos</h2><button type="button" class="ia-x" data-a="closeSheet" aria-label="Cancelar">' + ic('x', 18) + '</button></div>' +
+      '<p class="small muted mt8">Revisa nombres y precios.' + (ejOn() && ia.platos.some(iaEj) ? ' Las fotos son de ejemplo: toca una para quitarla.' : '') + '</p>' +
+      (ia.dudas ? '<p class="small mt8">' + esc(ia.dudas) + '</p>' : '') +
+      secs.map(function (sx) {
+        return '<div class="ia-sec">' + esc(secTxt(sx)) + '</div><div class="ia-list">' + ia.platos.map(function (p, i) { return p.seccion === sx ? iaRow(p, i) : ''; }).join('') + '</div>';
+      }).join('') +
+      '<div class="ia-cta"><div class="note red small" id="iaErr" style="display:none;margin-bottom:8px"></div>' +
+      '<button class="btn btn-primary btn-xl btn-block" data-a="iaAdd" id="iaGo"' + (on ? '' : ' disabled') + '>Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú</button></div>';
+  }
+  function iaRow(p, i) {
+    return '<div class="ia-row' + (p.on ? '' : ' off') + '">' + (ejOn() ? iaFoto(p, i) : '') +
+      '<div class="grow"><input class="ia-n" data-nofocus id="iaN' + i + '" value="' + esc(p.nombre) + '" maxlength="60" aria-label="Nombre">' +
+      '<div class="ia-l2"><label class="ia-p">$<input data-nofocus id="iaP' + i + '" inputmode="numeric" value="' + esc(String(p.precio || '').replace(/\B(?=(\d{3})+$)/g, '.')) + '" aria-label="Precio"></label>' + (p.descripcion ? '<span class="ia-d">' + esc(p.descripcion) + '</span>' : '') + '</div></div>' +
+      '<label class="ia-chk"><input type="checkbox" data-nofocus data-ia="' + i + '"' + (p.on ? ' checked' : '') + ' aria-label="Agregar ' + esc(p.nombre) + '"><i>' + ic('check', 15, { sw: 3.2 }) + '</i></label></div>';
   }
   function iaRead() {
     (ui.ia ? ui.ia.platos : []).forEach(function (p, i) {
@@ -8648,9 +8644,9 @@
     return A2.menus.map(function (x) {
       return '<div class="card mt12"><div class="b">' + esc(x.name) + '</div><div class="xs muted mt4">' + esc(x.town || '') + ' · ya tiene ' + x.dishes + ' platos' + (x.at ? ' · ' + ago(Date.parse(x.at)) : '') + '</div>' +
         '<div class="row mt8" style="gap:8px;flex-wrap:wrap">' + (x.fotos || []).map(function (u, i) { return '<a class="btn btn-soft btn-xs" target="_blank" rel="noopener" href="' + esc(u) + '">' + ic('camera', 14) + ' Foto ' + (i + 1) + '</a>'; }).join('') + '</div>' +
-        '<button class="btn btn-primary btn-sm btn-block mt12" data-a="adminLeer" data-v="' + esc(x.id) + '"' + (A2.leyendo === x.id ? ' disabled' : '') + '>' + ic('star', 15) + (A2.leyendo === x.id ? ' Leyendo la carta… (hasta 1 min)' : ' Leer con IA') + '</button>' +
+        '<button class="btn btn-primary btn-sm btn-block mt12" data-a="adminLeer" data-v="' + esc(x.id) + '"' + (A2.leyendo === x.id ? ' disabled' : '') + '>' + ic('star', 15) + (A2.leyendo === x.id ? ' Leyendo la carta… (hasta 1 min)' : ' Que Pido la lea') + '</button>' +
         (A2.leido && A2.leido[x.id] && A2.leido[x.id].dudas ? '<div class="note amber mt8 small">' + esc(A2.leido[x.id].dudas) + '</div>' : '') +
-        (A2.leido && A2.leido[x.id] ? '<div class="xs green b mt8">La IA leyó ' + A2.leido[x.id].n + ' platos. Revisa nombres y precios antes de agregar.</div>' : '') +
+        (A2.leido && A2.leido[x.id] ? '<div class="xs green b mt8">Pido leyó ' + A2.leido[x.id].n + ' platos. Revisa nombres y precios antes de agregar.</div>' : '') +
         '<label class="label mt12" for="am' + esc(x.id) + '">Platos: una línea por plato</label><textarea class="input" id="am' + esc(x.id) + '" rows="' + (A2.leido && A2.leido[x.id] ? 14 : 6) + '" placeholder="Carne a la llanera | 25000 | 300 g, yuca y papa | Platos&#10;Limonada | 4000 | | Bebidas">' + esc((A2.amTxt || {})[x.id] || '') + '</textarea>' +
         '<div class="xs muted mt4">Nombre | precio | descripción (opcional) | sección (opcional: Entradas, Platos, Bebidas, Postres, Adicionales…)</div>' +
         '<button class="btn btn-green btn-sm btn-block mt8" data-a="adminMenuAdd" data-v="' + esc(x.id) + '">Agregar al menú y marcar como hecho</button></div>';
@@ -9366,10 +9362,10 @@
       CLOUD.adminLeerCarta(A2.key, id).then(function (d) {
         A2.leyendo = null; A2.leido = A2.leido || {}; A2.leido[id] = { n: d.n || 0, dudas: d.dudas || '' };
         var prev = (A2.amTxt[id] || '').trim(); A2.amTxt[id] = (prev ? prev + '\n' : '') + (d.lineas || '');
-        render(); toast(d.n ? 'Listo: ' + d.n + ' platos para revisar' : 'La IA no encontró platos en las fotos');
+        render(); toast(d.n ? 'Listo: ' + d.n + ' platos para revisar' : 'Pido no encontró platos en las fotos');
       }, function (e) {
         A2.leyendo = null; render();
-        toast({ ia_sin_clave: 'Falta la clave de la IA en Supabase (ANTHROPIC_API_KEY)', sin_fotos: 'Este negocio ya no tiene fotos', not_admin: 'Clave de administración incorrecta', ia_no: 'La IA no pudo leer estas fotos' }[e.message] || 'La IA no pudo leer la carta. Inténtalo otra vez o escríbela a mano.');
+        toast({ ia_sin_clave: 'Falta la clave de la IA en Supabase (ANTHROPIC_API_KEY)', sin_fotos: 'Este negocio ya no tiene fotos', not_admin: 'Clave de administración incorrecta', ia_no: 'Pido no pudo leer estas fotos' }[e.message] || 'Pido no pudo leer la carta. Inténtalo otra vez o escríbela a mano.');
       });
     },
     adminMenuAdd: function (el) {
@@ -10970,7 +10966,7 @@
       var r = R(S.restId), dishes = r.dishes.map(function (x) { return x.id === el.dataset.d ? Object.assign({}, x, { sec: el.dataset.v }) : x; });
       r.dishes = dishes; sheet(null); render(); push(restUpdate({ dishes: dishes })); toast('Guardado en ' + secTxt(el.dataset.v));
     },
-    iaFotoNo: function (el) { var i = +el.dataset.v, p = ui.ia && ui.ia.platos[i]; if (!p) return; p.sinFoto = !p.sinFoto; el.outerHTML = iaFoto(p, i); iaFotosN(); },
+    iaFotoNo: function (el) { var i = +el.dataset.v, p = ui.ia && ui.ia.platos[i]; if (!p) return; p.sinFoto = !p.sinFoto; el.outerHTML = iaFoto(p, i); },
     ejTodas: function () { ui.ejNo = {}; sheet(ejTodasSheet()); },
     ejTodasNo: function (el) { ui.ejNo[el.dataset.v] = !ui.ejNo[el.dataset.v]; sheetKeep(ejTodasSheet()); },
     ejTodasDo: function (el) {
@@ -13728,7 +13724,7 @@
     if (t.dataset.file === 'menuFoto' && t.files && t.files.length) { uploadMenuFotos(t.files); t.value = ''; return; }
     if (t.dataset.file === 'menuDoc' && t.files && t.files.length) { sheet(null); cartaDoc(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'menuIA' && t.files && t.files.length) { sheet(null); cartaIA(t.files); t.value = ''; return; }
-    if (t.dataset.ia != null && ui.ia) { iaRead(); ui.ia.platos[+t.dataset.ia].on = t.checked; var row = t.closest('.ia-row'); if (row) row.classList.toggle('off', !t.checked); iaFotosN(); var on = ui.ia.platos.filter(function (p) { return p.on; }).length, b = document.getElementById('iaGo'); if (b) { b.disabled = !on; b.textContent = 'Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú'; } return; }
+    if (t.dataset.ia != null && ui.ia) { iaRead(); ui.ia.platos[+t.dataset.ia].on = t.checked; var row = t.closest('.ia-row'); if (row) row.classList.toggle('off', !t.checked); var on = ui.ia.platos.filter(function (p) { return p.on; }).length, b = document.getElementById('iaGo'); if (b) { b.disabled = !on; b.textContent = 'Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú'; } return; }
     if (t.dataset.aChange === 'cc') { S.user.cc = t.value; save(); render(); var pi = document.getElementById('ph'); if (pi) pi.focus(); return; }
     if (t.dataset.file === 'wish' && t.files && t.files[0]) { uploadWish(t.files[0], t.dataset.r); t.value = ''; return; }
     if (t.dataset.file === 'dishMas' && t.files && t.files.length) { uploadDishMas(Array.prototype.slice.call(t.files)); t.value = ''; return; }
