@@ -3158,7 +3158,8 @@
     var openN = (fk ? base.filter(function (r) { return (r.kind || 'restaurante') === fk.id; }) : base).filter(abierto).length;
     // 090: con la dirección marcada, los que no llegan hasta allá van al final («Solo para recoger»).
     rutasCargar();
-    list.sort(function (a, b) { return (llega(b) ? 2 : 0) + (abierto(b) ? 1 : 0) - (llega(a) ? 2 : 0) - (abierto(a) ? 1 : 0); });
+    // Abiertos primero y, dentro de cada grupo, el negocio más nuevo arriba (pedido de Fecleron 2026-12-26).
+    list.sort(function (a, b) { return (llega(b) ? 2 : 0) + (abierto(b) ? 1 : 0) - (llega(a) ? 2 : 0) - (abierto(a) ? 1 : 0) || (b.createdAt || 0) - (a.createdAt || 0); });
     var nAll = list.length; if (!tiendas) list = filtrar(list);
     var h = '<div class="screen has-tabs' + (cartCount() ? ' has-cta' : '') + '">' +
       '<div class="row">' + (novP('cli') || logo(40, 'mark')) + '<button class="grow" style="text-align:left" data-a="editAddress"><div class="xs muted">Entregar en</div><div class="b row" style="gap:4px;font-size:15px"><span class="ellipsis">' + (S.user.address ? addrEtq() + esc(S.user.address.split(',')[0]) + ', ' + esc(myTown()) : esc(myTown()) + ' · Agrega tu dirección') + '</span>' + ic('down', 16) + '</div></button>' +
