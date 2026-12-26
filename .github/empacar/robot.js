@@ -154,7 +154,7 @@ async function carta(base, neg) {
   await hasta(() => platos().find(d => d.id === 'pollo').ej === 'pollo_asado', 'las fotos de ejemplo del menú no se guardaron');
   if (platos().find(d => d.id === 'jugo').img) throw new Error('puso foto a un plato que el negocio quitó');
   await neg.setInputFiles('[data-file="menuDoc"]', { name: 'carta.csv', mimeType: 'text/csv', buffer: Buffer.from('plato;precio;descripcion;seccion\n' + CARTA.map(x => x[0] + ';15000;;' + x[1]).join('\n')) });
-  await neg.waitForSelector('#iaGo'); await foto('2-leida');
+  await neg.waitForSelector('#iaGo'); await neg.waitForSelector('text=Pido leyó 40 platos'); await foto('2-leida');
   await neg.click('#iaF0'); // esta foto no se parece: queda sin foto
   await neg.fill('#iaN37', 'Pizza La Bomba'); // al corregir el nombre aparece la foto
   await neg.waitForSelector('#iaF37 img'); await foto('3-revisar'); await neg.click('#iaGo');
