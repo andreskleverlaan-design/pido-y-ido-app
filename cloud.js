@@ -132,7 +132,7 @@
   function mapRest(r) {
     return {
       id: r.id, owner: r.owner, kind: r.kind || 'restaurante', tipo: r.tipo || '', name: r.name, short: r.short || r.name, sub: r.sub || '', img: r.img || '', cats: r.cats || [],
-      eta: r.eta, pickup: r.pickup, min: r.min, fee: r.fee, gastos: Array.isArray(r.gastos) ? r.gastos : [], address: r.address, phone: r.phone, nequi: r.nequi || r.phone, davi: r.davi || '', llave: r.llave || '', licencia: r.licencia || '',
+      eta: r.eta, pickup: r.pickup, min: r.min, fee: r.fee, feeKm: r.fee_km == null ? null : Number(r.fee_km), feeBaseKm: r.fee_base_km == null ? 2 : Number(r.fee_base_km), feeTope: r.fee_tope == null ? null : Number(r.fee_tope), gastos: Array.isArray(r.gastos) ? r.gastos : [], address: r.address, phone: r.phone, nequi: r.nequi || r.phone, davi: r.davi || '', llave: r.llave || '', licencia: r.licencia || '',
       // 035-daviplata.sql: medios por transferencia que acepta el negocio. null = los dos (como antes).
       catalogo: !!r.catalogo,
       pagos: Array.isArray(r.pagos) ? r.pagos : null, pagosOk: Object.prototype.hasOwnProperty.call(r, 'pagos'),
@@ -195,7 +195,7 @@
     return v;
   }
   // Todos los negocios sin el menú (liviano) + el menú solo de mi municipio y de los negocios que hacen falta (mis pedidos, el que estoy viendo).
-  var LITE = 'id,owner,name,short,sub,img,cats,eta,pickup,min,fee,address,phone,nequi,davi,pagos,open,rating_sum,rating_count,created_at,gastos,lat,lng,radius_km,kind,tipo,catalogo,town,abre,cierra,horario,aprobado,logo,pausa_hasta,extra_min,extra_hasta,cerrado_dias,zonas,promo,bienvenida,gratis_hasta,n_platos';
+  var LITE = 'id,owner,name,short,sub,img,cats,eta,pickup,min,fee,address,phone,nequi,davi,pagos,open,rating_sum,rating_count,created_at,gastos,lat,lng,radius_km,' + (cfg.domicilioPorKm ? 'fee_km,fee_base_km,fee_tope,' : '') + 'kind,tipo,catalogo,town,abre,cierra,horario,aprobado,logo,pausa_hasta,extra_min,extra_hasta,cerrado_dias,zonas,promo,bienvenida,gratis_hasta,n_platos';
   async function loadRests(town, need, force) {
     need = need.filter(function (x, i) { return x && need.indexOf(x) === i; }).sort();
     var key = town + '|' + need.join(',') + '|' + custUid, g = gen;
@@ -405,6 +405,8 @@
   async function addToOrder(dbId, p) { await ensureCust(); return check(await cust.rpc('add_to_order', { p_id: dbId, p: p })); }
   async function addCancel(dbId) { await ensureCust(); return check(await cust.rpc('add_cancel', { p_id: dbId })); }
   async function restAgregar(dbId, ok, motivo) { var r = check(await rest.rpc('rest_agregar', { p_id: dbId, p_ok: !!ok, p_motivo: motivo || '' })); try { rest.functions.invoke('avisos-push', { body: { agregado: dbId } }).catch(function () {}); } catch (e) {} return r; }
+  // 090: distancia por la vía (en moto) de los negocios hasta la casa del cliente, y su vereda.
+  async function rutas(geo) { var r = await cust.functions.invoke('rutas', { body: { geo: geo } }); if (r.error || !r.data || r.data.error) throw new Error('rutas'); return r.data; }
   async function avisarAgregar(dbId) { try { await ensureCust(); await cust.functions.invoke('avisos-push', { body: { agregar: dbId } }); } catch (e) {} }
   async function markPaid(dbId) { await ensureCust(); return check(await cust.rpc('mark_paid', { p_id: dbId })); }
   async function rateOrder(dbId, stars, tags, text) {
@@ -1025,7 +1027,7 @@
     restReviews: restReviews, restReply: restReply, restEstado: restEstado, restCifras: restCifras, riderHoy: riderHoy, staffInvite: staffInvite, staffList: staffList, staffRemove: staffRemove, staffJoin: staffJoin,
     adminMenus: adminMenus, adminMenuAdd: adminMenuAdd, adminLeerCarta: adminLeerCarta, leerCarta: leerCarta, riderMeta: riderMeta, riderEdit: riderEdit, adminGratis: adminGratis, pushSave: pushSave, pushKey: pushKey, avisarPush: avisarPush, pushNative: pushNative, avisarCliente: avisarCliente, cuentaEliminar: cuentaEliminar,
     duenoLista: duenoLista, duenoCodigo: duenoCodigo, duenoActivo: duenoActivo, duenoCodigoVer: duenoCodigoVer, duenoUnir: duenoUnir, duenoRenovar: duenoRenovar, duenoQuitar: duenoQuitar,
-    addToOrder: addToOrder, addCancel: addCancel, restAgregar: restAgregar, avisarAgregar: avisarAgregar,
+    addToOrder: addToOrder, addCancel: addCancel, restAgregar: restAgregar, avisarAgregar: avisarAgregar, rutas: rutas,
     seguir: seguir, seguirAvisos: seguirAvisos, seguirSync: seguirSync, pushCliSave: pushCliSave, avisarSeguidores: avisarSeguidores,
     histUpload: histUpload, histAdd: histAdd, histDel: histDel, histVisto: histVisto, adminEstados: adminEstados, adminEstadoOcultar: adminEstadoOcultar,
     novMarca: novMarca, adminNovedades: adminNovedades, adminNovedad: adminNovedad, adminNovUpload: adminNovUpload, adminNovBorraArchivo: adminNovBorraArchivo, adminNovCrear: adminNovCrear, adminNovAvisar: adminNovAvisar, adminNovQuitar: adminNovQuitar,

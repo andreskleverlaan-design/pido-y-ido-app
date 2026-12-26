@@ -15,6 +15,10 @@ window.PYI_CONFIG = {
   codigoCliente: 'sms',
   // El cliente da su WhatsApp y su nombre la primera vez que va a pedir (al abrir el carrito). false = como antes (campos en «Confirmar pedido»).
   datosEnCarrito: true,
+  // 090 · Domicilio según la distancia: true cuando la base ya tiene 090-domicilio-por-km.sql y la función «rutas».
+  domicilioPorKm: true,
+  // Clave de Google Maps para el mapa (pública a propósito: solo sirve desde pidoyido.co). Vacía = mapa de antes.
+  googleMapsKey: 'AIzaSyC-CSoXCWJBeQqF9wk3pDAKlDDNINvFtLw',
   // WhatsApp de Pido y Ido para ayuda (clave olvidada, negocios nuevos). 10 números, ej. '3101234567'.
   soporteWhatsapp: '3006358524',
   // Enlace de WhatsApp de servicio al cliente para «Envíanos la foto de tu menú» (rol negocio).
