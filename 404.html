@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pido y Ido</title>
+<script>
+/* pidoyido.co/domi/<nombre>: la página de un domiciliario que todavía no tiene su copia propia (.github/empacar/domi.js). */
+var m = location.pathname.match(/^\/domi\/([a-z0-9]{2,24})\/?$/i);
+location.replace('/' + (m ? '#/domi/' + m[1].toLowerCase() : ''));
+</script></head><body><a href="/">Ir a Pido y Ido</a></body></html>
