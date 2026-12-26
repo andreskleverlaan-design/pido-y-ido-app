@@ -3276,21 +3276,21 @@
     ['frijoles', 'Fríjoles', 38431288, /frijol|frisol/], ['lentejas', 'Lentejas', 35763746, /lenteja/],
     ['sancocho', 'Sancocho', 5268849, /sancocho/], ['ajiaco', 'Ajiaco', 29538429, /ajiaco/], ['caldo', 'Caldo de costilla', 9394514, /caldo|consome/], ['sopa', 'Sopa', 32795462, /sopa|crema de|mondongo|cuchuco|mute\b/],
     ['mamona', 'Carne a la llanera / mamona', 36734939, /mamona|llanera|ternera/],
-    ['churrasco', 'Churrasco', 38895885, /churrasco/], ['costillas', 'Costillas BBQ', 8250702, /costilla/], ['pernil', 'Pernil / cerdo al horno', 9870022, /pernil|lechona|cerdo al horno|cerdo asado/],
+    ['churrasco', 'Churrasco', 38895885, /churras/], ['costillas', 'Costillas BBQ', 8250702, /costill/], ['pernil', 'Pernil / cerdo al horno', 9870022, /pernil|lechona|cerdo al horno|cerdo asado/],
     ['chuleta', 'Chuleta de cerdo', 40108719, /chuleta(?! valluna)|cerdo|lomo de cerdo/],
-    ['picada', 'Picada', 16014227, /picada|parrillada|mixto/], ['chorizo', 'Chorizo', 28736361, /chorizo|longaniza|morcilla/], ['chicharron', 'Chicharrón', 37121088, /chicharron/],
+    ['picada', 'Picada', 16014227, /picada|parrillada|plato mixto/], ['chorizo', 'Chorizo', 28736361, /chorizo|longaniza|morcilla/], ['chicharron', 'Chicharrón', 37121088, /chicharron/],
     ['milanesa', 'Milanesa / carne apanada', 1352274, /milanesa|carne apanada|chuleta valluna|schnitzel|cordon bleu/], ['sudado_pollo', 'Pollo sudado / guisado', 35358037, /sudado de pollo|pollo sudado|pollo guisado|pollo en salsa|gallina guisada/],
-    ['pollo_frito', 'Pollo frito / broaster', 33254639, /broaster|pollo frito|apanado/], ['pollo_asado', 'Pollo asado', 13458086, /pollo asado|pollo a la brasa|asadero|medio pollo|cuarto de pollo|pollo entero/],
+    ['pollo_frito', 'Pollo frito / broaster', 33254639, /broaster|pollo frito|pollo.* apanado/], ['pollo_asado', 'Pollo asado', 13458086, /pollo asado|pollo a la brasa|asadero|medio pollo|cuarto de pollo|pollo entero/],
     ['pechuga', 'Pechuga a la plancha', 6107757, /pechuga|pollo a la plancha|filete de pollo/], ['alitas', 'Alitas', 27562875, /alita|alas\b|wings/], ['nuggets', 'Nuggets', 39853099, /nugget/],
-    ['paella', 'Arroz marinero / paella', 32629172, /paella|arroz marinero|arroz (con|de) mariscos/],
+    ['paella', 'Arroz marinero / paella', 32629172, /paella|arroz marinero|arroz (con|de) (mariscos|camaron)|arroz a la valenciana/],
     ['arroz_atollado', 'Arroz atollado', 34110276, /arroz atoll?ad|atoyado|atollao/],
-    ['arroz_pollo', 'Arroz con pollo', 21821579, /arroz con pollo/], ['arroz_chino', 'Arroz chino / frito', 34683317, /arroz chino|arroz frito|arroz especial|chaufa/],
+    ['arroz_pollo', 'Arroz con pollo', 21821579, /arroz con pollo/], ['arroz_chino', 'Arroz chino / frito', 34683317, /arroz (chino|frito|especial|oriental|mixto|chow ?fan)|chaufa|chow ?fan/],
     ['arroz_verduras', 'Arroz con verduras', 19969203, /arroz (con|de) verduras|arroz vegetariano|arroz primavera/],
-    ['pescado_sudado', 'Pescado sudado / en salsa', 19068958, /pescado sudado|sudado de pescado|pescado en salsa|viudo de|tapado|pargo .*salsa|amarillo en salsa/], ['salmon', 'Salmón', 7627415, /salmon/],
+    ['pescado_sudado', 'Pescado sudado / en salsa', 19068958, /pescado sudado|sudado de pescado|(mojarra|amarillo|bagre|cachama|bocachico) sudad|pescado en salsa|viudo de|tapado|pargo .*salsa|amarillo en salsa/], ['salmon', 'Salmón', 7627415, /salmon/],
     ['pescado', 'Pescado frito / mojarra', 5041495, /pescado|mojarra|bagre|cachama|tilapia|trucha|robalo|pargo|bocachico|pelada|amarillo al |amarillo (frito|asado|dorado)/], ['ceviche', 'Ceviche / cóctel', 29188618, /ceviche|coctel de/], ['cazuela', 'Cazuela de mariscos', 16357831, /cazuela de mariscos|cazuela marinera|mariscos/],
     ['camarones', 'Camarones', 36942418, /camaron|langostin|langosta/],
     ['guisada', 'Carne guisada / sobrebarriga', 34636462, /carne guisada|carne sudada|sobrebarriga|carne en salsa|estofado|goulash/], ['lengua', 'Lengua en salsa', 17942032, /lengua/], ['higado', 'Hígado encebollado', 8878358, /higado/], ['saltado', 'Lomo saltado', 28503593, /lomo salt|saltado de|carne salteada|res salteada/],
-    ['salchipapa', 'Salchipapa', 31533630, /salchipapa/], ['aros_cebolla', 'Aros de cebolla', 40646651, /aros de cebolla|aritos|onion rings/], ['papa_cheddar', 'Papas con queso cheddar', 12946720, /cheddar|papas? (con|en) queso|papas? gratinadas?/], ['papa_espiral', 'Papa en espiral', 8250332, /espiral|papa tornado/], ['mazorcada', 'Mazorcada', 33661250, /mazorcada|desgranado|mazorca|esquite|elote/],
+    ['salchipapa', 'Salchipapa', 31533630, /salchi(?!ch)|chori ?-?papa/], ['aros_cebolla', 'Aros de cebolla', 40646651, /aros de cebolla|aritos|onion rings/], ['papa_cheddar', 'Papas con queso cheddar', 12946720, /cheddar|papas? (con|en) queso|papas? gratinadas?/], ['papa_espiral', 'Papa en espiral', 8250332, /espiral|papa tornado/], ['mazorcada', 'Mazorcada', 33661250, /mazorcada|desgranado|mazorca|esquite|elote/],
     ['papas', 'Papas a la francesa', 29150162, /papas?( a la)? francesa|papas fritas|porcion de papa|^ combo/],
     ['pizza_hawaiana', 'Pizza hawaiana', 27582703, /hawaian/], ['pizza_pollo_champinon', 'Pizza pollo y champiñón', 2762942, /pizza.*champi/], ['pizza_mazorca', 'Pizza pollo mazorca', 367915, /pizza.*(mazorca|pollo.*ma[ií]z)/], ['pizza_carnes', 'Pizza carnes frías', 825661, /pizza.*(carnes|peperoni|pepperoni|salami)/], ['pizza_colombiana', 'Pizza colombiana', 2619967, /pizza.*colombian/], ['pizza_criolla', 'Pizza criolla', 803290, /pizza.*criolla/], ['pizza_mexicana', 'Pizza mexicana', 1566837, /pizza.*mexican/], ['pizza_bolonesa', 'Pizza boloñesa', 4773767, /pizza.*bolo[ñn]esa/], ['pizza_vegetariana', 'Pizza vegetariana', 1260968, /pizza.*vegetarian/], ['pizza_granja', 'Pizza de la granja', 315755, /pizza.*(granja|ranchera)/], ['pizza', 'Pizza', 12557605, /pizza|calzone/], ['sandwich', 'Sándwich', 19202829, /sandwich|sanduche|sub\b/],
     ['wrap', 'Wrap', 5175625, /wrap|shawarma/], ['burrito', 'Burrito', 27603260, /burrito/], ['tacos', 'Tacos', 5837196, /\btaco/], ['nachos', 'Nachos', 12557546, /nacho/],
@@ -3300,8 +3300,8 @@
     ['patacon', 'Patacón', 32655071, /patacon|canastilla/], ['maduro', 'Plátano maduro con queso', 19781591, /platano|^ maduros? | maduros? (con|asado|frito)/], ['desmechada', 'Carne desmechada', 29450678, /desmechada|ropa vieja|pabellon/], ['quesadilla', 'Quesadilla', 4955213, /quesadilla/], ['sushi', 'Sushi', 3147493, /sushi|maki/],
     ['tamal', 'Tamal', 14179987, /tamal/], ['huevo_frito', 'Huevo frito', 722223, /huevos? (frito|estrellado)/], ['huevos', 'Huevos pericos', 6109498, /huevo|perico|omelet/], ['desayuno', 'Desayuno con chocolate', 37025259, /desayuno|calentado/],
     ['aromatica', 'Aromática / aguapanela', 28989042, /aromatica|infusion|agua ?de ?panela|aguapanela|\bte\b(?! helado| frio)/], ['yogurt', 'Yogur / kumis / avena', 7646663, /yogur|kumis|parfait|avena/], ['michelada', 'Michelada', 7377026, /michelada|chelada/],
-    ['jugo_botella', 'Jugo en botella / caja', 26791662, /jugo hit|\bhit\b|jugo (de|en) caja|jugo en botella|del valle|tutifruti/],
-    ['jugo', 'Jugo natural', 37214597, /jugo|zumo/], ['limonada', 'Limonada', 27551844, /limonada/], ['batido', 'Batido / smoothie', 12119029, /batido|smoothie/], ['malteada', 'Malteada', 6463660, /malteada|milkshake/],
+    ['jugo_botella', 'Jugo en botella / caja', 26791662, /jugos? hit|\bhit\b|jugo (de|en) caja|jugo en botella|del valle|tutifruti/],
+    ['jugo', 'Jugo natural', 37214597, /jugo|zumo|naranjada|mandarinada|lulada/], ['limonada', 'Limonada', 27551844, /limonada/], ['batido', 'Batido / smoothie', 12119029, /batido|smoothie/], ['malteada', 'Malteada', 6463660, /malteada|milkshake/],
     ['gaseosa', 'Gaseosa', 5860659, /gaseosa|coca(-| )?cola|\bcoca\b|pepsi|postobon|colombiana|sprite|soda|manzana postobon/], ['agua', 'Agua', 31699476, /\bagua\b|cristal/], ['cerveza', 'Cerveza', 5537952, /cerveza|aguila|poker|club colombia|corona/],
     ['te_helado', 'Té helado', 11009226, /te helado|te frio|mr tea|hatsu/], ['cafe', 'Café / tinto', 38523136, /cafe|tinto|capuchino|latte|americano/], ['chocolate', 'Chocolate caliente', 11043663, /chocolate caliente|chocolate en leche|chocolate con/],
     ['helado', 'Helado', 7761650, /helado|cono|paleta/], ['milhoja', 'Milhoja', 14482783, /milhoja|mil hoja/], ['merengon', 'Merengón', 10312551, /merengon|merengue|pavlova/], ['gelatina', 'Gelatina', 8191226, /gelatina|jello/],
@@ -3324,6 +3324,66 @@
   function ejLbl(d) { return !!(d && d.ej && d.img && d.img === ejPx(d.ej)); }
   function ejMatch(name) { var n = ' ' + normTxt(name).replace(/\s+/g, ' ') + ' '; if (n.trim().length < 3) return null; // «casero/casera» solo da la foto de almuerzo si el nombre no dice otro plato (Pollo casero = pollo).
     return EJ.filter(function (x) { return x[3].test(n); })[0] || (/ caser[oa]s? /.test(n) ? EJ.filter(function (x) { return x[0] === (/ pollo /.test(n) ? 'sudado_pollo' : 'almuerzo'); })[0] : null); }
+  // Foto de ejemplo que se pone sola (carta subida, platos sin foto). Más estricta que la sugerencia del editor: manda la comida que
+  // va primero en el nombre («Pizza de chorizo» = pizza, «Mixto con papas» = nada). Con la duda, el plato queda sin foto.
+  var EJ_SEC = /hamburgues|burger|burguer|perro|hot ?dog|pizza|salchipapa|mazorcada|alita|\balas\b|sandwich|sanduche|jugo|limonada|cerveza|gaseosa|malteada|batido|helado|sushi|empanada|arepa|patacon|waffle|crepe|ensalada|sopa|burrito|\btaco|churrasco|costilla|ceviche/;
+  var EJ_NO = /^ (arroz|pastel|salsa|adicion|adicional|queso|leche|granizad[oa]s?|frappe|frappuccino|ramen|pinchos?|chiguiro|bowl|tostaditas?|sodificada|oblea|pan (de )?(burger|burguer|perro|hamburguesa)|combo|promo|cajita|menu infantil|desayuno sorpresa|productos?) /;
+  var EJ_NO_SI = /^(arroz|paella|pastel_pollo)/, EJ_COMBO = /^(hamb|perro|choriperro|alitas|costillas|pizza|salchipapa|pollo)/;
+  function ejFam(k) { return /^hamb/.test(k) ? 'hamb' : k.split('_')[0]; }
+  function ejAuto(name, sec) {
+    var n = ' ' + normTxt(name).replace(/[^a-z0-9/]+/g, ' ').trim() + ' ', s = ' ' + normTxt(sec).trim() + ' ', no = EJ_NO.test(n);
+    if (n.trim().length < 3 || / (adicion|extra|salsa|topping)/.test(s)) return '';
+    n = n.replace(/ en (agua|soda|leche) /, ' ');
+    var con = n.search(/ con /), best = '', at = 1e9;
+    EJ.forEach(function (x) {
+      var m = x[3].exec(n), i; if (!m) return;
+      i = m.index + (m[0].charAt(0) === ' ' ? 1 : 0);
+      if (con >= 0 && i > con || / combo/.test(m[0])) return;
+      if (x[0] === 'carne' && i > 1) return; // «Combo arroz y carne» no es un plato de carne
+      if (/^(carne|desmechada|tocineta)$/.test(x[0]) || /^(cono|hawaian|llanera)$/.test(m[0])) i += 500; // solo dicen el estilo: manda otra palabra, o la sección
+      if (i < at) { at = i; best = x[0]; }
+    });
+    if (best === 'pizza_hawaiana' && !/pizza/.test(n)) best = '';
+    // Mismo tipo, más exacto: «Pizza porción hawaiana», «Hamburguesa especial con papas».
+    if (best) best = EJ.filter(function (x) { return ejFam(x[0]) === ejFam(best) && x[3].test(n); })[0][0];
+    if (/^pollo_/.test(best) && /broaster|frito|apanado/.test(n)) best = 'pollo_frito';
+    if (no && !(EJ_NO_SI.test(best) || / combo /.test(n) && EJ_COMBO.test(best))) return '';
+    // «Criolla» en la sección «Hamburguesas» = hamburguesa.
+    if (!no && (!best || at >= 500) && EJ_SEC.test(s)) {
+      var e = ejMatch(sec), c = e && EJ.filter(function (x) { return ejFam(x[0]) === ejFam(e[0]) && x[3].test(s.slice(0, -1) + n); })[0];
+      if (e) best = (c || e)[0];
+    }
+    return best;
+  }
+  function ejPon(d) { var k = ejOn() && !d.img ? ejAuto(d.name, secOf(d)) : ''; return k ? Object.assign({}, d, { img: ejUrl(k), ej: k }) : d; }
+  // Platos del menú que siguen sin foto y a los que les sirve una de ejemplo.
+  function ejFaltan(r) { return !ejOn() || isShop(r) || isCatalog(r) ? [] : sinMd(r.dishes).filter(function (d) { return !d.ejNo && ejPon(d) !== d; }); } // ejNo = el negocio ya dijo que no a la foto de ejemplo
+  function ejFaltanCard(r) {
+    var n = ejFaltan(r).length;
+    return n ? '<div class="card mt12 row" style="gap:12px;align-items:flex-start"><span class="pi">' + ic('camera', 18) + '</span><div class="grow"><div class="b">' + n + (n > 1 ? ' platos sin foto' : ' plato sin foto') + '</div><div class="xs muted mt4">Ponles una foto de ejemplo de una vez. Después las cambias por fotos tuyas.</div>' +
+      '<button class="btn btn-primary btn-sm mt8" data-a="ejTodas">Poner fotos de ejemplo</button></div></div>' : '';
+  }
+  function ejTodasSheet() {
+    var l = ejFaltan(R(S.restId)), no = ui.ejNo || {}, on = l.filter(function (d) { return !no[d.id]; }).length;
+    return '<h2 class="t-h2">Fotos de ejemplo</h2><p class="small muted mt4">Los clientes ven «Foto de ejemplo» en cada una. Toca una foto si no se parece a tu plato: ese queda sin foto.</p>' +
+      '<div class="ej-grid mt12" style="max-height:52vh">' + l.map(function (d) { return '<button type="button" data-a="ejTodasNo" data-v="' + esc(d.id) + '" aria-pressed="' + !no[d.id] + '"' + (no[d.id] ? ' style="opacity:.35"' : '') + '>' + photo(ejPon(d).img, '', 'width:100%;aspect-ratio:1;border-radius:12px', 200) + '<span>' + esc(d.name) + '</span></button>'; }).join('') + '</div>' +
+      '<button class="btn btn-primary btn-xl btn-block mt16" data-a="ejTodasDo"' + (on ? '' : ' disabled') + '>Poner ' + on + (on === 1 ? ' foto' : ' fotos') + '</button><button class="btn btn-ghost btn-block mt8" data-a="closeSheet">Cancelar</button>';
+  }
+  // Foto de cada plato en la lista que leyó la IA. Tocar = quitar o volver a poner.
+  function iaEj(p) { return !ejOn() || p.sinFoto ? '' : ejAuto(p.nombre, p.seccion); }
+  function iaFoto(p, i) {
+    var k = iaEj(p), ig = p.sinFoto && ejOn() && ejAuto(p.nombre, p.seccion);
+    return '<button type="button" class="ia-f" id="iaF' + i + '" data-a="iaFotoNo" data-v="' + i + '"' + (k || ig ? '' : ' disabled') + ' aria-label="' + (k ? 'Quitar' : 'Poner') + ' foto de ejemplo">' + (k ? photo(ejUrl(k), '', 'width:56px;height:56px;border-radius:12px', 200) : '<span>' + (ig ? 'Poner foto' : 'Sin foto') + '</span>') + '</button>';
+  }
+  function iaFotosTxt() {
+    var on = ui.ia.platos.filter(function (p) { return p.on; }), n = on.filter(iaEj).length;
+    return n ? '<b>' + n + ' de ' + on.length + ' platos ya tienen foto de ejemplo.</b> Los clientes ven «Foto de ejemplo». Toca una foto si no se parece a tu plato; después las cambias por fotos tuyas.' : 'Ningún plato lleva foto de ejemplo. Después puedes poner fotos a cada plato.';
+  }
+  function iaFotosN() { var e = document.getElementById('iaFn'); if (e && ui.ia) e.innerHTML = iaFotosTxt(); }
+  document.addEventListener('input', function (e) {
+    var m = e.target && /^iaN(\d+)$/.exec(e.target.id || ''), p = m && ui.ia && ui.ia.platos[+m[1]], b = p && document.getElementById('iaF' + m[1]); if (!b) return;
+    var antes = iaEj(p); p.nombre = e.target.value.trim(); if (iaEj(p) !== antes) { b.outerHTML = iaFoto(p, +m[1]); iaFotosN(); }
+  });
   function ejDe(d) { return !!(d && d.ej && d.img && (d.img === ejUrl(d.ej) || d.img === ejPx(d.ej))); }
   function ejSugInner(name) {
     var e = ejMatch(name), tile = 'padding:0;border-radius:14px;overflow:hidden;width:64px;height:64px;flex:none;';
@@ -6490,7 +6550,7 @@
         var on = !!f.catalogo === (o[0] === '1');
         return '<button class="card como-opt' + (on ? ' on' : '') + '" data-a="rmSet" data-k="catalogo" data-v="' + o[0] + '" aria-pressed="' + on + '"><span class="pi">' + ic(o[1], 18) + '</span><span class="grow"><span class="b" style="display:block">' + o[2] + '</span><span class="small muted">' + o[3] + '</span></span><span class="como-radio">' + (on ? ic('check', 14, { sw: 3 }) : '') + '</span></button>';
       }).join('') + '</div>' + (f.catalogo && !R(S.restId).catalogo ? '<div class="xs muted mt8">Toca <b>Guardar</b> y luego agrega tus productos en <b>Catálogo</b>.</div>' : '');
-    var cMenu = (shop ? '' : cat ? prodAdmin(r) : '<div class="row between mt24" id="rmMenu"><h2 class="t-h2">Tu menú</h2><span class="small muted">' + sinMd(r.dishes).length + ' platos</span></div>' + dishMeter(r) + ejNudge(r) + mdAdminCard(r) + mdAdminCard(r, 'des') + adBtn(r) + incBtn(r) + bpBtn(r) + (made && sinMd(r.dishes).length >= 8 ? '' : menuFotoCard(r)) +
+    var cMenu = (shop ? '' : cat ? prodAdmin(r) : '<div class="row between mt24" id="rmMenu"><h2 class="t-h2">Tu menú</h2><span class="small muted">' + sinMd(r.dishes).length + ' platos</span></div>' + dishMeter(r) + ejFaltanCard(r) + ejNudge(r) + mdAdminCard(r) + mdAdminCard(r, 'des') + adBtn(r) + incBtn(r) + bpBtn(r) + (made && sinMd(r.dishes).length >= 8 ? '' : menuFotoCard(r)) +
       (sinMd(r.dishes).length ? allSecs(r.dishes).map(function (sx) {
         var list = sinMd(r.dishes).filter(function (d) { return secOf(d) === sx; }); if (!list.length) return '';
         return '<div class="menu-sec-h">' + esc(secTxt(sx)) + ' <span class="muted">' + list.length + '</span></div><div class="card" style="padding:4px 14px">' + list.map(function (d) {
@@ -8549,10 +8609,11 @@
   }
   function iaSheet() {
     var ia = ui.ia, on = ia.platos.filter(function (p) { return p.on; }).length;
-    return '<h2 class="t-h2">La IA leyó ' + ia.platos.length + ' platos</h2><p class="small muted mt4">Revisa nombres y precios. Quita la marca de lo que no quieras agregar. Después puedes poner fotos y opciones a cada plato.</p>' +
+    return '<h2 class="t-h2">La IA leyó ' + ia.platos.length + ' platos</h2><p class="small muted mt4">Revisa nombres y precios. Quita la marca de lo que no quieras agregar.</p>' +
+      (ejOn() ? '<div class="note amber mt8 small" id="iaFn">' + iaFotosTxt() + '</div>' : '') +
       (ia.dudas ? '<div class="note amber mt8 small">' + esc(ia.dudas) + '</div>' : '') +
       '<div class="ia-list mt12">' + ia.platos.map(function (p, i) {
-        return '<div class="ia-row' + (p.on ? '' : ' off') + '"><label class="ia-chk"><input type="checkbox" data-ia="' + i + '"' + (p.on ? ' checked' : '') + ' aria-label="Agregar ' + esc(p.nombre) + '"></label>' +
+        return '<div class="ia-row' + (p.on ? '' : ' off') + '"><label class="ia-chk"><input type="checkbox" data-ia="' + i + '"' + (p.on ? ' checked' : '') + ' aria-label="Agregar ' + esc(p.nombre) + '"></label>' + (ejOn() ? iaFoto(p, i) : '') +
           '<div class="grow"><input class="input ia-n" id="iaN' + i + '" value="' + esc(p.nombre) + '" maxlength="60" aria-label="Nombre">' +
           '<div class="row mt4" style="gap:8px;align-items:center"><span class="small muted">$</span><input class="input ia-p" id="iaP' + i + '" inputmode="numeric" value="' + esc(String(p.precio)) + '" aria-label="Precio">' +
           '<span class="xs muted">' + esc(SEC_TXT[p.seccion] || p.seccion) + '</span></div>' +
@@ -8575,7 +8636,7 @@
       l = l.trim(); if (!l) return;
       var p = l.split('|').map(function (x) { return x.trim(); }), pr = +String(p[1] || '').replace(/\D/g, '');
       if (!p[0] || !pr) { bad.push(i + 1); return; }
-      out.push({ id: 'd' + now().toString(36) + i, name: p[0].slice(0, 60), price: pr, desc: (p[2] || '').slice(0, 140), img: '', sec: p[3] || 'Platos' });
+      out.push(ejPon({ id: 'd' + now().toString(36) + i, name: p[0].slice(0, 60), price: pr, desc: (p[2] || '').slice(0, 140), img: '', sec: p[3] || 'Platos' }));
     });
     return { dishes: out, bad: bad };
   }
@@ -10909,13 +10970,22 @@
       var r = R(S.restId), dishes = r.dishes.map(function (x) { return x.id === el.dataset.d ? Object.assign({}, x, { sec: el.dataset.v }) : x; });
       r.dishes = dishes; sheet(null); render(); push(restUpdate({ dishes: dishes })); toast('Guardado en ' + secTxt(el.dataset.v));
     },
+    iaFotoNo: function (el) { var i = +el.dataset.v, p = ui.ia && ui.ia.platos[i]; if (!p) return; p.sinFoto = !p.sinFoto; el.outerHTML = iaFoto(p, i); iaFotosN(); },
+    ejTodas: function () { ui.ejNo = {}; sheet(ejTodasSheet()); },
+    ejTodasNo: function (el) { ui.ejNo[el.dataset.v] = !ui.ejNo[el.dataset.v]; sheetKeep(ejTodasSheet()); },
+    ejTodasDo: function (el) {
+      var r = R(S.restId), l = ejFaltan(r), n = l.filter(function (d) { return !ui.ejNo[d.id]; }).length;
+      var dishes = r.dishes.map(function (d) { return l.indexOf(d) < 0 ? d : ui.ejNo[d.id] ? Object.assign({}, d, { ejNo: true }) : ejPon(d); }); el.disabled = true;
+      restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; sheet(null); render(); toast('¡Listo! ' + n + (n === 1 ? ' plato con foto de ejemplo' : ' platos con foto de ejemplo')); sync(); },
+        function (e) { el.disabled = false; toast(errTxt(e)); });
+    },
     iaAdd: function () {
       var r = R(S.restId); if (!r || !ui.ia) return;
       iaRead();
       var sel = ui.ia.platos.filter(function (p) { return p.on; }), bad = sel.filter(function (p) { return !p.nombre || !p.precio || p.precio < 500; });
       if (bad.length) { var e = document.getElementById('iaErr'); e.style.display = ''; e.textContent = 'Revisa ' + bad.map(function (p) { return '«' + (p.nombre || 'sin nombre') + '»'; }).join(', ') + ': falta el nombre o el precio (mínimo $500).'; return; }
       var t = now().toString(36), first = !r.dishes.length;
-      var nuevos = sel.map(function (p, i) { return { id: 'd' + t + i, name: p.nombre.slice(0, 60), price: p.precio, desc: String(p.descripcion || '').slice(0, 140), img: '', sec: p.seccion || 'Platos', top: first && i < 3 }; });
+      var nuevos = sel.map(function (p, i) { return { id: 'd' + t + i, name: p.nombre.slice(0, 60), price: p.precio, desc: String(p.descripcion || '').slice(0, 140), img: '', sec: p.seccion || 'Platos', top: first && i < 3 }; }).map(function (d, i) { return sel[i].sinFoto ? Object.assign(d, { ejNo: true }) : ejPon(d); });
       var dishes = r.dishes.concat(nuevos), b = document.getElementById('iaGo'); if (b) b.disabled = true;
       restUpdate({ dishes: dishes }).then(function () { r.dishes = dishes; ui.ia = null; sheet(null); render(); toast('¡Listo! ' + nuevos.length + (nuevos.length === 1 ? ' plato agregado' : ' platos agregados') + ' a tu menú'); sync(); },
         function (e) { if (b) b.disabled = false; toast(errTxt(e)); });
@@ -11048,6 +11118,7 @@
       if (fts.length) nd.fotos = fts; else delete nd.fotos;
       if (ui.dish.img && ui.dish.ilus) nd.ilus = true; else delete nd.ilus;
       if (ejDe(ui.dish)) { nd.ej = ui.dish.ej; delete nd.ilus; delete nd.fotos; } else delete nd.ej;
+      if (nd.img) delete nd.ejNo; else if (old && old.ej) nd.ejNo = true; // quitó la foto de ejemplo: no ofrecerla otra vez
       // Opcional: ingredientes y alérgenos. Lo que se deja en blanco no se guarda.
       var ing = ((document.getElementById('di') || {}).value || '').trim().slice(0, 300);
       if (ing) nd.ing = ing; else delete nd.ing;
@@ -13657,7 +13728,7 @@
     if (t.dataset.file === 'menuFoto' && t.files && t.files.length) { uploadMenuFotos(t.files); t.value = ''; return; }
     if (t.dataset.file === 'menuDoc' && t.files && t.files.length) { sheet(null); cartaDoc(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'menuIA' && t.files && t.files.length) { sheet(null); cartaIA(t.files); t.value = ''; return; }
-    if (t.dataset.ia != null && ui.ia) { iaRead(); ui.ia.platos[+t.dataset.ia].on = t.checked; var row = t.closest('.ia-row'); if (row) row.classList.toggle('off', !t.checked); var on = ui.ia.platos.filter(function (p) { return p.on; }).length, b = document.getElementById('iaGo'); if (b) { b.disabled = !on; b.textContent = 'Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú'; } return; }
+    if (t.dataset.ia != null && ui.ia) { iaRead(); ui.ia.platos[+t.dataset.ia].on = t.checked; var row = t.closest('.ia-row'); if (row) row.classList.toggle('off', !t.checked); iaFotosN(); var on = ui.ia.platos.filter(function (p) { return p.on; }).length, b = document.getElementById('iaGo'); if (b) { b.disabled = !on; b.textContent = 'Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú'; } return; }
     if (t.dataset.aChange === 'cc') { S.user.cc = t.value; save(); render(); var pi = document.getElementById('ph'); if (pi) pi.focus(); return; }
     if (t.dataset.file === 'wish' && t.files && t.files[0]) { uploadWish(t.files[0], t.dataset.r); t.value = ''; return; }
     if (t.dataset.file === 'dishMas' && t.files && t.files.length) { uploadDishMas(Array.prototype.slice.call(t.files)); t.value = ''; return; }

@@ -153,6 +153,11 @@ async function conectar(ctx, base, faltan) {
     if (p.startsWith('/auth/v1/user')) { const q = Object.keys(UID).find(k => UID[k] === uid); return q ? di(200, sesion(q).user) : di(401, { message: 'sin sesión' }); }
     if (p.startsWith('/auth/v1/')) { const s = sesion('cli'); return di(200, s); }
     if (p.startsWith('/storage/v1/object/sign')) return di(200, []);
+    // La «IA» de la carta: cada fila del archivo (nombre, precio, descripción, sección) es un plato.
+    if (p === '/functions/v1/leer-carta') {
+      const platos = String((cuerpo || {}).texto || '').split('\n').map(l => l.split('\t')).filter(x => +x[1]).map(x => ({ nombre: x[0], precio: +x[1], descripcion: x[2] || '', seccion: x[3] || '' }));
+      return di(200, { platos, n: platos.length, dudas: '' });
+    }
     return di(200, {}); // functions/v1 (avisos push): no hacen nada
   });
 }
