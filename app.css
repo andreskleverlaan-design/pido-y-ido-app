@@ -1747,6 +1747,8 @@ body.hv-open{overflow:hidden}
 .dm-color{background:var(--dm);color:#fff;text-align:center;padding:40px 20px 28px;display:flex;flex-direction:column;align-items:center}
 .dm-color h1{font-size:28px;margin-top:12px}
 .dm-color .badge{background:rgba(255,255,255,.18);color:#fff}
+.dm-corte{display:flex;align-items:center;gap:12px;margin:28px 0 14px;color:var(--muted);font-size:13px;font-weight:600}
+.dm-corte::before,.dm-corte::after{content:'';flex:1;height:1px;background:#D9D1C6}
 .dm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .dm-grid .card{display:block;margin:0}
 .dm-fila{padding:10px;gap:12px;margin-top:10px}
