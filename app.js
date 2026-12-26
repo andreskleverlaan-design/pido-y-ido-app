@@ -2998,7 +2998,7 @@
     clientes: [
       ['¿Qué pasa cuando abro el enlace de un domiciliario?', 'Ves su página. Abrirla no cambia nada en tu cuenta. Queda como tu domiciliario cuando tocas «Quiero que me lo lleve» o cuando eliges un negocio en su página.'],
       ['¿Necesito una cuenta?', 'Sí, para guardarlo y para pedir. Confirmas tu celular una sola vez con un código por SMS y él queda guardado solo, sin abrir el enlace otra vez.'],
-      ['¿Lo puedo elegir en cualquier negocio?', 'Sí. Lo eliges al confirmar el pedido, en «Tu domiciliario». Si el negocio todavía no trabaja con él, le preguntamos. El negocio decide.'],
+      ['¿Lo puedo elegir en cualquier negocio?', 'Sí. En su página ves primero los negocios donde ya lleva y después todos los demás del municipio. Lo eliges al confirmar el pedido, en «Tu domiciliario». Si el negocio todavía no trabaja con él, le preguntamos. El negocio decide.'],
       ['La página dice «Muy pronto». ¿Qué hago?', 'Todavía no hay negocios en tu municipio. Guarda a tu domiciliario y dile dónde quieres pedir. Si activas los avisos, te avisamos cuando abra el primer negocio, uno que pediste o uno donde él ya lleva. Máximo dos avisos por semana.'],
       ['¿Le puedo dar propina a mi domiciliario?', 'Sí, si quieres. Es opcional y toda es para esa persona. Si pagas en efectivo, le puedes dejar el cambio. Si no, después de la entrega eliges un valor y se la das en efectivo o a su llave Bre-B. Pido y Ido no recibe ese dinero y el negocio no la ve.'],
       ['¿Qué es la meta de mi domiciliario?', 'Algo para lo que está ahorrando, como un casco nuevo. Si quieres, tu propina va para eso. Es su dinero: lo guarda y decide cómo usarlo. Si lo guardaste en la app ves cómo avanza, sin montos.'],
@@ -3023,6 +3023,7 @@
     domiciliarios: [
       ['¿Cómo consigo clientes?', 'Comparte tu página por WhatsApp, en tu estado o con tu código QR. También puedes subir los números de personas que ya son tus clientes.'],
       ['¿Qué pasa cuando un cliente abre mi enlace?', 'Ve tu página. Queda como cliente tuyo cuando toca «Quiero que me lo lleve» o elige un negocio en tu página, y confirma su celular.'],
+      ['¿Qué negocios salen en mi página?', 'Primero los que te tienen en su lista. Debajo, los demás negocios del municipio: tus clientes también te pueden elegir ahí y el negocio decide si lo llevas tú.'],
       ['Todavía no llevo pedidos de ningún negocio. ¿Sirve compartir?', 'Sí. Tus clientes ven todos los negocios del municipio y te pueden elegir en cualquiera. El negocio ve tu perfil y decide si te agrega. Así entras con tu primer pedido.'],
       ['En mi municipio todavía no hay negocios. ¿Por dónde empiezo?', 'Primero los negocios: invita a 3 o 5 que conozcas. Tu página dice «Muy pronto», tus clientes te guardan y te cuentan dónde quieren pedir. Tú lo ves en Mi página («8 clientes quieren Donde Liz») y los invitas con un toque. Cuando uno abre, les avisamos a tus clientes que activaron los avisos.'],
       ['¿Cuándo es mío el pedido?', 'Cuando el cliente te elige, el negocio te lo manda y tú tocas «Acepto». Puedes decir «No puedo» sin ninguna consecuencia. Pido y Ido no asigna ni promete pedidos.'],
@@ -8746,7 +8747,9 @@
     // Tocar un negocio en su página = quiero que me lo lleve esta persona. Se guarda al confirmar el número.
     domiIr: function (el) {
       var c = (ui.domPag || {})[parse().parts[1]];
-      if (c && c.p && !c.p.mio && !(S.misDomis || []).some(function (x) { return x.id === c.p.id; })) { S.domPend = { slug: c.p.slug, p: c.p }; S.co.domi = null; }
+      if (c && c.p && !c.p.mio && !(S.misDomis || []).some(function (x) { return x.id === c.p.id; })) S.domPend = { slug: c.p.slug, p: c.p };
+      // También donde todavía no lleva: queda marcado al confirmar y el negocio decide. Si hoy no está, no se marca.
+      if (c && c.p && !c.p.mio) S.co.domi = dmDisp(c.p) ? c.p.id : null;
       if (!S.role) S.role = 'cliente'; save(); dmPendiente(); go('/r/' + el.dataset.v);
     },
     // «¿Dónde quieres pedir?»: un toque en la lista o el nombre escrito. Es el mismo voto de ¡Pídelo!.
@@ -11840,13 +11843,20 @@
     return ((p.barrios || []).length ? '<div class="row small mt12 dm-inf" style="gap:8px">' + ic('pin', 16) + '<span>' + esc(p.barrios.join(', ')) + '</span></div>' : '') +
       '<div class="row small mt8 dm-inf" style="gap:8px">' + ic('clock', 16) + '<span>' + hoyT + '</span></div>';
   }
+  // Como en Inicio: primero los que llegan hasta la dirección, después los abiertos y el más nuevo arriba.
+  function dmOrden(l) { return l.sort(function (a, b) { return (llega(b) ? 2 : 0) + (abierto(b) ? 1 : 0) - (llega(a) ? 2 : 0) - (abierto(a) ? 1 : 0) || (b.createdAt || 0) - (a.createdAt || 0); }); }
   function dmVista(p, prev) {
-    var c = dmCol(p), nuevo = !(p.negocios || []).length, pronto = dmPronto(p), hoyT = pronto ? 'Muy pronto en ' + esc(dmTown(p)) : dmHoyTxt(p), l = nuevo ? dmHere(p).sort(function (a, b) { return (abierto(b) ? 1 : 0) - (abierto(a) ? 1 : 0); }).slice(0, prev ? 3 : 30) : dmBizList(p), n = esc(p.nombre), lema = esc(p.lema || 'Pide y te lo llevo yo.');
+    var c = dmCol(p), nuevo = !(p.negocios || []).length, pronto = dmPronto(p), hoyT = pronto ? 'Muy pronto en ' + esc(dmTown(p)) : dmHoyTxt(p), l = nuevo ? dmOrden(dmHere(p)).slice(0, prev ? 3 : 30) : dmBizList(p), n = esc(p.nombre), lema = esc(p.lema || 'Pide y te lo llevo yo.');
     // Negocios donde lleva hace menos de 14 días: primero y con «Nuevo». Si todos son nuevos, no se marca ninguno.
     var nvo = (p.nuevos || []).length < (p.negocios || []).length ? p.nuevos || [] : [], tagN = function (r) { return nvo.indexOf(r.id) >= 0 ? '<span class="badge orange dm-nv">Nuevo</span>' : ''; };
     if (nvo.length) l = l.filter(function (r) { return nvo.indexOf(r.id) >= 0; }).concat(l.filter(function (r) { return nvo.indexOf(r.id) < 0; }));
     var fondo = p.portada ? '<img src="' + esc(p.portada) + '" alt="">' : p.foto && p.diseno === 'grande' ? '<img src="' + esc(p.foto) + '" alt="">' : '<span class="dm-moto">' + ic('bike', 96, { sw: 1.4 }) + '</span>';
     var href = function (r) { return prev ? '<span class="' : '<a href="#/r/' + r.id + '" data-a="domiIr" data-v="' + r.id + '" class="'; }, fin = prev ? '</span>' : '</a>';
+    var est = function (r) { return esc(!llega(r) ? 'Solo para recoger' : abierto(r) ? etaDe(r) || 'Abierto' : 'Cerrado ahora'); };
+    var lista = function (l) {
+      if (p.diseno === 'grande') return '<div class="dm-grid mt12">' + l.map(function (r) { return href(r) + 'card nopad">' + cover(r, '', 'height:92px;width:100%') + '<span class="dm-tx"><b class="ellipsis">' + esc(r.short || r.name) + '</b><small class="muted">' + est(r) + '</small>' + tagN(r) + '</span>' + fin; }).join('') + '</div>';
+      return l.map(function (r) { return href(r) + 'card row dm-fila">' + cover(r, '', 'width:84px;height:72px;border-radius:12px;flex:none') + '<span class="grow" style="min-width:0"><b class="t-h3 ellipsis" style="display:block">' + esc(r.name) + '</b><span class="small muted ellipsis" style="display:block">★ ' + ratingTxt(r) + ' · ' + est(r) + '</span></span>' + (tagN(r) || ic('right', 18)) + fin; }).join('');
+    };
     var h = '<div style="--dm:' + c + '">';
     if (p.diseno === 'grande') h += '<div class="dm-grande">' + fondo + '<div class="dm-gtx"><h1>' + n + '</h1><div>' + lema + '</div><div class="small mt8">' + hoyT + ((p.barrios || []).length ? ' · ' + esc(p.barrios.join(', ')) : '') + '</div></div></div><div class="pad">';
     else if (p.diseno === 'color') h += '<div class="dm-color">' + dmAv(p, 112, '4px solid rgba(255,255,255,.9)') + '<h1>' + n + '</h1><div>' + lema + '</div>' + ((p.barrios || []).length ? '<div class="chips mt12" style="justify-content:center;gap:6px">' + p.barrios.map(function (b) { return '<span class="badge">' + esc(b) + '</span>'; }).join('') + '</div>' : '') + '<div class="small mt12">' + hoyT + '</div></div><div class="pad">';
@@ -11854,9 +11864,11 @@
     if (pronto) return h + dmProntoVista(p, prev) + '</div></div>';
     h += '<div class="t-h2 mt20">' + (nuevo ? 'Pide donde quieras' : 'Te lo llevo yo') + '</div><div class="small muted">' + (nuevo ? 'Elígeme al confirmar. El negocio decide si te lo puedo llevar.' : 'Pide en estos negocios y yo te lo llevo.') + '</div>';
     if (!l.length) h += '<div class="card mt12"><div class="empty">' + (ONLINE && !ui.synced ? 'Cargando…' : nuevo ? 'Todavía no hay negocios en ' + esc(dmTown(p)) + '.' : 'Cargando negocios…') + '</div></div>';
-    else if (p.diseno === 'grande') h += '<div class="dm-grid mt12">' + l.map(function (r) { return href(r) + 'card nopad">' + cover(r, '', 'height:92px;width:100%') + '<span class="dm-tx"><b class="ellipsis">' + esc(r.short || r.name) + '</b><small class="muted">' + esc(abierto(r) ? etaDe(r) || 'Abierto' : 'Cerrado ahora') + '</small>' + tagN(r) + '</span>' + fin; }).join('') + '</div>';
-    else h += l.map(function (r) { return href(r) + 'card row dm-fila">' + cover(r, '', 'width:84px;height:72px;border-radius:12px;flex:none') + '<span class="grow" style="min-width:0"><b class="t-h3 ellipsis" style="display:block">' + esc(r.name) + '</b><span class="small muted ellipsis" style="display:block">★ ' + ratingTxt(r) + ' · ' + esc(abierto(r) ? etaDe(r) || 'Abierto' : 'Cerrado ahora') + '</span></span>' + (tagN(r) || ic('right', 18)) + fin; }).join('');
-    if (!nuevo && !prev) h += '<div class="small muted center mt16">¿Quieres pedir en otro negocio? <a class="link b" href="#/inicio">Mira todos</a> y elígeme al confirmar.</div>';
+    else h += lista(l);
+    // Los demás negocios del municipio: el cliente también lo puede elegir ahí, pero decide el negocio (pedido de Fecleron 2026-12-26).
+    var otros = nuevo ? [] : dmOrden(dmHere(p).filter(function (r) { return l.indexOf(r) < 0; })), max = prev ? 2 : 30;
+    if (otros.length) h += '<div class="dm-corte"><span>Otros negocios</span></div><div class="t-h2">Aquí también te lo quiero llevar</div><div class="small muted">Pide y elígeme al confirmar. El negocio decide si te lo llevo yo.</div>' + lista(otros.slice(0, max));
+    if (otros.length > max && !prev) h += '<a class="btn btn-outline btn-block mt16" href="#/inicio">Ver todos los negocios</a>';
     return h + '</div></div>';
   }
   // Todavía no hay negocios en su municipio: el cliente lo guarda y dice dónde quiere pedir (¡Pídelo!).
