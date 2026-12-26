@@ -153,6 +153,8 @@ async function carta(base, neg) {
   await toca(neg, '[data-a="ejTodas"]'); await neg.click('[data-a="ejTodasNo"][data-v="jugo"]'); await foto('1-sin-foto'); await neg.click('[data-a="ejTodasDo"]');
   await hasta(() => platos().find(d => d.id === 'pollo').ej === 'pollo_asado', 'las fotos de ejemplo del menú no se guardaron');
   if (platos().find(d => d.id === 'jugo').img) throw new Error('puso foto a un plato que el negocio quitó');
+  // La pantalla se vuelve a dibujar al guardar: esperar, para no elegir el archivo en un botón que ya no está.
+  await neg.waitForSelector('[data-a="ejTodasDo"]', { state: 'detached' }); await neg.waitForTimeout(1000);
   await neg.setInputFiles('[data-file="menuDoc"]', { name: 'carta.csv', mimeType: 'text/csv', buffer: Buffer.from('plato;precio;descripcion;seccion\n' + CARTA.map(x => x[0] + ';15000;;' + x[1]).join('\n')) });
   await neg.waitForSelector('#iaGo'); await neg.waitForSelector('text=Pido leyó 40 platos'); await foto('2-leida');
   await neg.click('#iaF0'); // esta foto no se parece: queda sin foto

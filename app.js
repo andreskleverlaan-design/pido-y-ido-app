@@ -3373,16 +3373,11 @@
   function iaEj(p) { return !ejOn() || p.sinFoto ? '' : ejAuto(p.nombre, p.seccion); }
   function iaFoto(p, i) {
     var k = iaEj(p), ig = p.sinFoto && ejOn() && ejAuto(p.nombre, p.seccion);
-    return '<button type="button" class="ia-f' + (k ? '' : ' no') + '" id="iaF' + i + '" data-a="iaFotoNo" data-v="' + i + '"' + (k || ig ? '' : ' disabled') + ' aria-label="' + (k ? 'Quitar' : 'Poner') + ' foto de ejemplo">' + (k ? photo(ejUrl(k), '', 'width:100%;height:100%;border-radius:0', 400) : ic('camera', 20) + '<span>' + (ig ? 'Poner foto' : 'Sin foto') + '</span>') + '</button>';
+    return '<button type="button" class="ia-f' + (k ? '' : ' no') + '" id="iaF' + i + '" data-a="iaFotoNo" data-v="' + i + '"' + (k || ig ? '' : ' disabled') + ' aria-label="' + (k ? 'Quitar' : 'Poner') + ' foto de ejemplo">' + (k ? photo(ejUrl(k), '', 'width:100%;height:100%;border-radius:0', 400) : ic('camera', 20)) + '</button>';
   }
-  function iaFotosTxt() {
-    var on = ui.ia.platos.filter(function (p) { return p.on; }), n = on.filter(iaEj).length, no = on.length - n;
-    return '<div class="ia-pills">' + (n ? '<span class="si">' + ic('check', 13, { sw: 3 }) + n + ' con foto</span>' : '') + (no ? '<span>' + ic('camera', 13) + no + ' sin foto</span>' : '') + '</div>';
-  }
-  function iaFotosN() { var e = document.getElementById('iaFn'); if (e && ui.ia) e.innerHTML = iaFotosTxt(); }
   document.addEventListener('input', function (e) {
     var m = e.target && /^iaN(\d+)$/.exec(e.target.id || ''), p = m && ui.ia && ui.ia.platos[+m[1]], b = p && document.getElementById('iaF' + m[1]); if (!b) return;
-    var antes = iaEj(p); p.nombre = e.target.value.trim(); if (iaEj(p) !== antes) { b.outerHTML = iaFoto(p, +m[1]); iaFotosN(); }
+    var antes = iaEj(p); p.nombre = e.target.value.trim(); if (iaEj(p) !== antes) { b.outerHTML = iaFoto(p, +m[1]); }
   });
   function ejDe(d) { return !!(d && d.ej && d.img && (d.img === ejUrl(d.ej) || d.img === ejPx(d.ej))); }
   function ejSugInner(name) {
@@ -8609,23 +8604,19 @@
   function iaSheet() {
     var ia = ui.ia, on = ia.platos.filter(function (p) { return p.on; }).length, secs = [];
     ia.platos.forEach(function (p) { if (secs.indexOf(p.seccion) < 0) secs.push(p.seccion); });
-    return '<div class="ia-hero"><img src="' + BASE + 'img/pido.svg" alt=""><div class="grow"><h2>¡Pido leyó ' + ia.platos.length + ' platos!</h2>' +
-        '<div id="iaFn">' + (ejOn() ? iaFotosTxt() : '') + '</div></div></div>' +
-      '<p class="small muted mt12">Revisa nombres y precios.' + (ejOn() ? ' ¿Una foto no se parece a tu plato? Tócala y se quita. Los clientes ven «Foto de ejemplo» hasta que subas la tuya.' : '') + '</p>' +
-      (ia.dudas ? '<div class="note amber mt8 small">' + esc(ia.dudas) + '</div>' : '') +
+    return '<div class="ia-top"><img src="' + BASE + 'img/pido.svg" alt=""><h2 class="t-h2 grow">Pido leyó ' + ia.platos.length + ' platos</h2><button type="button" class="ia-x" data-a="closeSheet" aria-label="Cancelar">' + ic('x', 18) + '</button></div>' +
+      '<p class="small muted mt8">Revisa nombres y precios.' + (ejOn() && ia.platos.some(iaEj) ? ' Las fotos son de ejemplo: toca una para quitarla.' : '') + '</p>' +
+      (ia.dudas ? '<p class="small mt8">' + esc(ia.dudas) + '</p>' : '') +
       secs.map(function (sx) {
-        var n = 0, h = ia.platos.map(function (p, i) { if (p.seccion !== sx) return ''; n++; return iaRow(p, i); }).join('');
-        return '<div class="ia-sec"><b>' + esc(secTxt(sx)) + '</b><span>' + n + '</span></div><div class="ia-list">' + h + '</div>';
+        return '<div class="ia-sec">' + esc(secTxt(sx)) + '</div><div class="ia-list">' + ia.platos.map(function (p, i) { return p.seccion === sx ? iaRow(p, i) : ''; }).join('') + '</div>';
       }).join('') +
       '<div class="ia-cta"><div class="note red small" id="iaErr" style="display:none;margin-bottom:8px"></div>' +
-      '<button class="btn btn-primary btn-xl btn-block" data-a="iaAdd" id="iaGo"' + (on ? '' : ' disabled') + '>Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú</button>' +
-      '<button class="btn btn-ghost btn-sm btn-block mt4" data-a="closeSheet">Cancelar</button></div>';
+      '<button class="btn btn-primary btn-xl btn-block" data-a="iaAdd" id="iaGo"' + (on ? '' : ' disabled') + '>Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú</button></div>';
   }
   function iaRow(p, i) {
     return '<div class="ia-row' + (p.on ? '' : ' off') + '">' + (ejOn() ? iaFoto(p, i) : '') +
       '<div class="grow"><input class="ia-n" data-nofocus id="iaN' + i + '" value="' + esc(p.nombre) + '" maxlength="60" aria-label="Nombre">' +
-      (p.descripcion ? '<div class="ia-d">' + esc(p.descripcion) + '</div>' : '') +
-      '<label class="ia-p">$<input data-nofocus id="iaP' + i + '" inputmode="numeric" value="' + esc(String(p.precio || '').replace(/\B(?=(\d{3})+$)/g, '.')) + '" aria-label="Precio"></label></div>' +
+      '<div class="ia-l2"><label class="ia-p">$<input data-nofocus id="iaP' + i + '" inputmode="numeric" value="' + esc(String(p.precio || '').replace(/\B(?=(\d{3})+$)/g, '.')) + '" aria-label="Precio"></label>' + (p.descripcion ? '<span class="ia-d">' + esc(p.descripcion) + '</span>' : '') + '</div></div>' +
       '<label class="ia-chk"><input type="checkbox" data-nofocus data-ia="' + i + '"' + (p.on ? ' checked' : '') + ' aria-label="Agregar ' + esc(p.nombre) + '"><i>' + ic('check', 15, { sw: 3.2 }) + '</i></label></div>';
   }
   function iaRead() {
@@ -10975,7 +10966,7 @@
       var r = R(S.restId), dishes = r.dishes.map(function (x) { return x.id === el.dataset.d ? Object.assign({}, x, { sec: el.dataset.v }) : x; });
       r.dishes = dishes; sheet(null); render(); push(restUpdate({ dishes: dishes })); toast('Guardado en ' + secTxt(el.dataset.v));
     },
-    iaFotoNo: function (el) { var i = +el.dataset.v, p = ui.ia && ui.ia.platos[i]; if (!p) return; p.sinFoto = !p.sinFoto; el.outerHTML = iaFoto(p, i); iaFotosN(); },
+    iaFotoNo: function (el) { var i = +el.dataset.v, p = ui.ia && ui.ia.platos[i]; if (!p) return; p.sinFoto = !p.sinFoto; el.outerHTML = iaFoto(p, i); },
     ejTodas: function () { ui.ejNo = {}; sheet(ejTodasSheet()); },
     ejTodasNo: function (el) { ui.ejNo[el.dataset.v] = !ui.ejNo[el.dataset.v]; sheetKeep(ejTodasSheet()); },
     ejTodasDo: function (el) {
@@ -13733,7 +13724,7 @@
     if (t.dataset.file === 'menuFoto' && t.files && t.files.length) { uploadMenuFotos(t.files); t.value = ''; return; }
     if (t.dataset.file === 'menuDoc' && t.files && t.files.length) { sheet(null); cartaDoc(t.files[0]); t.value = ''; return; }
     if (t.dataset.file === 'menuIA' && t.files && t.files.length) { sheet(null); cartaIA(t.files); t.value = ''; return; }
-    if (t.dataset.ia != null && ui.ia) { iaRead(); ui.ia.platos[+t.dataset.ia].on = t.checked; var row = t.closest('.ia-row'); if (row) row.classList.toggle('off', !t.checked); iaFotosN(); var on = ui.ia.platos.filter(function (p) { return p.on; }).length, b = document.getElementById('iaGo'); if (b) { b.disabled = !on; b.textContent = 'Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú'; } return; }
+    if (t.dataset.ia != null && ui.ia) { iaRead(); ui.ia.platos[+t.dataset.ia].on = t.checked; var row = t.closest('.ia-row'); if (row) row.classList.toggle('off', !t.checked); var on = ui.ia.platos.filter(function (p) { return p.on; }).length, b = document.getElementById('iaGo'); if (b) { b.disabled = !on; b.textContent = 'Agregar ' + on + (on === 1 ? ' plato' : ' platos') + ' al menú'; } return; }
     if (t.dataset.aChange === 'cc') { S.user.cc = t.value; save(); render(); var pi = document.getElementById('ph'); if (pi) pi.focus(); return; }
     if (t.dataset.file === 'wish' && t.files && t.files[0]) { uploadWish(t.files[0], t.dataset.r); t.value = ''; return; }
     if (t.dataset.file === 'dishMas' && t.files && t.files.length) { uploadDishMas(Array.prototype.slice.call(t.files)); t.value = ''; return; }
