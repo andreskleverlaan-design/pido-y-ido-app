@@ -20,6 +20,8 @@ async function abrir(b, base, quien) {
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   await c.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
   await conectar(c, base, faltan);
+  // Las fotos de ejemplo salen de esta misma copia: así también se nota si falta un archivo.
+  await c.route(/^https:\/\/pidoyido\.co\/img\/ejemplo\//, async r => { const u = new URL(r.request().url()), x = await r.fetch({ url: URL0 + u.pathname }); if (!x.ok()) anota(quien, 'falta la foto de ejemplo ' + u.pathname); await r.fulfill({ response: x }); });
   const clave = { cliente: 'cli', negocio: 'neg', domiciliario: 'dom' }[quien];
   const guardado = {
     'pyi-cust': sesion(quien === 'domiciliario' ? 'dom' : 'cli'), 'pyi-town': 'Villanueva', 'pyi-installed': '1',
@@ -37,7 +39,7 @@ async function abrir(b, base, quien) {
     const t = m.text();
     // «sync» = no se pudieron traer los datos: la pantalla se queda en «Cargando…» (22 dic 2026, panel del negocio).
     if (/^sync\b/.test(t)) anota(quien, 'los datos no cargan: ' + t.slice(5));
-    else if (m.type() === 'error' && !/Failed to load resource|net::|ERR_|WebSocket/.test(t)) anota(quien, t);
+    else if (m.type() === 'error' && !/Failed to load resource|net::|ERR_|WebSocket|Blocked call to navigator\.vibrate/.test(t)) anota(quien, t);
   });
   donde[quien] = 'abrir la app';
   await p.goto(URL0 + '/#/' + { cliente: 'inicio', negocio: 'rest', domiciliario: 'dom' }[quien]);
@@ -136,6 +138,33 @@ async function invitar(base, cli, neg, dom) {
   await cli.evaluate(() => { location.hash = '#/domi/robot'; }); await cli.waitForTimeout(700); await foto(cli, '6-su-pagina');
 }
 
+// El negocio sube su carta (40 platos): las fotos de ejemplo se ponen solas; lo que no se reconoce queda sin foto.
+const CARTA = [['Hamburguesa sencilla', 'Hamburguesas'], ['Criolla', 'Hamburguesas'], ['Hamburguesa con papas', 'Hamburguesas', 'hamb_papas'], ['Hamburguesa doble', 'Hamburguesas', 'hamb_doble'], ['Llanera', 'Hamburguesas'], ['Perro caliente', 'Perros', 'perro'], ['Choriperro', 'Perros', 'choriperro'], ['Perro ranchero', 'Perros', 'perro'],
+  ['Pizza de chorizo', 'Pizzas', 'pizza'], ['Pizza hawaiana', 'Pizzas', 'pizza_hawaiana'], ['Salchipapa especial', 'Platos', 'salchipapa'], ['Mazorcada mixta', 'Platos', 'mazorcada'], ['Alitas BBQ x8', 'Platos', 'alitas'], ['Bandeja paisa', 'Platos', 'bandeja'], ['Mamona a la llanera', 'Platos', 'mamona'], ['Churrasco', 'Platos', 'churrasco'],
+  ['Pechuga a la plancha', 'Platos', 'pechuga'], ['Mojarra frita', 'Platos', 'pescado'], ['Medio pollo broaster', 'Platos', 'pollo_frito'], ['Pollo asado entero', 'Platos', 'pollo_asado'], ['Costillas BBQ', 'Platos', 'costillas'], ['Arroz con pollo', 'Platos', 'arroz_pollo'], ['Picada familiar', 'Platos', 'picada'], ['Sancocho de gallina', 'Sopas', 'sancocho'],
+  ['Mondongo', 'Sopas', 'sopa'], ['Caldo de costilla', 'Desayunos', 'caldo'], ['Huevos pericos', 'Desayunos', 'huevos'], ['Arepa con queso', 'Entradas', 'arepa_queso'], ['Empanadas', 'Entradas', 'empanadas'], ['Patacón con hogao', 'Entradas', 'patacon'], ['Limonada de coco', 'Bebidas', 'limonada'], ['Jugo de mora en agua', 'Bebidas', 'jugo'], ['Gaseosa 400 ml', 'Bebidas', 'gaseosa'], ['Cerveza Poker', 'Bebidas', 'cerveza'], ['Malteada de brownie', 'Bebidas', 'malteada'],
+  ['Tres leches', 'Postres', 'tres_leches'], ['Arroz con carne', 'Platos', ''], ['La Bomba', 'Platos', ''], ['Combo familiar', 'Combos', ''], ['Queso extra', 'Adicionales', '']].map(x => [x[0], x[1], x[2] === undefined ? 'hamburguesa' : x[2]]);
+async function carta(base, neg) {
+  const foto = n => (FOTOS ? neg.waitForTimeout(700).then(() => neg.screenshot({ path: FOTOS + '/carta-' + n + '.png' })) : null), platos = () => base.db.restaurants.find(r => r.id === NEG).dishes;
+  const hasta = async (f, t) => { for (let i = 0; i < 40; i++) { if (f()) return; await new Promise(r => setTimeout(r, 150)); } throw new Error(t); };
+  donde.robot = donde.negocio = 'subir la carta';
+  await neg.evaluate(() => { location.hash = '#/rest/menu'; }); await limpio(neg);
+  // Platos que ya estaban sin foto: un botón les pone la de ejemplo, menos al que se quita a mano.
+  await toca(neg, '[data-a="ejTodas"]'); await neg.click('[data-a="ejTodasNo"][data-v="jugo"]'); await foto('1-sin-foto'); await neg.click('[data-a="ejTodasDo"]');
+  await hasta(() => platos().find(d => d.id === 'pollo').ej === 'pollo_asado', 'las fotos de ejemplo del menú no se guardaron');
+  if (platos().find(d => d.id === 'jugo').img) throw new Error('puso foto a un plato que el negocio quitó');
+  await neg.setInputFiles('[data-file="menuDoc"]', { name: 'carta.csv', mimeType: 'text/csv', buffer: Buffer.from('plato;precio;descripcion;seccion\n' + CARTA.map(x => x[0] + ';15000;;' + x[1]).join('\n')) });
+  await neg.waitForSelector('#iaGo'); await foto('2-leida');
+  await neg.click('#iaF0'); // esta foto no se parece: queda sin foto
+  await neg.fill('#iaN37', 'Pizza La Bomba'); // al corregir el nombre aparece la foto
+  await neg.waitForSelector('#iaF37 img'); await foto('3-revisar'); await neg.click('#iaGo');
+  await hasta(() => platos().length === 43, 'la carta no se guardó');
+  const mal = platos().slice(3).map((d, i) => [d, i === 0 ? '' : i === 37 ? 'pizza' : CARTA[i][2]]).filter(([d, k]) => (d.ej || '') !== k || !!d.img !== !!k).map(([d, k]) => d.name + ': ' + (d.ej || 'sin foto') + ', debía ser ' + (k || 'sin foto'));
+  if (mal.length) throw new Error('fotos de ejemplo equivocadas: ' + mal.join('; '));
+  await neg.waitForSelector('#iaGo', { state: 'detached' }); await neg.waitForTimeout(3200); await foto('4-menu');
+  if (await neg.$('[data-a="ejTodas"]')) throw new Error('vuelve a ofrecer las fotos que el negocio quitó');
+}
+
 // El dueño olvidó su clave: SMS al número del negocio, código y clave nueva. Termina en «Iniciar sesión».
 async function claveOlvidada(p) {
   donde.cliente = '#/rest/clave';
@@ -193,6 +222,7 @@ async function visita(b, base, pags) {
     if (!errores.length) await visita(b, base, pags).catch(e => anota('cliente', e.message));
     if (!errores.length) await pedido(base, pags.cliente, pags.negocio, pags.domiciliario).catch(e => anota('robot', e.message));
     if (!errores.length) await invitar(base, pags.cliente, pags.negocio, pags.domiciliario).catch(e => anota('robot', e.message));
+    if (!errores.length) await carta(base, pags.negocio).catch(e => anota('negocio', e.message));
     if (!errores.length) await claveOlvidada(pags.cliente).catch(e => anota('cliente', 'clave olvidada: ' + e.message));
     if (!errores.length) await avisaFallos(base, pags.cliente).catch(e => anota('robot', e.message));
   } finally { await b.close(); }

@@ -864,6 +864,8 @@ select.input,select.input:focus{appearance:none;-webkit-appearance:none;backgrou
 .ia-chk input{width:22px;height:22px;accent-color:var(--orange,#FF6B2C);margin-top:10px}
 .ia-row .input{padding:8px 10px;min-height:0}
 .ia-p{max-width:120px}
+.ia-f{flex:none;width:56px;height:56px;padding:0;border:0;border-radius:12px;background:var(--track,#f1efeb);overflow:hidden;font:inherit;font-size:11px;line-height:1.2;color:var(--muted);cursor:pointer}
+.ia-f:disabled{cursor:default}
 /* ---------- ¡Pídelo!, Reto y Alcalde (030) ---------- */
 .rt{display:block;background:linear-gradient(135deg,#1F4D3A,#2B6A50);color:#fff;border-radius:20px;padding:16px;position:relative;overflow:hidden}
 .rt::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.06);pointer-events:none}
